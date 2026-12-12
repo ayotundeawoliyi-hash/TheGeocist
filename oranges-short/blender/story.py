@@ -87,45 +87,147 @@ def run(keys, f):
     return cur
 def K(t, s, dur=12, cut=False): return dict(t=t, s=s, dur=dur, cut=cut)
 
-# ---------------- face acting ----------------
-SHUT = {"content", "blissful", "lol", "laugh", "big_laugh", "giggle", "blink"}
-def talk(f, seed=0):
-    pat = [0, 2, 1, 2, 0, 1, 2, 1, 0, 2]
-    return f"talk_{pat[(int((f + seed * 5) / 3.4) + seed) % len(pat)]}"
+# ---------------- face acting: Rick's timing, measured frame by frame on a 30 fps clip of his (scratchpad wf/expr) ----------------
+# - faces are drawn states swapped in ONE frame and held 13-55 frames (never under 16 here);
+# - blinks are sparse (one every 3-5 s) and short: half, shut, half; the brows never move; nobody blinks while talking;
+# - an expression change between different kinds of eyes (half-lid <-> rings <-> full ovals) hides behind two closed
+#   frames (a "blink-cut"); a startle (rings) lands at once;
+# - the mouth flaps only on quoted lines, inside the words: a new mouth every 1-3 frames (19 drawings in 29 frames
+#   in his clip), the open mouth peaking every 4-7 frames, and each clause closes 2 -> 1 -> 0 before the rest face;
+#   the talker keeps his expression (talk:<kind> = that face's eyes and brows with the same talk mouths).
+# Sprite names used here (make_oranges builds them): blink, blink_half, blink_<kind>, blink_half_<kind>, talk_<0|1|2>,
+# talk_<kind>_<0|1|2>.
+SHUT = {"content", "blissful", "lol", "laugh", "big_laugh", "giggle", "blink", "eyes_shut", "smug", "sleep"}
+RINGS = {"stunned", "wow", "scream", "nervous", "alarmed", "look_up"}
+OVALS = {"oh", "worried", "happy"}
+STARTLE = {"stunned", "alarmed", "scream"}                 # these land at once (with the sweat drop), no blink-cut
+NOBLINK = SHUT | RINGS | {"slit"}                           # eyes already shut or wide: no blinks
+# faces with their own blink frames (= ricks_eyes.BLINK_KINDS): their brows and mouth stay through the blink
+BLINK_KINDS = {"neutral", "unimpressed", "one_brow", "stern", "worried", "smirk", "angry", "suspicious", "smile", "oh", "bored"}
+MIN_HOLD = 16
+TALK_HOLD = [2, 1, 2, 2, 3, 1, 2, 1, 2, 3]                  # frames per mouth drawing (mean 1.9)
+TALK_ORDER = [1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 2, 1, 0]        # 0 closed, 1 half, 2 open
+WORDS = json.load(open(os.path.join(HERE, "../voice/words.json")))
+
+def eye_type(face):
+    face = face.split(":")[-1] if face.startswith("talk") else face
+    if face in SHUT or face.startswith("blink"): return "shut"
+    if face in RINGS: return "ring"
+    if face in OVALS: return "oval"
+    if face == "slit": return "slit"
+    return "lid"
+
+def clauses(t0, t1, gap=0.12):
+    """the spoken clauses inside [t0, t1): runs of words with gaps under `gap` s, as frame spans [a, b)"""
+    out = []
+    for w in WORDS:
+        if w["e"] <= t0 or w["s"] >= t1: continue
+        a, b = F(max(w["s"], t0)), F(min(w["e"], t1))
+        if out and a - out[-1][1] <= round(gap * FPS): out[-1][1] = b
+        else: out.append([a, b])
+    return [tuple(c) for c in out]
+
+def talk_state(d, n=None, seed=0):
+    """the mouth d frames into a clause n frames long: 0 closed, 1 half, 2 open. Starts on 1 or 2 and ends 2, 1, 0."""
+    if n is not None and d >= n - 3: return (2, 1, 0)[min(2, d - (n - 3))]
+    k = (seed * 5) % len(TALK_ORDER)
+    while TALK_ORDER[k] == 0: k = (k + 1) % len(TALK_ORDER)
+    t, i = 0, seed % len(TALK_HOLD)
+    while t + TALK_HOLD[i % len(TALK_HOLD)] <= d:
+        t += TALK_HOLD[i % len(TALK_HOLD)]; i += 1; k += 1
+    return TALK_ORDER[k % len(TALK_ORDER)]
+
+def talk(f, seed=0, n=None):
+    """the old API: a plain talk frame f frames into a line"""
+    return f"talk_{talk_state(f, n, seed)}"
+
 def blinking(f, seed=0):
-    t = (seed * 37) % 40; i = 0
+    """None, or "half" / "shut": a blink every 3-5 s (90 + 0..59 frames), drawn half, shut, half; one in eight is a
+    double (the second starts 5 frames after the first)"""
+    t = (seed * 37) % 90; i = 0
     while t <= f:
-        d = f - t; dbl = (seed * 7 + i * 3) % 4 == 0
-        if d < 3 or (dbl and 5 <= d < 8): return True
-        t += 40 + ((seed * 13 + i * 29) % 36); i += 1
-    return False
-def face_at(track, f, seed=0, blink=True):
-    """track = [(time_s, face), ...]; the last key at or before f wins (a one-frame swap, then held). 'talk' flaps the
-    mouth; open-eyed faces blink every 1.3-2.5 s"""
-    face = track[0][1]
+        d = f - t; dbl = (seed * 7 + i * 3) % 8 == 0
+        if d < 3: return ("half", "shut", "half")[d]
+        if dbl and 5 <= d < 8: return ("half", "shut", "half")[d - 5]
+        t += 90 + ((seed * 13 + i * 29) % 60); i += 1
+    return None
+
+def keys(track):
+    """the track's key frames, each held at least MIN_HOLD frames before the next one lands"""
+    out = []
     for t, v in track:
-        if F(t) <= f: face = v
-    if face == "talk": return "blink" if blinking(f, seed) else talk(f, seed)
-    if face in ("sleep",): return "blink"
-    if blink and face not in SHUT and blinking(f, seed): return "blink"
+        kf = F(t)
+        if out: kf = max(kf, out[-1][0] + MIN_HOLD)
+        out.append((kf, v))
+    return out
+
+def _blink_name(face, state):
+    if face in BLINK_KINDS: return f"blink_{face}" if state == "shut" else f"blink_half_{face}"
+    return "blink" if state == "shut" or face in OVALS else "blink_half"
+
+def face_at(track, f, seed=0, blink=True, cut=True):
+    """track = [(time_s, face), ...]: the last key at or before f wins (a one-frame swap, then held >= 16 frames).
+    "talk" / "talk:<kind>" flaps the mouth inside the spoken words of that stretch (closed between clauses) keeping
+    <kind>'s eyes and brows; open-eyed faces blink every 3-5 s; a change between kinds of eyes hides behind 2 shut frames"""
+    ks = keys(track)
+    i = 0
+    for j, (kf, _) in enumerate(ks):
+        if kf <= f: i = j
+    kf, face = ks[i]
+    nxt = ks[i + 1] if i + 1 < len(ks) else None
+    if face.startswith("talk"):
+        expr = face.split(":")[1] if ":" in face else None
+        end = nxt[0] if nxt else 10 ** 9
+        st = 0
+        for c, (a, b) in enumerate(clauses(kf / FPS, end / FPS)):
+            if a <= f < b: st = talk_state(f - a, b - a, seed + c); break
+        name = f"talk_{expr}_{st}" if expr else f"talk_{st}"
+        if cut and nxt and _cuts(face, nxt[1]) and nxt[0] - 2 <= f < nxt[0]: return _blink_name(expr or "neutral", "shut")
+        return name
+    if face == "sleep": return "blink"
+    if cut and nxt and _cuts(face, nxt[1]) and nxt[0] - 2 <= f < nxt[0] and f - kf >= 4:
+        return _blink_name(face, "shut")
+    if blink and face not in NOBLINK and f - kf >= 4 and not (nxt and nxt[0] - f <= 3):
+        b = blinking(f, seed)
+        if b: return _blink_name(face, b)
     return face
+
+def _cuts(a, b):
+    """a blink-cut between two open-eyed faces with different kinds of eyes (not into a startle)"""
+    ta, tb = eye_type(a), eye_type(b)
+    bb = b.split(":")[-1]
+    return ta != "shut" and tb != "shut" and ta != tb and bb not in STARTLE
+
 def pose_at(track, f):
     p = track[0][1]
     for t, v in track:
         if F(t) <= f: p = v
     return p
+
+def lean(track, f, ease=3):
+    """a held whole-card roll (deg) for leans: [(time_s, angle), ...], each change eased over `ease` frames (his leans
+    take 2-4 frames and hold 8-25 deg). The card pivots at the feet: 10 deg moves the head ~0.57 heads sideways."""
+    a = track[0][1]
+    for t, v in track[1:]:
+        u = clamp01((f - F(t)) / ease)
+        if u <= 0: break
+        a = a + (v - a) * smooth(u)
+    return a
+
 def jitter(f, amp=0.012, seed=0):
-    """shock/strain: a whole-figure vibration of a few pixels per frame"""
+    """strain (trembling): a whole-figure vibration of a few pixels per frame. Not at rest, not on a startle (his
+    startled heads move < 0.6 px per frame)."""
     return (amp * math.sin(f * 2.7 + seed * 1.3) * math.cos(f * 1.9), amp * 0.6 * math.sin(f * 3.3 + seed))
 def sway(f, seed=0):
-    """a figure at rest is near-still: a slight sway and breathing bob"""
-    return dict(tilt=0.7 * math.sin(2 * math.pi * f / 95 + seed), sy=1 + 0.006 * math.sin(2 * math.pi * f / 70 + seed * 2))
+    """a figure at rest is near-still: a slow sway (0.7 deg, 1.9 s) and a breathing bob (0.6 %, 2 s: about +-0.02 head
+    widths at the head, like his captain's 4.6 px at W = 117 px)"""
+    return dict(tilt=0.7 * math.sin(2 * math.pi * f / 57 + seed), sy=1 + 0.006 * math.sin(2 * math.pi * f / 60 + seed * 2))
 def pop(track, f):
-    """a tiny squash as a new face lands (the figure reacts)"""
+    """a tiny squash as a new face lands (his faces swap cleanly: kept very small)"""
     sq = 1.0
     for t, _ in track[1:]:
         d = f - F(t)
-        if 0 <= d <= 12: sq *= 1 + (0.965 - 1) * math.exp(-d / 3) * math.cos(d * 0.55)
+        if 0 <= d <= 12: sq *= 1 + (0.985 - 1) * math.exp(-d / 3) * math.cos(d * 0.55)
     return sq
 def walk(f, a, b, t0, t1):
     """walk from a to b between t0 and t1: position, walk frame, bob"""
@@ -261,8 +363,10 @@ def shot_state(sid, f):
     elif sid == 5:
         S.update(fires=[1.0] * 5, farmer_on=1.0, valve=1.0)
         q = (EV["q1"], EV["q1e"])
+        # the quoted line keeps one expression per clause (his chef held one face for 37 talking frames): a raised brow
+        # on "You're watering them?", rings on "It's freezing!" (the switch hides in the pause behind 2 shut frames)
         C.append(card(NE, FENCE_NE, pose_at([(0, "hips"), (q[0] + 0.15, "shrug"), (EV["freezing2"] - 0.1, "both_up")], f),
-                      face_at([(0, "talk"), (q[1] + 0.05, "unimpressed")], f, 2), 2, f=f))
+                      face_at([(0, "talk:one_brow"), (EV["freezing2"] - 0.16, "talk:wow"), (q[1] + 0.05, "unimpressed")], f, 2), 2, f=f))
     elif sid == 6:
         S.update(fires=[1.0] * 5, farmer_on=1.0, valve=1.0, ice=0.12 + 0.88 * ramp(t, sh(6) + 0.2, EV["candy"] + 0.2))
     elif sid == 7:
@@ -299,9 +403,11 @@ def shot_state(sid, f):
                       face_at([(0, "neutral"), (EV["orange"], "oh"), (EV["fine"], "content")], f, 1), 1, f=f))
     elif sid == 11:
         S.update(ice=1.0, crack=1.0, frost=1.0)
-        startle = t >= EV["frozen"] - 0.05
-        C.append(card(NE, NE_HERO, "both_up" if startle else "rest", face_at([(0, "neutral"), (EV["frozen"] - 0.05, "stunned")], f, 2, blink=not startle),
-                      2, sweat=startle, f=f, jit=0.01 if startle and t < EV["frozen"] + 0.6 else 0.0))
+        # his startle: ring eyes and the sweat drop on the same frame, the arms 11 frames later, the drop held 37
+        # frames (1.23 s); no jitter (his startled heads hardly move)
+        d = f - F(EV["frozen"] - 0.05); startle = d >= 0
+        C.append(card(NE, NE_HERO, "both_up" if d >= 11 else "rest", face_at([(0, "neutral"), (EV["frozen"] - 0.05, "stunned")], f, 2, blink=not startle),
+                      2, sweat=0 <= d < 37, f=f))
     elif sid == 12:
         S.update(ice=1.0, frost=1.0)
         C.append(card(FA, (-1.4, -6.9), "hips", face_at([(0, "smirk")], f, 1), 1, f=f))

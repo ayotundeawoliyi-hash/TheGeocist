@@ -171,6 +171,8 @@ def blink_face(eyes_y=2):
 ALL_FACES = ["unimpressed", "oh", "big_laugh", "yell", "bored", "smirk", "stunned", "nervous", "content",
              "scream", "wow", "laugh", "giggle", "suspicious", "blissful", "lol", "angry",
              "neutral", "smile"]          # no grin or happy faces (the user rejected them)          # the skill's library (no toothy grin)
+# Rick's expressions measured on his cop and 16 face crops (ricks_eyes.spec): new eyes and brows, old mouths only
+ALL_FACES += ["one_brow", "stern", "slit", "alarmed", "look_up", "worried", "eyes_shut", "determined", "smug"]
 
 # ---------------- hats, clothes, props for the orange-grove cast ----------------
 def cowboy_hat(color="#8a5a32", band="#3a2418"):
@@ -396,6 +398,30 @@ def hat_svg(c):
     hp = M.head_shape(hb["hx"], hb["hy"], W, f, c["seed"])
     return M.svg_doc(c["hat"](hb["hx"], hb["hy"], W, H, s, f, hp), hb["w"], hb["h"])
 
+_ROOM = {}
+def brow_room(c, margin=0.012):
+    """how far over the eye line the hat's brim leaves room for the brows, on the screen-left and screen-right halves of
+    the face (head widths), measured on the hat layer itself; None without a hat. The brows are fitted under it."""
+    if not c.get("hat"): return None
+    key = (c["id"], c.get("seed"))
+    if key in _ROOM: return _ROOM[key]
+    import cairosvg, io, numpy as np
+    from PIL import Image
+    hb = head_box(c); g = geom(c); W, H, f = g["W"], g["H"], c.get("face_dir", 1)
+    a = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=hat_svg(c).encode()))).getchannel("A")) > 60
+    fx, ey = hb["hx"] + f*W*0.10, hb["hy"] + H*0.08 + H*R.EYE_Y
+    out = []
+    for side in (-1, 1):
+        lo = 9.0
+        for u in np.linspace(0.0, 0.27, 28):
+            x = int(round(fx + side*u*W))
+            if not 0 <= x < a.shape[1]: continue
+            col = np.nonzero(a[:int(ey), x])[0]
+            if len(col): lo = min(lo, (ey - col.max())/W)
+        out.append(round(lo - margin, 4))
+    _ROOM[key] = tuple(float(v) for v in out)
+    return _ROOM[key]
+
 def png(svg, path, scale):
     import cairosvg
     m = __import__("re").search(r'width="(\d+(?:\.\d+)?)"', svg); w = float(m.group(1))
@@ -410,10 +436,22 @@ def build(c, scale, man):
         svg, g = body_svg(c, pose); png(svg, f"{OUT}/{cid}_body_{pose}.png", scale)
         entry["bodies"][pose] = dict(hx=round(CX), hy=round(g["hcy"], 1))
     lid, tilt = c.get("rest", (0.0, 0.0)); mouth = c.get("mouth", "flat")
-    faces = {k: R.face(k, lid, tilt, mouth) for k in c["faces"]}
-    faces["blink"] = R.face("blink", lid, tilt, mouth)
+    room = brow_room(c)
+    faces = {k: R.face(k, lid, tilt, mouth, room) for k in c["faces"]}
+    # blinks: the closed line and the half blink (a 0.03 W slit) keeping the held face's brows and mouth (Rick's blinks
+    # never move the brows); "blink"/"blink_half" are the generic ones with the resting mouth
+    faces["blink"] = R.face("blink", lid, tilt, mouth, room)
+    faces["blink_half"] = R.face("blink_half", lid, tilt, mouth, room)
+    for k in R.BLINK_KINDS:
+        if k in c["faces"]:
+            faces[f"blink_{k}"] = R.face(f"blink_{k}", lid, tilt, mouth, room)
+            faces[f"blink_half_{k}"] = R.face(f"blink_half_{k}", lid, tilt, mouth, room)
     if c.get("talk"):
-        for st in (0, 1, 2): faces[f"talk_{st}"] = R.talk_face(R.talk_eyes(lid, tilt), st, mouth)
+        for st in (0, 1, 2): faces[f"talk_{st}"] = R.talk_face(R.talk_eyes(lid, tilt, room), st, mouth)
+        # a talker keeps his expression through the line: talk_<kind>_<state> = that face's eyes and brows + the same
+        # three talk mouths
+        for k in R.TALK_KINDS:
+            for st in (0, 1, 2): faces[f"talk_{k}_{st}"] = R.talk_face(R.expr_eyes(k, lid, tilt, room), st, mouth)
     faces.update(c.get("extra_faces", {}))
     for k, fn in faces.items():
         if acc and not k.startswith("cool_"): fn = M.with_overlay(fn, acc)
