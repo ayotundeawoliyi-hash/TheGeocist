@@ -218,7 +218,7 @@ def up_normal(nt, x=0, y=0):
 PAL = dict(
     grass_dark="#3f7420", grass_mid="#5f9c2c", grass_light="#93c64a", grass_warm="#8aa63a", grass_dry="#a3a457",
     earth_a="#8f6d4c", earth_b="#b08a62", lane_a="#a6845f", lane_b="#c49f74", track="#8a6c50",
-    blade_base="#2f6418", blade_mid="#5c9a2a", blade_tip="#b4d865",
+    blade_base="#2a5a16", blade_mid="#62a42c", blade_tip="#c2e070",
 )
 T_GRASS = (0.30, 0.62, 1.0)      # night tint of grass (teal-blue, hue ~205)
 T_EARTH = (0.52, 0.52, 1.0)      # bare earth at night (violet-blue)
@@ -270,21 +270,21 @@ def mat_ground():
     # the lane: streaky packed dirt, broad lighter / darker patches along its length, darker smoother wheel tracks
     lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 1.2, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 0.7, x=-1500, y=500), x=-1350, y=450)
     lanec = mix(nt, mth(nt, 'SUBTRACT', lv, 0.6, x=-1200, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.75, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.4, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
     col = mix(nt, soil, grass, earth, x=-600, y=0)
     col = mix(nt, lane, col, lanec, x=-450, y=100)
     # night: grass to teal-blue, earth and lane to violet-blue
     grassness = mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', 1.0, soil, x=-450, y=-500), mth(nt, 'SUBTRACT', 1.0, lane, x=-450, y=-650), x=-300, y=-550)
-    tint = mix(nt, grassness, T_EARTH, T_GRASS, x=-300, y=-350)
-    col = night_grade(nt, col, tint, 1.25, x=-250, y=0)
+    tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.62), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.78), x=-300, y=-350)
+    col = night_grade(nt, col, tint, 1.0, x=-250, y=0)
     # frost crust (mostly on the grass), from the shared ground-frost value
     gf = group_out(nt, "GroveGroundFrost", 300, 900, 0.08)
     where = mth(nt, 'MULTIPLY_ADD', grassness, 0.65, 0.15, x=300, y=750)
     frg = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, mth(nt, 'MULTIPLY_ADD', pG, 0.9, 0.3, x=300, y=1050), x=450, y=950), where, x=600, y=900, clamp=True)
     bw = N(nt, "ShaderNodeRGBToBW", 450, 600)
     L(nt, col, bw.inputs[0])
-    frost_col = mix(nt, 1.0, (0.62, 0.68, 0.8), mth(nt, 'MULTIPLY_ADD', bw.outputs[0], 2.0, 0.4, x=600, y=650), 'MULTIPLY', x=750, y=650)
-    col = mix(nt, frg, col, frost_col, x=900, y=500)
+    frost_col = mix(nt, 1.0, (0.62, 0.7, 0.85), mth(nt, 'MULTIPLY_ADD', bw.outputs[0], 1.6, 0.35, x=600, y=650), 'MULTIPLY', x=750, y=650)
+    col = mix(nt, mth(nt, 'MULTIPLY', frg, 0.5, x=750, y=850), col, frost_col, x=900, y=500)
     # the farmer's ground goes dark and glossy under ice (x < -1 inside the grove rows' y range)
     ice = group_out(nt, "GroveIce", 300, 1400, 0.0)
     sep = N(nt, "ShaderNodeSeparateXYZ", 100, 1500)
@@ -329,7 +329,7 @@ def mat_far():
     straw = maprange(nt, n1.outputs["Fac"], 0.62, 0.66, x=-1000, y=-150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', straw, 0.8, x=-850, y=-100), c1, C("grass_dry"), x=-700, y=150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', sp.outputs[0], 0.35, x=-850, y=-350), c1, C("grass_light"), 'OVERLAY', x=-550, y=150)
-    col = night_grade(nt, c1, T_HILL, 1.45, x=-400, y=0, keep=0.1)
+    col = night_grade(nt, c1, T_HILL, 1.1, x=-400, y=0, keep=0.1)
     gf = group_out(nt, "GroveGroundFrost", -100, 400, 0.08)
     col = mix(nt, mth(nt, 'MULTIPLY', gf, 0.6, x=100, y=400), col, (0.42, 0.47, 0.58), x=250, y=100)
     sh = principled(nt, col, 0.95, 0.25, x=450, y=0)
@@ -353,9 +353,9 @@ def mat_blades():
     c = mix(nt, mth(nt, 'MULTIPLY', rnd, 0.5, x=-700, y=-100), c, C("grass_warm"), x=-550, y=100)
     c = mix(nt, mth(nt, 'MULTIPLY_ADD', rnd, 0.35, 0.82, x=-550, y=-100), (0, 0, 0), c, 'MULTIPLY', x=-400, y=100)
     c = vmath(nt, 'SCALE', c, x=-400, y=-50, scale=mth(nt, 'MULTIPLY_ADD', rnd, 0.3, 0.85, x=-550, y=-250))
-    col = night_grade(nt, c, T_GRASS, 1.3, x=-250, y=0)
+    col = night_grade(nt, c, (0.3, 0.6, 1.0), 0.95, x=-250, y=0)
     gf = group_out(nt, "GroveGroundFrost", 100, 400, 0.08)
-    fr = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, 1.8, x=250, y=400), maprange(nt, t, 0.3, 1.0, x=250, y=250), x=400, y=350, clamp=True)
+    fr = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, 1.1, x=250, y=400), maprange(nt, t, 0.4, 1.0, x=250, y=250), x=400, y=350, clamp=True)
     col = mix(nt, fr, col, (0.62, 0.7, 0.82), x=550, y=100)
     sh = principled(nt, col, 0.75, 0.35, x=750, y=0, normal=up_normal(nt, 550, -250))
     finish(nt, sh, x=1000)
@@ -380,7 +380,7 @@ def mat_hill_trees():
     cc = mix(nt, lit, srgb("#1f3d14"), srgb("#7fae3e"), x=-650, y=100)
     cc = mix(nt, mth(nt, 'MULTIPLY', at.outputs["Fac"], 0.5, x=-800, y=-200), cc, srgb("#9aa648"), 'MIX', x=-500, y=100)
     cc = mix(nt, sp.outputs[1], cc, srgb("#5a4a3c"), x=-350, y=100)
-    col = night_grade(nt, cc, (0.30, 0.42, 1.0), 1.1, x=-200, y=0, keep=0.06)
+    col = night_grade(nt, cc, (0.22, 0.32, 0.8), 0.55, x=-200, y=0, keep=0.04)
     sh = principled(nt, col, 0.9, 0.2, x=450, y=0, normal=up_normal(nt, 250, -250))
     finish(nt, sh, x=700, alpha=ti.outputs["Alpha"])
     return m
@@ -442,7 +442,13 @@ def build_grass(root, M):
     mxy = MARKS
     tufts = []
     # candidate points: the orchard band beside the lane and the field across it
-    for (x0, x1, y0, y1, dens) in ((-44, 44, -8.6, 17.0, 5.0), (-44, 44, -24.0, -10.6, 3.2)):
+    zones = ((-44, 44, -8.4, -5.6, 16.0),      # the north verge (between the lane and the first trees)
+             (-44, 44, -5.6, 4.0, 7.0),        # the aisles near the lane
+             (-44, 44, 4.0, 17.0, 3.5),        # the aisles further in (fading out)
+             (-44, 44, -11.2, -8.4, 3.0),      # the lane's grassy hump
+             (-44, 44, -13.8, -11.2, 14.0),    # the south verge
+             (-44, 44, -24.0, -13.8, 4.5))     # the field across the lane
+    for (x0, x1, y0, y1, dens) in zones:
         for _ in range(int((x1 - x0) * (y1 - y0) * dens)):
             X, Y = U(x0, x1), U(y0, y1)
             soil, lane, track, _b = mask_at(M, X, Y)
@@ -469,7 +475,7 @@ def build_grass(root, M):
                 p = 0.0
             if abs(X - TRUCK[0]) < 3.0 and abs(Y - TRUCK[1]) < 1.4:
                 p = 0.0
-            if rng.random() >= p * 0.62:
+            if rng.random() >= p:
                 continue
             # tuft height: mowed aisles short; verges, tree bases and the fence tall; short at the characters' marks
             H = U(0.11, 0.2) + max(0.0, verge * (0 if in_lane else 1)) * U(0.12, 0.34)
@@ -782,8 +788,9 @@ def build_fence(root):
     if wire is None:
         wire, nt = new_mat("GroveWire")
         sh = principled(nt, srgb("#7d848c"), 0.4, 0.5, x=0)
-        nt.nodes[-1].inputs["Metallic"].default_value = 0.7
+        sh.node.inputs["Metallic"].default_value = 0.7
         finish(nt, sh, x=300)
+    wire.shadow_method = 'NONE'     # thin wires alias into lines across the ground (poles() reuses this material)
     me.materials.append(wire)
     w = bpy.data.objects.new("GroveFenceWire", me)
     root.objects.link(w)

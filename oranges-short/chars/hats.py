@@ -270,18 +270,17 @@ def short_hair(color, fringe=0.05):
         top = min(y for x, y in hp)
         R = hcy - top
         def hl(x):
-            uf = f*(x - cx)/(W*0.5)                                    # > 0 toward the face
-            zig = 0.035*max(0.0, math.cos(uf*math.pi*2.2 + 0.6))**3   # shallow points of fringe
-            v = 0.63 - zig
-            if uf < -0.40: v -= 0.40*min(1.0, (-0.40 - uf)/0.55)**1.4   # down the back of the head toward the ear
-            if uf > 0.80: v -= 0.05*min(1.0, (uf - 0.80)/0.15)**2        # a short sideburn at the temple
-            return hcy - R*v
+            u = f*(x - cx)/W                                          # head widths, > 0 toward the face
+            zig = 0.016*max(0.0, math.cos(u*math.pi*4.4 + 0.6))**3    # shallow points of fringe
+            v = 0.418 - zig                     # high over the brows (theirs sit higher than the dad's): a bare forehead
+            if u < -0.22: v -= 0.30*min(1.0, (-0.22 - u)/0.25)**1.2   # down the back of the head toward the ear
+            if u > 0.26: v -= 0.22*min(1.0, (u - 0.26)/0.18)**1.3     # a short lock at the temple
+            return hcy - v*W
         G = [(cx + (x - cx)*1.045, top - 0.06*R + (y - top)*1.045) for x, y in hp]
         arc = [p for p in G if p[1] < hl(p[0])]
         arc.sort(key=lambda q: math.atan2(q[1] - (hcy + 0.3*H), q[0] - cx))
         xl, xr = arc[0][0], arc[-1][0]
         edge = [(xr + (xl - xr)*t/60, hl(xr + (xl - xr)*t/60)) for t in range(61)]
-        shape = arc + edge
         out = ""
         for bx, h, lean in ((-0.02, 0.32, 0.11), (0.09, 0.25, 0.08)):   # two tufts, drawn first
             x0 = cx + f*bx*W; y0 = top + 0.12*R
@@ -290,14 +289,16 @@ def short_hair(color, fringe=0.05):
             d = (f"M {x0 - bw:.1f} {y0:.1f} Q {x0 - f*0.02*W:.1f} {top - 0.10*R:.1f} {tx:.1f} {ty:.1f} "
                  f"Q {x0 + f*0.03*W:.1f} {top - 0.02*R:.1f} {x0 + bw:.1f} {y0:.1f} Z")
             out += f'<path d="{d}" fill="{color}" stroke="{INK}" stroke-width="{4.5*s:.1f}" stroke-linejoin="round"/>'
-        out += f'<path d="{poly(shape)}" fill="{color}"/>'
         line = "M " + " L ".join(f"{x:.1f} {y - 0.05*R:.1f}" for x, y in edge[3:-3])
         inner = f'<path d="{line}" stroke="{dark}" stroke-width="{0.035*W:.1f}" fill="none" opacity="0.55"/>'
         inner += f'<ellipse cx="{cx + f*0.06*W:.1f}" cy="{top + 0.10*R:.1f}" rx="{0.26*W:.1f}" ry="{0.06*H:.1f}" fill="{hi}" opacity="0.45"/>'
         for q in range(2):                                            # two strand bands following the skull
             pts = [(cx + (x - cx)*(0.78 - 0.18*q), top + (y - top)*(0.78 - 0.18*q) + R*(0.12 + 0.07*q)) for x, y in arc[5:-5:3]]
             inner += stroke("M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pts), s, 2.6, hi)
-        out += _clip(shape, inner, "sh") + ink_ring(shape, 8.0*s, 0.45)
+        # the head's ink round the cap, a thin even line along the hairline (_hair_body), in the facing frame:
+        # the cap from the back end over the crown to the front end, the hairline back again
+        outer, hline = (arc, edge) if f > 0 else (arc[::-1], edge[::-1])
+        out += _hair_body(color, s, f, outer, hline, inner)
         return out
     return draw
 
@@ -458,8 +459,8 @@ def slick_hair(color="#3a2b3b"):
         outer = _arc(O, ab, af, prof, 140)
         # the hairline from the front end: the temple corner, the notched sweep, the part, the back
         corner = [U(0.368, 0.222), U(0.322, 0.318)]
-        sweep = [U(0.262, 0.362), U(0.205, 0.376), U(0.192, 0.360), U(0.112, 0.386), U(0.022, 0.402),
-                 U(0.008, 0.386), U(-0.080, 0.410), U(-0.150, 0.430)]            # two blocky notches, rising to the part
+        sweep = [U(0.262, 0.366), U(0.205, 0.382), U(0.192, 0.368), U(0.112, 0.394), U(0.022, 0.410),
+                 U(0.008, 0.398), U(-0.080, 0.416), U(-0.150, 0.434)]            # two blocky notches, rising to the part
         part = [U(-0.178, 0.456), U(-0.205, 0.424)]                              # the part: a small V up into the cap
         back = [U(-0.258, 0.395), U(-0.312, 0.345)] + _strip(O, -46, ab, lambda a: 0.036 + 0.042*(1 - _lin(a, -58, ab)))
         inner = corner + sweep + part + back
@@ -512,15 +513,15 @@ def bowl_hair(color="#d9aa45"):
         teeth = []
         cuts = (0.300, 0.262, 0.205, 0.150, 0.083, 0.030, -0.035, -0.100, -0.150, -0.212, -0.262, -0.300)
         for i, u in enumerate(cuts):                                   # the fringe: straight, cut in short uneven points
-            teeth.append(U(u, 0.392 - (0.004 if i % 2 else 0.0)))
+            teeth.append(U(u, 0.420 - (0.004 if i % 2 else 0.0)))
             if i < len(cuts) - 1:
-                teeth.append(U((u + cuts[i + 1])/2 + 0.008, (0.366, 0.372, 0.364, 0.370)[i % 4]))
-        side = lambda k: _cr([U(k*0.300, 0.392), U(k*0.318, 0.330), U(k*0.348, 0.230), U(k*0.392, 0.125)], 6)
+                teeth.append(U((u + cuts[i + 1])/2 + 0.008, (0.396, 0.402, 0.394, 0.400)[i % 4]))
+        side = lambda k: _cr([U(k*0.300, 0.420), U(k*0.320, 0.350), U(k*0.350, 0.240), U(k*0.392, 0.125)], 6)
         inner = side(1)[::-1][:-1] + teeth + side(-1)[1:]
         det = _band(teeth[1:-1], W, s, band, up=0.028, w=0.030, op=0.40)
         cr = U(0.0, 0.575)
-        fan = [_cr([cr, U(u*0.55, 0.50), U(u, 0.415)]) for u in (-0.20, -0.07, 0.07, 0.20)]
-        fan += [_cr([U(k*0.20, 0.545), U(k*0.39, 0.43), U(k*0.44, 0.22)]) for k in (-1, 1)]
+        fan = [_cr([cr, U(u*0.55, 0.515), U(u, 0.442)]) for u in (-0.20, -0.07, 0.07, 0.20)]
+        fan += [_cr([U(k*0.20, 0.550), U(k*0.39, 0.44), U(k*0.44, 0.22)]) for k in (-1, 1)]
         det += _lines(fan, s, 2.6, comb, 0.75)
         return _hair_body(color, s, f, outer, inner, det)
     return draw

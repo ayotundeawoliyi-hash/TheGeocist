@@ -373,8 +373,8 @@ def mat_plain(name, col, rough=0.6, metal=0.0, emit=None, estr=0.0, spec=0.5):
 
 
 # ---- trees: stylised foliage and bark (painted textures from tex/make_clump_tex.py) ----------------------------------
-NIGHT_TOP = (0.55, 1.5, 2.15)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
-NIGHT_SIDE = (0.42, 1.0, 2.5)     # ... and for sides / undersides: blue
+NIGHT_TOP = (0.4, 1.45, 1.7)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
+NIGHT_SIDE = (0.55, 1.1, 1.9)     # ... and for sides / undersides: blue
 
 
 def night_shift(nt, col, up=None, k=1.0, top=NIGHT_TOP, side=NIGHT_SIDE, x=-500, y=1100):
@@ -824,7 +824,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             a = r.random() * TAU
             tv = t1 * math.cos(a) + t2 * math.sin(a)
             tv = (tv + (UP - d * d.z) * 0.15).normalized() if abs(d.z) < 0.95 else tv
-            phi = math.radians(6 + r.random() * 22)           # how far the spray lifts off the body surface
+            phi = math.radians(10 + r.random() * 30)          # how far the spray lifts off the body surface
             vax = (tv * math.cos(phi) + d * math.sin(phi)).normalized()
             uax = d.cross(vax).normalized()
             stem = p - d * size * 0.2 - vax * size * 0.18
@@ -880,12 +880,12 @@ class TreeParts:
         la = r.random() * TAU
         lop = Vector((math.cos(la), math.sin(la), 0))
         cl, ns = [], []
-        n_out = 18 if self.hi else 14
+        n_out = 21 if self.hi else 15
         k = W / 3.8
         for d in fib_dirs(n_out + 8, int(r.random() * 1e6)):
             if d.z < -0.62 or len(cl) >= n_out:
                 continue
-            rr = (0.44 + r.random() * 0.28) * k
+            rr = (0.4 + r.random() * 0.22) * k
             dz = d.z
             if self.shape == "flat" and dz > 0.25:
                 dz = 0.25 + (dz - 0.25) * 0.4
@@ -926,8 +926,9 @@ class TreeParts:
         lean = Vector(((r.random() - 0.5) * 0.18, (r.random() - 0.5) * 0.18, 0))
         sp = Vector((0, 0, self.hf)) + lean
         R0 = 0.125 * k
-        tube(mb, [Vector((0, 0, -0.12)), Vector((0, 0, 0.06)), lean * 0.45 + Vector((0, 0, self.hf * 0.55)), sp],
-             [R0 * 1.6, R0 * 1.15, R0, R0 * 0.92], seg, 0.45, 2)
+        tdir = (Vector((0, 0, 1)) + lean * 0.6).normalized()
+        tube(mb, [Vector((0, 0, -0.12)), Vector((0, 0, 0.06)), lean * 0.45 + Vector((0, 0, self.hf * 0.55)), sp, sp + tdir * 0.34],
+             [R0 * 1.6, R0 * 1.15, R0, R0 * 0.9, R0 * 0.55], seg, 0.45, 2, cap=True)
         self.segs = []
         h = self.hero
         bare = lambda c, rr: h is not None and (c - h).length <= rr + HERO_BARE   # clumps left without a body
@@ -950,9 +951,8 @@ class TreeParts:
         # the limbs leave the trunk at staggered heights (not one broom-like fork), rise steeply, then bow outward to
         # their clump (Rick's long curving tapering limbs); the top one carries on as the leader
         anchors.sort(key=lambda c: c[0].z)
-        tdir = (Vector((0, 0, 1)) + lean * 0.6).normalized()
         for li, (c, rr, kind) in enumerate(anchors):
-            st = sp + tdir * (li / max(1, len(anchors) - 1)) * (0.0 if kind == "top" else 0.3) - Vector((0, 0, 0.06))
+            st = sp + tdir * (li / max(1, len(anchors) - 1)) * (0.0 if kind == "top" else 0.26) - Vector((0, 0, 0.1))
             if kind == "top":
                 st = sp - Vector((0, 0, 0.06))
             hdir = Vector((c.x - st.x, c.y - st.y, 0))
@@ -964,7 +964,7 @@ class TreeParts:
             p2 = st + hdir * hd * (0.42 + r.random() * 0.12) + side + Vector((0, 0, dz * (0.66 + r.random() * 0.12)))
             end = c + Vector((0, 0, -rr * (0.35 if bare(c, rr) else 0.15)))
             rk = 0.8 if kind == "top" else 1.0
-            tube(mb, [st, p1, p2, end], [0.07 * k * rk, 0.057 * k * rk, 0.04 * k * rk, 0.016 if bare(c, rr) else 0.024],
+            tube(mb, [st, p1, p2, end], [0.08 * k * rk, 0.06 * k * rk, 0.04 * k * rk, 0.016 if bare(c, rr) else 0.024],
                  seg - 1, 0.45, 3, cap=True)
             limbs.append((p1, p2, end))
             self.segs += [(p1, p2, 0.05 * k), (p2, end, 0.032 * k)]
@@ -1004,7 +1004,7 @@ class TreeParts:
 
     def crown(self):
         self.card_centres = []
-        n, size = (40, 0.27) if self.hi else (16, 0.42)
+        n, size = (40, 0.3) if self.hi else (16, 0.44)
         keep = None
         if self.hero is not None:
             self.front = (Vector((self.hero.x, self.hero.y, 0)).normalized() + Vector((0, 0, 0.05))).normalized()
