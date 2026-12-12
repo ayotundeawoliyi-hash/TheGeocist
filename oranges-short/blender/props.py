@@ -349,7 +349,7 @@ def spray_mat(name, sheet):
     if not sheet:
         u = math_(nt, "ADD", math_(nt, "SUBTRACT", math_(nt, "MULTIPLY", s_, 2.6), math_(nt, "MULTIPLY", tm.outputs[0], 1.35)), math_(nt, "MULTIPLY", rnd, 9.0))
         cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, u, cv.inputs[0]); ln(nt, math_(nt, "MULTIPLY", v_, 7.0), cv.inputs[1]); ln(nt, math_(nt, "MULTIPLY", rnd, 3.0), cv.inputs[2])
-        nz = nd(nt, "ShaderNodeTexNoise", Scale=2.4, Detail=3.0, Roughness=0.6, Distortion=0.3); ln(nt, cv.outputs[0], nz.inputs["Vector"])
+        nz = nd(nt, "ShaderNodeTexNoise", Scale=2.4, Detail=1.0, Roughness=0.6, Distortion=0.3); ln(nt, cv.outputs[0], nz.inputs["Vector"])
         streak = mrange(nt, nz.outputs["Fac"], 0.35, 0.7)
         lw = nd(nt, "ShaderNodeLayerWeight", Blend=0.5)
         core = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 1.6)
@@ -362,7 +362,7 @@ def spray_mat(name, sheet):
         pl = mrange(nt, math_(nt, "SINE", math_(nt, "ADD", math_(nt, "MULTIPLY", tm.outputs[0], 11.3), math_(nt, "MULTIPLY", rnd, 40.0))), 0.2, 1.0)
         pm = math_(nt, "ADD", math_(nt, "SUBTRACT", 1.0, ac.outputs[2]), math_(nt, "MULTIPLY", ac.outputs[2], pl))
         alpha = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", a, on), pm, clamp=True)
-        gl = nd(nt, "ShaderNodeBsdfGlossy", Color=(0.9, 0.95, 1.0, 1), Roughness=0.12)
+        gl = nd(nt, "ShaderNodeBsdfGlossy", Color=(0.9, 0.95, 1.0, 1), Roughness=0.12) if SPRAY_LIT else nd(nt, "ShaderNodeEmission", Color=(0.0, 0.0, 0.0, 1))
         lw2 = nd(nt, "ShaderNodeLayerWeight", Blend=0.35)
         em = nd(nt, "ShaderNodeEmission", Color=(0.6, 0.74, 0.95, 1)); ln(nt, math_(nt, "ADD", 0.22, math_(nt, "MULTIPLY", lw2.outputs["Fresnel"], 0.35)), em.inputs["Strength"])
         ad = nt.nodes.new("ShaderNodeAddShader"); ln(nt, gl.outputs[0], ad.inputs[0]); ln(nt, em.outputs[0], ad.inputs[1])
@@ -371,7 +371,7 @@ def spray_mat(name, sheet):
     else:
         u = math_(nt, "ADD", math_(nt, "SUBTRACT", math_(nt, "MULTIPLY", s_, 2.0), math_(nt, "MULTIPLY", tm.outputs[0], 0.9)), math_(nt, "MULTIPLY", rnd, 9.0))
         cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, u, cv.inputs[0]); ln(nt, math_(nt, "MULTIPLY", v_, 9.0), cv.inputs[1])
-        nz = nd(nt, "ShaderNodeTexNoise", Scale=2.2, Detail=3.0, Roughness=0.6, Distortion=0.2); ln(nt, cv.outputs[0], nz.inputs["Vector"])
+        nz = nd(nt, "ShaderNodeTexNoise", Scale=2.2, Detail=1.0, Roughness=0.6, Distortion=0.2); ln(nt, cv.outputs[0], nz.inputs["Vector"])
         streak = mrange(nt, nz.outputs["Fac"], 0.35, 0.72)
         env = math_(nt, "MULTIPLY", mrange(nt, s_, 0.08, 0.3), mrange(nt, s_, 0.7, 1.0, 1.0, 0.0))
         env = math_(nt, "MULTIPLY", env, math_(nt, "MULTIPLY", math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, v_), 1.4), mrange(nt, v_, 0.0, 0.08)))
@@ -484,6 +484,7 @@ def set_time(mats, t):
 
 
 # ------------------------------------------------------------------ sprinklers
+SPRAY_LIT = os.environ.get("PROPS_SPRAY_LIT", "1") == "1"   # glossy water (catches the moon and fire light) or unlit
 RISER = 4.3                                    # heads just above the ~4 m canopies (over-tree frost sprinklers)
 HEAD_S = 1.35
 SPR_ROWS_F = ROWS_F[:3]
@@ -518,11 +519,10 @@ def spray_mesh(tip, X=6.2, drop=3.9):
         mb.color((amp, 1.0, 0.0, 1.0))
         mb.grid(lambda u, v: traj(0.1 + 0.9 * u, X_, al, dr * (1 + 0.12 * v), yaw0 + (yaw1 - yaw0) * v), ns, na, mi=1,
                 uv=lambda u, v: (0.1 + 0.9 * u, v))
-    jet(1.0, X, NOZ, drop, 0.0, 0.010, 0.26)
-    jet(0.55, X, NOZ, drop, -0.14, 0.02, 0.36)
-    jet(0.3, X, NOZ, drop, -0.32, 0.03, 0.45)
-    jet(0.8, 2.3, math.radians(5), 1.2, 0.5, 0.012, 0.22, n=12, pulse=1.0)
-    sheet(1.0, X, NOZ, drop, -0.04, -0.95)
+    jet(1.0, X, NOZ, drop, 0.0, 0.010, 0.2)
+    jet(0.5, X, NOZ, drop, -0.16, 0.02, 0.28)
+    jet(0.8, 2.3, math.radians(5), 1.2, 0.5, 0.012, 0.18, n=12, pulse=1.0)
+    sheet(1.0, X, NOZ, drop, -0.04, -0.7, na=7)
     return mb
 
 def build_sprinklers(M, coll):
@@ -699,7 +699,7 @@ TONGUES = [  # dx, dy, height, base radius, lean about x, lean about y (each lea
 
 def build_fires(M, coll):
     fo, fc, smk, emb = flame_mat("fx_flame", False), flame_mat("fx_flame_core", True), smoke_mat("fx_smoke"), ember_mat("fx_embers")
-    gdm = glow_disc_mat("fx_fire_pool", (1.0, 0.42, 0.13, 1), 0.22)
+    gdm = glow_disc_mat("fx_fire_pool", (1.0, 0.42, 0.13, 1), 0.3)
     soot = glow_photo(photo("p_soot", "rusty_metal_05", 0.9, tint="#5a4436", rough=1.0, metal=0.2), "p_soot_glow", (1.0, 0.36, 0.08, 1), 1.4, 0.45, 0.85)
     # barrel shell (rust outside, sooty glowing inside), the coals
     bb = MB()
@@ -723,7 +723,7 @@ def build_fires(M, coll):
     flame_me = mesh_only("fire_flame_proto", flb, [fo, fc])
     pb = MB(); pb.lathe([(math.sin(math.pi * i / 8) * 0.5, -0.5 * math.cos(math.pi * i / 8)) for i in range(9)], seg=12)
     puff_me = mesh_only("fx_puff_proto", pb, [smk])
-    gd = MB(); gd.grid(lambda u, v: Vector((2.6 * u * math.cos(TAU * v), 2.6 * u * math.sin(TAU * v), 0.0)), 6, 28, uv=lambda u, v: (u, v))
+    gd = MB(); gd.grid(lambda u, v: Vector((1.9 * u * math.cos(TAU * v), 1.9 * u * math.sin(TAU * v), 0.0)), 5, 24, uv=lambda u, v: (u, v))
     pool_me = mesh_only("fx_pool_proto", gd, [gdm])
 
     bars = []
@@ -776,8 +776,8 @@ def build_fires(M, coll):
             fade = 1.0 - sstep(FIRE_CUT + 3.0, FIRE_CUT + 8.0, (p - ci[0]).length) if ci else 1.0
             lf[i] = fade
             lo.location = p; lo.data.energy = e * fade; lo.hide_render = fade <= 0.001
-        for i, B in enumerate(bars):
-            B["pool"].color = (B["b"].color[0] * (1.0 - 0.55 * lf[i]), 0, 0, 1)
+        for i, B in enumerate(bars):     # a barrel with its own light needs no fake pool
+            k = B["b"].color[0] * (1.0 - lf[i]); B["pool"].color = (k, 0, 0, 1); B["pool"].hide_render = k <= 0.01
     return update
 
 

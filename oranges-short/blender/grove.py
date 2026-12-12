@@ -439,8 +439,8 @@ def mat_orange(name, farmer):
         up = world_up(nt)
         bw = N(nt, "ShaderNodeRGBToBW", -700, 450)
         L(nt, col, bw.inputs[0])
-        pale = mixrgb(nt, 0.3, col, bw.outputs[0], 'MIX', -550, 450)
-        pale = mixrgb(nt, 1.0, pale, (0.78, 0.6, 0.4, 1), 'MULTIPLY', -400, 450)
+        pale = mixrgb(nt, 0.35, col, bw.outputs[0], 'MIX', -550, 450)
+        pale = mixrgb(nt, 1.0, pale, (0.74, 0.5, 0.26, 1), 'MULTIPLY', -400, 450)
         c1 = mixrgb(nt, fr, col, pale, 'MIX', -250, 400)
         rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.08, 0.06, x=-400, y=750, clamp=True), x=-250, y=750)
         col = mixrgb(nt, rime, c1, (0.62, 0.64, 0.68, 1), 'MIX', -100, 400)
@@ -742,11 +742,12 @@ def icicle_into(mb, keys, root, length, rad, tilt, seg=6, rings=3):
 
 
 # =====================================================================================================================
-def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_list=None):
+def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_list=None, keep_core=None):
     """leaf clumps: for each (centre, radius, kind) a dark lumpy core plus a shell of leaf cards at several depths,
     normals radiating from the clump centre (blended a little with the whole crown's) so each clump has a lit top
-    and a dark underside; returns (core builder, card builder)"""
-    core, cards = MB(), MB()
+    and a dark underside; returns (core builder, card builder).  keep_core(centre, radius) -> False leaves a clump
+    without its core (seen through a hole cut in the cards)"""
+    core_all, cards = MB(), MB()
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=core_sub, radius=1.0)
     ico_v = [v.co.normalized() for v in bm.verts]
@@ -756,6 +757,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
         ns = Vector((ci * 3.1 + r.random() * 9, r.random() * 9, 1.7))
         sq = 0.84
         k0 = {"fill": 0.55, "hero": 0.3}.get(kind, 0.46)
+        core = core_all if keep_core is None or keep_core(c, rr) else MB()
         base = len(core.v)
         for d in ico_v:
             k = k0 * (1 + 0.5 * fbm(d * 1.7 + ns, 2))
@@ -805,7 +807,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             cards.face(i1, uvs[::-1], [col] * 4, nors[::-1])
             if card_list is not None:
                 card_list.append((cpos, len(cards.f) - 2, ex, ey))
-    return core, cards
+    return core_all, cards
 
 
 class TreeParts:
@@ -896,8 +898,12 @@ class TreeParts:
     def crown(self):
         self.card_centres = []
         n, size = (70, 0.58) if self.hi else (30, 0.88)
+        keep = None
+        if self.hero is not None:
+            h = self.hero
+            keep = lambda c, rr: (c - h).length > rr + 0.5      # no dark core showing through the hole round the hero orange
         self.mb_core, self.mb_cards = clump_crown(self.r, self.clumps, Vector((0, 0, self.H * 0.52)), n, size, 0.4,
-                                                  2 if self.hi else 1, self.card_centres)
+                                                  2 if self.hi else 1, self.card_centres, keep)
 
     # ---- fruit at the clump edges, more on the lower clumps ----
     def fruit(self):
