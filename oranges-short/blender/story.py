@@ -174,7 +174,7 @@ FA_HERO = (-3.85, -5.75)       # the farmer beside his front tree (the hero oran
 NE_HERO = (3.85, -5.75)        # the neighbour beside his front tree
 FA_VALVE = (VALVE[0] - 0.72, VALVE[1] - 0.05)
 NE_BARREL0 = (BARRELS[0][0] + 0.95, BARRELS[0][1] - 0.55)
-FENCE_FA, FENCE_NE = (-1.0, -7.1), (1.0, -7.1)
+FENCE_FA, FENCE_NE = (-0.72, -7.1), (0.72, -7.1)
 SEATS = [(c[0], c[1]) for c in CH]
 PUMP_STAND = (PUMP[0] - 1.2, PUMP[1] + 1.15)
 
@@ -182,7 +182,7 @@ CAMS = {
     # 1 hook: high over the glittering iced orchard at night, down the rows to the farmer beside his glazed tree
     1: [K(0, TF(fr((-9, 10, 1.5), -30, -18, 24, 52, 0.46), fr(head(*FA_HERO), 0.12, 22, 5, 44, 0.40, 0.40), 0, EV["covered"] + 0.7, smooth, 0.002))],
     # 2 dusk: both groves, then the two farmers at the fence looking at the sky
-    2: [K(sh(2), TF(fr((0, 2, 1.6), -18, 0, 10, 50, 0.48), fr((0, -7.1, 1.15), -4.6, 0, 6, 44, 0.42), sh(2), EV["night"] + 0.9, smooth, 0.002))],
+    2: [K(sh(2), TF(fr((0, 2, 1.6), -18, 0, 10, 50, 0.48), fr((0, -7.1, 1.1), -6.2, 0, 6, 44, 0.44), sh(2), EV["night"] + 0.9, smooth, 0.002))],
     # 3 the neighbour lights his barrels with a torch; then the line of fires between his trees
     3: [K(sh(3), PF(fr(head(*NE_BARREL0), 0.12, -28, 6, 44, 0.40, 0.58), sh(3), 0.003)),
         K(EV["trees"] - 0.35, PF(fr((9, -3, 1.2), -13, -32, 9, 48, 0.5), EV["trees"], 0.002), 16)],
@@ -194,10 +194,10 @@ CAMS = {
     # 6 midnight: in to the hero orange as the ice glazes over it
     6: [K(sh(6), TF(fr(HERO_ORANGE, -2.6, 12, 4, 44, 0.45), fr(HERO_ORANGE, -0.78, 22, 2, 40, 0.46), sh(6), EV["candy"] + 0.5, smooth, 0.002))],
     # 7 the neighbour laughs and waves his friends over; they arrive with chairs and snacks
-    7: [K(sh(7), PF(fr(head(5.4, -8.4), 0.13, -62, 5, 44, 0.40, 0.45), sh(7), 0.003)),
-        K(EV["friends"] - 0.2, PF(fr((7.6, -9.4, 1.0), -7.6, -74, 8, 46, 0.46), EV["friends"], 0.002), 18)],
+    7: [K(sh(7), PF(fr(head(5.4, -8.4), 0.13, -30, 5, 44, 0.40, 0.45), sh(7), 0.003)),
+        K(EV["friends"] - 0.2, PF(fr((7.4, -9.4, 1.0), -8.4, -18, 8, 46, 0.46), EV["friends"], 0.002), 18)],
     # 8 three a.m.: the friends asleep in their chairs
-    8: [K(sh(8), PF(fr((8.4, -9.7, 0.95), -5.6, -70, 10, 44, 0.48), sh(8), 0.003))],
+    8: [K(sh(8), PF(fr((8.4, -9.7, 0.95), -6.2, -16, 10, 44, 0.48), sh(8), 0.003))],
     # 9 the pump chokes; the farmer runs out in his pajamas and keeps it going
     9: [K(sh(9), PF(fr((PUMP[0], PUMP[1] + 0.6, 0.8), -2.8, 12, 8, 44, 0.48), sh(9), 0.004)),
         K(EV["runs"] - 0.3, PF(fr((PUMP[0] - 2.5, PUMP[1] + 1.2, 1.0), -7.5, 16, 6, 46, 0.5), EV["runs"], 0.002), 14),
@@ -216,7 +216,7 @@ CAMS = {
     # 14 the two thermometers: air below zero, the orange at zero
     14: [K(sh(14), PF(fr((-3.2, -5.9, 1.15), -2.9, 10, 4, 44, 0.45), sh(14), 0.0025))],
     # 15 a friend clicks his hand warmer
-    15: [K(sh(15), PF(fr(head(*SEATS[1], "seat"), 0.15, -70, 6, 42, 0.42, 0.5), sh(15), 0.003))],
+    15: [K(sh(15), PF(fr(head(*SEATS[1], "seat"), 0.15, -22, 6, 42, 0.42, 0.5), sh(15), 0.003))],
     # 16 macro: the warmer turns to crystals and glows
     16: [K(sh(16), PF(fr((0, 0, 0), -0.5, -20, 18, 40, 0.5), sh(16), 0.004))],      # re-aimed at the warmer in film.py
     # 17 same trick: the glazed orange
