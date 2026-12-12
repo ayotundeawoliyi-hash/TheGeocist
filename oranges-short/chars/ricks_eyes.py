@@ -177,35 +177,51 @@ def _wavy(x, y, W):
         d += f" Q {x1:.1f} {y+(0.014 if k % 2 else -0.014)*W:.1f} {x2:.1f} {y:.1f}"
     return stroke(d, 1, 0.016*W, DARK)
 
-# ---------------- his expressions, measured (2026-12) ----------------
-# Measured on their cop (the furniture short, head 625 px wide) and 16 face crops from their Shorts, against our faces
-# rendered at the same size (scratchpad wf/expr: catalogue.json = theirs, ours.json = ours). Every number below is in
-# HEAD widths W (the head outline's width), not the eye scale We the parts above use.
-# - the eyes are 0.27 W apart (centre to centre); ours were 0.30
+# ---------------- his expressions, measured (2026-12, second pass) ----------------
+# Measured on their cop (the furniture short, head 625 px wide) and the 16 face crops the user sent as THE target
+# expressions (scratchpad yt/faces ref_01..16; wf/expr/catalogue.json + wf2/tools/ringmeas.py), against our faces at the
+# same eye spacing. Every number below is in HEAD widths W at an eye spacing of 0.27 W (the crops are scaled so their
+# eye spacing is 0.272 W), not the eye scale We the parts above use.
+# - the eyes are 0.27 W apart (centre to centre)
 ES = 0.27
-# - lid line: 0.21 W long with its round caps, 0.032 W thick, its middle 0.009 W higher than its ends (it arches; ours was
-#   straight); the dark oval (0.099 x 0.143 W, the old size) hangs under it and is cut by the lid's curve
-LID_LEN, LID_T, LID_ARC = 0.21, 0.032, 0.009
-OVAL_RX, OVAL_RY = 0.0494, 0.0715
-# - the oval slides under the fixed lid toward where he looks: 0.07 lid lengths per unit of gaze (his 0.05-0.10)
+# - his eyes and brows are a soft plum, a little lighter than the outline ink (his cop #3d313d; crops 01-06 #5f585e-
+#   #3d3139 against a darker outline). The mouths keep their own dark (the user: keep the mouths).
+FEAT_COL = "#3b2f3c"
+# - 3/4 view: the near eye (away from the facing side) is drawn 1.14x the far one, in every crop (lids 0.249/0.221,
+#   rings 1.11-1.14, closed lines 0.262/0.223, brows 0.232/0.205): near x1.065, far x0.935 of the sizes below
+NEAR_K, FAR_K = 1.065, 0.935
+# - lid line: 0.232 W long with its round caps (crops 0.216-0.253, mean of near and far), 0.036 W thick (0.033-0.039),
+#   its middle 0.010 W higher than its ends; the dark oval 0.114 x 0.160 W hangs under it and is cut by the lid's curve
+LID_LEN, LID_T, LID_ARC = 0.232, 0.036, 0.010
+OVAL_RX, OVAL_RY = 0.057, 0.080
+# - the oval slides under the fixed lid toward where he looks: 0.07 lid lengths per unit of gaze (g); stern 0.10 (g 1.4),
+#   one brow 0.06, unimpressed / determined / worried 0.02 (g 0.25-0.3), the slit 0
 GAZE_K = 0.07
-# - brows taper: thickness T(u) = Tmid*(0.60 + 0.40 sin(pi u)) with round ends, which measures 0.70 end/middle like his
-#   (0.68-0.72; ours were uniform, 0.97), 0.20 W long, middle 0.011 W above the chord; at rest the inner ends lift
-#   7 degrees and the far-side brow (3/4 view) sits 0.035 W higher (his cop 0.05, crop 01 0.058)
-BROW_L, BROW_T, BROW_TAPER, BROW_ARC = 0.20, 0.045, 0.60, 0.011
+# - brows taper: thickness T(u) = Tmid*(0.60 + 0.40 sin(pi u)) with round ends (measures 0.70 end/middle like his),
+#   0.22 W long (near 0.234, far 0.206 with the 3/4 scale; his 0.23 / 0.20), 0.050 W thick in the middle (his 0.048-0.055,
+#   0.06 on the closed-eye and worried faces), middle 0.011 W above the chord; at rest the inner ends lift 7 degrees and
+#   the far-side brow sits 0.035 W higher
+BROW_L, BROW_T, BROW_TAPER, BROW_ARC = 0.22, 0.050, 0.60, 0.011
 FAR_UP = 0.035
-# - ring eyes: 0.25 W across, wall 0.031 W, white inside, ONE solid pupil 0.075 W pushed 0.30 inner radii toward the look
-#   (ours were 0.198 W with a 0.022 W wall); at ES 0.27 the rings keep a 0.02 W white gap, so they never read as glasses
-RING_D, RING_WALL, PUPIL_D = 0.25, 0.031, 0.075
-# - closed eyes: one thick line 0.23 W x 0.042 W, a very shallow U (middle 0.006 W lower than the ends), sitting where
-#   the lid comes down to (0.016 W under the eye centre); the half blink leaves a 0.03 W slit of oval under the lid
-SHUT_L, SHUT_T, SHUT_SAG, SHUT_Y, HALF_DEPTH = 0.23, 0.042, 0.006, 0.016, 0.03
+# - ring ("shocked") eyes, measured at 4x on crops 02, 04, 06, 16 (wf2/tools/ringmeas.py, stable over thresholds
+#   0.35-0.65): the two rings TOUCH and share the wall between them (overlap 0.05-0.08 of the spacing: the merged band in
+#   the middle is ~1.6 walls wide); outer width 1.07 spacings on average (near 1.11-1.14, far 0.96-1.01); height / width
+#   0.98 (02 stunned), 0.81 (04 looking up), 0.90 (06 alarmed), 0.80 (16 nervous); the wall the same pen on both rings,
+#   a little thicker at the sides (0.034 W) than top and bottom (0.031 W); ONE solid pupil 0.27 of the ring's outer width
+#   (06: 0.16), off-centre in inner radii (x toward the facing side, y down): 02 (0.25, 0.10), 04 (0.35, -0.22),
+#   06 (0.24, 0.30), 16 (0, 0); same plum as the brows. The ring centres sit 0.02 W over the lid eyes' line (his ring-to-
+#   mouth distance with our mouths).
+RING_W, RING_SIDE, RING_TOP, RING_PUPIL, RING_DY = 0.2875, 0.034, 0.031, 0.27, -0.02
+# - closed eyes: one thick line 0.23 W x 0.044 W (12: 0.262/0.223 x 0.048; 15: 0.217/0.198 x 0.039), a very shallow U
+#   (middle 0.006 W lower than the ends), sitting where the lid comes down to (0.016 W under the eye centre); the half
+#   blink leaves a 0.03 W slit of oval under the lid
+SHUT_L, SHUT_T, SHUT_SAG, SHUT_Y, HALF_DEPTH = 0.23, 0.044, 0.006, 0.016, 0.03
 # - under a hat the brows are lowered (then flattened) to stay under the brim, keeping this much forehead over the eye
 BROW_GAP = 0.03
 
 def depth_of(lid):
-    """the oval's visible depth under the lid (head widths) for the old lid fraction: 0.22 -> 0.096 (his cop 0.096)"""
-    return 0.143*(1 - lid) - LID_T/2
+    """the oval's visible depth under the lid (head widths) for the old lid fraction: 0.22 -> 0.107 (crops 01/10: 0.11)"""
+    return 2*OVAL_RY*(1 - lid) - LID_T/2
 
 def _lid_eye(cx, cy, W, f, d, g=1.0, L=LID_LEN, T=LID_T, arc=LID_ARC, rx=OVAL_RX, ry=OVAL_RY):
     """his half-lid eye: the dark oval cut by an arched lid line, the oval shifted g*0.07 lid lengths toward the look.
@@ -222,22 +238,47 @@ def _lid_eye(cx, cy, W, f, d, g=1.0, L=LID_LEN, T=LID_T, arc=LID_ARC, rx=OVAL_RX
            f'stroke-linecap="round" fill="none"/>')
     return out, yc - T*W/2
 
-def _ring_eye(cx, cy, W, f, D=RING_D, wall=RING_WALL, pD=PUPIL_D, off=0.30, ang=-20.0):
-    """his shock eye: a thick dark ring, white inside, one solid pupil off-centre. off = pupil offset in inner radii,
-    ang = its direction in degrees (0 = toward the facing side, + = up)"""
-    r, Ri, a = (D - wall)/2*W, (D/2 - wall)*W, math.radians(ang)
-    px, py = cx + f*math.cos(a)*off*Ri, cy - math.sin(a)*off*Ri
-    return (f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#ffffff" stroke="{INK}" stroke-width="{wall*W:.1f}"/>'
-            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{pD/2*W:.1f}" fill="{INK}"/>'), cy - D/2*W
+def _ell(cx, cy, rx, ry):
+    """an ellipse as a closed path (two arcs), for even-odd rings"""
+    return (f"M {cx-rx:.2f} {cy:.2f} A {rx:.2f} {ry:.2f} 0 1 0 {cx+rx:.2f} {cy:.2f} "
+            f"A {rx:.2f} {ry:.2f} 0 1 0 {cx-rx:.2f} {cy:.2f} Z")
 
-def _full_eye(cx, cy, W, f, rx=0.06, ry=0.085, oy=-0.005, bar=False):
+def _ring_parts(cx, cy, W, f, k=1.0, ratio=0.95, pk=RING_PUPIL, px=0.25, py=0.10, side=RING_SIDE, top=RING_TOP, w=RING_W):
+    """one of his shock eyes as (white, wall, pupil, top y): a horizontal oval ring w*k wide, height ratio*width, its
+    wall `side` thick at the sides and `top` thick at top and bottom (the same pen on both eyes, so not scaled by k);
+    one solid pupil pk of the outer width, px / py inner radii off centre (x toward the facing side, y down)"""
+    rx, ry = w*k/2*W, w*k/2*ratio*W
+    ix, iy = rx - side*W, ry - top*W
+    white = f'<path d="{_ell(cx, cy, ix, iy)}" fill="#ffffff"/>'
+    wall = f'<path d="{_ell(cx, cy, rx, ry)} {_ell(cx, cy, ix, iy)}" fill="{INK}" fill-rule="evenodd"/>'
+    pupil = f'<circle cx="{cx + f*px*ix:.1f}" cy="{cy + py*iy:.1f}" r="{pk*rx:.1f}" fill="{INK}"/>'
+    return white, wall, pupil, cy - ry
+
+def ring_pair(x, y, W, f, es=ES, k=(NEAR_K, FAR_K), dy=RING_DY, **o):
+    """both shock eyes the way he draws them: the two rings touch and overlap a little, so the whites go down first,
+    then both walls (where they overlap they merge into one band, the near wall running over the far one), then the
+    pupils. k = (near, far) size. Returns (svg, {side: top y})."""
+    parts = {}
+    for side in (-1, 1):
+        kk = k[1] if side == f else k[0]
+        parts[side] = _ring_parts(x + side*es/2*W, y + dy*W, W, f, kk, **o)
+    near, far = -f, f
+    svg = "".join(parts[s][0] for s in (far, near)) + parts[far][1] + parts[near][1] + "".join(parts[s][2] for s in (far, near))
+    return svg, {s: parts[s][3] for s in (-1, 1)}
+
+def _ring_eye(cx, cy, W, f, **o):
+    """a single ring (kept for old callers): (svg, top y)"""
+    w_, wall, p, top = _ring_parts(cx, cy, W, f, **o)
+    return w_ + wall + p, top
+
+def _full_eye(cx, cy, W, f, rx=0.06, ry=0.085, oy=-0.005, bar=False, barL=0.25, barT=0.041):
     """a full upright oval (oh, worried: 0.12 x 0.17 W, his 0.114-0.131 x 0.153-0.187); worried adds his floating lid bar,
-    0.20 x 0.032 W, 0.006 W above the oval"""
-    ocy = cy + oy*W; ox = cx + f*0.008*W
+    0.25 x 0.041 W (14: 0.27 / 0.231 x 0.040-0.042), 0.006 W above the oval"""
+    ocy = cy + oy*W; ox = cx + f*0.004*W
     out = f'<ellipse cx="{ox:.1f}" cy="{ocy:.1f}" rx="{rx*W:.1f}" ry="{ry*W:.1f}" fill="{INK}"/>'
     top = ocy - ry*W
     if bar:
-        T, hp, a = LID_T*W, (0.20 - LID_T)/2*W, LID_ARC*W
+        T, hp, a = barT*W, (barL - barT)/2*W, LID_ARC*W
         yc = top - 0.006*W - T/2
         out += (f'<path d="M {cx-hp:.1f} {yc+a:.1f} Q {cx:.1f} {yc-a:.1f} {cx+hp:.1f} {yc+a:.1f}" stroke="{INK}" '
                 f'stroke-width="{T:.1f}" stroke-linecap="round" fill="none"/>')
@@ -245,11 +286,11 @@ def _full_eye(cx, cy, W, f, rx=0.06, ry=0.085, oy=-0.005, bar=False):
     return out, top
 
 def _slit_eye(cx, cy, W, f):
-    """his narrowest look (ref 05): a long lid bar 0.23 x 0.033 W and, after a 0.008 W gap, a flat slit 0.115 x 0.055 W"""
-    T, hp, a = 0.033*W, (0.23 - 0.033)/2*W, 0.008*W
+    """his narrowest look (ref 05): a long lid bar 0.238 x 0.033 W and, after a 0.008 W gap, a flat slit 0.116 x 0.055 W"""
+    T, hp, a = 0.033*W, (0.238 - 0.033)/2*W, 0.008*W
     sy = cy + (OVAL_RY - 0.005 - 0.0275)*W                      # the slit's bottom where the ovals' bottoms are
     yc = sy - 0.0275*W - 0.008*W - T/2
-    return (f'<ellipse cx="{cx:.1f}" cy="{sy:.1f}" rx="{0.0575*W:.1f}" ry="{0.0275*W:.1f}" fill="{INK}"/>'
+    return (f'<ellipse cx="{cx:.1f}" cy="{sy:.1f}" rx="{0.058*W:.1f}" ry="{0.0275*W:.1f}" fill="{INK}"/>'
             f'<path d="M {cx-hp:.1f} {yc+a:.1f} Q {cx:.1f} {yc-a:.1f} {cx+hp:.1f} {yc+a:.1f}" stroke="{INK}" '
             f'stroke-width="{T:.1f}" stroke-linecap="round" fill="none"/>'), yc - T/2
 
@@ -284,9 +325,12 @@ def _tbrow(cx, side, W, ymid, tilt, T=BROW_T, L=BROW_L, arch=BROW_ARC, taper=BRO
     return out, min(ys), max(ys)
 
 def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
-    """place a brow b = (h, tilt, T, arch): its centre line's middle h head widths over the eye's top. Under a hat
-    (ceil_y = the lowest y the brim leaves free) it moves down, and if the forehead runs out it flattens, never under it."""
-    h, tilt, T, arch = b
+    """place a brow b = (h, tilt, T, arch[, dx, L]): its centre line's middle h head widths over the eye's top, dx head
+    widths toward the nose. Under a hat (ceil_y = the lowest y the brim leaves free) it moves down, and if the forehead
+    runs out it flattens, never under it."""
+    h, tilt, T, arch = b[:4]
+    if len(b) > 4: cx -= side*b[4]*W
+    if len(b) > 5 and b[5]: L = b[5]
     svg, y0, y1 = _tbrow(cx, side, W, eye_top - h*W, tilt, T, L, arch, taper)
     if ceil_y is None or y0 >= ceil_y: return svg
     for _ in range(10):
@@ -296,7 +340,18 @@ def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
         tilt *= 0.8; arch *= 0.8
     return _tbrow(cx, side, W, eye_top - h*W + max(0.0, ceil_y - y0), tilt, T, L, arch, taper)[0]
 
-def _B(h, tilt, T=BROW_T, arch=BROW_ARC): return (h, tilt, T, arch)
+def _B(h, tilt, T=BROW_T, arch=BROW_ARC, dx=0.0, L=None): return (h, tilt, T, arch, dx, L)
+
+# the ring faces: (height/width, pupil size of the outer width, pupil x, y in inner radii)
+RINGS = {"stunned": (0.98, 0.27, 0.25, 0.10),                    # 02
+         "look_up": (0.81, 0.27, 0.35, -0.22),                   # 04
+         "alarmed": (0.90, 0.16, 0.24, 0.30),                    # 06
+         "nervous": (0.80, 0.265, 0.0, 0.0)}                     # 16
+RINGS["wow"] = RINGS["scream"] = RINGS["stunned"]
+
+def ring_opts(kind):
+    r, pk, px, py = RINGS[kind]
+    return dict(ratio=r, pk=pk, px=px, py=py)
 
 def spec(kind, rest_lid=0.0):
     """the eyes and brows of a reaction: (eye kind, eye options, near brow, far brow). The far brow is on the facing
@@ -307,25 +362,27 @@ def spec(kind, rest_lid=0.0):
     N, F = _B(0.167, 7.0), _B(0.167 + FAR_UP, 7.0)                 # cop: 0.167 / 0.216, inner ends up 7.4 / 7.7
     STERN = dict(T=0.055, arch=0.012)
     if kind == "neutral":     return "lid", dict(d=d0), N, F
-    if kind == "unimpressed": return "lid", dict(d=depth_of(max(L, 0.40))), _B(0.14, 4.0), _B(0.15, 4.0)   # 11: low, near level
-    if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55))), _B(0.14, 3.0), _B(0.15, 3.0)
-    if kind in ("smirk", "one_brow"):                                # 08, 10, the chef: one brow down flat, the other up
-        return "lid", dict(d=d0), _B(0.06, -3.0, BROW_T, 0.0), _B(0.19, 0.0, 0.038, 0.014)
+    if kind == "unimpressed": return "lid", dict(d=depth_of(max(L, 0.43)), g=0.3), _B(0.137, 3.5), _B(0.145, 7.0)   # 11
+    if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55)), g=0.3), _B(0.14, 3.0), _B(0.15, 3.0)
+    if kind in ("smirk", "one_brow"):        # 08, 10: the NEAR brow up (a little toward the nose), the far one down flat
+        return "lid", dict(d=d0, g=0.85), _B(0.17, -2.0, 0.057, 0.014, 0.045, 0.242), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
     if kind == "oh":          return "full", dict(), _B(0.15, 6.0), _B(0.17, 6.0)
-    if kind in ("stunned", "wow"): return "ring", dict(off=0.30, ang=-20.0), _B(0.14, 6.5), _B(0.155, 6.5)   # 02
-    if kind == "scream":      return "ring", dict(off=0.30, ang=-20.0), _B(0.14, 22.0), _B(0.155, 22.0)
-    if kind == "look_up":     return "ring", dict(off=0.40, ang=25.0), _B(0.15, -4.0), _B(0.165, 0.0)    # 04
+    if kind in ("stunned", "wow"): return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015), _B(0.159, 7.2, 0.052, 0.016)  # 02
+    if kind == "scream":      return "ring", ring_opts(kind), _B(0.14, 22.0, 0.052, 0.012), _B(0.155, 22.0, 0.052, 0.012)
+    if kind == "look_up":     return "ring", ring_opts(kind), _B(0.153, -4.2, 0.049), _B(0.17, -2.0, 0.049)          # 04
     if kind == "alarmed":                                            # 06: pinpoint pupils, low V brows
-        return "ring", dict(D=0.26, wall=0.033, pD=0.045, off=0.37, ang=-45.0), _B(0.06, -13.0, 0.048, 0.010), _B(0.10, -13.0, 0.048, 0.010)
-    if kind == "nervous":     return "ring", dict(D=0.24, wall=0.030, pD=0.07, off=0.0), _B(0.14, 19.5), _B(0.155, 19.5)   # 16
+        return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010), _B(0.112, -13.7, 0.048, 0.010)
+    if kind == "nervous":     return "ring", ring_opts(kind), _B(0.14, 19.5), _B(0.155, 19.5)                         # 16
     if kind in ("angry", "stern"):                                   # 01, 03: half-lid, brows down 12 deg to the nose
-        return "lid", dict(d=0.10), _B(0.13, -12.0, **STERN), _B(0.18, -12.0, **STERN)
+        return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, **STERN), _B(0.186, -12.4, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
-    if kind == "determined":  return "lid", dict(d=0.125), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)    # 13
-    if kind == "worried":     return "worried", dict(), _B(0.16, 30.0, 0.055, 0.009), _B(0.19, 30.0, 0.055, 0.009)   # 14
-    if kind == "slit":        return "slit", dict(), _B(0.20, -5.0, 0.05), _B(0.23, -5.0, 0.05)        # 05
-    if kind in ("eyes_shut", "smug"): return "shut", dict(), _B(0.18, 0.0, BROW_T, 0.013), _B(0.20, 0.0, BROW_T, 0.013)  # 12, 15
+    if kind == "determined":  return "lid", dict(d=0.125, g=0.25), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)       # 13
+    if kind == "worried":                                            # 14: the near brow higher and longer, 34 / 29 deg
+        return "worried", dict(), _B(0.196, 33.8, 0.059, 0.009, 0.0, 0.262), _B(0.155, 28.7, 0.059, 0.009, 0.0, 0.262)
+    if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052), _B(0.225, -6.1, 0.052)                   # 05
+    if kind in ("eyes_shut", "smug"):                                # 12, 15
+        return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.0, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.0, 0.2375)
     if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"): return "happy", dict(), _B(0.175, 4.0), _B(0.195, 4.0)
     if kind == "lol":         return "lol", dict(), _B(0.153, 0.0), _B(0.17, 0.0)
     if kind == "smile":       return "lid", dict(d=depth_of(L*0.6)), _B(0.175, 7.0), _B(0.205, 7.0)
@@ -336,7 +393,6 @@ def spec(kind, rest_lid=0.0):
 def _eye(et, cx, cy, W, f, side, o):
     We = W*EYE
     if et == "lid":     return _lid_eye(cx, cy, W, f, **o)
-    if et == "ring":    return _ring_eye(cx, cy, W, f, **o)
     if et == "full":    return _full_eye(cx, cy, W, f)
     if et == "worried": return _full_eye(cx, cy, W, f, bar=True)
     if et == "slit":    return _slit_eye(cx, cy, W, f)
@@ -349,21 +405,31 @@ def _eye(et, cx, cy, W, f, side, o):
 def face_eyes(x, y, W, f, kind, rest_lid=0.0, ceil=None, blink=None):
     """both eyes and brows of a reaction, at the eye line (x, y). ceil = (left, right): how far over the eye centre the
     hat's brim leaves room on each side of the screen (head widths); None = no hat. blink: None | "half" | "shut" keeps
-    this reaction's brows where they are and closes its eyes (the half blink leaves a 0.03 W slit under the lid)."""
+    this reaction's brows where they are and closes its eyes (the half blink leaves a 0.03 W slit under the lid).
+    The near eye is drawn NEAR_K, the far one FAR_K (3/4 view); everything in his feature plum."""
     et, o, nb, fb = spec(kind, rest_lid)
-    out = ""
+    out, tops = "", {}
+    if et == "ring":
+        rs, tops = ring_pair(x, y, W, f, **o)
+        if blink is None: out += rs
     for side in (-1, 1):
         cx = x + side*ES/2*W
-        e, top = _eye(et, cx, y, W, f, side, o)                    # the brows sit on the OPEN eye's top
+        k = FAR_K if side == f else NEAR_K
+        Wk = W*k
+        if et == "ring":
+            e, top = "", tops[side]
+        else:
+            e, top = _eye(et, cx, y, Wk, f, side, o)                  # the brows sit on the OPEN eye's top
         if blink == "shut":
-            e = _shut_eye(cx, y, W, f)[0]
+            e = _shut_eye(cx, y, Wk, f)[0]
         elif blink == "half":
-            if et in ("worried", "full"): e = _lid_eye(cx, y + -0.005*W, W, f, d=HALF_DEPTH, g=0.0, L=0.20, rx=0.06, ry=0.085)[0]
-            else: e = _lid_eye(cx, y, W, f, d=HALF_DEPTH, g=o.get("g", 1.0))[0]
+            if et in ("worried", "full"): e = _lid_eye(cx, y + -0.005*Wk, Wk, f, d=HALF_DEPTH, g=0.0, L=0.20, rx=0.06, ry=0.085)[0]
+            else: e = _lid_eye(cx, y, Wk, f, d=HALF_DEPTH, g=o.get("g", 1.0))[0]
         out += e
         c = None if ceil is None else y - (ceil[0] if side < 0 else ceil[1])*W
-        out += _brow_fit(cx, side, W, top, fb if side == f else nb, c)
-    return out
+        b = fb if side == f else nb
+        out += _brow_fit(cx, side, W, top, tuple(b[:5]) + ((b[5] or BROW_L)*k,), c)
+    return out.replace(INK, FEAT_COL)
 
 # reactions with their own blink frames (held long; the brows and mouth stay through the blink)
 BLINK_KINDS = ["neutral", "unimpressed", "one_brow", "stern", "worried", "smirk", "angry", "suspicious", "smile", "oh", "bored"]

@@ -301,6 +301,226 @@ def short_hair(color, fringe=0.05):
         return out
     return draw
 
+# ---------------------------------------------------------------- hair (the user: "no hat please, hair please")
+# Measured on their haired men (scratchpad or/wf2: the dad in oar.jpg, head 153 px; face crops 04, 05, 08, 12, 14, the
+# realtor t49), in head widths W from the eye line, which is our head centre; u toward the facing side, v up:
+# - the hair is a cap over the top of the skull whose outer edge FOLLOWS the head outline (the dad's hair top is the
+#   head's top: it stands at most ~0.03 W proud of the skull), outlined in the head's own ink, hairline inked too
+# - over the brows the hairline sits HIGH: 0.265 W (the dad, his brows lower than ours at 0.19), 0.30 (05), 0.31-0.34
+#   (04), 0.40 (08), 0.44 (14, worried brows at 0.36); the gap from the brow tops to the hairline is 0.02-0.08 W.
+#   Ours: every hairline stays at v >= 0.36 over the brows (|u| <= 0.28), so only the worried brows (top 0.374) are
+#   fitted 0.02 W lower by brow_room; every other face keeps its brows exactly
+# - outside the brows (|u| > 0.30) it comes further down: the back side to ~0.15 W above the eye line (the dad, crop 12,
+#   ending in a point), a short pointed lock or sideburn on the facing side (the dad's flap, crop 12's corner)
+# - colours: near-black plum #3c313a / #341e32 (04, 05, 12, 14: the commonest), dark brown #53302a (08), the dad's
+#   brown #74492f with a lighter tan streak; flat fills, one darker band along the hairline or a few strand lines,
+#   never dots (trypophobia rule)
+# - shapes seen: the dad's short cap with two thin tufts, the realtor's short crop of spikes all over (t49), blocky
+#   notched fringes (04), a pointed temple corner (12)
+# Each style below is ONE closed shape: the head outline pushed out by a "proud" profile (the silhouette) from the
+# back end over the crown to the front end, then the hairline back again (the style's fringe), filled flat, a darker
+# band inside the hairline, a few strand lines, the head's ink around it all.
+
+def _hair_frame(cx, hcy, W, f, hp):
+    """helpers in the facing frame: r(a) = the head ring's radius (px) at angle a (radians from straight up, + toward
+    the face); O(deg, d) = the outline at that angle pushed d head widths out (d < 0: inside); U(u, v) = screen point"""
+    import numpy as np
+    ph = np.array([math.atan2(f*(x - cx), hcy - y) for x, y in hp])
+    rr = np.array([math.hypot(x - cx, y - hcy) for x, y in hp])
+    o = np.argsort(ph); ph, rr = ph[o], rr[o]
+    r = lambda a: float(np.interp(a, ph, rr, period=2*math.pi))
+    def O(deg, d=0.0):
+        a = math.radians(deg); R = r(a) + d*W
+        return (cx + f*R*math.sin(a), hcy - R*math.cos(a))
+    U = lambda u, v: (cx + f*u*W, hcy - v*W)
+    return r, O, U
+
+def _ramp(x, a, b):
+    """0 at a, 1 at b, smooth"""
+    t = min(1.0, max(0.0, (x - a)/(b - a))) if b != a else 1.0
+    return t*t*(3 - 2*t)
+
+def _hair_ink(shape, n_outer, s, line=4.2):
+    """the hair's ink as a filled ring (make_characters.ink_ring's construction): along the outer edge (the first
+    n_outer points) the head's own ink, 8.16 s x (1 + 0.59 cos), thick at the lower back like the head ring it covers;
+    along the hairline a thin even line (`line` x s, ~0.021 W: the dad's hairline ink is 0.02 W)"""
+    import make_characters as _M
+    th = _M.INK_DIR if _M.INK_DIR is not None else _M.LIGHT + math.pi
+    n = len(shape); outer, inner = [], []
+    for i in range(n):
+        x0, y0 = shape[i-1]; x1, y1 = shape[i]; x2, y2 = shape[(i+1) % n]
+        tx, ty = x2 - x0, y2 - y0; L = math.hypot(tx, ty) or 1
+        nx, ny = ty/L, -tx/L
+        w = 8.16*s*(1 + 0.59*math.cos(math.atan2(ny, nx) - th)) if i < n_outer else line*s
+        outer.append((x1 + nx*w*0.55, y1 + ny*w*0.55)); inner.append((x1 - nx*w*0.45, y1 - ny*w*0.45))
+    return f'<path d="{poly(outer)} {poly(inner[::-1])}" fill="{INK}" fill-rule="evenodd"/>'
+
+def _hair_body(color, s, f, outer, inner, details):
+    """fill, the inside details clipped to the shape, and the ink: outer runs from the back end over the crown to the
+    front end, inner back along the hairline from the front end to the back end (facing frame)"""
+    shape = outer + inner
+    k = len(outer)
+    if f < 0:                                                       # clockwise on screen for the ink's normals
+        shape = shape[::-1]
+        shape = shape[len(inner):] + shape[:len(inner)]             # the outer edge first again
+    return f'<path d="{poly(shape)}" fill="{color}"/>' + _clip(shape, details, "hr") + _hair_ink(shape, k, s)
+
+def _band(pts, W, s, col, up=0.030, w=0.040, op=0.55):
+    """a darker band just inside the hairline: the hairline points moved up by `up` W, stroked `w` W wide"""
+    return (f'<path d="M ' + " L ".join(f"{x:.1f} {y - up*W:.1f}" for x, y in pts) +
+            f'" stroke="{col}" stroke-width="{w*W:.1f}" stroke-linejoin="round" stroke-linecap="round" fill="none" opacity="{op}"/>')
+
+def _lines(curves, s, w, col, op=1.0):
+    out = ""
+    for c in curves:
+        out += (f'<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in c) + f'" stroke="{col}" stroke-width="{w*s:.1f}" '
+                f'stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="{op}"/>')
+    return out
+
+def _q(p0, p1, p2, n=14):
+    return [((1-t)**2*p0[0] + 2*(1-t)*t*p1[0] + t*t*p2[0], (1-t)**2*p0[1] + 2*(1-t)*t*p1[1] + t*t*p2[1])
+            for t in [k/n for k in range(n + 1)]]
+
+def _arc(O, a0, a1, prof, n=120):
+    return [O(a0 + (a1 - a0)*i/n, prof(a0 + (a1 - a0)*i/n)) for i in range(n + 1)]
+
+def _strip(O, a0, a1, depth, n=24):
+    """the hairline running parallel to the outline `depth(a)` head widths inside it, from angle a0 to a1"""
+    return [O(a0 + (a1 - a0)*i/n, -depth(a0 + (a1 - a0)*i/n)) for i in range(n + 1)]
+
+def _cr(pts, per=8):
+    """an OPEN Catmull-Rom curve through pts (end points kept)"""
+    P = [pts[0]] + list(pts) + [pts[-1]]
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i-1], P[i], P[i+1], P[i+2]
+        for k in range(per):
+            t = k/per; t2, t3 = t*t, t*t*t
+            out.append(tuple(0.5*((2*p1[j]) + (-p0[j] + p2[j])*t + (2*p0[j] - 5*p1[j] + 4*p2[j] - p3[j])*t2
+                                  + (-p0[j] + 3*p1[j] - 3*p2[j] + p3[j])*t3) for j in (0, 1)))
+    out.append(pts[-1])
+    return out
+
+def _needle(base, tip, bend, bw, col, s):
+    """one thin pointed strand standing out of the cap (the dad's tufts, the realtor's spikes): a curved sliver from a
+    base of half-width bw (px) to a sharp tip, bending `bend` px sideways, filled and inked like the cap"""
+    bx, by = base; tx, ty = tip
+    dx, dy = tx - bx, ty - by; L = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy/L, dx/L
+    mx, my = (bx + tx)/2 + nx*bend, (by + ty)/2 + ny*bend
+    a = (bx + nx*bw, by + ny*bw); b = (bx - nx*bw, by - ny*bw)
+    d = (f"M {a[0]:.1f} {a[1]:.1f} Q {mx + nx*bw*0.45:.1f} {my + ny*bw*0.45:.1f} {tx:.1f} {ty:.1f} "
+         f"Q {mx - nx*bw*0.45:.1f} {my - ny*bw*0.45:.1f} {b[0]:.1f} {b[1]:.1f} Z")
+    return f'<path d="{d}" fill="{col}" stroke="{INK}" stroke-width="{4.2*s:.1f}" stroke-linejoin="round"/>'
+
+def slick_hair(color="#3a2b3b"):
+    """the farmer (day and night: the same man): Rick's commonest hair, a near-black plum cap that hugs the skull
+    (0.03-0.045 W proud), parted high on the back side; from the part the fringe sweeps across the forehead and down
+    to ONE pointed corner at the facing temple (crop 12), cut in two blocky notches on the way (crop 04); the back
+    comes down behind the ear line to a point (the dad). Inside: a lighter plum sheen and strand lines along the sweep."""
+    sheen, dark = mix(color, "#ffffff", 0.22), mix(color, INK, 0.45)
+    def draw(cx, hcy, W, H, s, f, hp):
+        r, O, U = _hair_frame(cx, hcy, W, f, hp)
+        ab, af = -76.0, 64.0                                       # back end (v 0.12), front end (v 0.21)
+        def prof(a):
+            k = _ramp(a, ab, ab + 16)*_ramp(-a, -af, -af + 12)
+            return 0.004 + (0.036 + 0.018*_ramp(a, -40, 0)*(1 - _ramp(a, 10, 50)))*k   # a little fuller over the sweep
+        outer = _arc(O, ab, af, prof, 140)
+        # the hairline from the front end: the temple corner, the notched sweep, the part, the back
+        corner = [O(af, 0.0), U(0.368, 0.222), U(0.322, 0.318)]
+        sweep = [U(0.262, 0.362), U(0.205, 0.376), U(0.192, 0.360), U(0.112, 0.386), U(0.022, 0.402),
+                 U(0.008, 0.386), U(-0.080, 0.410), U(-0.150, 0.430)]            # two blocky notches, rising to the part
+        part = [U(-0.178, 0.456), U(-0.205, 0.424)]                              # the part: a small V up into the cap
+        back = [U(-0.258, 0.395), U(-0.312, 0.345)] + _strip(O, -46, ab, lambda a: 0.078*(1 - _ramp(a, -58, ab)) + 0.002)
+        inner = corner + sweep + part + back
+        det = _lines([_cr([U(-0.17, 0.50), U(0.02, 0.505), U(0.22, 0.455), U(0.36, 0.34)]),
+                      _cr([U(-0.21, 0.46), U(0.00, 0.465), U(0.20, 0.42), U(0.34, 0.30)]),
+                      _cr([U(-0.30, 0.42), U(-0.36, 0.34), U(-0.42, 0.20)])], s, 3.0, sheen, 0.85)
+        det += _lines([_cr([U(-0.180, 0.525), U(-0.185, 0.49), U(-0.190, 0.452)])], s, 3.6, dark)   # the part line
+        return _hair_body(color, s, f, outer, inner, det)
+    return draw
+
+def quiff_hair(color="#a7a3b0"):
+    """the neighbour: an older man's grey, combed up and back into a quiff: flush with the skull over the back and the
+    crown, then rising in one wave over the forehead to a rounded crest 0.15 W above the skull that leans forward and
+    curls down at its front; neat short back and sides, a smooth high hairline; darker comb lines sweep back from the
+    crest over the crown"""
+    band, comb, hi = mix(color, INK, 0.32), mix(color, INK, 0.42), mix(color, "#ffffff", 0.40)
+    def draw(cx, hcy, W, H, s, f, hp):
+        r, O, U = _hair_frame(cx, hcy, W, f, hp)
+        ab, af = -80.0, 66.0
+        prof = lambda a: 0.004 + 0.024*_ramp(a, ab, ab + 14)
+        back = _arc(O, ab, -12, prof, 70)
+        crest = _cr([O(-12, 0.026), U(0.02, 0.540), U(0.14, 0.592), U(0.27, 0.622), U(0.36, 0.612), U(0.402, 0.575),
+                     U(0.395, 0.530), U(0.370, 0.508), U(0.388, 0.455), O(50, 0.022)], 10)
+        front = _arc(O, 50, af, lambda a: 0.022 - 0.018*_ramp(a, 54, af), 16)
+        outer = back + crest[1:] + front[1:]
+        line = _cr([U(0.335, 0.300), U(0.270, 0.360), U(0.150, 0.396), U(0.030, 0.410), U(-0.090, 0.408),
+                    U(-0.200, 0.388), U(-0.290, 0.350)], 6)
+        inner = [O(af, 0.0), U(0.392, 0.222)] + line + _strip(O, -40, ab, lambda a: 0.060*(1 - _ramp(a, -64, ab)) + 0.002)
+        det = _band(line, W, s, band, up=0.030, w=0.036, op=0.50)
+        det += _lines([_cr([U(0.30, 0.60), U(0.15, 0.585), U(-0.02, 0.535), U(-0.22, 0.47)]),
+                       _cr([U(0.34, 0.55), U(0.18, 0.535), U(0.00, 0.49), U(-0.26, 0.42)]),
+                       _cr([U(0.33, 0.47), U(0.17, 0.47), U(-0.02, 0.44), U(-0.30, 0.36)])], s, 3.0, comb, 0.85)
+        det += _lines([_cr([U(0.20, 0.625), U(0.30, 0.615), U(0.37, 0.585)])], s, 4.0, hi, 0.9)   # a shine along the crest
+        det += _lines([_cr([U(0.385, 0.505), U(0.355, 0.515), U(0.345, 0.545)])], s, 3.0, comb, 0.9)   # the curl
+        return _hair_body(color, s, f, outer, inner, det)
+    return draw
+
+def bowl_hair(color="#d9aa45"):
+    """a friend: a blond mop-top bowl cut: a round full cap 0.045 W proud on top, a straight fringe across the
+    forehead whose edge is cut in short choppy points, the sides falling past the temples and tapering to points at
+    ear height on both sides; darker comb lines fanning from the crown"""
+    band, comb = mix(color, INK, 0.30), mix(color, INK, 0.34)
+    def draw(cx, hcy, W, H, s, f, hp):
+        r, O, U = _hair_frame(cx, hcy, W, f, hp)
+        ab, af = -84.0, 84.0
+        def prof(a):
+            k = _ramp(abs(a), 84, 66)
+            return 0.004 + (0.030 + 0.045*math.cos(math.radians(a))**2)*k
+        outer = _arc(O, ab, af, prof, 140)
+        teeth = []
+        n = 9; u0, u1 = 0.305, -0.305
+        for i in range(n + 1):                                         # the fringe: straight, with short choppy points
+            u = u0 + (u1 - u0)*i/n
+            teeth.append(U(u, 0.392))
+            if i < n: teeth.append(U(u + (u1 - u0)/(2*n) + 0.006, 0.368 if i % 3 != 1 else 0.374))
+        side = lambda k: _cr([U(k*0.305, 0.392), U(k*0.322, 0.330), U(k*0.352, 0.230), U(k*0.410, 0.110)], 6)
+        inner = [O(af, 0.0)] + side(1)[::-1][:-1] + teeth + side(-1)[1:] + [O(ab, 0.0)]
+        det = _band(teeth[1:-1], W, s, band, up=0.028, w=0.030, op=0.40)
+        cr = U(0.0, 0.575)
+        fan = [_cr([cr, U(u*0.55, 0.50), U(u, 0.415)]) for u in (-0.20, -0.07, 0.07, 0.20)]
+        fan += [_cr([U(k*0.20, 0.545), U(k*0.39, 0.43), U(k*0.44, 0.22)]) for k in (-1, 1)]
+        det += _lines(fan, s, 2.6, comb, 0.75)
+        return _hair_body(color, s, f, outer, inner, det)
+    return draw
+
+def spiky_hair(color="#c4622d"):
+    """a friend: the realtor's hair from their furniture short (t49): a short ginger cap with thin pointed strands
+    sticking out of it all round the top, each a curved needle like the dad's tufts, leaning every way; the hairline
+    cut in a few small points"""
+    band = mix(color, INK, 0.35)
+    # (angle on the head, length in W, bend in W): the needles fan out all round the crown
+    spikes = ((-66, 0.080, -0.012), (-45, 0.115, -0.018), (-23, 0.130, -0.014), (-2, 0.135, 0.004), (19, 0.125, 0.016),
+              (39, 0.105, 0.018), (57, 0.075, 0.012))
+    def draw(cx, hcy, W, H, s, f, hp):
+        r, O, U = _hair_frame(cx, hcy, W, f, hp)
+        ab, af = -76.0, 66.0
+        prof = lambda a: 0.004 + 0.040*_ramp(a, ab, ab + 12)*_ramp(-a, -af, -af + 10)
+        outer = _arc(O, ab, af, prof, 140)
+        out = ""
+        for a, L, b in spikes:
+            base = O(a, -0.01)
+            tip = O(a - 5.0, prof(a) + L)
+            out += _needle(base, tip, f*b*W, 0.046*W, color, s)
+        teeth = [U(0.395, 0.215), U(0.340, 0.300), U(0.300, 0.360), U(0.255, 0.384), U(0.222, 0.366), U(0.175, 0.398),
+                 U(0.110, 0.410), U(0.072, 0.386), U(0.022, 0.418), U(-0.060, 0.422), U(-0.100, 0.396),
+                 U(-0.150, 0.418), U(-0.215, 0.400), U(-0.262, 0.372), U(-0.305, 0.345)]
+        inner = [O(af, 0.0)] + teeth + _strip(O, -44, ab, lambda a: 0.066*(1 - _ramp(a, -62, ab)) + 0.002)
+        det = _lines([_cr([O(a, -0.10), O(a - 2.0, -0.04), O(a - 4.0, 0.03)]) for a, _, _ in spikes[1:-1]], s, 2.6, band, 0.7)
+        return out + _hair_body(color, s, f, outer, inner, det)
+    return draw
+
 def _star(x, y, r, col, s, rot=0.0):
     pts = []
     for i in range(10):
