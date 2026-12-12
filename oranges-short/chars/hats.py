@@ -281,6 +281,7 @@ def short_hair(color, fringe=0.05):
         arc.sort(key=lambda q: math.atan2(q[1] - (hcy + 0.3*H), q[0] - cx))
         xl, xr = arc[0][0], arc[-1][0]
         edge = [(xr + (xl - xr)*t/60, hl(xr + (xl - xr)*t/60)) for t in range(61)]
+        edge = _tuck(edge, cx, hcy, W, f, _hair_frame(cx, hcy, W, f, hp)[0])     # on the skin at the temples too
         out = ""
         for bx, h, lean in ((-0.02, 0.32, 0.11), (0.09, 0.25, 0.08)):   # two tufts, drawn first
             x0 = cx + f*bx*W; y0 = top + 0.12*R
@@ -345,13 +346,13 @@ def _ramp(x, a, b):
     t = min(1.0, max(0.0, (x - a)/(b - a))) if b != a else 1.0
     return t*t*(3 - 2*t)
 
-def _tuck(pts, cx, hcy, W, r, d=0.035, vmin=0.25):
+def _tuck(pts, cx, hcy, W, f, r, d=0.035, vmin=0.25):
     """keep a hairline ON the skin: any point over v = vmin that comes within d head widths of the head's outline (or
     past it) is pulled in along its radius to d inside it, so the hair always covers the head's own ink ring and never
     shows it, or the background, under the hairline"""
     out = []
     for x, y in pts:
-        a = math.atan2(x - cx, hcy - y); R = math.hypot(x - cx, y - hcy); lim = r(a if r is not None else 0) - d*W
+        a = math.atan2(f*(x - cx), hcy - y); R = math.hypot(x - cx, y - hcy); lim = r(a) - d*W   # r: _hair_frame's
         if (hcy - y)/W > vmin and R > lim: x, y = cx + (x - cx)*lim/R, hcy + (y - hcy)*lim/R
         out.append((x, y))
     return out
@@ -471,10 +472,9 @@ def slick_hair(color="#3a2b3b"):
         # the hairline from the front end: the temple corner, the notched sweep, the part, the back
         corner = [U(0.368, 0.222), U(0.322, 0.318)]
         sweep = [U(0.262, 0.366), U(0.205, 0.382), U(0.192, 0.368), U(0.112, 0.394), U(0.022, 0.410),
-                 U(0.008, 0.398), U(-0.080, 0.416), U(-0.150, 0.434)]            # two blocky notches, rising to the part
-        part = [U(-0.178, 0.456), U(-0.205, 0.424)]                              # the part: a small V up into the cap
-        back = [U(-0.258, 0.395), U(-0.312, 0.345)] + _strip(O, -46, ab, lambda a: 0.036 + 0.042*(1 - _lin(a, -58, ab)))
-        inner = corner + sweep + part + back
+                 U(0.008, 0.398), U(-0.080, 0.416), U(-0.150, 0.412)]            # two blocky notches, up to the part
+        back = [U(-0.215, 0.392), U(-0.265, 0.366), U(-0.312, 0.332)] + _strip(O, -46, ab, lambda a: 0.036 + 0.042*(1 - _lin(a, -58, ab)))
+        inner = _tuck(corner + sweep + back, cx, hcy, W, f, r)
         det = _lines([_cr([U(-0.17, 0.50), U(0.02, 0.505), U(0.22, 0.455), U(0.36, 0.34)]),
                       _cr([U(-0.21, 0.46), U(0.00, 0.465), U(0.20, 0.42), U(0.34, 0.30)]),
                       _cr([U(-0.30, 0.42), U(-0.36, 0.34), U(-0.42, 0.20)])], s, 3.0, sheen, 0.85)
@@ -499,6 +499,7 @@ def quiff_hair(color="#a7a3b0"):
         outer = back + crest[1:] + front[1:]
         line = _cr([U(0.335, 0.300), U(0.270, 0.360), U(0.150, 0.396), U(0.030, 0.410), U(-0.090, 0.408),
                     U(-0.200, 0.388), U(-0.290, 0.350)], 6)
+        line = _tuck(line, cx, hcy, W, f, r)
         inner = [U(0.392, 0.222)] + line + _strip(O, -40, ab, lambda a: 0.034 + 0.026*(1 - _lin(a, -64, ab)))
         det = _band(line, W, s, band, up=0.030, w=0.036, op=0.50)
         det += _lines([_cr([U(0.30, 0.60), U(0.15, 0.585), U(-0.02, 0.535), U(-0.22, 0.47)]),
@@ -522,13 +523,16 @@ def bowl_hair(color="#d9aa45"):
             return 0.004 + (0.030 + 0.045*math.cos(math.radians(a))**2)*k
         outer = _arc(O, ab, af, prof, 140)
         teeth = []
-        cuts = (0.300, 0.262, 0.205, 0.150, 0.083, 0.030, -0.035, -0.100, -0.150, -0.212, -0.262, -0.300)
-        for i, u in enumerate(cuts):                                   # the fringe: straight, cut in short uneven points
-            teeth.append(U(u, 0.420 - (0.004 if i % 2 else 0.0)))
+        cuts = (0.270, 0.215, 0.160, 0.100, 0.040, -0.020, -0.080, -0.140, -0.195, -0.250)
+        arch = lambda u: 0.426 - 0.80*u*u                              # the fringe follows the skull's curve
+        for i, u in enumerate(cuts):                                   # cut in short uneven points
+            teeth.append(U(u, arch(u) - (0.004 if i % 2 else 0.0)))
             if i < len(cuts) - 1:
-                teeth.append(U((u + cuts[i + 1])/2 + 0.008, (0.396, 0.402, 0.394, 0.400)[i % 4]))
-        side = lambda k: _cr([U(k*0.300, 0.420), U(k*0.320, 0.350), U(k*0.350, 0.240), U(k*0.392, 0.125)], 6)
-        inner = side(1)[::-1][:-1] + teeth + side(-1)[1:]
+                m = (u + cuts[i + 1])/2 + 0.006
+                teeth.append(U(m, arch(m) - (0.024, 0.019, 0.026, 0.021)[i % 4]))
+        side = lambda k, u0: _cr([U(u0, arch(u0)), U(k*0.300, 0.310), U(k*0.340, 0.230), U(k*0.392, 0.125)], 6)
+        teeth = _tuck(teeth, cx, hcy, W, f, r)
+        inner = side(1, cuts[0])[::-1][:-1] + teeth + side(-1, cuts[-1])[1:]
         det = _band(teeth[1:-1], W, s, band, up=0.028, w=0.030, op=0.40)
         cr = U(0.0, 0.575)
         fan = [_cr([cr, U(u*0.55, 0.515), U(u, 0.442)]) for u in (-0.20, -0.07, 0.07, 0.20)]
@@ -554,7 +558,7 @@ def spiky_hair(color="#c4622d"):
         teeth = [U(0.395, 0.215), U(0.340, 0.300), U(0.300, 0.360), U(0.255, 0.384), U(0.222, 0.366), U(0.175, 0.398),
                  U(0.110, 0.410), U(0.072, 0.386), U(0.022, 0.418), U(-0.060, 0.422), U(-0.100, 0.396),
                  U(-0.150, 0.418), U(-0.215, 0.400), U(-0.262, 0.372), U(-0.305, 0.345)]
-        inner = teeth + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
+        inner = _tuck(teeth, cx, hcy, W, f, r) + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
         under, over = _grown(paths, color, s, keep=(outer + inner, hp))
         det = ""
         cut = _lines([_cr([O(a - 0.5, 0.0), O(a - 2.5, prof(a) + 0.45*L*0.6), O(a - 4.0, prof(a) + 0.6*L*0.6)]) for a, L, _ in spikes[1:-1]],
