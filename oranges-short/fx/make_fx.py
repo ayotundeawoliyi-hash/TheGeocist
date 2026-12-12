@@ -2,6 +2,8 @@
 """2D effects kit for the ice-oranges Short, drawn the Rick's Clips way (his techniques, not his stories).
 
 Every effect is one SVG per frame (the vector source) rendered by cairosvg to a transparent PNG, at 30 fps.
+(Halos: the PNG is the same falloff law evaluated per pixel in float, exact colour and a +-0.5 LSB alpha
+dither, because 8-bit gradient stops ring at low alpha; their SVG is the vector equivalent.)
   python3 make_fx.py                         -> frames/<name>/<name>_NNN.png + .svg, fx.json
   python3 make_fx.py --only sweat_drop,ice_glint
   python3 make_fx.py --scale 2               -> PNGs at 2x (SVGs unchanged)
@@ -57,14 +59,15 @@ FLASH = "#fff6dc"
 FIRE = ("#ff5a1f", "#ff9a1f", "#ffd43b", "#fff4c4")   # outer -> core: flat layers, hard edges, no ink (P096 b)
 DUST = "#cbb59a"
 DUST_DARK = "#b09a80"
-SMOKE = "#625d6c"
-SMOKE_LIGHT = "#928d9e"
+SMOKE = "#7a7586"
+SMOKE_LIGHT = "#aba6b8"
 BREATH = "#eef3ff"
 LAMP = "#ffc46b"
 MOON = "#b9cbff"
 FIREGLOW = "#ff9a3c"
 WARM = "#ffb35c"
 LEG = "#2e2230"                 # the pyjama farmer's leg line colour (sampled from farmpj_body_walk*.png)
+GHOST = "#9a90a6"               # ghost legs: a mid tone that reads on night blue and on white
 
 # ---- body space (character PNG pixels at scale 1.5) ------------------------------------------------------------
 BODY_SCALE = 1.5
@@ -250,6 +253,7 @@ class FX:
         self.name, self.w, self.h, self.anchor, self.space, self.attach = name, w, h, anchor, space, attach
         self.loop, self.hold_last, self.blend, self.patterns, self.use, self.notes = loop, hold_last, blend, patterns, use, notes
         self.extra = extra; self.frames = []
+        self.raster = None      # optional per-frame callables (w, h, scale) -> RGBA uint8 array, used for the PNG
 
     def doc(self):
         return Doc(self.w, self.h)
@@ -330,12 +334,12 @@ def fx_startle_pop():
         d = fx.doc()
         wmax = 0.028 * HW * (1.0 if f < 9 else 0.8 - 0.15 * (f - 9))
         for side in (1, -1):
-            for k, a in enumerate((-20, 0, 20)):
+            for k, a in enumerate((-12, 6, 24)):   # upper one stays under a cap brim
                 ang = math.radians(a if side > 0 else 180 - a)
                 rr = ri * HW + (0.02 * HW if k == 1 else 0.0)          # middle one a touch further out
                 ll = ln * HW * (1.12 if k == 1 else 1.0)
-                p0 = (ax + math.cos(ang) * rr, ay - 0.02 * HW + math.sin(ang) * rr)
-                p1 = (ax + math.cos(ang) * (rr + ll), ay - 0.02 * HW + math.sin(ang) * (rr + ll))
+                p0 = (ax + math.cos(ang) * rr, ay + 0.03 * HW + math.sin(ang) * rr)
+                p1 = (ax + math.cos(ang) * (rr + ll), ay + 0.03 * HW + math.sin(ang) * (rr + ll))
                 pts = [(lerp(p0[0], p1[0], i / 10), lerp(p0[1], p1[1], i / 10)) for i in range(11)]
                 d.add(ribbon(pts, lambda t, wm=wmax: wm * (0.95 - 0.6 * t), INK, caps=(True, True)))
         fx.push(d)
@@ -345,7 +349,7 @@ def fx_startle_pop():
 def fx_breath_puff():
     """cold-air breath: a soft white puff (P096 register a, no outline) leaves the mouth, swells, drifts forward and
     up and fades; 36 frames. Anchor = the mouth."""
-    fx = FX("breath_puff", 380, 300, [40, 200], "body", "mouth (about head centre + (0, 0.2 head widths) in a body "
+    fx = FX("breath_puff", 560, 380, [40, 260], "body", "mouth (about head centre + (0, 0.2 head widths) in a body "
             "PNG: (600, 452))", patterns="P096 P099", use="night exteriors: the farmer at the sprinklers, the neighbour "
             "at his fires, the buddies; one puff every 2-3 s per talking figure, more on 'It's freezing!'",
             notes="Behind or in front of the head card, as you like (it is pale and soft). Mirror for face_dir -1. "
@@ -355,9 +359,9 @@ def fx_breath_puff():
     for f in range(n):
         t = f / (n - 1)
         e = ease_out(min(1.0, f / 26))
-        cx, cy = ax + 10 + 185 * e, ay - 4 - 78 * e
-        r = 16 + 64 * ease_out(min(1.0, f / 30))
-        a = 0.62 * min(1.0, (f + 1) / 4) * (1 - smooth((f - 6) / (n - 7)))
+        cx, cy = ax + 14 + 290 * e, ay - 2 - 52 * e      # forward, rising only a little: stays below the eyes
+        r = 24 + 84 * ease_out(min(1.0, f / 30))
+        a = 0.74 * min(1.0, (f + 2) / 3) * (1 - smooth((f - 8) / (n - 9)))
         d = fx.doc()
         d.blob(cx, cy, r * 1.15, r * 0.95, BREATH, a)
         d.blob(cx + r * 0.55, cy - r * 0.22, r * 0.85, r * 0.75, BREATH, a * 0.9)
@@ -386,8 +390,8 @@ def run_leg(phase, side, f=1):
 def fx_leg_smear():
     """P086: ghost copies + a smear of the legs, only on the very fastest move (V01's running legs: 6 frames of ghost
     outlines). Drawn in the body canvas so it lines up with the body card; put it BEHIND the body card."""
-    x0, y0 = 250, 840
-    fx = FX("leg_smear", 700, 680, [HEAD_C[0] - x0, HIP_Y - y0], "body", "hips: body-PNG point (600, 905); the card's "
+    x0, y0 = 150, 840
+    fx = FX("leg_smear", 800, 680, [HEAD_C[0] - x0, HIP_Y - y0], "body", "hips: body-PNG point (600, 905); the card's "
             "top-left sits on body-PNG (250, 840)", loop=True,
             patterns="P086 P082", use="the 3 a.m. sprint (farmpj): the first 6 frames of the burst, again on a hard "
             "change of direction; not for ordinary running",
@@ -399,24 +403,18 @@ def fx_leg_smear():
         d = fx.doc()
         ph = k / n
         sh = lambda p, dx: [(x - x0 + dx, y - y0) for x, y in p]
-        # smear fan: the area swept by each foot over the last quarter stride, very pale
-        for side in (-1, 1):
-            foots = [run_leg(ph - j * 0.05, side)[2] for j in range(6)]
-            hip = run_leg(ph, side)[0]
-            fan = [hip] + foots
-            d.add(f'<path d="{poly(sh(fan, -10))}" fill="{LEG}" opacity="0.10"/>')
-        # ghost copies: earlier phases, left behind, fading
-        for j, al in ((3, 0.13), (2, 0.25), (1, 0.42)):
+        # ghost copies: the last few poses, left BEHIND the runner (he runs to the right) and fading
+        for j, al in ((3, 0.30), (2, 0.48), (1, 0.66)):
             for side in (-1, 1):
-                hip, ctrl, foot, toe = run_leg(ph - j * 0.085, side)
+                hip, ctrl, foot, toe = run_leg(ph - j * 0.06, side)
                 pts = bez2(hip, ctrl, foot, 20) + [toe]
-                col = mix(LEG, "#ffffff", 0.15) if side < 0 else LEG
-                d.add(ribbon(sh(pts, -24.0 * j), lambda t: 17.0, col, opacity=al, caps=(True, True)))
-        # two thin motion arcs along the near foot's path
+                col = mix(GHOST, "#ffffff", 0.25) if side < 0 else GHOST
+                d.add(ribbon(sh(pts, -62.0 * j), lambda t: 19.0, col, opacity=al, caps=(True, True)))
+        # two speed arcs trailing the near foot
         path = [run_leg(ph - 0.04 - j * 0.03, 1)[2] for j in range(8)]
-        for dy, al in ((0.0, 0.45), (-26.0, 0.30)):
-            p = [(x - x0 - 18, y - y0 + dy) for x, y in path]
-            d.add(ribbon(p, lambda t: 6.0 * (1 - t) + 1.0, INK, opacity=al, caps=(True, False)))
+        for dy, al in ((0.0, 0.75), (-30.0, 0.5)):
+            p = [(x - x0 - 70, y - y0 + dy) for x, y in path]
+            d.add(ribbon(p, lambda t: 7.0 * (1 - t) + 1.5, GHOST, opacity=al, caps=(True, False)))
         fx.push(d)
     return fx
 
@@ -885,9 +883,63 @@ def halo_stops(R, rc, color, peak, d50, d10, core=None, core_alpha=1.0, n=40, mu
     return st, p, s
 
 
+def hex_rgb(c):
+    return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def halo_raster(R, rc, color, core, core_alpha, peak, s_, p_, mult, seed):
+    """the halo law evaluated per pixel in float (straight alpha, exact colour, no gradient-stop kinks, no
+    premultiplied-colour error at low alpha), with a +-0.5 LSB dither on alpha so 8-bit steps do not ring"""
+    def draw(w, h, scale):
+        import numpy as np
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        cx = cy = R * scale
+        r = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy) / scale          # in unscaled px
+        d = np.maximum(r - rc, 0.0)
+        o = np.clip((r / R - 0.82) / 0.18, 0.0, 1.0)
+        taper = 1.0 - o * o * (3 - 2 * o)
+        a = peak * mult * np.exp(-(d / s_) ** p_) * taper
+        a[r >= R] = 0.0
+        col = np.array(hex_rgb(color), np.float64)
+        rgb = np.broadcast_to(col, (h, w, 3)).copy()
+        if rc > 0:
+            cov = np.clip((rc - r) / (1.5 / scale) + 0.5, 0.0, 1.0)
+            ca = core_alpha * mult
+            acore = cov * ca
+            atot = acore + (1 - cov) * a
+            wc = np.where(atot > 1e-6, acore / np.maximum(atot, 1e-6), 0.0)[..., None]
+            rgb = wc * np.array(hex_rgb(core or color), np.float64) + (1 - wc) * rgb
+            a = atot
+        rng = np.random.default_rng(seed)
+        a8 = np.clip(np.floor(a * 255 + 0.5 + (rng.random(a.shape) - 0.5)), 0, 255)
+        a8[a <= 0] = 0
+        out = np.dstack([np.clip(np.round(rgb), 0, 255), a8]).astype(np.uint8)
+        return out
+    return draw
+
+
+def halo_raster_offset(R, rr, rc, color, core, core_alpha, peak, s_, p_, mult, seed):
+    """a smaller halo (radius rr) centred in a 2R canvas"""
+    inner = halo_raster(rr, rc, color, core, core_alpha, peak, s_, p_, mult, seed)
+
+    def draw(w, h, scale):
+        import numpy as np
+        out = np.zeros((h, w, 4), np.uint8)
+        n = int(math.ceil(2 * rr * scale))
+        n += (w - n) % 2                    # keep it centred on whole pixels
+        sub = inner(n, n, n / (2 * rr))
+        o = (w - n) // 2
+        out[o:o + n, o:o + n] = sub
+        return out
+    return draw
+
+
 def halo_fx(name, R, rc, color, peak, d50, d10, core=None, attach="", use="", notes="", mults=(1.0,), rgrow=None,
-            hold_last=False, patterns="P138 P182", core_alpha=1.0):
-    fx = FX(name, int(2 * R), int(2 * R), [R, R], "frame", attach, blend="add (or screen); over also works",
+            hold_last=False, patterns="P138 P182", core_alpha=1.0, blend=None):
+    if blend is None:
+        blend = ("over: keeps a warm hue on night blue (add or screen turn warm light pink there)"
+                 if color in (LAMP, FIREGLOW, WARM) else "add (or screen); over also works")
+    fx = FX(name, int(2 * R), int(2 * R), [R, R], "frame", attach, blend=blend,
             patterns=patterns, use=use, notes=notes, hold_last=hold_last)
     for i, m in enumerate(mults):
         d = fx.doc()
@@ -896,6 +948,9 @@ def halo_fx(name, R, rc, color, peak, d50, d10, core=None, attach="", use="", no
         stops, p, s = halo_stops(rr, rc * k, color, peak, d50 * k, d10 * k, core=core, core_alpha=core_alpha, mult=m)
         d.radial(R, R, rr, stops)
         fx.push(d)
+        fx.raster = fx.raster or []
+        fx.raster.append(halo_raster(rr, rc * k, color, core, core_alpha, peak, s, p, m, seed=1000 + i)
+                         if rr == R else halo_raster_offset(R, rr, rc * k, color, core, core_alpha, peak, s, p, m, 1000 + i))
     fx.extra["profile"] = {"core_r": rc, "r50_beyond_core": d50, "r10_beyond_core": d10, "peak_alpha": peak,
                            "law": "alpha = peak * exp(-(d / %.1f) ** %.3f), d = px beyond the core" % (s, p)}
     return fx
@@ -973,8 +1028,12 @@ def render(fx, root, scale=1.0, write_svg=True):
         base = os.path.join(out, f"{fx.name}_{i:03d}")
         if write_svg:
             open(base + ".svg", "w").write(svg)
-        cairosvg.svg2png(bytestring=svg.encode(), write_to=base + ".png", output_width=int(round(fx.w * scale)),
-                         output_height=int(round(fx.h * scale)))
+        w, h = int(round(fx.w * scale)), int(round(fx.h * scale))
+        if fx.raster:
+            from PIL import Image
+            Image.fromarray(fx.raster[i](w, h, scale), "RGBA").save(base + ".png", optimize=True)
+        else:
+            cairosvg.svg2png(bytestring=svg.encode(), write_to=base + ".png", output_width=w, output_height=h)
 
 
 def manifest_entry(fx, scale):
@@ -1208,7 +1267,18 @@ def make_video(root, out, chars_dir):
                     if fi >= 0:
                         im = frs[fi]
                         # halos are meant for additive use: preview them added on the blue, over on white
-                        lay.alpha_composite(im, (int(ax - e["anchor"][0]), int(ay - e["anchor"][1])))
+                        px, py = int(ax - e["anchor"][0]), int(ay - e["anchor"][1])
+                        if e["blend"].startswith("add") and half == 0:
+                            import numpy as np
+                            a = np.array(lay).astype(np.float32)
+                            h_ = np.array(im).astype(np.float32)
+                            y0, x0 = max(py, 0), max(px, 0)
+                            y1, x1 = min(py + im.height, Hh), min(px + im.width, Wv)
+                            sub = h_[y0 - py:y1 - py, x0 - px:x1 - px]
+                            a[y0:y1, x0:x1, :3] += sub[..., :3] * sub[..., 3:4] / 255.0
+                            lay = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+                        else:
+                            lay.alpha_composite(im, (px, py))
                     if nm == "halo_moon":
                         dr2 = ImageDraw.Draw(lay)
                         dr2.ellipse((ax - 58, ay - 58, ax + 58, ay + 58), fill=(0xdf, 0xe6, 0xf6, 255))

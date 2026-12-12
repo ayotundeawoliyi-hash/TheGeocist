@@ -1,9 +1,9 @@
 """The orchard set for "To Save His Oranges, He Covered Them in Ice" (Blender 4.0, legacy EEVEE, metres, Z up).
 
-build(scene) -> dict builds everything once: the ground (sandy soil under the rows, mowed grass middles with a frost
-crust, the rutted dirt lane, driveways; colour and masks baked by tex/make_ground_tex.py), the farmer's grove (-X) and
-the neighbour's (+X) of citrus trees, the wire fence on x = 0, two farmhouses across the lane, a barn, a water tower,
-poles, windbreaks, far fields, low hills and the sky.
+build(scene) -> dict builds everything once: the ground, grass tufts, horizon hills, fence line and sky (terrain.py:
+painted stylised ground from tex/make_terrain_tex.py masks, a GroveNight day/night palette switch set by light.py),
+the farmer's grove (-X) and the neighbour's (+X) of citrus trees, the wire fence on x = 0, two farmhouses across the
+lane, a barn, a water tower, poles and windbreaks.
 Citrus trees (3.5-4 m): a bark trunk clear for 0.55-0.75 m that forks into limbs; 8-10 separate leaf clumps at the
 limb ends with sky gaps between them, each a dark lumpy core inside a shell of alpha leaf cards whose normals radiate
 from the clump centre (lit tops, dark undersides); oranges at the clump edges, more on the lower clumps. Repeated

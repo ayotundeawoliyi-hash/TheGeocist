@@ -129,12 +129,12 @@
    "png": "frames/breath_puff/breath_puff_%03d.png",
    "svg": "frames/breath_puff/breath_puff_%03d.svg",
    "size": [
-    380,
-    300
+    560,
+    380
    ],
    "anchor": [
     40.0,
-    200.0
+    260.0
    ],
    "space": "body",
    "attach": "mouth (about head centre + (0, 0.2 head widths) in a body PNG: (600, 452))",
@@ -153,11 +153,11 @@
    "png": "frames/leg_smear/leg_smear_%03d.png",
    "svg": "frames/leg_smear/leg_smear_%03d.svg",
    "size": [
-    700,
+    800,
     680
    ],
    "anchor": [
-    350.0,
+    450.0,
     65.0
    ],
    "space": "body",
@@ -169,7 +169,7 @@
    "use": "the 3 a.m. sprint (farmpj): the first 6 frames of the burst, again on a hard change of direction; not for ordinary running",
    "notes": "Under the body card (the body's own legs stay on top), same scale/position as the body card, cycle the walk frames every 1-2 frames meanwhile. 6 frames = one stride; loopable but P086 says use it as a spice (one burst).",
    "body_offset": [
-    250,
+    150,
     840
    ]
   },
@@ -522,7 +522,7 @@
    "attach": "the middle of the flame body (about 110 px above the barrel mouth at fire_flicker scale)",
    "loop": false,
    "hold_last": false,
-   "blend": "add (or screen); over also works",
+   "blend": "over: keeps a warm hue on night blue (add or screen turn warm light pink there)",
    "patterns": "P138 P182",
    "use": "behind every barrel fire; pulse its alpha 0.85-1.0 with the flame",
    "notes": "Shots with fire are softer and hazier (P170): this glow does part of that.",
@@ -553,7 +553,7 @@
    "attach": "centre of a small practical light (porch lamp, pump-shed bulb, truck lamp)",
    "loop": false,
    "hold_last": false,
-   "blend": "add (or screen); over also works",
+   "blend": "over: keeps a warm hue on night blue (add or screen turn warm light pink there)",
    "patterns": "P138 P182",
    "use": "porch lamps, the pump-shed bulb, truck headlamps (P107: steady)",
    "notes": "Size rule of P182: keep the reach (55 px beyond the core at 1080 px width) whatever the lamp's size; do not scale it with the lamp. Tint the colour per light.",
@@ -584,7 +584,7 @@
    "attach": "centre of the light",
    "loop": false,
    "hold_last": true,
-   "blend": "add (or screen); over also works",
+   "blend": "over: keeps a warm hue on night blue (add or screen turn warm light pink there)",
    "patterns": "P107 P138",
    "use": "a light that matters switching on: the farmer flicks the pump-shed light at 3 a.m.",
    "notes": "P107: a story light switches in one or two frames. 2 frames, then hold frame 1 (= halo_lamp).",
@@ -677,7 +677,7 @@
    "attach": "the centre of the hand warmer pouch",
    "loop": false,
    "hold_last": true,
-   "blend": "add (or screen); over also works",
+   "blend": "over: keeps a warm hue on night blue (add or screen turn warm light pink there)",
    "patterns": "P107 P155 P138",
    "use": "'Ever clicked a reusable hand warmer? ... it gets hot' (state change shown as light)",
    "notes": "20 frames from the click, then hold the last frame.",

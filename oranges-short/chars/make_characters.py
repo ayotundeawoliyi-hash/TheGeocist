@@ -15,6 +15,35 @@ LIGHT = math.radians(-135)      # light from upper-left; ink is thicker on the o
 # every ink_ring follows it; outside character() (None) ink_ring keeps the old LIGHT rule.
 INK_DIR = None
 FACE_DX = 0.0                   # face point, head widths toward the facing side (his features are centred: -0.01 W)
+# his limbs (measured at the same head width W = 200 s): arms 0.057-0.065 W thick, a little thicker than his legs
+# (0.052-0.057), hands solid ink balls 0.11-0.12 W across
+ARM_W = 12.0                    # arm stroke (x s): 0.060 W (was 9.5 = 0.046 W, thinner than the legs)
+HAND_R = 12.0                   # hand ball radius (x s): 0.12 W across (was 11 = 0.11)
+
+def slipper(ax, ay, f, s, W, col="#4a78c8", tilt=0.0):
+    """his dad's slippers (the couch shots): a rounded dome 0.55 W long and 0.30 W tall seen in 3/4, light blue with
+    a lighter top, a dark opening where the ankle goes in, an ink outline. Drawn over the ankle at (ax, ay), toe
+    toward the facing side f; tilt (radians, + = toe down) follows the foot in a walk"""
+    Lw, Hh = 0.46*W, 0.24*W                           # a little smaller than the couch close-up's (0.55 x 0.30)
+    x0 = ax - f*0.16*Lw                               # the heel sits just behind the ankle
+    pts = []
+    for i in range(41):                               # the dome: half an ellipse over a flat sole
+        t = math.pi*i/40
+        pts.append((x0 + f*(Lw/2)*(1 - math.cos(t)), ay + 3*s - Hh*math.sin(t)**0.8*(1 - 0.25*(i/40))))
+    pts += [(x0 + f*Lw, ay + 4*s), (x0, ay + 4*s)]
+    rot = f'transform="rotate({math.degrees(tilt)*f*0.6:.1f} {ax:.1f} {ay:.1f})"'
+    hi = mix(col, "#ffffff", 0.35); lo = mix(col, INK, 0.35)
+    gid = f"sl{int(ax*10)}{int(ay*10)}"
+    d = poly(pts)
+    out = f'<g {rot}><clipPath id="{gid}"><path d="{d}"/></clipPath><path d="{d}" fill="{col}"/>'
+    out += (f'<g clip-path="url(#{gid})"><ellipse cx="{x0 + f*Lw*0.55:.1f}" cy="{ay - Hh*0.80:.1f}" rx="{Lw*0.34:.1f}" '
+            f'ry="{Hh*0.22:.1f}" fill="{hi}"/>'
+            f'<rect x="{min(x0, x0 + f*Lw) - 4*s:.1f}" y="{ay - 2*s:.1f}" width="{Lw + 8*s:.1f}" height="{8*s:.1f}" fill="{lo}"/></g>')
+    # the opening at the heel: a dark oval the leg goes into
+    out += (f'<ellipse cx="{x0 + f*Lw*0.22:.1f}" cy="{ay - Hh*0.62:.1f}" rx="{Lw*0.20:.1f}" ry="{Hh*0.18:.1f}" '
+            f'fill="{mix(col, INK, 0.70)}"/>')
+    out += f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{4.2*s:.1f}" stroke-linejoin="round"/></g>'
+    return out
 
 def rim_dir(f, rim_side=None):
     """screen angle (radians) of the thick ink / lilac rim: the lower back (rim_side = -f) unless a shot overrides it"""
@@ -221,36 +250,58 @@ def _character(c, ox, oy):
     arm_k = torso_w / base_tw              # arm poses stretch with the torso width
     seed = c["seed"]
     g = []
-    hip_y = oy - legs
+    rest_hip = oy - legs
+    # a walk frame lowers the whole upper body (the legs never stretch: when they spread, the hip comes down)
+    hip_y = rest_hip + c.get("hip_drop", 0.0)*s
     torso_top = hip_y - torso_h + 8*s
     head_cy = torso_top - H*0.5 + 16*s
     cx = ox
 
-    g.append(f'<ellipse cx="{cx+10*s}" cy="{oy+4*s}" rx="{80*s}" ry="{12*s}" fill="#2a1d3a" opacity="0.10"/>'
-             f'<ellipse cx="{cx+4*s}" cy="{oy+2*s}" rx="{48*s}" ry="{7*s}" fill="#2a1d3a" opacity="0.22"/>')
+    # Rick draws no ground shadow in most shots (none in 37 of 60 judged, and in his interiors and night scenes):
+    # the two grey ovals under the feet are off unless a figure asks for them
+    if c.get("ground_shadow", False):
+        g.append(f'<ellipse cx="{cx+10*s}" cy="{oy+4*s}" rx="{80*s}" ry="{12*s}" fill="#2a1d3a" opacity="0.10"/>'
+                 f'<ellipse cx="{cx+4*s}" cy="{oy+2*s}" rx="{48*s}" ry="{7*s}" fill="#2a1d3a" opacity="0.22"/>')
 
-    # legs: thin lines in the pants colour, the far leg a little lighter;
-    # the foot is the same line bending forward
+    # legs: his stick legs, straight (at most 0.02 W of bow), 0.30 W apart at the hem spreading to ~0.37 W at the
+    # ankles, each ending in a short ink foot tick (0.10-0.16 W) angled 10-20 deg below the horizontal. A leg keeps
+    # its length: when the foot comes closer to the hip (a lifted foot in a walk) the knee bends FORWARD by just as
+    # much as the length needs (a scissoring stick leg). Optional per leg: legs = {"near"/"far": dict(dx, lift, toe_a)}
+    # in px at scale 1 (dx along the facing way, lift above the ground) and the foot angle in degrees (+ = toe down).
     pants = c.get("pants", INK)
+    toe_len = c.get("toe", 24)
     for side in (-f, f):                      # far leg first, near leg on top
         dark = mix(pants, INK, 0.65)
-        col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if side == -f else dark
+        near = side == f
+        col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if not near else dark
         hx = cx + side*torso_w*0.20                      # hips sit wide under the torso
-        ax = cx + side*torso_w*c.get("ankle", 0.24)          # Rick's legs spread toward the feet (A-stance)
-        ay = oy - 4*s
-        kx = cx + side*torso_w*0.22 + f*7*s              # knee pushed forward -> soft visible bend
-        ky = hip_y + (ay-hip_y)*0.50
-        # walking (optional): stride = {"near": (dx, lift), "far": (dx, lift)} in px at scale 1; dx moves the ankle
-        # along the way the figure faces, lift raises the foot and pushes the knee forward (the passing leg)
-        st = c.get("stride", {}).get("near" if side == f else "far", (0, 0))
-        ax += f*st[0]*s; ay -= st[1]*s
-        kx += f*(st[0]*0.5 + st[1]*0.9)*s; ky -= st[1]*0.55*s
-        toe = ax + f*c.get("toe", 24)*s
-        # one smooth curve that passes through the knee (control = 2*knee - midpoint of hip/ankle)
         h0y = hip_y - 10*s
-        qx, qy = 2*kx - (hx+ax)/2, 2*ky - (h0y+ay)/2
-        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {toe:.1f} {ay-3*s:.1f}", s, c.get("leg_w", 9), col))
-        if side == f and c.get("leg_shine", True):
+        ax0 = cx + side*torso_w*c.get("ankle", 0.24)     # Rick's legs spread a little toward the feet (A-stance)
+        ay0 = oy - 4*s
+        L = math.hypot(ax0 - hx, ay0 - (rest_hip - 10*s))   # the leg's length (standing)
+        lp = c.get("legs", {}).get("near" if near else "far")
+        # (old option) stride = {"near": (dx, lift)} in px at scale 1
+        st = c.get("stride", {}).get("near" if near else "far", (0, 0))
+        dx, lift = (lp["dx"], lp["lift"]) if lp else st
+        ax, ay = ax0 + f*dx*s, ay0 - lift*s
+        d = math.hypot(ax - hx, ay - h0y)
+        mx, my = (hx + ax)/2, (h0y + ay)/2
+        ux, uy = (ax - hx)/(d or 1), (ay - h0y)/(d or 1)  # hip -> ankle
+        nx, ny = -uy, ux                                 # perpendicular ...
+        if nx*f < 0: nx, ny = -nx, -ny                   # ... pointing forward (the knee bends forward)
+        bend = math.sqrt(max(0.0, L*L - d*d))/2 if d < L else 0.0
+        bend = max(bend, c.get("knee_bow", 2.5)*s)       # a straight stick keeps a hint of a knee (<= 0.02 W)
+        kx, ky = mx + nx*bend, my + ny*bend
+        # one smooth curve that passes through the knee (control = 2*knee - midpoint of hip/ankle)
+        qx, qy = 2*kx - mx, 2*ky - my
+        # the foot: a short tick toward the facing side, the near one a little longer (3/4 view)
+        ta = math.radians(lp["toe_a"] if lp and "toe_a" in lp else (15 if near else 22))
+        tl = toe_len*(1.0 if near else 0.86)*s
+        tx, ty = ax + f*tl*math.cos(ta), ay + tl*math.sin(ta)
+        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {tx:.1f} {ty:.1f}", s, c.get("leg_w", 9), col))
+        if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
+            g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
+        if near and c.get("leg_shine", True):
             g.append(stroke(f"M {hx-2*s:.1f} {h0y+20*s:.1f} Q {qx-2*s:.1f} {qy:.1f} {ax-2*s:.1f} {ay-30*s:.1f}", s, 2, mix(col, "#ffffff", 0.35)))
 
     # shorts (optional)
@@ -293,9 +344,19 @@ def _character(c, ox, oy):
              '</g>')
     # his torso line: 0.057 W on the back side, 0.018 W on the facing side
     g.append(ink_ring(tp, 7.4*s, 0.55))
+    # his gloss: one thin white curved line (0.012 W, ~60 %) just inside the outline at the shoulder of the dark
+    # (facing) side, the rim light of his cop's shirt
+    if c.get("gloss", True):
+        pts = [p for p in tp if (p[0] - cx)*f > 0 and torso_top + 0.10*torso_h < p[1] < torso_top + 0.42*torso_h]
+        if len(pts) > 3:
+            pts.sort(key=lambda p: p[1])
+            ins = [(x - f*0.032*W, y) for x, y in pts]
+            g.append(f'<g clip-path="url(#{cid})">' + stroke("M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in ins), s, 0.012*200,
+                                                           "#ffffff").replace('fill="none"', 'fill="none" opacity="0.55"') + '</g>')
 
     # arms: start ON the torso outline at the shoulder, upper arm runs down the side,
-    # forearm can come across the front; round ball hands
+    # forearm can come across the front; round ball hands. His arms are 0.057-0.065 W thick (a little thicker than
+    # his legs, 0.052), his hands solid ink balls 0.11-0.12 W across
     sh_t = 0.15
     for side in (-1, 1):
         arms = c.get("arms", {})
@@ -311,8 +372,8 @@ def _character(c, ox, oy):
         # soft elbow: curve from the shoulder, using the elbow as the bend's control point
         m1x, m1y = (sx+elx)/2 + side*3*s, (sy+ely)/2
         m2x, m2y = (elx+hx)/2, (ely+hy)/2
-        g.append(stroke(f"M {sx:.1f} {sy:.1f} L {m1x:.1f} {m1y:.1f} Q {elx:.1f} {ely:.1f} {m2x:.1f} {m2y:.1f} L {hx:.1f} {hy:.1f}", s, 9.5))
-        g.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{11*s:.1f}" fill="{INK}"/>')
+        g.append(stroke(f"M {sx:.1f} {sy:.1f} L {m1x:.1f} {m1y:.1f} Q {elx:.1f} {ely:.1f} {m2x:.1f} {m2y:.1f} L {hx:.1f} {hy:.1f}", s, ARM_W))
+        g.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{HAND_R*s:.1f}" fill="{INK}"/>')
         c.setdefault("_hands", {})["near" if side == f else "far"] = (hx, hy)
 
     # back hair / hat back (drawn behind head)

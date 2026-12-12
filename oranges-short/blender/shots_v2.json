@@ -531,11 +531,12 @@
         0,
         0
        ],
-       "move": "push-in + small arc L from frame 0 (about 11 %/s)",
+       "move": "push-in + small arc L from frame 0",
        "est": {
         "t0": 0.0,
         "t1": 1.746,
-        "zoom_rate_pct_s": 8.1
+        "zoom_rate_pct_s": 8.1,
+        "motion": "+8 %/s over 1.75 s"
        }
       },
       {
@@ -579,7 +580,7 @@
         "fov": 42,
         "y": 0.42,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
          -4.58,
          -8.557,
@@ -591,7 +592,7 @@
          1.302
         ],
         "dist": 3.4,
-        "scale": "FS"
+        "scale": "MS"
        },
        "t0": {
         "line": 1,
@@ -613,7 +614,8 @@
        "est": {
         "t0": 2.052,
         "t1": 3.487,
-        "zoom_rate_pct_s": 42.3
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.6 m in 1.44 s, net ratio 1.61"
        }
       }
      ],
@@ -712,7 +714,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> FS; [START .. L1 'farmer'] push-in + small arc L from frame 0 (about 11 %/s) (+8 %/s); [L1 'covered' .. L2 start+0.25] compound push + arc so his glazed orange slides in right beside his head on 'covered them in ice' (+42 %/s, roll +0->-2 deg)"
+     "cam_summary": "FS -> MS; [START .. L1 'farmer'] push-in + small arc L from frame 0 (+8 %/s over 1.75 s); [L1 'covered' .. L2 start+0.25] compound push + arc so his glazed orange slides in right beside his head on 'covered them in ice' (travel 2.6 m in 1.44 s, net ratio 1.61, roll +0->-2 deg)"
     }
    ]
   },
@@ -846,7 +848,7 @@
          8,
          0.6
         ],
-        "size": -30,
+        "size": -26,
         "az": 12,
         "el": 40,
         "fov": 50,
@@ -854,16 +856,16 @@
         "x": 0.5,
         "what": "ews",
         "cam_pos": [
-         -4.222,
-         -14.479,
-         19.884
+         -4.859,
+         -11.482,
+         17.312
         ],
         "cam_look": [
          -9.0,
          8.0,
          0.6
         ],
-        "dist": 30,
+        "dist": 26,
         "scale": "EWS (high)"
        },
        "b": {
@@ -900,8 +902,8 @@
        },
        "t1": {
         "line": 2,
-        "word": 7,
-        "text": "years",
+        "word": 9,
+        "text": "one",
         "off": 0.0
        },
        "ease": "smooth",
@@ -912,8 +914,9 @@
        "move": "crane down + push from extreme wide high (P048) to the farmer, slight roll out",
        "est": {
         "t0": 3.237,
-        "t1": 4.749,
-        "zoom_rate_pct_s": 251.7
+        "t1": 5.205,
+        "zoom_rate_pct_s": null,
+        "motion": "travel 14.7 m in 1.97 s, net ratio 4.16"
        }
       },
       {
@@ -973,8 +976,8 @@
        },
        "t0": {
         "line": 2,
-        "word": 8,
-        "text": "and",
+        "word": 9,
+        "text": "one",
         "off": 0.0
        },
        "t1": {
@@ -988,11 +991,12 @@
         0,
         0
        ],
-       "move": "slow creep in (about 8 %/s) as he looks up at the sky and shrugs",
+       "move": "slow creep in as he looks up at the sky and shrugs",
        "est": {
-        "t0": 5.017,
+        "t0": 5.205,
         "t1": 7.124,
-        "zoom_rate_pct_s": 9.0
+        "zoom_rate_pct_s": 9.9,
+        "motion": "+10 %/s over 1.92 s"
        }
       }
      ],
@@ -1099,7 +1103,7 @@
        "off_from_line_start": 0.12
       }
      },
-     "cam_summary": "EWS (high) -> FS; [L2 start .. L2 'years'] crane down + push from extreme wide high (P048) to the farmer, slight roll out (+252 %/s, roll +2->+0 deg); [L2 'and' .. L2 'harvest'+0.30] slow creep in (about 8 %/s) as he looks up at the sky and shrugs (+9 %/s)"
+     "cam_summary": "EWS (high) -> FS; [L2 start .. L2 'one'] crane down + push from extreme wide high (P048) to the farmer, slight roll out (travel 14.7 m in 1.97 s, net ratio 4.16, roll +2->+0 deg); [L2 'one' .. L2 'harvest'+0.30] slow creep in as he looks up at the sky and shrugs (+10 %/s over 1.92 s)"
     }
    ]
   },
@@ -1255,7 +1259,8 @@
        "est": {
         "t0": 7.329,
         "t1": 8.073,
-        "zoom_rate_pct_s": -5.6
+        "zoom_rate_pct_s": null,
+        "motion": "travel 5.3 m in 0.74 s, net ratio 0.96"
        }
       },
       {
@@ -1333,7 +1338,8 @@
        "est": {
         "t0": 8.466,
         "t1": 9.986,
-        "zoom_rate_pct_s": -78.6
+        "zoom_rate_pct_s": null,
+        "motion": "travel 5.1 m in 1.52 s, net ratio 0.46"
        }
       }
      ],
@@ -1448,7 +1454,7 @@
        "off_from_line_start": 0.09
       }
      },
-     "cam_summary": "FS -> LS; [L3 start .. L3 'neighbor'+0.10] fast truck R 8 m over the fence (0.9 s), lands on the neighbour with his torch (-6 %/s, roll +0->+2 deg); [L3 'fires' .. L4 start+0.10] reveal pull-out + crane up + arc R to look east along the barrels as they light between the rows (P163) (-79 %/s, roll +2->+0 deg)"
+     "cam_summary": "FS -> LS; [L3 start .. L3 'neighbor'+0.10] fast truck R 8 m over the fence (0.9 s), lands on the neighbour with his torch (travel 5.3 m in 0.74 s, net ratio 0.96, roll +0->+2 deg); [L3 'fires' .. L4 start+0.10] reveal pull-out + crane up + arc R to look east along the barrels as they light between the rows (P163) (travel 5.1 m in 1.52 s, net ratio 0.46, roll +2->+0 deg)"
     }
    ]
   },
@@ -1599,7 +1605,8 @@
        "est": {
         "t0": 9.886,
         "t1": 11.318,
-        "zoom_rate_pct_s": 15.0
+        "zoom_rate_pct_s": 15.0,
+        "motion": "+15 %/s over 1.43 s"
        }
       },
       {
@@ -1673,11 +1680,12 @@
         0,
         -2
        ],
-       "move": "fast pull-out (0.6 s, about 40 %/s, P051) as the sprinklers burst on over his rows",
+       "move": "fast pull-out (P051) as the sprinklers burst on over his rows",
        "est": {
         "t0": 11.318,
         "t1": 11.923,
-        "zoom_rate_pct_s": -180.7
+        "zoom_rate_pct_s": null,
+        "motion": "travel 1.8 m in 0.61 s, net ratio 0.48"
        }
       }
      ],
@@ -1784,7 +1792,7 @@
        "off_from_line_start": 0.09
       }
      },
-     "cam_summary": "FS -> LS; [L4 start .. L4 'sprinklers'] push-in + drift R (keeps the rightward travel of S02, P060) (+15 %/s); [L4 'sprinklers' .. L4 end+0.30] fast pull-out (0.6 s, about 40 %/s, P051) as the sprinklers burst on over his rows (-181 %/s, roll +0->-2 deg)"
+     "cam_summary": "FS -> LS; [L4 start .. L4 'sprinklers'] push-in + drift R (keeps the rightward travel of S02, P060) (+15 %/s over 1.43 s); [L4 'sprinklers' .. L4 end+0.30] fast pull-out (P051) as the sprinklers burst on over his rows (travel 1.8 m in 0.61 s, net ratio 0.48, roll +0->-2 deg)"
     }
    ]
   },
@@ -1921,7 +1929,8 @@
        "est": {
         "t0": 11.873,
         "t1": 12.871,
-        "zoom_rate_pct_s": 13.4
+        "zoom_rate_pct_s": 13.4,
+        "motion": "+13 %/s over 1.00 s"
        }
       },
       {
@@ -1996,11 +2005,12 @@
         0,
         2
        ],
-       "move": "quick push on 'It's freezing!' (about 50 %/s), small roll",
+       "move": "quick push on 'It's freezing!', small roll",
        "est": {
         "t0": 12.871,
         "t1": 13.509,
-        "zoom_rate_pct_s": 55.3
+        "zoom_rate_pct_s": 55.3,
+        "motion": "+55 %/s over 0.64 s"
        }
       }
      ],
@@ -2150,7 +2160,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> MFS; [L5 start .. L5 'It's'] creep in (+13 %/s); [L5 'It's' .. L5 'freezing'+0.45] quick push on 'It's freezing!' (about 50 %/s), small roll (+55 %/s, roll +0->+2 deg)"
+     "cam_summary": "FS -> MFS; [L5 start .. L5 'It's'] creep in (+13 %/s over 1.00 s); [L5 'It's' .. L5 'freezing'+0.45] quick push on 'It's freezing!', small roll (+55 %/s over 0.64 s, roll +0->+2 deg)"
     }
    ]
   },
@@ -2302,7 +2312,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
          -3.047,
          -8.334,
@@ -2314,7 +2324,7 @@
          1.421
         ],
         "dist": 3.2,
-        "scale": "MFS"
+        "scale": "MS"
        },
        "t0": {
         "line": 6,
@@ -2336,7 +2346,8 @@
        "est": {
         "t0": 13.614,
         "t1": 15.665,
-        "zoom_rate_pct_s": 88.4
+        "zoom_rate_pct_s": null,
+        "motion": "travel 6.9 m in 2.05 s, net ratio 2.81"
        }
       },
       {
@@ -2353,7 +2364,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
          -3.047,
          -8.334,
@@ -2365,7 +2376,7 @@
          1.421
         ],
         "dist": 3.2,
-        "scale": "MFS"
+        "scale": "MS"
        },
        "b": {
         "mark": null,
@@ -2374,7 +2385,7 @@
          -5.0,
          1.55
         ],
-        "size": -0.75,
+        "size": -0.9,
         "az": 20,
         "el": 2,
         "fov": 40,
@@ -2382,16 +2393,16 @@
         "x": 0.5,
         "what": "macro",
         "cam_pos": [
-         -2.744,
-         -5.704,
-         1.576
+         -2.692,
+         -5.845,
+         1.581
         ],
         "cam_look": [
          -3.0,
          -5.001,
-         1.528
+         1.524
         ],
-        "dist": 0.75,
+        "dist": 0.9,
         "scale": "ECU/insert"
        },
        "t0": {
@@ -2414,7 +2425,8 @@
        "est": {
         "t0": 15.665,
         "t1": 17.762,
-        "zoom_rate_pct_s": 155.8
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.5 m in 2.10 s, net ratio 3.56"
        }
       }
      ],
@@ -2483,7 +2495,7 @@
        "off_from_line_start": 0.24
       }
      },
-     "cam_summary": "LS -> ECU/insert; [L6 start .. L6 'glazed'] push-in + drift L + crane down: from both sides of the fence into his front tree (+88 %/s, roll +0->-2 deg); [L6 'glazed' .. L6 end+0.35] push into the glazed orange (macro) and keep pushing into it through the dissolve (P040) (+156 %/s, roll -2->+0 deg)"
+     "cam_summary": "LS -> ECU/insert; [L6 start .. L6 'glazed'] push-in + drift L + crane down: from both sides of the fence into his front tree (travel 6.9 m in 2.05 s, net ratio 2.81, roll +0->-2 deg); [L6 'glazed' .. L6 end+0.35] push into the glazed orange (macro) and keep pushing into it through the dissolve (P040) (travel 2.5 m in 2.10 s, net ratio 3.56, roll -2->+0 deg)"
     }
    ]
   },
@@ -2655,7 +2667,8 @@
        "est": {
         "t0": 17.612,
         "t1": 18.668,
-        "zoom_rate_pct_s": 14.6
+        "zoom_rate_pct_s": 14.6,
+        "motion": "+15 %/s over 1.06 s"
        }
       },
       {
@@ -2734,7 +2747,8 @@
        "est": {
         "t0": 18.668,
         "t1": 18.968,
-        "zoom_rate_pct_s": -238.4
+        "zoom_rate_pct_s": null,
+        "motion": "travel 6.6 m in 0.30 s, net ratio 0.58"
        }
       },
       {
@@ -2812,7 +2826,8 @@
        "est": {
         "t0": 18.973,
         "t1": 20.717,
-        "zoom_rate_pct_s": 19.5
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.1 m in 1.74 s, net ratio 1.34"
        }
       }
      ],
@@ -3085,7 +3100,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> FS; [L7 start .. L7 'buddies'] creep in (+15 %/s); [L7 'buddies' .. L7 'buddies'+0.30] whip R (9 frames) to the truck as the buddies jump out (-238 %/s, roll +0->+3 deg); [L7 'over' .. L7 end+0.30] push-in + drift L as they walk to the chairs and sit with their snacks (+20 %/s, roll +3->+0 deg)"
+     "cam_summary": "FS -> FS; [L7 start .. L7 'buddies'] creep in (+15 %/s over 1.06 s); [L7 'buddies' .. L7 'buddies'+0.30] whip R (9 frames) to the truck as the buddies jump out (travel 6.6 m in 0.30 s, net ratio 0.58, roll +0->+3 deg); [L7 'over' .. L7 end+0.30] push-in + drift L as they walk to the chairs and sit with their snacks (travel 2.1 m in 1.74 s, net ratio 1.34, roll +3->+0 deg)"
     }
    ]
   },
@@ -3212,11 +3227,12 @@
         0,
         1
        ],
-       "move": "push-in + drift (about 13 %/s): the neighbour points off screen-left (the farmer's side), the buddies laugh behind him",
+       "move": "push-in + drift: the neighbour points off screen-left (the farmer's side), the buddies laugh behind him",
        "est": {
         "t0": 20.667,
         "t1": 22.238,
-        "zoom_rate_pct_s": 10.6
+        "zoom_rate_pct_s": 10.6,
+        "motion": "+11 %/s over 1.57 s"
        }
       }
      ],
@@ -3401,7 +3417,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> FS; [L8 start .. L8 end+0.35] push-in + drift (about 13 %/s): the neighbour points off screen-left (the farmer's side), the buddies laugh behind him (+11 %/s, roll +0->+1 deg)"
+     "cam_summary": "FS -> FS; [L8 start .. L8 end+0.35] push-in + drift: the neighbour points off screen-left (the farmer's side), the buddies laugh behind him (+11 %/s over 1.57 s, roll +0->+1 deg)"
     }
    ]
   },
@@ -3614,11 +3630,12 @@
         0,
         0
        ],
-       "move": "slow creep (about 6 %/s) on the sleeping buddies",
+       "move": "slow creep on the sleeping buddies",
        "est": {
         "t0": 22.138,
         "t1": 23.462,
-        "zoom_rate_pct_s": 6.4
+        "zoom_rate_pct_s": 6.4,
+        "motion": "+6 %/s over 1.32 s"
        }
       }
      ],
@@ -3737,7 +3754,7 @@
        "off_from_line_start": 1.374
       }
      },
-     "cam_summary": "FS -> FS; [L9 start .. L9 'pump'] slow creep (about 6 %/s) on the sleeping buddies (+6 %/s)"
+     "cam_summary": "FS -> FS; [L9 start .. L9 'pump'] slow creep on the sleeping buddies (+6 %/s over 1.32 s)"
     },
     {
      "id": "B09b",
@@ -3840,7 +3857,8 @@
        "est": {
         "t0": 23.362,
         "t1": 23.749,
-        "zoom_rate_pct_s": 18.8
+        "zoom_rate_pct_s": null,
+        "motion": "travel 18.2 m in 0.39 s, net ratio 1.07"
        }
       },
       {
@@ -3919,7 +3937,8 @@
        "est": {
         "t0": 23.749,
         "t1": 24.035,
-        "zoom_rate_pct_s": 35.0
+        "zoom_rate_pct_s": 35.0,
+        "motion": "+35 %/s over 0.29 s"
        }
       }
      ],
@@ -4072,7 +4091,7 @@
        "off_from_line_start": 1.897
       }
      },
-     "cam_summary": "FS -> FS; [L9 'pump'-0.10 .. L9 'chokes'+0.10] whip L 19 m with roll -4 -> 0 as it lands (+19 %/s, roll +0->-4 deg); [L9 'chokes'+0.10 .. L9 'and'] settles on the coughing pump, space left of it for the runner (+35 %/s, roll -4->+0 deg)"
+     "cam_summary": "FS -> FS; [L9 'pump'-0.10 .. L9 'chokes'+0.10] whip L 19 m with roll -4 -> 0 as it lands (travel 18.2 m in 0.39 s, net ratio 1.07, roll +0->-4 deg); [L9 'chokes'+0.10 .. L9 'and'] settles on the coughing pump, space left of it for the runner (+35 %/s over 0.29 s, roll -4->+0 deg)"
     },
     {
      "id": "B09c",
@@ -4174,7 +4193,8 @@
        "est": {
         "t0": 24.035,
         "t1": 24.51,
-        "zoom_rate_pct_s": -42.1
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.9 m in 0.48 s, net ratio 0.83"
        }
       },
       {
@@ -4252,7 +4272,8 @@
        "est": {
         "t0": 24.51,
         "t1": 27.162,
-        "zoom_rate_pct_s": 3.7
+        "zoom_rate_pct_s": null,
+        "motion": "travel 4.5 m in 2.65 s, net ratio 1.10"
        }
       }
      ],
@@ -4304,7 +4325,7 @@
        "talk": false,
        "seat": false,
        "mirror": false,
-       "notes": "sprints 6.8 m left->right in ~1.9 s; enters frame on 'farmer', arrives on 'water'; nightcap/pyjamas"
+       "notes": "sprints 6.8 m left->right in ~1.9 s; enters frame on 'farmer', arrives on 'water'; in pyjamas (farmpj)"
       }
      ],
      "set": {
@@ -4382,7 +4403,7 @@
        "off_from_line_start": 0.0
       }
      },
-     "cam_summary": "FS -> FS; [L9 'and' .. L9 'farmer'+0.10] drift L to meet him as he bursts in from screen-left (-42 %/s); [L9 'farmer'+0.10 .. L9 end+0.10] truck R with him (side-on), push-in as he arrives at the pump (+4 %/s, roll +0->+2 deg)"
+     "cam_summary": "FS -> FS; [L9 'and' .. L9 'farmer'+0.10] drift L to meet him as he bursts in from screen-left (travel 3.9 m in 0.48 s, net ratio 0.83); [L9 'farmer'+0.10 .. L9 end+0.10] truck R with him (side-on), push-in as he arrives at the pump (travel 4.5 m in 2.65 s, net ratio 1.10, roll +0->+2 deg)"
     }
    ]
   },
@@ -4431,7 +4452,7 @@
      "view": "new: pump medium-close",
      "tin": {
       "type": "in-shot",
-      "move": "crash-in on 'Don't' (0.35 s, ratio ~1.8)"
+      "move": "crash-in on 'Don't' (0.45 s, ratio 1.75)"
      },
      "cam": [
       {
@@ -4497,18 +4518,19 @@
        "t1": {
         "line": 10,
         "word": "^",
-        "off": 0.3
+        "off": 0.4
        },
        "ease": "ease_out",
        "roll": [
         1.5,
         4
        ],
-       "move": "crash-in (about 150 %/s peak) with roll to 4 deg (special device)",
+       "move": "crash-in with roll to 4 deg (special device, P053)",
        "est": {
         "t0": 27.262,
-        "t1": 27.612,
-        "zoom_rate_pct_s": 189.4
+        "t1": 27.712,
+        "zoom_rate_pct_s": 147.3,
+        "motion": "+147 %/s over 0.45 s"
        }
       },
       {
@@ -4569,7 +4591,7 @@
        "t0": {
         "line": 10,
         "word": "^",
-        "off": 0.3
+        "off": 0.4
        },
        "t1": {
         "line": 11,
@@ -4583,9 +4605,10 @@
        ],
        "move": "creep",
        "est": {
-        "t0": 27.612,
+        "t0": 27.712,
         "t1": 28.376,
-        "zoom_rate_pct_s": 9.3
+        "zoom_rate_pct_s": 10.8,
+        "motion": "+11 %/s over 0.66 s"
        }
       }
      ],
@@ -4697,7 +4720,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> MFS; [L10 start-0.05 .. L10 start+0.30] crash-in (about 150 %/s peak) with roll to 4 deg (special device) (+189 %/s, roll +2->+4 deg); [L10 start+0.30 .. L11 start+0.25] creep (+9 %/s, roll +4->+3 deg)"
+     "cam_summary": "FS -> MFS; [L10 start-0.05 .. L10 start+0.40] crash-in with roll to 4 deg (special device, P053) (+147 %/s over 0.45 s, roll +2->+4 deg); [L10 start+0.40 .. L11 start+0.25] creep (+11 %/s over 0.66 s, roll +4->+3 deg)"
     }
    ]
   },
@@ -4878,7 +4901,8 @@
        "est": {
         "t0": 28.126,
         "t1": 28.886,
-        "zoom_rate_pct_s": 20.2
+        "zoom_rate_pct_s": 20.2,
+        "motion": "+20 %/s over 0.76 s"
        }
       },
       {
@@ -4916,7 +4940,7 @@
          -5.0,
          1.55
         ],
-        "size": -1.0,
+        "size": -1.2,
         "az": 14,
         "el": 2,
         "fov": 40,
@@ -4924,16 +4948,16 @@
         "x": 0.5,
         "what": "macro",
         "cam_pos": [
-         -2.758,
-         -5.97,
-         1.585
+         -2.71,
+         -6.164,
+         1.592
         ],
         "cam_look": [
          -3.0,
          -5.001,
-         1.521
+         1.515
         ],
-        "dist": 1.0,
+        "dist": 1.2,
         "scale": "ECU/insert"
        },
        "t0": {
@@ -4944,8 +4968,8 @@
        },
        "t1": {
         "line": 11,
-        "word": 8,
-        "text": "the",
+        "word": 9,
+        "text": "orange",
         "off": 0.0
        },
        "ease": "smooth",
@@ -4956,8 +4980,9 @@
        "move": "push into the cracking shell as it splits open",
        "est": {
         "t0": 29.262,
-        "t1": 30.243,
-        "zoom_rate_pct_s": 343.8
+        "t1": 30.43,
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.8 m in 1.17 s, net ratio 3.64"
        }
       },
       {
@@ -4968,7 +4993,7 @@
          -5.0,
          1.55
         ],
-        "size": -1.0,
+        "size": -1.2,
         "az": 14,
         "el": 2,
         "fov": 40,
@@ -4976,16 +5001,16 @@
         "x": 0.5,
         "what": "macro",
         "cam_pos": [
-         -2.758,
-         -5.97,
-         1.585
+         -2.71,
+         -6.164,
+         1.592
         ],
         "cam_look": [
          -3.0,
          -5.001,
-         1.521
+         1.515
         ],
-        "dist": 1.0,
+        "dist": 1.2,
         "scale": "ECU/insert"
        },
        "b": {
@@ -4995,24 +5020,24 @@
          -5.75,
          1.47
         ],
-        "size": 0.15,
-        "az": 24,
+        "size": 0.17,
+        "az": -14,
         "el": 4,
         "fov": 42,
         "y": 0.4,
         "x": 0.4,
         "what": "",
         "cam_pos": [
-         -1.983,
-         -9.944,
-         1.791
+         -4.83,
+         -9.681,
+         1.753
         ],
         "cam_look": [
-         -3.658,
-         -5.692,
-         1.118
+         -3.685,
+         -5.814,
+         1.159
         ],
-        "dist": 4.602,
+        "dist": 4.061,
         "scale": "FS"
        },
        "t0": {
@@ -5031,11 +5056,12 @@
         -1.5,
         0
        ],
-       "move": "fast reveal pull-out (0.6 s) back to the farmer, orange still in frame right",
+       "move": "fast reveal pull-out + arc L back to the farmer, the bright orange beside his head",
        "est": {
         "t0": 31.228,
         "t1": 32.189,
-        "zoom_rate_pct_s": -374.8
+        "zoom_rate_pct_s": null,
+        "motion": "travel 4.1 m in 0.96 s, net ratio 0.30"
        }
       }
      ],
@@ -5183,7 +5209,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> FS; [L11 start .. L11 'cracks'] creep in (+20 %/s); [L11 'ice' .. L11 'the'] push into the cracking shell as it splits open (+344 %/s, roll +0->-2 deg); [L11 'perfectly' .. L11 end+0.35] fast reveal pull-out (0.6 s) back to the farmer, orange still in frame right (-375 %/s, roll -2->+0 deg)"
+     "cam_summary": "FS -> FS; [L11 start .. L11 'cracks'] creep in (+20 %/s over 0.76 s); [L11 'ice' .. L11 'orange'] push into the cracking shell as it splits open (travel 3.8 m in 1.17 s, net ratio 3.64, roll +0->-2 deg); [L11 'perfectly' .. L11 end+0.35] fast reveal pull-out + arc L back to the farmer, the bright orange beside his head (travel 4.1 m in 0.96 s, net ratio 0.30, roll -2->+0 deg)"
     }
    ]
   },
@@ -5267,25 +5293,25 @@
          -5.4,
          1.5
         ],
-        "size": -4.0,
+        "size": -3.0,
         "az": 0,
         "el": 4,
         "fov": 44,
         "y": 0.45,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
          -0.6,
-         -9.39,
-         1.779
+         -8.393,
+         1.709
         ],
         "cam_look": [
          -0.6,
-         -5.411,
-         1.339
+         -5.408,
+         1.379
         ],
-        "dist": 4.0,
-        "scale": "FS"
+        "dist": 3.0,
+        "scale": "MS"
        },
        "b": {
         "mark": null,
@@ -5294,24 +5320,24 @@
          -5.0,
          1.55
         ],
-        "size": -1.1,
+        "size": -1.5,
         "az": -14,
         "el": 3,
         "fov": 42,
         "y": 0.45,
         "x": 0.5,
-        "what": "macro",
+        "what": "insert",
         "cam_pos": [
-         2.734,
-         -6.066,
-         1.608
+         2.638,
+         -6.453,
+         1.629
         ],
         "cam_look": [
          2.999,
-         -5.002,
-         1.508
+         -5.003,
+         1.492
         ],
-        "dist": 1.1,
+        "dist": 1.5,
         "scale": "ECU/insert"
        },
        "t0": {
@@ -5334,7 +5360,8 @@
        "est": {
         "t0": 32.039,
         "t1": 33.597,
-        "zoom_rate_pct_s": 169.2
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.8 m in 1.56 s, net ratio 2.00"
        }
       },
       {
@@ -5345,24 +5372,24 @@
          -5.0,
          1.55
         ],
-        "size": -1.1,
+        "size": -1.5,
         "az": -14,
         "el": 3,
         "fov": 42,
         "y": 0.45,
         "x": 0.5,
-        "what": "macro",
+        "what": "insert",
         "cam_pos": [
-         2.734,
-         -6.066,
-         1.608
+         2.638,
+         -6.453,
+         1.629
         ],
         "cam_look": [
          2.999,
-         -5.002,
-         1.508
+         -5.003,
+         1.492
         ],
-        "dist": 1.1,
+        "dist": 1.5,
         "scale": "ECU/insert"
        },
        "b": {
@@ -5372,24 +5399,24 @@
          -5.0,
          1.55
         ],
-        "size": -0.95,
+        "size": -1.35,
         "az": -14,
         "el": 3,
         "fov": 42,
         "y": 0.45,
         "x": 0.5,
-        "what": "macro",
+        "what": "insert",
         "cam_pos": [
-         2.77,
-         -5.921,
-         1.6
+         2.674,
+         -6.308,
+         1.621
         ],
         "cam_look": [
-         3.0,
-         -5.002,
-         1.514
+         2.999,
+         -5.003,
+         1.498
         ],
-        "dist": 0.95,
+        "dist": 1.35,
         "scale": "ECU/insert"
        },
        "t0": {
@@ -5400,8 +5427,9 @@
        },
        "t1": {
         "line": 12,
-        "word": "$",
-        "off": 0.2
+        "word": 7,
+        "text": "solid",
+        "off": 0.15
        },
        "ease": "smooth",
        "roll": [
@@ -5411,8 +5439,9 @@
        "move": "creep",
        "est": {
         "t0": 33.597,
-        "t1": 34.408,
-        "zoom_rate_pct_s": 19.5
+        "t1": 34.052,
+        "zoom_rate_pct_s": 24.4,
+        "motion": "+24 %/s over 0.45 s"
        }
       }
      ],
@@ -5470,7 +5499,7 @@
        "off_from_line_start": 0.0
       }
      },
-     "cam_summary": "FS -> ECU/insert; [L12 start .. L12 'frozen'] truck R over the fence (same direction as B03's 'Next door') + push to the frosted orange (+169 %/s, roll +0->+2 deg); [L12 'frozen' .. L12 end+0.20] creep (+20 %/s, roll +2->+0 deg)"
+     "cam_summary": "MS -> ECU/insert; [L12 start .. L12 'frozen'] truck R over the fence (same direction as B03's 'Next door') + push to the frosted orange (travel 3.8 m in 1.56 s, net ratio 2.00, roll +0->+2 deg); [L12 'frozen' .. L12 'solid'+0.15] creep (+24 %/s over 0.45 s, roll +2->+0 deg)"
     }
    ]
   },
@@ -5514,7 +5543,7 @@
      "view": "neigh (new cam)",
      "tin": {
       "type": "in-shot",
-      "move": "fast pull-out off the orange to the neighbour (0.35 s), then crash-in on 'what?'"
+      "move": "the reveal pull-out that began on 'solid' lands on the neighbour; crash-in on 'what?'"
      },
      "cam": [
       {
@@ -5525,24 +5554,24 @@
          -5.0,
          1.55
         ],
-        "size": -0.95,
+        "size": -1.35,
         "az": -14,
         "el": 3,
         "fov": 42,
         "y": 0.45,
         "x": 0.5,
-        "what": "macro",
+        "what": "insert",
         "cam_pos": [
-         2.77,
-         -5.921,
-         1.6
+         2.674,
+         -6.308,
+         1.621
         ],
         "cam_look": [
-         3.0,
-         -5.002,
-         1.514
+         2.999,
+         -5.003,
+         1.498
         ],
-        "dist": 0.95,
+        "dist": 1.35,
         "scale": "ECU/insert"
        },
        "b": {
@@ -5552,35 +5581,36 @@
          -5.75,
          1.47
         ],
-        "size": 0.14,
-        "az": -24,
+        "size": 0.17,
+        "az": -22,
         "el": 4,
         "fov": 42,
         "y": 0.4,
         "x": 0.58,
         "what": "",
         "cam_pos": [
-         1.849,
-         -10.244,
-         1.814
+         2.332,
+         -9.506,
+         1.753
         ],
         "cam_look": [
-         3.684,
-         -5.705,
-         1.092
+         3.712,
+         -5.718,
+         1.159
         ],
-        "dist": 4.931,
+        "dist": 4.061,
         "scale": "FS"
        },
        "t0": {
-        "line": 13,
-        "word": "^",
-        "off": -0.15
+        "line": 12,
+        "word": 7,
+        "text": "solid",
+        "off": 0.15
        },
        "t1": {
         "line": 13,
         "word": "^",
-        "off": 0.2
+        "off": 0.25
        },
        "ease": "ease_out",
        "roll": [
@@ -5589,9 +5619,10 @@
        ],
        "move": "fast pull-out (P051) to the neighbour staring at his tree",
        "est": {
-        "t0": 34.308,
-        "t1": 34.658,
-        "zoom_rate_pct_s": -1197.3
+        "t0": 34.052,
+        "t1": 34.708,
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.2 m in 0.66 s, net ratio 0.33"
        }
       },
       {
@@ -5602,24 +5633,24 @@
          -5.75,
          1.47
         ],
-        "size": 0.14,
-        "az": -24,
+        "size": 0.17,
+        "az": -22,
         "el": 4,
         "fov": 42,
         "y": 0.4,
         "x": 0.58,
         "what": "",
         "cam_pos": [
-         1.849,
-         -10.244,
-         1.814
+         2.332,
+         -9.506,
+         1.753
         ],
         "cam_look": [
-         3.684,
-         -5.705,
-         1.092
+         3.712,
+         -5.718,
+         1.159
         ],
-        "dist": 4.931,
+        "dist": 4.061,
         "scale": "FS"
        },
        "b": {
@@ -5629,24 +5660,24 @@
          -5.75,
          1.47
         ],
-        "size": 0.22,
-        "az": -26,
+        "size": 0.25,
+        "az": -25,
         "el": 3,
         "fov": 40,
         "y": 0.4,
         "x": 0.55,
         "what": "",
         "cam_pos": [
-         2.401,
-         -8.72,
-         1.643
+         2.621,
+         -8.386,
+         1.622
         ],
         "cam_look": [
-         3.784,
-         -5.732,
-         1.229
+         3.791,
+         -5.735,
+         1.258
         ],
-        "dist": 3.309,
+        "dist": 2.912,
         "scale": "MFS"
        },
        "t0": {
@@ -5659,7 +5690,7 @@
         "line": 13,
         "word": 1,
         "text": "what",
-        "off": 0.3
+        "off": 0.4
        },
        "ease": "ease_out",
        "roll": [
@@ -5669,8 +5700,9 @@
        "move": "crash-in on 'what?' with roll -6 deg (special device, P053)",
        "est": {
         "t0": 34.895,
-        "t1": 35.245,
-        "zoom_rate_pct_s": 140.1
+        "t1": 35.345,
+        "zoom_rate_pct_s": 87.7,
+        "motion": "+88 %/s over 0.45 s"
        }
       }
      ],
@@ -5775,7 +5807,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "ECU/insert -> MFS; [L13 start-0.15 .. L13 start+0.20] fast pull-out (P051) to the neighbour staring at his tree (-1197 %/s); [L13 'what'-0.05 .. L13 'what'+0.30] crash-in on 'what?' with roll -6 deg (special device, P053) (+140 %/s, roll +0->-6 deg)"
+     "cam_summary": "ECU/insert -> MFS; [L12 'solid'+0.15 .. L13 start+0.25] fast pull-out (P051) to the neighbour staring at his tree (travel 3.2 m in 0.66 s, net ratio 0.33); [L13 'what'-0.05 .. L13 'what'+0.40] crash-in on 'what?' with roll -6 deg (special device, P053) (+88 %/s over 0.45 s, roll +0->-6 deg)"
     }
    ]
   },
@@ -5941,7 +5973,8 @@
        "est": {
         "t0": 35.383,
         "t1": 37.024,
-        "zoom_rate_pct_s": 12.2
+        "zoom_rate_pct_s": null,
+        "motion": "travel 4.9 m in 1.64 s, net ratio 1.20"
        }
       },
       {
@@ -5975,29 +6008,29 @@
        "b": {
         "mark": null,
         "at": [
-         -3.6,
-         -4.9,
-         1.5
+         -3.3,
+         -5.1,
+         1.52
         ],
-        "size": -4.0,
-        "az": 12,
-        "el": 10,
-        "fov": 46,
-        "y": 0.45,
+        "size": -2.2,
+        "az": 14,
+        "el": 8,
+        "fov": 44,
+        "y": 0.46,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
-         -2.781,
-         -8.753,
-         2.195
+         -2.773,
+         -7.214,
+         1.826
         ],
         "cam_look": [
-         -3.594,
-         -4.929,
-         1.333
+         -3.298,
+         -5.11,
+         1.45
         ],
-        "dist": 4.0,
-        "scale": "FS"
+        "dist": 2.2,
+        "scale": "MS"
        },
        "t0": {
         "line": 14,
@@ -6019,7 +6052,8 @@
        "est": {
         "t0": 37.024,
         "t1": 38.578,
-        "zoom_rate_pct_s": 337.8
+        "zoom_rate_pct_s": null,
+        "motion": "travel 15.7 m in 1.55 s, net ratio 11.36"
        }
       }
      ],
@@ -6065,7 +6099,7 @@
        "off_from_line_start": 0.0
       }
      },
-     "cam_summary": "EWS (high) -> FS; [L14 start .. L14 'Well'] slow push over both groves from high (P048): the two halves side by side (+12 %/s); [L14 'Well' .. L14 end+0.30] crane down + drift L into his front tree on 'Well, it's called latent heat' (+338 %/s, roll +0->-2 deg)"
+     "cam_summary": "EWS (high) -> MS; [L14 start .. L14 'Well'] slow push over both groves from high (P048): the two halves side by side (travel 4.9 m in 1.64 s, net ratio 1.20); [L14 'Well' .. L14 end+0.30] crane down + drift L into his front tree on 'Well, it's called latent heat' (travel 15.7 m in 1.55 s, net ratio 11.36, roll +0->-2 deg)"
     }
    ]
   },
@@ -6261,29 +6295,29 @@
        "a": {
         "mark": null,
         "at": [
-         -3.6,
-         -4.9,
-         1.5
+         -3.3,
+         -5.1,
+         1.52
         ],
-        "size": -4.0,
-        "az": 12,
-        "el": 10,
-        "fov": 46,
-        "y": 0.45,
+        "size": -2.2,
+        "az": 14,
+        "el": 8,
+        "fov": 44,
+        "y": 0.46,
         "x": 0.5,
-        "what": "",
+        "what": "MS",
         "cam_pos": [
-         -2.781,
-         -8.753,
-         2.195
+         -2.773,
+         -7.214,
+         1.826
         ],
         "cam_look": [
-         -3.594,
-         -4.929,
-         1.333
+         -3.298,
+         -5.11,
+         1.45
         ],
-        "dist": 4.0,
-        "scale": "FS"
+        "dist": 2.2,
+        "scale": "MS"
        },
        "b": {
         "mark": null,
@@ -6292,7 +6326,7 @@
          -5.0,
          1.55
         ],
-        "size": -0.62,
+        "size": -0.75,
         "az": 26,
         "el": 6,
         "fov": 38,
@@ -6300,16 +6334,16 @@
         "x": 0.5,
         "what": "macro",
         "cam_pos": [
-         -2.73,
-         -5.554,
-         1.615
+         -2.673,
+         -5.67,
+         1.628
         ],
         "cam_look": [
          -2.999,
          -5.001,
-         1.537
+         1.535
         ],
-        "dist": 0.62,
+        "dist": 0.75,
         "scale": "ECU/insert"
        },
        "t0": {
@@ -6319,8 +6353,8 @@
        },
        "t1": {
         "line": 15,
-        "word": 3,
-        "text": "it",
+        "word": 4,
+        "text": "gives",
         "off": 0.0
        },
        "ease": "smooth",
@@ -6331,8 +6365,9 @@
        "move": "push into the macro",
        "est": {
         "t0": 38.478,
-        "t1": 39.356,
-        "zoom_rate_pct_s": 620.9
+        "t1": 39.544,
+        "zoom_rate_pct_s": 181.4,
+        "motion": "+181 %/s over 1.07 s"
        }
       },
       {
@@ -6343,7 +6378,7 @@
          -5.0,
          1.55
         ],
-        "size": -0.62,
+        "size": -0.75,
         "az": 26,
         "el": 6,
         "fov": 38,
@@ -6351,8 +6386,35 @@
         "x": 0.5,
         "what": "macro",
         "cam_pos": [
-         -2.73,
-         -5.554,
+         -2.673,
+         -5.67,
+         1.628
+        ],
+        "cam_look": [
+         -2.999,
+         -5.001,
+         1.535
+        ],
+        "dist": 0.75,
+        "scale": "ECU/insert"
+       },
+       "b": {
+        "mark": null,
+        "at": [
+         -3.0,
+         -5.0,
+         1.55
+        ],
+        "size": -0.62,
+        "az": 28,
+        "el": 6,
+        "fov": 38,
+        "y": 0.47,
+        "x": 0.5,
+        "what": "macro",
+        "cam_pos": [
+         -2.711,
+         -5.544,
          1.615
         ],
         "cam_look": [
@@ -6363,37 +6425,10 @@
         "dist": 0.62,
         "scale": "ECU/insert"
        },
-       "b": {
-        "mark": null,
-        "at": [
-         -3.0,
-         -5.0,
-         1.55
-        ],
-        "size": -0.55,
-        "az": 28,
-        "el": 6,
-        "fov": 38,
-        "y": 0.47,
-        "x": 0.5,
-        "what": "macro",
-        "cam_pos": [
-         -2.743,
-         -5.483,
-         1.607
-        ],
-        "cam_look": [
-         -2.999,
-         -5.001,
-         1.539
-        ],
-        "dist": 0.55,
-        "scale": "ECU/insert"
-       },
        "t0": {
         "line": 15,
-        "word": 3,
-        "text": "it",
+        "word": 4,
+        "text": "gives",
         "off": 0.0
        },
        "t1": {
@@ -6409,9 +6444,10 @@
        ],
        "move": "creep + small arc R",
        "est": {
-        "t0": 39.356,
+        "t0": 39.544,
         "t1": 40.624,
-        "zoom_rate_pct_s": 10.0
+        "zoom_rate_pct_s": 19.4,
+        "motion": "+19 %/s over 1.08 s"
        }
       }
      ],
@@ -6457,7 +6493,7 @@
        "off_from_line_start": 2.146
       }
      },
-     "cam_summary": "FS -> ECU/insert; [L15 start .. L15 'it'] push into the macro (+621 %/s, roll -2->+0 deg); [L15 'it' .. L15 'As'+0.20] creep + small arc R (+10 %/s, roll +0->+1 deg)"
+     "cam_summary": "MS -> ECU/insert; [L15 start .. L15 'gives'] push into the macro (+181 %/s over 1.07 s, roll -2->+0 deg); [L15 'gives' .. L15 'As'+0.20] creep + small arc R (+19 %/s over 1.08 s, roll +0->+1 deg)"
     },
     {
      "id": "B15b",
@@ -6498,7 +6534,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.5,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          -2.948,
          -8.599,
@@ -6510,7 +6546,7 @@
          1.083
         ],
         "dist": 2.9,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "b": {
         "mark": null,
@@ -6525,7 +6561,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.52,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          -2.902,
          -7.942,
@@ -6537,7 +6573,7 @@
          1.203
         ],
         "dist": 2.4,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "t0": {
         "line": 15,
@@ -6560,7 +6596,8 @@
        "est": {
         "t0": 40.624,
         "t1": 43.298,
-        "zoom_rate_pct_s": 7.8
+        "zoom_rate_pct_s": 7.8,
+        "motion": "+8 %/s over 2.67 s"
        }
       }
      ],
@@ -6597,7 +6634,7 @@
        "off_from_line_start": 5.205
       }
      },
-     "cam_summary": "MFS -> MFS; [L15 'As'+0.20 .. L15 'degrees'] push-in + drift R from the air thermometer to the orange's (+8 %/s, roll +0->+1 deg)"
+     "cam_summary": "ECU/insert -> ECU/insert; [L15 'As'+0.20 .. L15 'degrees'] push-in + drift R from the air thermometer to the orange's (+8 %/s over 2.67 s, roll +0->+1 deg)"
     },
     {
      "id": "B15c",
@@ -6637,7 +6674,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.52,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          -2.902,
          -7.942,
@@ -6649,7 +6686,7 @@
          1.203
         ],
         "dist": 2.4,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "b": {
         "mark": null,
@@ -6664,7 +6701,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.52,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          -2.943,
          -7.751,
@@ -6676,7 +6713,7 @@
          1.111
         ],
         "dist": 2.2,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "t0": {
         "line": 15,
@@ -6699,7 +6736,8 @@
        "est": {
         "t0": 43.683,
         "t1": 44.856,
-        "zoom_rate_pct_s": 7.8
+        "zoom_rate_pct_s": 7.8,
+        "motion": "+8 %/s over 1.17 s"
        }
       },
       {
@@ -6716,7 +6754,7 @@
         "fov": 44,
         "y": 0.45,
         "x": 0.52,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          -2.943,
          -7.751,
@@ -6728,7 +6766,7 @@
          1.111
         ],
         "dist": 2.2,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "b": {
         "mark": "FA_PRESENT",
@@ -6777,7 +6815,8 @@
        "est": {
         "t0": 45.044,
         "t1": 46.447,
-        "zoom_rate_pct_s": -92.2
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.7 m in 1.40 s, net ratio 0.44"
        }
       }
      ],
@@ -6853,7 +6892,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "MFS -> FS; [L15 'and' .. L15 'freeze'] small tilt down to the lower (juice) band (+8 %/s, roll +1->+0 deg); [L15 'until' .. L15 end+0.30] pull-out + drift L to the farmer presenting the thermometers (-92 %/s)"
+     "cam_summary": "ECU/insert -> FS; [L15 'and' .. L15 'freeze'] small tilt down to the lower (juice) band (+8 %/s over 1.17 s, roll +1->+0 deg); [L15 'until' .. L15 end+0.30] pull-out + drift L to the farmer presenting the thermometers (travel 3.7 m in 1.40 s, net ratio 0.44)"
     }
    ]
   },
@@ -7045,11 +7084,12 @@
         0,
         0
        ],
-       "move": "push-in (about 18 %/s) on fr2 clicking the warmer",
+       "move": "push-in on fr2 clicking the warmer",
        "est": {
         "t0": 46.347,
         "t1": 48.558,
-        "zoom_rate_pct_s": 12.9
+        "zoom_rate_pct_s": 12.9,
+        "motion": "+13 %/s over 2.21 s"
        }
       }
      ],
@@ -7205,7 +7245,7 @@
        "off_from_line_start": 2.114
       }
      },
-     "cam_summary": "FS -> FS; [L16 start .. L16 end-2.40] push-in (about 18 %/s) on fr2 clicking the warmer (+13 %/s)"
+     "cam_summary": "FS -> FS; [L16 start .. L16 end-2.40] push-in on fr2 clicking the warmer (+13 %/s over 2.21 s)"
     },
     {
      "id": "B16b",
@@ -7308,7 +7348,8 @@
        "est": {
         "t0": 48.461,
         "t1": 50.783,
-        "zoom_rate_pct_s": 13.3
+        "zoom_rate_pct_s": 13.3,
+        "motion": "+13 %/s over 2.32 s"
        }
       }
      ],
@@ -7365,7 +7406,7 @@
        "off_from_line_start": 4.436
       }
      },
-     "cam_summary": "ECU/insert -> ECU/insert; [L16 'The'+0.20 .. L16 'Same'+0.20] push-in + small arc on the crystallising warmer (+13 %/s, roll +0->+2 deg)"
+     "cam_summary": "ECU/insert -> ECU/insert; [L16 'The'+0.20 .. L16 'Same'+0.20] push-in + small arc on the crystallising warmer (+13 %/s over 2.32 s, roll +0->+2 deg)"
     },
     {
      "id": "B16c",
@@ -7467,7 +7508,8 @@
        "est": {
         "t0": 50.583,
         "t1": 51.458,
-        "zoom_rate_pct_s": 14.3
+        "zoom_rate_pct_s": 14.3,
+        "motion": "+14 %/s over 0.88 s"
        }
       }
      ],
@@ -7503,7 +7545,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "ECU/insert -> ECU/insert; [L16 'Same' .. L17 start+0.30] push-in creep (+14 %/s)"
+     "cam_summary": "ECU/insert -> ECU/insert; [L16 'Same' .. L17 start+0.30] push-in creep (+14 %/s over 0.88 s)"
     }
    ]
   },
@@ -7598,7 +7640,7 @@
          -9.9,
          1.04
         ],
-        "size": 0.26,
+        "size": 0.25,
         "az": -14,
         "el": 4,
         "fov": 42,
@@ -7606,16 +7648,16 @@
         "x": 0.5,
         "what": "",
         "cam_pos": [
-         7.759,
-         -12.47,
-         1.225
+         7.734,
+         -12.573,
+         1.233
         ],
         "cam_look": [
-         8.397,
+         8.396,
          -9.914,
-         0.837
+         0.829
         ],
-        "dist": 2.655,
+        "dist": 2.761,
         "scale": "MFS"
        },
        "b": {
@@ -7625,24 +7667,24 @@
          -9.9,
          1.04
         ],
-        "size": 0.26,
-        "az": -14,
+        "size": 0.27,
+        "az": -15,
         "el": 4,
         "fov": 42,
         "y": 0.4,
         "x": 0.5,
         "what": "",
         "cam_pos": [
-         7.759,
-         -12.47,
-         1.225
+         7.74,
+         -12.364,
+         1.218
         ],
         "cam_look": [
-         8.397,
-         -9.914,
-         0.837
+         8.396,
+         -9.913,
+         0.844
         ],
-        "dist": 2.655,
+        "dist": 2.557,
         "scale": "MFS"
        },
        "t0": {
@@ -7665,7 +7707,8 @@
        "est": {
         "t0": 51.158,
         "t1": 52.153,
-        "zoom_rate_pct_s": 0.0
+        "zoom_rate_pct_s": 8.0,
+        "motion": "+8 %/s over 0.99 s"
        }
       },
       {
@@ -7676,24 +7719,24 @@
          -9.9,
          1.04
         ],
-        "size": 0.26,
-        "az": -14,
+        "size": 0.27,
+        "az": -15,
         "el": 4,
         "fov": 42,
         "y": 0.4,
         "x": 0.5,
         "what": "",
         "cam_pos": [
-         7.759,
-         -12.47,
-         1.225
+         7.74,
+         -12.364,
+         1.218
         ],
         "cam_look": [
-         8.397,
-         -9.914,
-         0.837
+         8.396,
+         -9.913,
+         0.844
         ],
-        "dist": 2.655,
+        "dist": 2.557,
         "scale": "MFS"
        },
        "b": {
@@ -7744,7 +7787,8 @@
        "est": {
         "t0": 52.153,
         "t1": 53.017,
-        "zoom_rate_pct_s": -128.4
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.8 m in 0.86 s, net ratio 0.46"
        }
       }
      ],
@@ -7902,7 +7946,7 @@
        "off_from_line_start": 2.047
       }
      },
-     "cam_summary": "MFS -> FS; [L17 start .. L17 'found'] MS on fr2 crunching a frozen orange (creep) (+0 %/s); [L17 'found' .. L17 'snack'+0.30] reveal pull-out (0.7 s, P163): all three, each holding one frozen orange (-128 %/s)"
+     "cam_summary": "MFS -> FS; [L17 start .. L17 'found'] MS on fr2 crunching a frozen orange (creep) (+8 %/s over 0.99 s); [L17 'found' .. L17 'snack'+0.30] reveal pull-out (0.7 s, P163): all three, each holding one frozen orange (travel 2.8 m in 0.86 s, net ratio 0.46)"
     },
     {
      "id": "B17b",
@@ -8004,7 +8048,8 @@
        "est": {
         "t0": 53.105,
         "t1": 53.385,
-        "zoom_rate_pct_s": 39.3
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.1 m in 0.28 s, net ratio 1.11"
        }
       },
       {
@@ -8082,7 +8127,8 @@
        "est": {
         "t0": 53.385,
         "t1": 54.27,
-        "zoom_rate_pct_s": 8.7
+        "zoom_rate_pct_s": 8.7,
+        "motion": "+9 %/s over 0.89 s"
        }
       }
      ],
@@ -8171,7 +8217,7 @@
        "off_from_line_start": 0.0
       }
      },
-     "cam_summary": "FS -> FS; [L17 'The' .. L17 'The'+0.28] whip L, roll -3 -> 0 (+39 %/s, roll +0->-3 deg); [L17 'The'+0.28 .. L18 start] settle + creep (+9 %/s, roll -3->+0 deg)"
+     "cam_summary": "FS -> FS; [L17 'The' .. L17 'The'+0.28] whip L, roll -3 -> 0 (travel 2.1 m in 0.28 s, net ratio 1.11, roll +0->-3 deg); [L17 'The'+0.28 .. L18 start] settle + creep (+9 %/s over 0.89 s, roll -3->+0 deg)"
     }
    ]
   },
@@ -8287,7 +8333,8 @@
        "est": {
         "t0": 54.17,
         "t1": 55.242,
-        "zoom_rate_pct_s": 18.8
+        "zoom_rate_pct_s": null,
+        "motion": "travel 0.7 m in 1.07 s, net ratio 1.20"
        }
       }
      ],
@@ -8384,7 +8431,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "FS -> FS; [L18 start-0.10 .. L19 start+0.30] drift R + creep in: the offer and the stare in one frame (+19 %/s)"
+     "cam_summary": "FS -> FS; [L18 start-0.10 .. L19 start+0.30] drift R + creep in: the offer and the stare in one frame (travel 0.7 m in 1.07 s, net ratio 1.20)"
     }
    ]
   },
@@ -8539,7 +8586,8 @@
        "est": {
         "t0": 54.942,
         "t1": 57.347,
-        "zoom_rate_pct_s": 31.7
+        "zoom_rate_pct_s": null,
+        "motion": "travel 2.7 m in 2.41 s, net ratio 1.76"
        }
       }
      ],
@@ -8695,7 +8743,7 @@
        "off_from_line_start": 0.2
       }
      },
-     "cam_summary": "LS -> FS; [L19 start .. L19 end+0.40] push-in + drift (deep staging, P049): his spray bursts on, he stands proud in front; the farmer small across the fence behind (+32 %/s, roll +0->+1 deg)"
+     "cam_summary": "LS -> FS; [L19 start .. L19 end+0.40] push-in + drift (deep staging, P049): his spray bursts on, he stands proud in front; the farmer small across the fence behind (travel 2.7 m in 2.41 s, net ratio 1.76, roll +0->+1 deg)"
     }
    ]
   },
@@ -8791,7 +8839,7 @@
         "fov": 44,
         "y": 0.52,
         "x": 0.5,
-        "what": "",
+        "what": "insert",
         "cam_pos": [
          2.573,
          -8.209,
@@ -8803,7 +8851,7 @@
          1.083
         ],
         "dist": 2.1,
-        "scale": "MFS"
+        "scale": "ECU/insert"
        },
        "b": {
         "mark": "NE_BARREL0",
@@ -8852,7 +8900,8 @@
        "est": {
         "t0": 57.147,
         "t1": 58.215,
-        "zoom_rate_pct_s": -115.3
+        "zoom_rate_pct_s": null,
+        "motion": "travel 3.2 m in 1.07 s, net ratio 0.45"
        }
       },
       {
@@ -8926,7 +8975,8 @@
        "est": {
         "t0": 58.215,
         "t1": 59.76,
-        "zoom_rate_pct_s": 4.6
+        "zoom_rate_pct_s": 4.6,
+        "motion": "+5 %/s over 1.54 s"
        }
       }
      ],
@@ -9036,7 +9086,7 @@
        "off_from_line_start": 0.0
       }
      },
-     "cam_summary": "MFS -> FS; [L20 start .. L20 'uses'] start on the flames ('And the fires?'), pull back + tilt up to him (reveal, P163) (-115 %/s); [L20 'uses' .. END] slow push that eases to a stop: settled last picture (P027, P142) (+5 %/s)"
+     "cam_summary": "ECU/insert -> FS; [L20 start .. L20 'uses'] start on the flames ('And the fires?'), pull back + tilt up to him (reveal, P163) (travel 3.2 m in 1.07 s, net ratio 0.45); [L20 'uses' .. END] slow push that eases to a stop: settled last picture (P027, P142) (+5 %/s over 1.54 s)"
     }
    ]
   }

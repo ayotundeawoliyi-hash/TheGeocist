@@ -1,5 +1,6 @@
 """Finishes the Blender frames into the video: the 6-frame dissolves (outgoing picture fading over the incoming one),
-the word-by-word captions (Montserrat 800, white with a black outline and soft shadow, centred at 70 % height), the
+the word-by-word captions in Rick's caption look (Nunito Black 80 px, tight spacing, white with a thin black outline and a soft
+dark shadow below-right, centred at 70.3 % height, appearing about 20 ms after the word starts, swapped instantly), the
 TheGeocist watermark (top-left, top-right, centre-left, centre-right, 6 s each with 0.6 s fades, 50 % opacity), then
 encodes H.264 with the mix.
 usage: python3 post.py <frames_dir> <mix.wav> <out.mp4> [--frames a:b] [--png outdir]"""
@@ -9,22 +10,28 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import story
 FONT = os.path.join(HERE, "fonts", "montserrat-latin-800-normal.woff2")
+CAP_FONT = os.path.join(HERE, "fonts", "nunito-latin-900-normal.woff2")  # SIL OFL 1.1, fonts/NUNITO_LICENSE.txt
 W, H = 1080, 1920
-CAP_F = ImageFont.truetype(FONT, 78); WM_F = ImageFont.truetype(FONT, 34)
-CAP_Y = 1350; LEAD = 0.05
+CAP_F = ImageFont.truetype(CAP_FONT, 80); WM_F = ImageFont.truetype(FONT, 34)
+CAP_Y = 1350; LEAD = -0.02   # Rick: caption onset +10..+50 ms after the spoken word (P134)
+CAP_SW, CAP_TRACK = 5, 2      # outline px, letters pulled 2 px closer (his captions are tightly set)
 SPOTS = [("l", 148), ("r", 148), ("l", 860), ("r", 860)]; HOLD, FADE = 6.0, 0.6
 
 def caption_layer(text):
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if not text: return lay
+    xs = [CAP_F.getlength(text[:k]) - k * CAP_TRACK for k in range(len(text))]
+    tw = CAP_F.getlength(text) - (len(text) - 1) * CAP_TRACK
+    x0, y = W / 2 - tw / 2, CAP_Y + 30   # baseline; puts the letters in his band (y 1321-1390, centre 70.3 %)
+    def draw(d, dx, dy, fill, stroke):
+        for ch, x in zip(text, xs):
+            if ch != " ": d.text((x0 + x + dx, y + dy), ch, font=CAP_F, fill=fill, stroke_width=CAP_SW if stroke else 0,
+                                 stroke_fill=fill, anchor="ls")
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 3, 5, (0, 0, 0, 170), True)
+    lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3)))
     d = ImageDraw.Draw(lay)
-    bb = d.textbbox((0, 0), text, font=CAP_F, stroke_width=8, anchor="mm")
-    x, y = W / 2, CAP_Y
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ds = ImageDraw.Draw(sh)
-    ds.text((x + 4, y + 6), text, font=CAP_F, fill=(0, 0, 0, 115), stroke_width=8, stroke_fill=(0, 0, 0, 115), anchor="mm")
-    sh = sh.filter(ImageFilter.GaussianBlur(4))
-    lay.alpha_composite(sh)
-    d.text((x, y), text, font=CAP_F, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 0, 0, 255), anchor="mm")
+    draw(d, 0, 0, (0, 0, 0, 255), True)          # all outlines first, so a letter's outline never covers its neighbour
+    draw(d, 0, 0, (255, 255, 255, 255), False)
     return lay
 
 WM_CACHE = {}

@@ -37,17 +37,23 @@ M.BUILDS.setdefault("slim", dict(w=0.78, h=0.96, legs=0.76, egg=0.0))
 # straight, with only a stub of a foot; no shine line on the legs. Proportions (3.5 heads tall, torso ~1 head, legs
 # ~1.5 heads) already matched and stay as they are.
 def rick_bean(cx, top, w, h, f, seed, egg=0.0):
-    ctrl = [(0.00, 0.00), (0.30, 0.02), (0.42, 0.12), (0.47, 0.35), (0.51, 0.64), (0.49, 0.86), (0.32, 0.99),
-            (0.00, 1.02), (-0.32, 0.99), (-0.49, 0.86), (-0.51, 0.64), (-0.47, 0.35), (-0.42, 0.12), (-0.30, 0.02)]
+    # his pill (the dad, the bowler man, the cop): narrow round shoulders (just under the chin 0.84 of the widest),
+    # widest at 60-80 % of the height, the bottom fifth a half-ellipse
+    ctrl = [(0.00, 0.00), (0.27, 0.02), (0.36, 0.12), (0.44, 0.35), (0.505, 0.62), (0.50, 0.80), (0.42, 0.93), (0.24, 1.00),
+            (0.00, 1.02), (-0.24, 1.00), (-0.42, 0.93), (-0.50, 0.80), (-0.505, 0.62), (-0.44, 0.35), (-0.36, 0.12), (-0.27, 0.02)]
     pts = [(cx + x*w*(1 + egg*0.35*math.sin(math.pi*y))*f + f*(y - 0.5)*w*-0.04, top + y*h) for x, y in ctrl]
     if f < 0: pts = pts[::-1]
     return M.wobble(M.catmull(pts), w*0.010, seed)
 M.bean_shape = rick_bean
 # Rick's legs (the dad, the burglar, the cop): 0.053-0.059 W thick, 0.25-0.34 W apart at the hem spreading to 0.38-0.53 W
 # at the feet -> leg_w 11 (0.052 W, was 9) and ankles at 0.30 of the torso width (was 0.24)
-LEGS = dict(pants="#2a1d26", toe=9, leg_shine=False, far_leg_light=0.06, ankle=0.30, leg_w=11)
+# Round 2 (his figures measured at the same head width): legs straight, 0.30 W apart at the hem -> 0.36-0.39 at the
+# ankles (ankle 0.25 of the torso width, was 0.30 -> 0.44-0.46 W), feet short ink ticks 0.12 W (toe 24, was 9 = 0.04 W)
+LEGS = dict(pants="#2a1d26", toe=24, leg_shine=False, far_leg_light=0.06, ankle=0.25, leg_w=11)
 
-LEG_K = 1.25                           # (1.27 put the head box 0.2 px from the canvas top; 1.25 leaves 6 px)
+# his legs, hem to sole: the dad 1.28 W, the bowler man 1.15, the cop's ~1.2 (mean 1.24); ours were 1.35 at 1.25
+# (3.18 W skull to sole against his 2.95-3.0) -> 1.15 gives 1.24 W
+LEG_K = 1.15
 def same_height(c, seated=False):
     b, r = M.BUILDS[c.get("build", "regular")], M.BUILDS["regular"]
     # a regular figure's torso + legs, in head heights; seated, the hip sits ~0.33 m up (half the standing leg).
@@ -96,7 +102,7 @@ def geom(c, oy=FOOT, cx=CX):
     s = c.get("scale", 1.0); W = 200*s; H = 0.93*W; kid = c.get("kid", False)
     th = (1.0 if kid else 1.15)*H; legs = (0.95 if kid else 1.55)*H; tw = (0.80 if kid else 0.82)*W; btw = tw
     b = M.BUILDS[c.get("build", "regular")]; tw *= b["w"]; th *= b["h"]; legs *= b["legs"]*c.get("leg_len", 1.0)
-    arm_k = tw/btw; hip = oy - legs; top = hip - th + 8*s; hcy = top - H*0.5 + 16*s
+    arm_k = tw/btw; hip = oy - legs + c.get("hip_drop", 0.0)*s; top = hip - th + 8*s; hcy = top - H*0.5 + 16*s
     return dict(s=s, W=W, H=H, th=th, tw=tw, arm_k=arm_k, top=top, hcy=hcy)
 
 def hands(c, pose, cx=CX, oy=FOOT):
@@ -384,13 +390,13 @@ def body_inner(c, pose, cx=CX, oy=FOOT, face=None, hat=False):
             extra += f'<rect x="{px-16*s:.1f}" y="{py-58*s:.1f}" width="{32*s:.1f}" height="{9*s:.1f}" rx="{3*s:.1f}" fill="#aeb3ba" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
             extra += f'<circle cx="{px-9*s:.1f}" cy="{py-53.5*s:.1f}" r="{2.2*s:.1f}" fill="#6c7279"/><circle cx="{px+9*s:.1f}" cy="{py-53.5*s:.1f}" r="{2.2*s:.1f}" fill="#6c7279"/></g>'
             # the hand holds it: redraw the ball hand on top
-            extra += f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{11*s:.1f}" fill="{INK}"/>'
+            extra += f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/>'
         s_ = cc["scale"]; f_ = cc.get("face_dir", 1); near = 1 if f_ > 0 else -1
-        if arm == "torch" and side == near: extra += torch_svg(hd[0], hd[1], s_, f_) + f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{11*s_:.1f}" fill="{INK}"/>'
-        if arm == "chips" and side == near: extra += chips_svg(hd[0] - f_*14*s_, hd[1] - 6*s_, s_) + f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{11*s_:.1f}" fill="{INK}"/>'
+        if arm == "torch" and side == near: extra += torch_svg(hd[0], hd[1], s_, f_) + f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s_:.1f}" fill="{INK}"/>'
+        if arm == "chips" and side == near: extra += chips_svg(hd[0] - f_*14*s_, hd[1] - 6*s_, s_) + f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s_:.1f}" fill="{INK}"/>'
         if arm == "warmer" and side == 1:
             hl = hands(cc, arm, cx, oy)[0][2]; extra += warmer_svg((hl[0] + hd[0])/2, hd[1] - 4*s_, s_)
-            extra += f'<circle cx="{hl[0]:.1f}" cy="{hl[1]:.1f}" r="{11*s_:.1f}" fill="{INK}"/><circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{11*s_:.1f}" fill="{INK}"/>'
+            extra += f'<circle cx="{hl[0]:.1f}" cy="{hl[1]:.1f}" r="{M.HAND_R*s_:.1f}" fill="{INK}"/><circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s_:.1f}" fill="{INK}"/>'
     return body + extra, geom(cc, oy, cx)
 
 def head_box(c):
