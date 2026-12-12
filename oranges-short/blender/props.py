@@ -362,8 +362,12 @@ def spray_mat(name, sheet):
         pl = mrange(nt, math_(nt, "SINE", math_(nt, "ADD", math_(nt, "MULTIPLY", tm.outputs[0], 11.3), math_(nt, "MULTIPLY", rnd, 40.0))), 0.2, 1.0)
         pm = math_(nt, "ADD", math_(nt, "SUBTRACT", 1.0, ac.outputs[2]), math_(nt, "MULTIPLY", ac.outputs[2], pl))
         alpha = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", a, on), pm, clamp=True)
-        bs = principled(nt, **{"Base Color": (0.80, 0.90, 1.0, 1), "Roughness": 0.1, "Specular IOR Level": 0.8, "Emission Color": (0.62, 0.78, 1.0, 1), "Emission Strength": 0.45, "IOR": 1.33})
-        ln(nt, alpha, bs.inputs["Alpha"]); out(nt, bs.outputs[0])
+        gl = nd(nt, "ShaderNodeBsdfGlossy", Color=(0.9, 0.95, 1.0, 1), Roughness=0.12)
+        lw2 = nd(nt, "ShaderNodeLayerWeight", Blend=0.35)
+        em = nd(nt, "ShaderNodeEmission", Color=(0.6, 0.74, 0.95, 1)); ln(nt, math_(nt, "ADD", 0.22, math_(nt, "MULTIPLY", lw2.outputs["Fresnel"], 0.35)), em.inputs["Strength"])
+        ad = nt.nodes.new("ShaderNodeAddShader"); ln(nt, gl.outputs[0], ad.inputs[0]); ln(nt, em.outputs[0], ad.inputs[1])
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mx = nt.nodes.new("ShaderNodeMixShader")
+        ln(nt, alpha, mx.inputs[0]); ln(nt, tr.outputs[0], mx.inputs[1]); ln(nt, ad.outputs[0], mx.inputs[2]); out(nt, mx.outputs[0])
     else:
         u = math_(nt, "ADD", math_(nt, "SUBTRACT", math_(nt, "MULTIPLY", s_, 2.0), math_(nt, "MULTIPLY", tm.outputs[0], 0.9)), math_(nt, "MULTIPLY", rnd, 9.0))
         cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, u, cv.inputs[0]); ln(nt, math_(nt, "MULTIPLY", v_, 9.0), cv.inputs[1])
@@ -425,7 +429,7 @@ def glow_disc_mat(name, color, k):
     return m
 
 def smoke_mat(name):
-    """soft smoke puff: Object colour R = alpha, G = lightness (0 sooty .. 1 pale), B = warm underglow"""
+    """soft smoke puff (unlit, cheap): Object colour R = alpha, G = lightness (0 sooty .. 1 pale), B = warm underglow"""
     m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
     tc = nt.nodes.new("ShaderNodeTexCoord"); oi = nt.nodes.new("ShaderNodeObjectInfo"); oc = nd(nt, "ShaderNodeSeparateColor"); ln(nt, oi.outputs["Color"], oc.inputs[0])
     tm = nd(nt, "ShaderNodeValue"); tm.name = "time"; tm.label = "time"
@@ -437,8 +441,8 @@ def smoke_mat(name):
     core = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 1.8)
     a = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", core, mrange(nt, nz.outputs["Fac"], 0.3, 0.68, 0.15, 1.0)), oc.outputs[0], clamp=True)
     mixc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, oc.outputs[1], mixc.inputs[0])
-    mixc.inputs[1].default_value = (0.012, 0.011, 0.010, 1); mixc.inputs[2].default_value = (0.30, 0.31, 0.33, 1)
-    df = nt.nodes.new("ShaderNodeBsdfDiffuse"); ln(nt, mixc.outputs[0], df.inputs["Color"])
+    mixc.inputs[1].default_value = (0.006, 0.006, 0.0065, 1); mixc.inputs[2].default_value = (0.075, 0.082, 0.095, 1)
+    df = nd(nt, "ShaderNodeEmission", Strength=1.0); ln(nt, mixc.outputs[0], df.inputs["Color"])      # unlit: no light loop
     sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
     warm = math_(nt, "MULTIPLY", oc.outputs[2], mrange(nt, sp.outputs[2], -0.6, 0.4, 1.0, 0.0))
     em = nd(nt, "ShaderNodeEmission", Color=(1.0, 0.36, 0.08, 1)); ln(nt, math_(nt, "MULTIPLY", warm, 0.9), em.inputs["Strength"])
@@ -685,7 +689,7 @@ def cam_info():
 
 # ------------------------------------------------------------------ fire barrels
 BAR_R, BAR_H = 0.29, 0.88
-FIRE_LIGHTS = int(os.environ.get("PROPS_FIRE_LIGHTS", "5"))        # point lights for the barrels (no shadows; see the report)
+FIRE_LIGHTS = int(os.environ.get("PROPS_FIRE_LIGHTS", "2"))        # point lights shared by the barrels: the ones nearest the camera (each ~0.2 s/frame)
 FIRE_SHADOW = os.environ.get("PROPS_FIRE_SHADOW", "0") == "1"      # soft shadows from them: very costly in EEVEE (cube maps per sample)
 FIRE_CUT = float(os.environ.get("PROPS_FIRE_CUT", "9"))            # light reach (m)
 FIRE_W = 130.0
@@ -728,7 +732,7 @@ def build_fires(M, coll):
         if i % 3 == 1:
             b.material_slots[0].link = "OBJECT"; b.material_slots[0].material = M.rustred
         b.color = (0, 0, 0, 1)
-        f = obj(f"fire_flame_{i}", flame_me, coll, parent=b, loc=(0, 0, 0.6), rot=(0, 0, hsh(i * 2.9) * TAU)); f.color = (0, 0, 0, 1)
+        f = obj(f"fire_flame_{i}", flame_me, coll, parent=b, loc=(0, 0, 0.76), rot=(0, 0, hsh(i * 2.9) * TAU)); f.color = (0, 0, 0, 1)
         pool = obj(f"fire_pool_{i}", pool_me, coll, loc=(x, y, z + 0.035)); pool.color = (0, 0, 0, 1)
         puffs = []
         for j in range(4):
@@ -930,7 +934,7 @@ def build_pump(M, coll):
             p.hide_render = dens <= 0.001
         fk = 1.0 - c * 0.35 * (0.5 + 0.5 * math.sin(t * 23.0 + 3.0 * math.sin(t * 6.1)))
         bulb.color = (fk, 0, 0, 1); ld.energy = 40.0 * fk
-        ci = cam_info(); blo.hide_render = bool(ci and (ci[0] - shed_c).length > 18.0)
+        ci = cam_info(); blo.hide_render = bool(ci and ((ci[0] - shed_c).length > 9.0 or ci[1].dot(shed_c - ci[0]) < 0.0))   # only in the shed's own shots
     return update
 
 
@@ -1297,15 +1301,14 @@ def build_truck(M, coll):
     lens = make("truck_headlamps", lensb, [head], coll, parent=root); lens.color = (0, 0, 0, 1)
     tls = make("truck_taillamps", tlb, [tail], coll, parent=root); tls.color = (0, 0, 0, 1)
     spots = []
-    for s_ in (-1, 1):
-        ld = bpy.data.lights.new(f"truck_beam_{'L' if s_ > 0 else 'R'}", "SPOT"); ld.color = (1.0, 0.9, 0.74); ld.energy = 0.0
-        ld.spot_size = math.radians(55); ld.spot_blend = 0.45; ld.shadow_soft_size = 0.08; ld.use_shadow = False
-        ld.use_custom_distance = True; ld.cutoff_distance = 30.0
-        so = obj(ld.name, ld, coll, parent=root, loc=(2.24, s_ * 0.72, 0.72), rot=(0, math.radians(-86), 0)); so.hide_render = True; spots.append(so)
+    ld = bpy.data.lights.new("truck_beams", "SPOT"); ld.color = (1.0, 0.9, 0.74); ld.energy = 0.0          # both beams in one light
+    ld.spot_size = math.radians(62); ld.spot_blend = 0.5; ld.shadow_soft_size = 0.5; ld.use_shadow = False
+    ld.use_custom_distance = True; ld.cutoff_distance = 30.0
+    so = obj("truck_beams", ld, coll, parent=root, loc=(2.26, 0.0, 0.72), rot=(0, math.radians(-86), 0)); so.hide_render = True; spots.append(so)
     def update(on):
         k = 1.0 if (on is True or (not isinstance(on, bool) and float(on) > 0.5)) else 0.0
         lens.color = (k, 0, 0, 1); tls.color = (k, 0, 0, 1)
-        for so in spots: so.data.energy = 650.0 * k; so.hide_render = k <= 0.0
+        for so in spots: so.data.energy = 1300.0 * k; so.hide_render = k <= 0.0
     return update
 
 

@@ -439,10 +439,10 @@ def mat_orange(name, farmer):
         up = world_up(nt)
         bw = N(nt, "ShaderNodeRGBToBW", -700, 450)
         L(nt, col, bw.inputs[0])
-        pale = mixrgb(nt, 0.4, col, bw.outputs[0], 'MIX', -550, 450)
-        pale = mixrgb(nt, 1.0, pale, (0.8, 0.62, 0.45, 1), 'MULTIPLY', -400, 450)
+        pale = mixrgb(nt, 0.3, col, bw.outputs[0], 'MIX', -550, 450)
+        pale = mixrgb(nt, 1.0, pale, (0.78, 0.6, 0.4, 1), 'MULTIPLY', -400, 450)
         c1 = mixrgb(nt, fr, col, pale, 'MIX', -250, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.12, 0.1, x=-400, y=750, clamp=True), x=-250, y=750)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.08, 0.06, x=-400, y=750, clamp=True), x=-250, y=750)
         col = mixrgb(nt, rime, c1, (0.62, 0.64, 0.68, 1), 'MIX', -100, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.42, 0.34, x=-100, y=100)
         coat = math_n(nt, 'MULTIPLY_ADD', fr, -0.4, 0.4, x=-100, y=-50)
@@ -755,7 +755,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
     for ci, (c, rr, kind) in enumerate(clumps):
         ns = Vector((ci * 3.1 + r.random() * 9, r.random() * 9, 1.7))
         sq = 0.84
-        k0 = {"fill": 0.6, "hero": 0.3}.get(kind, 0.55)
+        k0 = {"fill": 0.55, "hero": 0.3}.get(kind, 0.46)
         base = len(core.v)
         for d in ico_v:
             k = k0 * (1 + 0.5 * fbm(d * 1.7 + ns, 2))
@@ -776,7 +776,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
                 continue
             size = size_base * (0.8 + r.random() * 0.4) * rel ** size_pow
             lump = 1 + 0.3 * fbm(d * 1.5 + ns, 2)
-            dist = rr * lump * (0.66 + r.random() * 0.3)
+            dist = rr * lump * (0.56 + r.random() * 0.4)
             cpos = c + Vector((d.x * dist, d.y * dist, d.z * dist * sq))
             q = d.to_track_quat('Z', 'Y')
             tilt = (r.random() - 0.5) * (1.1 if d.z > -0.3 else 0.5)
@@ -795,7 +795,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
                 n2 = (cc - Ct).normalized()
                 nors.append(tuple((n1 * 0.75 + n2 * 0.25 + Vector((0, 0, 0.1))).normalized()))
             top = sstep(-0.6, 0.8, d.z)
-            depth = clamp01((dist / rr - 0.62) / 0.4)
+            depth = clamp01((dist / rr - 0.52) / 0.46)
             v = (0.8 + 0.5 * top) * (0.75 + 0.25 * depth) * (0.88 + 0.24 * r.random())
             hue = r.random()
             col = (v * (0.95 + 0.3 * top + 0.1 * hue), v * (1.05 + 0.08 * top + 0.04 * hue), v * (0.8 - 0.12 * top))
@@ -804,7 +804,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             i1 = [cards.add(cc) for cc in corners[::-1]]
             cards.face(i1, uvs[::-1], [col] * 4, nors[::-1])
             if card_list is not None:
-                card_list.append((cpos, len(cards.f) - 2))
+                card_list.append((cpos, len(cards.f) - 2, ex, ey))
     return core, cards
 
 
@@ -895,7 +895,7 @@ class TreeParts:
     # ---- clump cores + leaf cards ----
     def crown(self):
         self.card_centres = []
-        n, size = (70, 0.58) if self.hi else (40, 0.78)
+        n, size = (70, 0.58) if self.hi else (30, 0.88)
         self.mb_core, self.mb_cards = clump_crown(self.r, self.clumps, Vector((0, 0, self.H * 0.52)), n, size, 0.4,
                                                   2 if self.hi else 1, self.card_centres)
 
@@ -933,15 +933,25 @@ class TreeParts:
         """drop leaf cards that cut through these points (fruit), and those between the hero orange and a camera
         looking at it from the `front` direction"""
         drop = set()
-        for (cp, fi) in self.card_centres:
+        axis = [hero + front * (0.05 * i) for i in range(-1, 22)] if hero is not None else []
+
+        def quad_dist(p, cp, ex, ey):
+            # distance from p to the card (a rectangle centred at cp with half-edges ex, ey)
+            rel = p - cp
+            a = max(-1.0, min(1.0, rel.dot(ex) / ex.length_squared))
+            b = max(-1.0, min(1.0, rel.dot(ey) / ey.length_squared))
+            return (rel - ex * a - ey * b).length
+        for (cp, fi, ex, ey) in self.card_centres:
             for p, rr in pts:
                 if (cp - p).length < rr:
                     drop.add(fi)
-            if hero is not None:
-                rel = cp - hero
-                t = rel.dot(front)
-                if t > -0.05 and (rel - front * t).length < 0.12 + 0.2 * max(0.0, t):
+            if fi in drop or (cp - hero).length > 2.0 if hero is not None else True:
+                continue
+            for i, ap in enumerate(axis):
+                t = (i - 1) * 0.05      # nothing on the line of sight from a close camera in front of the orange
+                if quad_dist(ap, cp, ex, ey) < 0.1 + 0.28 * max(0.0, t):
                     drop.add(fi)
+                    break
         if drop:
             mb = self.mb_cards
             keep = [i for i in range(len(mb.f)) if (i - (i % 2)) not in drop]
@@ -1224,9 +1234,10 @@ def hero_leaves(local, front, seed):
         dirn = (front * math.cos(a) + side * math.sin(a)) * math.cos(e) + Vector((0, 0, math.sin(e)))
         p = local + dirn.normalized() * (0.06 + r.random() * 0.26) - front * 0.08
         rel = p - local
-        if rel.normalized().dot(front) > 0.45 and rel.length < 0.3:
-            continue
-        if rel.z < 0.02 and rel.dot(front) > -0.02:
+        t = rel.dot(front)
+        if t > -0.04 and (rel - front * t).length < 0.13 + 0.25 * max(0.0, t):
+            continue                       # nothing between the hero orange and a camera in front of it
+        if rel.z < 0.02 and t > -0.02:
             continue
         L = 0.075 + r.random() * 0.025
         d = (dirn * 0.7 + Vector(((r.random() - 0.5) * 0.8, (r.random() - 0.5) * 0.8, -0.2 - r.random() * 0.5))).normalized()
@@ -1690,7 +1701,7 @@ def build_back(root, M):
         clumps.append((C, min(Rh, Hc) * 0.6, "fill"))
         c = bpy.data.collections.new(f"BackTree{k}")
         lib.children.link(c)
-        core, cards = clump_crown(r, clumps, Vector((0, 0, (base + top) / 2)), 34, 0.62, 1.0, 1)
+        core, cards = clump_crown(r, clumps, Vector((0, 0, (base + top) / 2)), 20, 0.8, 1.0, 1)
         obj(f"BackTree{k}_core", core.mesh(f"BackTree{k}_core"), c, [M["coreB"]])
         obj(f"BackTree{k}_cards", cards.mesh(f"BackTree{k}_cards", normals=True), c, [leafm])
         wd = MB()
