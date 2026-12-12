@@ -433,10 +433,14 @@ def _grown(paths, col, s, ink=4.4, keep=None):
     over = "".join(f'<path d="{d}" fill="{col}"/>' for d in paths)
     if keep:                                                          # (hair shape, head outline): only over the hair or off the head
         shape, hp = keep; c = _cid("gr")
-        area = sum(x0*y1 - x1*y0 for (x0, y0), (x1, y1) in zip(hp, hp[1:] + hp[:1]))
-        hole = hp[::-1] if area > 0 else hp                           # wound against the big rectangle (cairosvg: nonzero only)
-        over = (f'<clipPath id="{c}"><path d="{poly(shape)}"/><path d="M -9999 -9999 H 9999 V 9999 H -9999 Z {poly(hole)}"/>'
-                f'</clipPath><g clip-path="url(#{c})">{over}</g>')
+        # cairosvg fills a clipPath's children as ONE nonzero path: the hair shape must wind like the big rectangle
+        # (positive area, y down) and the head outline against it, or their windings cancel where they overlap
+        area = lambda P: sum(x0*y1 - x1*y0 for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]))
+        hole = hp[::-1] if area(hp) > 0 else hp
+        shape = shape if area(shape) > 0 else shape[::-1]
+        cp = f'<clipPath id="{c}"><path d="{poly(shape)}"/><path d="M -9999 -9999 H 9999 V 9999 H -9999 Z {poly(hole)}"/></clipPath>'
+        under = cp + f'<g clip-path="url(#{c})">{under}</g>'
+        over = f'<g clip-path="url(#{c})">{over}</g>'
     return under, over
 
 def slick_hair(color="#3a2b3b"):
@@ -528,19 +532,19 @@ def spiky_hair(color="#c4622d"):
     band = mix(color, INK, 0.35)
     # (angle on the head, length in W, bend in W): the needles fan out all round the crown
     spikes = ((-66, 0.080, -0.012), (-45, 0.115, -0.018), (-23, 0.130, -0.014), (-2, 0.135, 0.004), (19, 0.125, 0.016),
-              (39, 0.105, 0.018), (57, 0.075, 0.012))
+              (38, 0.105, 0.018), (54, 0.075, 0.012))
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
         ab, af = -76.0, 66.0
         prof = lambda a: 0.004 + 0.040*(0.3 + 0.7*_lin(a, ab, ab + 12)*_lin(-a, -af, -af + 10))
         outer = _arc(O, ab, af, prof, 140)
-        paths = [_needle(O(a, -0.015), O(a - 5.0, prof(a) + L), f*b*W, 0.046*W) for a, L, b in spikes]
+        paths = [_needle(O(a, 0.0), O(a - 5.0, prof(a) + L), f*b*W, 0.046*W) for a, L, b in spikes]
         teeth = [U(0.395, 0.215), U(0.340, 0.300), U(0.300, 0.360), U(0.255, 0.384), U(0.222, 0.366), U(0.175, 0.398),
                  U(0.110, 0.410), U(0.072, 0.386), U(0.022, 0.418), U(-0.060, 0.422), U(-0.100, 0.396),
                  U(-0.150, 0.418), U(-0.215, 0.400), U(-0.262, 0.372), U(-0.305, 0.345)]
         inner = teeth + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
         under, over = _grown(paths, color, s, keep=(outer + inner, hp))
-        det = _lines([_cr([O(a, -0.10), O(a - 2.0, -0.05), O(a - 3.0, -0.01)]) for a, _, _ in spikes[1:-1]], s, 2.6, band, 0.7)
+        det = ""
         cut = _lines([_cr([O(a - 0.5, 0.0), O(a - 2.5, prof(a) + 0.45*L*0.6), O(a - 4.0, prof(a) + 0.6*L*0.6)]) for a, L, _ in spikes[1:-1]],
                      s, 2.4, band, 0.7)                               # a strand line up each spike
         return under + _hair_body(color, s, f, outer, inner, det) + over + cut
