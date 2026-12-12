@@ -373,8 +373,8 @@ def mat_plain(name, col, rough=0.6, metal=0.0, emit=None, estr=0.0, spec=0.5):
 
 
 # ---- trees: stylised foliage and bark (painted textures from tex/make_clump_tex.py) ----------------------------------
-NIGHT_TOP = (0.4, 1.45, 1.7)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
-NIGHT_SIDE = (0.55, 1.1, 1.9)     # ... and for sides / undersides: blue
+NIGHT_TOP = (0.32, 1.15, 1.38)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
+NIGHT_SIDE = (0.42, 0.85, 1.5)     # ... and for sides / undersides: blue
 
 
 def night_shift(nt, col, up=None, k=1.0, top=NIGHT_TOP, side=NIGHT_SIDE, x=-500, y=1100):
@@ -474,7 +474,7 @@ def mat_bark(name, tint=(1.0, 0.97, 0.94)):
     nmap = N(nt, "ShaderNodeNormalMap", -1000, -200, i_Strength=0.9)
     L(nt, nimg.outputs[0], nmap.inputs["Color"])
     col = mixrgb(nt, 1.0, d.outputs[0], tint + (1.0,), 'MULTIPLY', -1000, 250)
-    col = night_shift(nt, col, None, 0.8, (0.7, 1.0, 1.7), x=-400, y=600)
+    col = night_shift(nt, col, None, 0.85, (0.5, 0.72, 1.25), x=-400, y=600)
     p = principled(nt, Base_Color=col, Roughness=0.8, Normal=nmap.outputs[0])
     p.inputs["Specular IOR Level"].default_value = 0.25
     finish(nt, p.outputs[0])
@@ -737,6 +737,7 @@ def icicle_into(mb, keys, root, length, rad, tilt, seg=6, rings=3):
 # =====================================================================================================================
 HERO_BARE = 0.8     # hero trees: clumps this close to the hero orange have no body (twigs instead), see TreeParts
 CLUMP_TILE = 0.85   # metres of painted leaf-mass texture per repeat on a clump body (leaves ~10 cm)
+CROWN_NOR = 0.4     # how much clump normals lean toward the whole crown's (0: every clump a ball, 1: one smooth dome)
 _ICO = {}
 
 
@@ -799,8 +800,10 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             pts = [clump_point(c, rb, d, ns) for d in ico_v]
             for p in pts:
                 core_all.add(p)
-            vcol = []
+            vcol, vnor = [], []
             for d, p in zip(ico_v, pts):
+                w = p - Ct
+                vnor.append(tuple((d * (1 - CROWN_NOR) + (w.normalized() if w.length > 1e-4 else d) * CROWN_NOR + Vector((0, 0, 0.05))).normalized()))
                 a = crown_ao(p, d, clumps, ci, Ct)
                 top = sstep(0.0, 0.9, d.z) * a
                 vcol.append((a * tint[0] * (1 + 0.1 * top), a * tint[1] * (1 + 0.03 * top), a * tint[2] * (1 - 0.12 * top)))
@@ -809,7 +812,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
                 ax = max(range(3), key=lambda i: abs(fc[i]))
                 a1, a2 = ((1, 2), (0, 2), (0, 1))[ax]
                 uvs = [((pts[i][a1] - c[a1]) / tile + uoff[0] + ax * 0.37, (pts[i][a2] - c[a2]) / tile + uoff[1] + ax * 0.21) for i in f]
-                core_all.face([base + i for i in f], uvs, [vcol[i] for i in f])
+                core_all.face([base + i for i in f], uvs, [vcol[i] for i in f], [vnor[i] for i in f])
         if kind == "fill":
             continue
         rel = rr / ref
@@ -838,7 +841,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             for cc in corners:
                 n1 = (cc - c).normalized()
                 n2 = (cc - Ct).normalized()
-                nors.append(tuple((n1 * 0.75 + n2 * 0.25 + Vector((0, 0, 0.08))).normalized()))
+                nors.append(tuple((n1 * (1 - CROWN_NOR) + n2 * CROWN_NOR + Vector((0, 0, 0.08))).normalized()))
             ao = crown_ao(p, d, clumps, ci, Ct) * (0.9 + 0.2 * r.random())
             top = sstep(0.0, 0.9, d.z) * ao
             col = (ao * tint[0] * (1 + 0.12 * top), ao * tint[1] * (1 + 0.04 * top), ao * tint[2] * (1 - 0.14 * top))
@@ -880,12 +883,12 @@ class TreeParts:
         la = r.random() * TAU
         lop = Vector((math.cos(la), math.sin(la), 0))
         cl, ns = [], []
-        n_out = 21 if self.hi else 15
+        n_out = 21 if self.hi else 12
         k = W / 3.8
         for d in fib_dirs(n_out + 8, int(r.random() * 1e6)):
             if d.z < -0.62 or len(cl) >= n_out:
                 continue
-            rr = (0.4 + r.random() * 0.22) * k
+            rr = (0.4 + r.random() * 0.22) * k * (1.0 if self.hi else 1.22)
             dz = d.z
             if self.shape == "flat" and dz > 0.25:
                 dz = 0.25 + (dz - 0.25) * 0.4
@@ -1198,7 +1201,7 @@ def build(scene):
                 mb_append(acc, geo[part][0], Mx, keys if has_keys else None, geo[part][1])
             if not acc.f:
                 continue
-            me = acc.mesh(f"{name}_{part}", normals=(part == "cards"), cols=part in ("core", "cards", "fruit"))
+            me = acc.mesh(f"{name}_{part}", normals=part in ("cards", "core"), cols=part in ("core", "cards", "fruit"))
             mats = {"wood": [M["bark"]], "core": [M["core" + side]], "cards": [M["leaf" + side]], "fruit": [M["or" + side], M["calyx"]]}.get(part, [M["ice"] if part == "shells" else M["icicle"]])
             o = obj(f"{name}_{part}", me, coll, mats)
             out.append(o)
