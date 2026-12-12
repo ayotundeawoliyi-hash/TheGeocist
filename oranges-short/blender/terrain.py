@@ -268,14 +268,14 @@ def mat_ground():
     ev = mth(nt, 'MULTIPLY_ADD', pE, 1.1, mth(nt, 'MULTIPLY', broad, 0.3, x=-1500, y=100), x=-1350, y=100)
     earth = mix(nt, mth(nt, 'SUBTRACT', ev, 0.3, x=-1200, y=100, clamp=True), C("earth_a"), C("earth_b"), x=-1050, y=100)
     # the lane: streaky packed dirt, broad lighter / darker patches along its length, darker smoother wheel tracks
-    lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 1.2, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 0.7, x=-1500, y=500), x=-1350, y=450)
-    lanec = mix(nt, mth(nt, 'SUBTRACT', lv, 0.6, x=-1200, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
+    lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 1.4, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 1.0, x=-1500, y=500), x=-1350, y=450)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', lv, 0.8, x=-1200, y=450), 0.9, x=-1100, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
     lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.4, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
     col = mix(nt, soil, grass, earth, x=-600, y=0)
     col = mix(nt, lane, col, lanec, x=-450, y=100)
     # night: grass to teal-blue, earth and lane to violet-blue
     grassness = mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', 1.0, soil, x=-450, y=-500), mth(nt, 'SUBTRACT', 1.0, lane, x=-450, y=-650), x=-300, y=-550)
-    tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.6), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.5), x=-300, y=-350)
+    tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.5), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.5), x=-300, y=-350)
     col = night_grade(nt, col, tint, 1.0, x=-250, y=0)
     # frost crust (mostly on the grass), from the shared ground-frost value
     gf = group_out(nt, "GroveGroundFrost", 300, 900, 0.08)
@@ -330,7 +330,7 @@ def mat_far():
     straw = maprange(nt, n1.outputs["Fac"], 0.62, 0.66, x=-1000, y=-150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', straw, 0.8, x=-850, y=-100), c1, C("grass_dry"), x=-700, y=150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', sp.outputs[0], 0.35, x=-850, y=-350), c1, C("grass_light"), 'OVERLAY', x=-550, y=150)
-    col = night_grade(nt, c1, T_HILL, 0.75, x=-400, y=0, keep=0.1)
+    col = night_grade(nt, c1, T_HILL, 0.5, x=-400, y=0, keep=0.1)
     gf = group_out(nt, "GroveGroundFrost", -100, 400, 0.08)
     col = mix(nt, mth(nt, 'MULTIPLY', gf, 0.6, x=100, y=400), col, (0.42, 0.47, 0.58), x=250, y=100)
     sh = principled(nt, col, 0.95, 0.0, x=450, y=0)
@@ -461,6 +461,8 @@ def build_grass(root, M):
             p = grass * (0.38 + 0.62 * verge) * far + 0.55 * soil_edge * far
             if in_lane:
                 p = (1 - lane) * (1 - track) * 0.35
+            if d_edge < 0.7 and lane < 0.85:
+                p = max(p, 0.7 * (1 - lane))          # tufts hanging over the lane's ragged edges
             if abs(X) > 40:
                 p *= max(0.0, (44 - abs(X)) / 4)
             dt = min(math.hypot(X - tx, Y - ty) for tx, ty in trees)

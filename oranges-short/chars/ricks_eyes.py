@@ -203,14 +203,19 @@ GAZE_K = 0.07
 #   the far-side brow sits 0.035 W higher
 BROW_L, BROW_T, BROW_TAPER, BROW_ARC = 0.22, 0.050, 0.60, 0.011
 FAR_UP = 0.035
-# - ring ("shocked") eyes, measured at 4x on crops 02, 04, 06, 16 (wf2/tools/ringmeas.py, stable over thresholds
-#   0.35-0.65): the two rings TOUCH and share the wall between them (overlap 0.05-0.08 of the spacing: the merged band in
-#   the middle is ~1.6 walls wide); outer width 1.07 spacings on average (near 1.11-1.14, far 0.96-1.01); height / width
-#   0.98 (02 stunned), 0.81 (04 looking up), 0.90 (06 alarmed), 0.80 (16 nervous); the wall the same pen on both rings,
-#   a little thicker at the sides (0.034 W) than top and bottom (0.031 W); ONE solid pupil 0.27 of the ring's outer width
-#   (06: 0.16), off-centre in inner radii (x toward the facing side, y down): 02 (0.25, 0.10), 04 (0.35, -0.22),
-#   06 (0.24, 0.30), 16 (0, 0); same plum as the brows. The ring centres sit 0.02 W over the lid eyes' line (his ring-to-
-#   mouth distance with our mouths).
+# - ring ("shocked") eyes, measured at 8x on crops 02, 04, 06, 16 by ellipse fits to the outer and inner edges of each
+#   ring away from the junction (wf2/m3/ellmeas.py; fits drawn on the crops in wf2/m3/fit_overlay.png; stable over
+#   thresholds 0.35-0.65). Per crop (outer widths in eye spacings, near / far ring):
+#     02 stunned  1.118 / 0.985, height/width 0.98, pupil 0.28 of the ring, at (+0.26, +0.11) inner radii
+#     04 look-up  1.147 / 0.996, h/w 0.81, pupil 0.267 at (+0.35, -0.22)
+#     06 alarmed  1.150 / 1.007, h/w 0.90, pupil 0.162 at (+0.245, +0.305)
+#     16 nervous  1.049 / 0.960, h/w 0.80, pupil 0.265 centred
+#   so the two rings overlap by 0.05-0.08 spacings (16: they just touch) and their walls merge into one band ~1.6 walls
+#   wide (both holes stay whole ellipses: no ring covers the other, the walls are one ink). The wall is the same pen on
+#   both rings, thicker at the sides (0.125-0.13 spacings) than top and bottom (0.115-0.12). The inside of the ring is
+#   NOT white: it is the face's own skin (inside = outside to 1/255 on 02, 04, 06), the rings are lines on the face.
+#   Same plum as the brows. The ring centres sit 0.02 W over the lid eyes' line (his ring-to-mouth distance with our
+#   mouths).
 RING_W, RING_SIDE, RING_TOP, RING_PUPIL, RING_DY = 0.2875, 0.034, 0.031, 0.27, -0.02
 # - closed eyes: one thick line 0.23 W x 0.044 W (12: 0.262/0.223 x 0.048; 15: 0.217/0.198 x 0.039), a very shallow U
 #   (middle 0.006 W lower than the ends), sitting where the lid comes down to (0.016 W under the eye centre); the half
@@ -244,32 +249,35 @@ def _ell(cx, cy, rx, ry):
             f"A {rx:.2f} {ry:.2f} 0 1 0 {cx-rx:.2f} {cy:.2f} Z")
 
 def _ring_parts(cx, cy, W, f, k=1.0, ratio=0.95, pk=RING_PUPIL, px=0.25, py=0.10, side=RING_SIDE, top=RING_TOP, w=RING_W):
-    """one of his shock eyes as (white, wall, pupil, top y): a horizontal oval ring w*k wide, height ratio*width, its
-    wall `side` thick at the sides and `top` thick at top and bottom (the same pen on both eyes, so not scaled by k);
-    one solid pupil pk of the outer width, px / py inner radii off centre (x toward the facing side, y down)"""
+    """one of his shock eyes as (wall, pupil, top y): a horizontal oval ring w*k W wide, height ratio*width, its wall
+    `side` W thick at the sides and `top` W thick at top and bottom (the same pen on both eyes, so not scaled by k); one
+    solid pupil pk of the outer width, px / py inner radii off centre (x toward the facing side, y down). No fill inside:
+    the face shows through, like his."""
     rx, ry = w*k/2*W, w*k/2*ratio*W
     ix, iy = rx - side*W, ry - top*W
-    white = f'<path d="{_ell(cx, cy, ix, iy)}" fill="#ffffff"/>'
     wall = f'<path d="{_ell(cx, cy, rx, ry)} {_ell(cx, cy, ix, iy)}" fill="{INK}" fill-rule="evenodd"/>'
-    pupil = f'<circle cx="{cx + f*px*ix:.1f}" cy="{cy + py*iy:.1f}" r="{pk*rx:.1f}" fill="{INK}"/>'
-    return white, wall, pupil, cy - ry
+    pupil = f'<ellipse cx="{cx + f*px*ix:.1f}" cy="{cy + py*iy:.1f}" rx="{pk*rx:.1f}" ry="{pk*rx:.1f}" fill="{INK}"/>'
+    return wall, pupil, cy - ry
 
-def ring_pair(x, y, W, f, es=ES, k=(NEAR_K, FAR_K), dy=RING_DY, **o):
-    """both shock eyes the way he draws them: the two rings touch and overlap a little, so the whites go down first,
-    then both walls (where they overlap they merge into one band, the near wall running over the far one), then the
-    pupils. k = (near, far) size. Returns (svg, {side: top y})."""
-    parts = {}
+def ring_pair(x, y, W, f, es=ES, k=None, dy=RING_DY, near=None, far=None, **o):
+    """both shock eyes the way he draws them: two oval rings that overlap a little, their walls drawn as one ink (where
+    they overlap they merge into one band), then the pupils. Sizes: near / far = outer widths in eye spacings (his crops),
+    or k = (near, far) multipliers of RING_W (old callers). Returns (svg, {side: top y})."""
+    walls, pupils, tops = "", "", {}
     for side in (-1, 1):
-        kk = k[1] if side == f else k[0]
-        parts[side] = _ring_parts(x + side*es/2*W, y + dy*W, W, f, kk, **o)
-    near, far = -f, f
-    svg = "".join(parts[s][0] for s in (far, near)) + parts[far][1] + parts[near][1] + "".join(parts[s][2] for s in (far, near))
-    return svg, {s: parts[s][3] for s in (-1, 1)}
+        is_far = side == f
+        if near is not None:
+            ww, kk = (far if is_far else near)*es, 1.0
+        else:
+            kk = (k or (NEAR_K, FAR_K))[1 if is_far else 0]; ww = RING_W
+        wa, pu, tops[side] = _ring_parts(x + side*es/2*W, y + dy*W, W, f, kk, w=ww, **o)
+        walls += wa; pupils += pu
+    return walls + pupils, tops
 
 def _ring_eye(cx, cy, W, f, **o):
     """a single ring (kept for old callers): (svg, top y)"""
-    w_, wall, p, top = _ring_parts(cx, cy, W, f, **o)
-    return w_ + wall + p, top
+    wall, p, top = _ring_parts(cx, cy, W, f, **o)
+    return wall + p, top
 
 def _full_eye(cx, cy, W, f, rx=0.06, ry=0.085, oy=-0.005, bar=False, barL=0.25, barT=0.041):
     """a full upright oval (oh, worried: 0.12 x 0.17 W, his 0.114-0.131 x 0.153-0.187); worried adds his floating lid bar,
@@ -300,16 +308,23 @@ def _shut_eye(cx, cy, W, f, L=SHUT_L, T=SHUT_T, sag=SHUT_SAG):
     return (f'<path d="M {cx-hp:.1f} {ys:.1f} Q {cx:.1f} {ys+2*sag*W:.1f} {cx+hp:.1f} {ys:.1f}" stroke="{INK}" '
             f'stroke-width="{T*W:.1f}" stroke-linecap="round" fill="none"/>'), ys - T*W/2
 
+# - his brow ENDS are cut, not round: a marker stroke chopped square across the stroke (crops 01, 02, 03, 06, 08, 12 and
+#   the cop at 8x: blunt ends 0.6-0.7 of the middle's thickness, square to the stroke, the corners only softened by the
+#   blur). The lids and closed-eye lines keep their round caps (his do). The corners get a 0.008 W round-joined rim.
+BROW_SOFT = 0.008
+
 def _tbrow(cx, side, W, ymid, tilt, T=BROW_T, L=BROW_L, arch=BROW_ARC, taper=BROW_TAPER):
-    """his brow: a tapered dark bar with round ends. ymid = the middle of its centre line; tilt = degrees the INNER end
-    rises (+ worried / at rest, - angry); arch = how much the middle stands above the chord. Returns (svg, top y, bottom y)."""
-    Lp = (L - T*taper)*W; tn = math.tan(math.radians(tilt))
+    """his brow: a tapered dark bar, its ends cut square across the stroke. ymid = the middle of its centre line;
+    tilt = degrees the INNER end rises (+ worried / at rest, - angry); arch = how much the middle stands above the chord.
+    Returns (svg, top y, bottom y)."""
+    sw = BROW_SOFT*W                                               # the softening rim, inside the outline
+    Lp = L*W - sw; tn = math.tan(math.radians(tilt))
     pts = []
     for i in range(25):
         u = i/24
         x = cx - side*Lp/2 + side*Lp*u                             # u = 0 at the inner end (toward the nose)
         y = ymid + arch*W - tn*Lp*(0.5 - u) - arch*W*4*u*(1 - u)
-        pts.append((x, y, T*W*(taper + (1 - taper)*math.sin(math.pi*u))/2))
+        pts.append((x, y, max(0.5, T*W*(taper + (1 - taper)*math.sin(math.pi*u))/2 - sw/2)))
     top, bot = [], []
     for i, (x, y, h) in enumerate(pts):
         a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
@@ -317,12 +332,10 @@ def _tbrow(cx, side, W, ymid, tilt, T=BROW_T, L=BROW_L, arch=BROW_ARC, taper=BRO
         nx, ny = dy/n, -dx/n                                       # a unit normal
         if ny > 0: nx, ny = -nx, -ny                               # pointing up the screen
         top.append((x + nx*h, y + ny*h)); bot.append((x - nx*h, y - ny*h))
-    r0 = T*W*taper/2
-    out = f'<path d="{poly(top + bot[::-1])}" fill="{INK}"/>'
-    for x, y, _ in (pts[0], pts[-1]):
-        out += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r0:.1f}" fill="{INK}"/>'
-    ys = [p[1] for p in top + bot] + [pts[0][1] - r0, pts[-1][1] - r0, pts[0][1] + r0, pts[-1][1] + r0]
-    return out, min(ys), max(ys)
+    out = (f'<path d="{poly(top + bot[::-1])}" fill="{INK}" stroke="{INK}" stroke-width="{sw:.2f}" '
+           f'stroke-linejoin="round"/>')
+    ys = [p[1] for p in top + bot]
+    return out, min(ys) - sw/2, max(ys) + sw/2
 
 def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
     """place a brow b = (h, tilt, T, arch[, dx, L]): its centre line's middle h head widths over the eye's top, dx head
@@ -345,16 +358,16 @@ def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
 BROW_IN = 0.02
 def _B(h, tilt, T=BROW_T, arch=BROW_ARC, dx=BROW_IN, L=None): return (h, tilt, T, arch, dx, L)
 
-# the ring faces: (height/width, pupil size of the outer width, pupil x, y in inner radii)
-RINGS = {"stunned": (0.98, 0.27, 0.25, 0.10),                    # 02
-         "look_up": (0.81, 0.27, 0.35, -0.22),                   # 04
-         "alarmed": (0.90, 0.16, 0.24, 0.30),                    # 06
-         "nervous": (0.80, 0.265, 0.0, 0.0)}                     # 16
+# the ring faces, his crops (ellipse fits, see RING_W): outer widths in eye spacings (near, far), height/width, pupil
+# size of the outer width, pupil x / y in inner radii, wall at the sides / top and bottom (W)
+RINGS = {"stunned": dict(near=1.118, far=0.985, ratio=0.98, pk=0.28, px=0.26, py=0.11, side=0.0338, top=0.0325),     # 02
+         "look_up": dict(near=1.147, far=0.996, ratio=0.81, pk=0.267, px=0.35, py=-0.22, side=0.0346, top=0.0311),   # 04
+         "alarmed": dict(near=1.150, far=1.007, ratio=0.90, pk=0.162, px=0.245, py=0.305, side=0.0352, top=0.0317),  # 06
+         "nervous": dict(near=1.049, far=0.960, ratio=0.80, pk=0.265, px=0.0, py=0.0, side=0.0312, top=0.0302)}      # 16
 RINGS["wow"] = RINGS["scream"] = RINGS["stunned"]
 
 def ring_opts(kind):
-    r, pk, px, py = RINGS[kind]
-    return dict(ratio=r, pk=pk, px=px, py=py)
+    return dict(RINGS[kind])
 
 def spec(kind, rest_lid=0.0):
     """the eyes and brows of a reaction: (eye kind, eye options, near brow, far brow). The far brow is on the facing

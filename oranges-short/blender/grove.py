@@ -790,8 +790,10 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
     texture on cube-projected UVs, baked occlusion in its corner colours) plus a fringe of small leaf-spray cards
     rooted in the body and fanning out of it (normals radiate from the clump centre, blended a little with the whole
     crown's, so each clump has a lit top and a dark underside and a leafy edge). "fill" clumps get a body only.
-    Returns (body builder, card builder). keep_core(centre, radius) -> False leaves a clump without its body.
-    Cards per clump scale as (rr / ref) ** (2 - 2 size_pow), card size as (rr / ref) ** size_pow"""
+    Returns (body builder, card builder). keep_core(centre, radius) -> body scale (1 / True: full body, 0 / False:
+    no body; a shrunk body pulls its cards in with it, a body-less clump keeps only its outward-facing cards).
+    Cards per clump scale as (rr / ref) ** (2 - 2 size_pow), card size as (rr / ref) ** size_pow. Most cards deep in
+    the dark gaps are left out (they barely show and cost alpha overdraw)"""
     core_all, cards = MB(), MB()
     ico_v, ico_f = ico_unit(core_sub)
     for ci, (c, rr, kind) in enumerate(clumps):
@@ -800,9 +802,10 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
         uoff = (r.random(), r.random())
         tint = (0.93 + 0.14 * r.random(), 0.95 + 0.1 * r.random(), 0.88 + 0.16 * r.random())
         rb = rr * (0.86 if kind == "fill" else 0.9)
-        if keep_core is None or keep_core(c, rr):
+        ks = 1.0 if keep_core is None else float(keep_core(c, rr))
+        if ks > 0.0:
             base = len(core_all.v)
-            pts = [clump_point(c, rb, d, ns) for d in ico_v]
+            pts = [clump_point(c, rb * ks, d, ns) for d in ico_v]
             for p in pts:
                 core_all.add(p)
             vcol, vnor = [], []
@@ -821,12 +824,19 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
         if kind == "fill":
             continue
         rel = rr / ref
-        n = int(n_base * rel ** (2 - 2 * size_pow) * (1.5 if kind == "hero" else 1.0))
+        kc = max(ks, 0.5)
+        n = int(n_base * rel ** (2 - 2 * size_pow) * (1.5 if kind == "hero" else 1.0) * kc * kc)
+        cout = (c - Ct).normalized() if (c - Ct).length > 1e-4 else UP
         for d in fib_dirs(n, int(r.random() * 1e6)):
             if d.z < -0.55 and r.random() < 0.6:
                 continue
-            size = size_base * (0.8 + r.random() * 0.45) * rel ** size_pow
-            p = clump_point(c, rb, d, ns)
+            if ks < 0.5 and d.dot(cout) < -0.2:
+                continue                                       # no body to hide the inner half: no star of cards
+            size = size_base * (0.8 + r.random() * 0.45) * rel ** size_pow * (0.6 + 0.4 * kc)
+            p = clump_point(c, rb * kc, d, ns)
+            ao0 = crown_ao(p, d, clumps, ci, Ct)
+            if ao0 < 0.42 and r.random() < 0.75:
+                continue                                       # deep in a dark gap
             t1 = d.cross(UP if abs(d.z) < 0.95 else Vector((1, 0, 0))).normalized()
             t2 = d.cross(t1)
             a = r.random() * TAU
@@ -847,7 +857,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
                 n1 = (cc - c).normalized()
                 n2 = (cc - Ct).normalized()
                 nors.append(tuple((n1 * (1 - CROWN_NOR) + n2 * CROWN_NOR + Vector((0, 0, 0.08))).normalized()))
-            ao = crown_ao(p, d, clumps, ci, Ct) * (0.9 + 0.2 * r.random())
+            ao = ao0 * (0.9 + 0.2 * r.random())
             top = sstep(0.0, 0.9, d.z) * ao
             col = (ao * tint[0] * (1 + 0.12 * top), ao * tint[1] * (1 + 0.04 * top), ao * tint[2] * (1 - 0.14 * top))
             i0 = [cards.add(cc) for cc in corners]
@@ -1003,12 +1013,14 @@ class TreeParts:
 
     # ---- clump bodies + leaf-spray cards ----
     def keep_core_hero(self, c, rr):
-        """hero trees: no clump body round the hero orange or on the line of sight from a camera in front of it"""
+        """hero trees: the clump bodies round the hero orange and on the line of sight from a camera in front of it
+        shrink to clear it (returns the body scale, 0: no body), so the medium shots still see rounded clumps there,
+        not bare stars of leaf cards"""
         h, f = self.hero, self.front
-        if (c - h).length < rr * 0.95 + 0.3:
-            return False
         t = max(0.0, min(1.6, (c - h).dot(f)))
-        return (c - (h + f * t)).length > rr * 0.95 + 0.16
+        ext = rr * 0.95
+        s = min(1.0, ((c - h).length - 0.3) / ext, ((c - (h + f * t)).length - 0.16) / ext)
+        return s if s >= 0.4 else 0.0
 
     def crown(self):
         self.card_centres = []
@@ -1048,7 +1060,7 @@ class TreeParts:
                 continue           # buried in a neighbouring clump
             if pos.z < 0.8 or any((pos - f[0]).length < 0.75 for f in self.fruits):    # singles, never a pair
                 continue
-            if self.hero is not None and (pos - self.hero).length < 0.6:
+            if self.hero is not None and ((pos - self.hero).length < 0.6 or self.keep_core_hero(c, rr) < 1.0):
                 continue
             sc = 1.0 + r.random() * 0.18
             axis = (UP - d * 0.35 + Vector(((r.random() - 0.5) * 0.25, (r.random() - 0.5) * 0.25, 0))).normalized()

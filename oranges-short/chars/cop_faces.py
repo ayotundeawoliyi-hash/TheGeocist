@@ -32,12 +32,12 @@ GAZE = 0.046/R.GAZE_K                    # 0.046 lid lengths toward his look (R.
 BROW_L, BROW_T, BROW_ARC = 0.18, 0.042, 0.009
 MOUTH_DY = 0.014                         # cop_study puts his mouth 0.014 W under the cast's mouth line
 SHUT = dict(L=0.20, T=0.036, sag=0.005)  # t20: the closed line is about as long as the lid
-# the startle's ring eyes, drawn like his shocked eyes (ricks_eyes.ring_pair, measured on crops 02/04/06/16): two
-# horizontal oval rings that touch and share the wall between them, height 0.92 of the width (02 0.98, 06 0.90),
-# 1.07 eye spacings wide on average; his cop is nearly frontal, so the near ring is only 1.04x / the far 0.96x; one solid
-# pupil 0.27 of the ring width, a little toward his look
-RING = dict(ratio=0.92, pk=0.27, px=0.20, py=0.05)
-RING_K = (1.04, 0.96)
+# the startle's ring eyes, drawn like his shocked eyes (ricks_eyes.ring_pair / RINGS, ellipse fits on crops 02/04/06/16):
+# two horizontal oval rings that overlap a little and merge their walls into one band, no fill inside (the skin shows
+# through), height 0.92 of the width (02 0.98, 06 0.90); outer widths in eye spacings: his 3/4 crops are 1.12-1.15 near /
+# 0.99-1.01 far (mean 1.05-1.08); his cop is nearly frontal, so near 1.09 / far 1.01; the wall 0.034 W at the sides,
+# 0.032 W top and bottom; one solid pupil 0.27 of the ring width, a little toward his look
+RING = dict(near=1.09, far=1.01, ratio=0.92, pk=0.27, px=0.20, py=0.05, side=0.0343, top=0.0318)
 # the startle mouth = crop 06's open mouth against his rings: 0.866 x 0.433 ring spacings (0.236 x 0.118 W at ES 0.272),
 # its middle 0.868 spacings under the rings; an egg-shaped lens, the ends 0.42 of its height under the top (flat top,
 # round bottom); solid dark like every mouth
@@ -105,7 +105,7 @@ def face(state, talk=None):
         top_ref = ye + (OVAL[1] - DEPTH - LID["T"])*W               # the resting lid's top
         tops = None
         if S["eyes"][0] == "ring":
-            rs, tops = R.ring_pair(x, ye, W, f, es=ES, k=RING_K, **RING)
+            rs, tops = R.ring_pair(x, ye, W, f, es=ES, **RING)
             out += rs
         for side in (-1, 1):
             cx = x + side*ES/2*W
