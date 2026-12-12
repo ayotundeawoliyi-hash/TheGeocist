@@ -433,21 +433,22 @@ def mat_foliage(name, mode, kind):
         col = mixrgb(nt, fac, base, icy, 'MIX', -250, 350)
         rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.36, 0.5, x=-250, y=100)
         p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
-        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.75, 0.22, x=-250, y=-300), p.inputs["Specular IOR Level"])
+        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.82, 0.15, x=-250, y=-300), p.inputs["Specular IOR Level"])
     elif mode == "N":
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
         L(nt, base, bw.inputs[0])
         dead = mixrgb(nt, 1.0, math_n(nt, 'MULTIPLY_ADD', bw.outputs[0], 1.3, 0.04, x=-600, y=650), (0.66, 0.6, 0.38, 1.0), 'MULTIPLY', -450, 500)
         c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.75, x=-450, y=700), base, dead, 'MIX', -300, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', N_sm(nt, -0.2, 0.9, up), 0.45, 0.18, x=-450, y=850), x=-300, y=850)
-        col = mixrgb(nt, rime, c1, (0.6, 0.66, 0.74, 1.0), 'MIX', -150, 400)
+        # rime: white-blue frost thick on the tops, thin on the sides (frosted trees read pale, not as grey stones)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', N_sm(nt, -0.3, 0.8, up), 0.55, 0.2, x=-450, y=850), x=-300, y=850)
+        col = mixrgb(nt, rime, c1, (0.8, 0.86, 0.94, 1.0), 'MIX', -150, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.36, 0.5, x=-250, y=100)
         p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
-        L(nt, math_n(nt, 'MULTIPLY_ADD', fr, -0.1, 0.22, x=-250, y=-300), p.inputs["Specular IOR Level"])
+        L(nt, math_n(nt, 'MULTIPLY_ADD', fr, -0.03, 0.15, x=-250, y=-300), p.inputs["Specular IOR Level"])
     else:
-        p = principled(nt, Base_Color=base, Roughness=0.5, Normal=nmap.outputs[0])
-        p.inputs["Specular IOR Level"].default_value = 0.2
+        p = principled(nt, Base_Color=base, Roughness=0.55, Normal=nmap.outputs[0])
+        p.inputs["Specular IOR Level"].default_value = 0.15
     # night only: a faint self-lift (7 % of the night albedo) so leaves in shadow never sink below ~L20 (Rick's night
     # shadows stay readable blue, not black)
     L(nt, base, p.inputs["Emission Color"])
@@ -1359,13 +1360,13 @@ def leaf_mesh_into(mb, L, W, p, d, up, fold, droop, col=(1, 1, 1)):
         for j in range(nT + 1):
             t = j / nT * 2 - 1
             q = p + x * (t * w) + y * (fold * abs(t) * w - droop * s * s * L) + z * (s * L)
-            row.append((mb.add(q), (t * 0.5 + 0.5, s)))
-        idx.append(row)
+            row.append((mb.add(q), (t * 0.5 + 0.5, s), mb.add(q)))   # front and back sides get their own vertices
+        idx.append(row)                                                # (shared ones cancel the smooth normals: foil)
     for i in range(nS):
         for j in range(nT):
             a, b, c, e = idx[i][j], idx[i][j + 1], idx[i + 1][j], idx[i + 1][j + 1]
             mb.face((a[0], b[0], e[0], c[0]), [a[1], b[1], e[1], c[1]], [col] * 4)
-            mb.face((c[0], e[0], b[0], a[0]), [c[1], e[1], b[1], a[1]], [col] * 4)
+            mb.face((c[2], e[2], b[2], a[2]), [c[1], e[1], b[1], a[1]], [col] * 4)
 
 
 def hero_leaves(local, front, seed):
@@ -1775,11 +1776,11 @@ def build_back(root, M):
         r = random.Random(seed)
         clumps = []
         # clumps over a dome: "pine" = a tall narrow windbreak tree, "round" = a broadleaf, "oak" = a wide shade tree
-        top = {"pine": 13 + r.random() * 4, "round": 9 + r.random() * 3, "oak": 10 + r.random() * 3}[kind]
+        top = {"pine": 12 + r.random() * 2.5, "round": 9 + r.random() * 3, "oak": 10 + r.random() * 3}[kind]
         base = {"pine": 2.0, "round": 1.6, "oak": 2.8}[kind]
-        Rh = {"pine": 3.2 + r.random() * 0.5, "round": 3.8 + r.random() * 0.8, "oak": 6.0 + r.random() * 1.2}[kind]
-        n = {"pine": 13, "round": 10, "oak": 13}[kind]
-        rs = {"pine": 0.85, "round": 1.0, "oak": 1.25}[kind]
+        Rh = {"pine": 3.7 + r.random() * 0.5, "round": 3.8 + r.random() * 0.8, "oak": 6.0 + r.random() * 1.2}[kind]
+        n = {"pine": 12, "round": 10, "oak": 13}[kind]
+        rs = {"pine": 1.05, "round": 1.0, "oak": 1.25}[kind]     # windbreak: a tall lumpy oval, not a stack of balls
         Hc = (top - base) / 2
         C = Vector((0, 0, base + Hc))
         for d in fib_dirs(n, seed):

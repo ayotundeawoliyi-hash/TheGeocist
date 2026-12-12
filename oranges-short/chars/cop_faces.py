@@ -88,12 +88,13 @@ def _lens(x, my, W, w, a, b, st=0.026):
 
 def _gape(x, yc, W, w=GAPE["w"], h=GAPE["h"], ends=GAPE["ends"], st=0.012):
     """the startle's open mouth: an egg-shaped dark lens w x h (outer), its ends `ends` of h under the top: two cubics,
-    the top one flat across the middle, the bottom one round"""
+    the top one flat across the middle, the bottom one round (controls fitted to crop 06's mirrored profile: rms 0.012 of
+    the height over 13 columns, wf2/m3/gape_fit.py)"""
     hw, top = (w - st)/2*W, yc - (h - st)/2*W
     ye = top + ends*(h - st)*W; bot = top + (h - st)*W
     ct, cb = ye - (ye - top)/0.75, ye + (bot - ye)/0.75
     d = (f"M {x-hw:.1f} {ye:.1f} C {x-hw*0.78:.1f} {ct:.1f} {x+hw*0.78:.1f} {ct:.1f} {x+hw:.1f} {ye:.1f} "
-         f"C {x+hw*0.80:.1f} {cb:.1f} {x-hw*0.80:.1f} {cb:.1f} {x-hw:.1f} {ye:.1f} Z")
+         f"C {x+hw*0.60:.1f} {cb:.1f} {x-hw*0.60:.1f} {cb:.1f} {x-hw:.1f} {ye:.1f} Z")
     return f'<path d="{d}" fill="{FEATURE}" stroke="{FEATURE}" stroke-width="{st*W:.1f}" stroke-linejoin="round"/>'
 
 def face(state, talk=None):

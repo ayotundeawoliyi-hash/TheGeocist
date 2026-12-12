@@ -216,7 +216,7 @@ def up_normal(nt, x=0, y=0):
 # ---------------------------------------------------------------------------------------------------------------------
 # palettes (sRGB hex, day albedo); the night colours come from night_grade tints
 PAL = dict(
-    grass_dark="#5a9030", grass_mid="#8cbc4a", grass_light="#b0d466", grass_warm="#a6b848", grass_dry="#b8b060",
+    grass_dark="#4f8e1e", grass_mid="#86c23a", grass_light="#ace05a", grass_warm="#a6b848", grass_dry="#b8b060",
     earth_a="#94704c", earth_b="#c09a6e", lane_a="#8a6a4a", lane_b="#cea87c", track="#7a5f46",
     blade_base="#3a7020", blade_mid="#78b436", blade_tip="#cce47a",
 )
@@ -268,9 +268,16 @@ def mat_ground():
     ev = mth(nt, 'MULTIPLY_ADD', pE, 1.1, mth(nt, 'MULTIPLY', broad, 0.3, x=-1500, y=100), x=-1350, y=100)
     earth = mix(nt, mth(nt, 'SUBTRACT', ev, 0.3, x=-1200, y=100, clamp=True), C("earth_a"), C("earth_b"), x=-1050, y=100)
     # the lane: streaky packed dirt, broad lighter / darker patches along its length, darker smoother wheel tracks
-    lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 1.4, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 1.0, x=-1500, y=500), x=-1350, y=450)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', lv, 0.8, x=-1200, y=450), 0.9, x=-1100, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.4, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
+    # (soft dusty / damp patches about a metre across so a low camera sees painted ground, not speed streaks)
+    lz = N(nt, "ShaderNodeTexNoise", -1700, 750)
+    lz.inputs["Scale"].default_value = 0.7
+    lz.inputs["Detail"].default_value = 2.0
+    L(nt, obc, lz.inputs["Vector"])
+    lp = maprange(nt, lz.outputs["Fac"], 0.32, 0.68, x=-1500, y=700)
+    lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 0.4, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 0.8, x=-1500, y=500), x=-1350, y=450)
+    lv = mth(nt, 'MULTIPLY_ADD', lp, 0.9, mth(nt, 'ADD', lv, 0.1, x=-1350, y=600), x=-1250, y=550)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', lv, 0.75, x=-1200, y=450), 0.85, x=-1100, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.3, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
     col = mix(nt, soil, grass, earth, x=-600, y=0)
     col = mix(nt, lane, col, lanec, x=-450, y=100)
     # night: grass to teal-blue, earth and lane to violet-blue

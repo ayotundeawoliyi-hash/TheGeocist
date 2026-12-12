@@ -221,6 +221,10 @@ RING_W, RING_SIDE, RING_TOP, RING_PUPIL, RING_DY = 0.2875, 0.034, 0.031, 0.27, -
 #   (middle 0.006 W lower than the ends), sitting where the lid comes down to (0.016 W under the eye centre); the half
 #   blink leaves a 0.03 W slit of oval under the lid
 SHUT_L, SHUT_T, SHUT_SAG, SHUT_Y, HALF_DEPTH = 0.23, 0.044, 0.006, 0.016, 0.03
+# - the two closed looks apart: eyes squeezed shut (12) are long thick lines 0.262 / 0.223 x 0.048 W with a little sag;
+#   the blink (15) is shorter and thinner, 0.217 / 0.198 x 0.039 W, flat. Given here before the 3/4 size factor.
+SHUT12 = dict(L=0.242, T=0.0455, sag=0.006)
+SHUT15 = dict(L=0.208, T=0.0375, sag=0.0015)
 # - under a hat the brows are lowered (then flattened) to stay under the brim, keeping this much forehead over the eye
 BROW_GAP = 0.03
 
@@ -354,7 +358,9 @@ def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
     return _tbrow(cx, side, W, eye_top - h*W + max(0.0, ceil_y - y0), tilt, T, L, arch, taper)[0]
 
 # - his brows sit a little closer to the nose than the eyes: 0.02 W in the median of the crops (0.00-0.04; one brow
-#   0.04-0.09, the closed-eye face 0.075 near)
+#   0.04-0.09, the closed-eye face 0.075 near). The faces copied from one crop take that crop's own offsets and lengths
+#   (wf/expr/catalogue.json: dx = toward the nose, L = his length along the stroke x cos(tilt) / the 3/4 size
+#   factor: _tbrow's L is the brow's horizontal extent, so a steep worried brow is not drawn longer than his)
 BROW_IN = 0.02
 def _B(h, tilt, T=BROW_T, arch=BROW_ARC, dx=BROW_IN, L=None): return (h, tilt, T, arch, dx, L)
 
@@ -378,25 +384,27 @@ def spec(kind, rest_lid=0.0):
     N, F = _B(0.167, 7.0), _B(0.167 + FAR_UP, 7.0)                 # cop: 0.167 / 0.216, inner ends up 7.4 / 7.7
     STERN = dict(T=0.055, arch=0.012)
     if kind == "neutral":     return "lid", dict(d=d0), N, F
-    if kind == "unimpressed": return "lid", dict(d=depth_of(max(L, 0.43)), g=0.3), _B(0.137, 3.5), _B(0.145, 7.0)   # 11
+    if kind == "unimpressed":                                        # 11: short brows (near 0.203, far 0.173 W)
+        return "lid", dict(d=depth_of(max(L, 0.43)), g=0.3), _B(0.137, 3.5, dx=0.021, L=0.1906), _B(0.145, 7.0, dx=0.005, L=0.185)
     if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55)), g=0.3), _B(0.14, 3.0), _B(0.15, 3.0)
     if kind in ("smirk", "one_brow"):        # 08, 10: the NEAR brow up (a little toward the nose), the far one down flat
         return "lid", dict(d=d0, g=0.85), _B(0.17, -2.0, 0.057, 0.014, 0.045, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
     if kind == "oh":          return "full", dict(), _B(0.15, 6.0), _B(0.17, 6.0)
-    if kind in ("stunned", "wow"): return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015), _B(0.159, 7.2, 0.052, 0.016)  # 02
+    if kind in ("stunned", "wow"):                                   # 02: both brows slid toward the facing side (3/4)
+        return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015, 0.04, 0.2113), _B(0.159, 7.2, 0.052, 0.016, -0.006, 0.2096)
     if kind == "scream":      return "ring", ring_opts(kind), _B(0.14, 22.0, 0.052, 0.012), _B(0.155, 22.0, 0.052, 0.012)
-    if kind == "look_up":     return "ring", ring_opts(kind), _B(0.153, -4.2, 0.049), _B(0.17, -2.0, 0.049)          # 04
+    if kind == "look_up":     return "ring", ring_opts(kind), _B(0.153, -4.2, 0.049, dx=0.013, L=0.2141), _B(0.17, -2.0, 0.049)  # 04
     if kind == "alarmed":                                            # 06: pinpoint pupils, low V brows
-        return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010), _B(0.112, -13.7, 0.048, 0.010)
+        return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010, 0.033, 0.2121), _B(0.112, -13.7, 0.048, 0.010, 0.016, 0.2078)
     if kind == "nervous":     return "ring", ring_opts(kind), _B(0.14, 19.5), _B(0.155, 19.5)                         # 16
     if kind in ("angry", "stern"):                                   # 01, 03: half-lid, brows down 12 deg to the nose
-        return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, **STERN), _B(0.186, -12.4, **STERN)
+        return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, dx=0.002, L=0.2129, **STERN), _B(0.186, -12.4, dx=0.037, L=0.2147, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
     if kind == "determined":  return "lid", dict(d=0.125, g=0.25), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)       # 13
     if kind == "worried":                                            # 14: the near brow higher, 34 / 29 deg
-        return "worried", dict(), _B(0.196, 33.8, 0.059, 0.009, BROW_IN, 0.235), _B(0.155, 28.7, 0.059, 0.009, BROW_IN, 0.235)
-    if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052), _B(0.225, -6.1, 0.052)                   # 05
+        return "worried", dict(), _B(0.196, 33.8, 0.059, 0.015, 0.001, 0.215), _B(0.155, 28.7, 0.059, 0.015, 0.017, 0.230)
+    if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052, dx=0.021, L=0.2197), _B(0.225, -6.1, 0.052, dx=0.016, L=0.2171)  # 05
     if kind in ("eyes_shut", "smug"):                                # 12, 15
         return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.045, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.0, 0.2375)
     if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"): return "happy", dict(), _B(0.175, 4.0), _B(0.195, 4.0)
@@ -412,7 +420,7 @@ def _eye(et, cx, cy, W, f, side, o):
     if et == "full":    return _full_eye(cx, cy, W, f)
     if et == "worried": return _full_eye(cx, cy, W, f, bar=True)
     if et == "slit":    return _slit_eye(cx, cy, W, f)
-    if et == "shut":    return _shut_eye(cx, cy, W, f)
+    if et == "shut":    return _shut_eye(cx, cy, W, f, **SHUT12)
     if et == "happy":   return _happy(cx, cy, We), cy - 0.03*We
     if et == "lol":     return _chevron(cx, cy, We, side), cy - 0.034*We
     if et == "cheek":   return _cheek_eye(cx, cy, We, 0.33)
@@ -437,7 +445,7 @@ def face_eyes(x, y, W, f, kind, rest_lid=0.0, ceil=None, blink=None):
         else:
             e, top = _eye(et, cx, y, Wk, f, side, o)                  # the brows sit on the OPEN eye's top
         if blink == "shut":
-            e = _shut_eye(cx, y, Wk, f)[0]
+            e = _shut_eye(cx, y, Wk, f, **SHUT15)[0]
         elif blink == "half":
             if et in ("worried", "full"): e = _lid_eye(cx, y + -0.005*Wk, Wk, f, d=HALF_DEPTH, g=0.0, L=0.20, rx=0.06, ry=0.085)[0]
             else: e = _lid_eye(cx, y, Wk, f, d=HALF_DEPTH, g=o.get("g", 1.0))[0]
