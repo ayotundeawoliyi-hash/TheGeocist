@@ -345,6 +345,17 @@ def _ramp(x, a, b):
     t = min(1.0, max(0.0, (x - a)/(b - a))) if b != a else 1.0
     return t*t*(3 - 2*t)
 
+def _tuck(pts, cx, hcy, W, r, d=0.035, vmin=0.25):
+    """keep a hairline ON the skin: any point over v = vmin that comes within d head widths of the head's outline (or
+    past it) is pulled in along its radius to d inside it, so the hair always covers the head's own ink ring and never
+    shows it, or the background, under the hairline"""
+    out = []
+    for x, y in pts:
+        a = math.atan2(x - cx, hcy - y); R = math.hypot(x - cx, y - hcy); lim = r(a if r is not None else 0) - d*W
+        if (hcy - y)/W > vmin and R > lim: x, y = cx + (x - cx)*lim/R, hcy + (y - hcy)*lim/R
+        out.append((x, y))
+    return out
+
 def _hair_ink(shape, n_outer, s, line=4.2):
     """the hair's ink as a filled ring (make_characters.ink_ring's construction): along the outer edge (the first
     n_outer points) the head's own ink, 8.16 s x (1 + 0.59 cos), thick at the lower back like the head ring it covers;

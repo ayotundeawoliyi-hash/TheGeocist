@@ -351,7 +351,6 @@ def mat_blades():
     c = mix(nt, maprange(nt, t, 0.0, 0.55, smooth=False, x=-1000, y=200), C("blade_base"), C("blade_mid"), x=-850, y=100)
     c = mix(nt, maprange(nt, t, 0.45, 1.0, smooth=False, x=-850, y=300), c, C("blade_tip"), x=-700, y=100)
     c = mix(nt, mth(nt, 'MULTIPLY', rnd, 0.5, x=-700, y=-100), c, C("grass_warm"), x=-550, y=100)
-    c = mix(nt, mth(nt, 'MULTIPLY_ADD', rnd, 0.35, 0.82, x=-550, y=-100), (0, 0, 0), c, 'MULTIPLY', x=-400, y=100)
     c = vmath(nt, 'SCALE', c, x=-400, y=-50, scale=mth(nt, 'MULTIPLY_ADD', rnd, 0.3, 0.85, x=-550, y=-250))
     col = night_grade(nt, c, (0.3, 0.6, 1.0), 0.95, x=-250, y=0)
     gf = group_out(nt, "GroveGroundFrost", 100, 400, 0.08)
