@@ -26,7 +26,10 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 type V3 = [number, number, number];
 type Cam = { pos: V3; look: V3; fov: number; roll?: number };
-type Key = { t: number; dur?: number; cut?: boolean; c: (f: number) => Cam };
+/** dis: a cut that dissolves over that many frames (the old camera keeps running underneath) */
+type Key = { t: number; dur?: number; cut?: boolean; dis?: number; c: (f: number) => Cam };
+/** true while the old side of an in-shot dissolve renders (things a cut would remove stay for it) */
+let OLDPASS = false;
 const sh = (id: number) => SHOTS[id - 1].a / FPS;
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 const mixCam = (a: Cam, b: Cam, k: number): Cam => ({
@@ -64,10 +67,16 @@ function tipZ(id: number, t: number) {
 /** cab-local (x across, y above the rail top, z from the nose tip) to world */
 const C = (x: number, y: number, z: number): V3 => [STN.t1 + x, STN.rail + y, TZ + z];
 const cabCam = (p: V3, l: V3, fov: number, roll = 0) => (): Cam => ({ pos: C(...p), look: C(...l), fov, roll });
-/** a slow push toward the look point from frame F(t0) (the camera never stops) */
+/** a slow push toward the look point from frame F(t0), plus a slow arc around it (sides alternate key to key, at
+ *  most 6 degrees and 0.18 m sideways, so tight spots stay clear): the camera never stops and a hold is never a
+ *  still picture (ricks-clips-check counted half our frames as held) */
+const ORBIT = 2.5, ORBIT_MAX = 6, ORBIT_M = 0.18;
 const push = (c: () => Cam, t0: number, rate = 0.0025) => (f: number): Cam => {
-  const k = c(), e = Math.exp(-rate * Math.max(0, f - F(t0)));
-  return { ...k, pos: k.pos.map((v, i) => k.look[i] + (v - k.look[i]) * e) as V3 };
+  const k = c(), n = Math.max(0, f - F(t0)), e = Math.exp(-rate * 1.3 * n);
+  const dx = k.pos[0] - k.look[0], dz = k.pos[2] - k.look[2], dist = Math.hypot(dx, dz) || 1;
+  const a = (F(t0) % 2 ? 1 : -1) * Math.min((ORBIT * n) / FPS * Math.PI / 180, ORBIT_MAX * Math.PI / 180, ORBIT_M / dist);
+  const rx = dx * Math.cos(a) - dz * Math.sin(a), rz = dx * Math.sin(a) + dz * Math.cos(a);
+  return { ...k, pos: [k.look[0] + rx * e, k.look[1] + (k.pos[1] - k.look[1]) * e, k.look[2] + rz * e] };
 };
 const W_ = (p: V3, l: V3, fov: number, roll = 0) => (): Cam => ({ pos: p, look: l, fov, roll });
 
@@ -140,27 +149,26 @@ const CAMS: Record<number, Key[]> = {
         const e = 1 - Math.pow(1 - t / T1, 3), P0: V3 = [-0.3, CF + 1.2, -38], P1: V3 = [-0.65, CF + 2.05, 5.3], P2: V3 = [-1.0, CF + 1.5, 6.95], K = 0.8;
         const p: V3 = e < K ? P0.map((v, i) => lerp(v, P1[i], i === 1 ? Math.pow(e / K, 0.7) : e / K)) as V3 : P1.map((v, i) => lerp(v, P2[i], smooth((e - K) / (1 - K)))) as V3;
         return { pos: C(...p), look: C(TH[0], TH[1] - 0.06 + 0.25 * (1 - e), TH[2]), fov: lerp(38, 48, smooth(e)) }; } },
-      { t: EV.hear0 - 0.15, cut: true, c: push(POV(48), EV.hear0, 0.0004) },
-      { t: EV.smartest - 0.1, cut: true, c: push(SIDE(42), EV.smartest, 0.003) }],
+      { t: EV.hear0 - 0.15, cut: true, dis: 6, c: push(POV(48), EV.hear0, 0.0012) }],
   // 2: crane down from the skyline to you on the platform beside the train
   2: [{ t: sh(2), c: (f) => { const u = smooth((f / FPS - sh(2)) / (EV.tokyo + 0.6 - sh(2))); return mixCam({ pos: [-6.8, 8.5, -19], look: [-1, 6, 10], fov: 50 }, { pos: [-5.6, 1.55, -6.2], look: [-1.6, 1.45, 3], fov: 44 }, u); } }],
   // 3: in the cab from behind: the trainer squeezes in, the hat, the point at the green light
   3: [{ t: sh(3), c: push(SIDE(42), sh(3), 0.002) },
-      { t: EV.hat - 0.15, cut: true, c: push(FL(TH, 0, 46), EV.hat, 0.003) },
-      { t: EV.green - 0.25, cut: true, c: push(POV(46), EV.green, 0.0004) }],
+      { t: EV.hat - 0.15, cut: true, dis: 6, c: push(FL(TH, 0, 46), EV.hat, 0.003) },
+      { t: EV.green - 0.25, cut: true, dis: 6, c: push(POV(46), EV.green, 0.0012) }],
   // 4: hard cut, the trainer close: "Signal, green!"
   4: [{ t: sh(4), c: push(cabCam([-0.95, CF + 1.42, 7.1], [TH[0], TH[1] - 0.08, TH[2]], 42, -0.03), sh(4), 0.004) }],
   // 5: from out in front of the nose, looking in through the windshield: two men in a tiny cab
   5: [{ t: sh(5), c: push(cabCam([-3.6, CF + 1.35, 7.8], [0, CF + 1.2, 7.9], 44), sh(5), 0.003) }],
   // 6: the dial "Speed, sixty!", the clock "On time!" (one long take in the cab)
   6: [{ t: sh(6), c: push(SIDE(42), sh(6), 0.003) },
-      { t: EV.dial - 0.15, cut: true, c: push(cabCam([-0.4, CF + 1.16, 7.8], [-0.45, CF + 0.76, 7.2], 32), EV.dial, 0.004) },
+      { t: EV.dial - 0.15, cut: true, dis: 6, c: push(cabCam([-0.4, CF + 1.16, 7.8], [-0.45, CF + 0.76, 7.2], 32), EV.dial, 0.004) },
       { t: EV.speed - 0.05, dur: 9, c: push(FL(TH, 0, 48), EV.speed, 0.002) },
-      { t: EV.clock - 0.15, cut: true, c: push(cabCam([0.95, CF + 1.16, 7.6], [0.45, CF + 0.76, 7.2], 32), EV.clock, 0.004) },
-      { t: EV.ontime - 0.05, cut: true, c: push(FL(TH, 0, 48), EV.ontime, 0.002) }],
+      { t: EV.clock - 0.3, dur: 10, c: push(cabCam([0.95, CF + 1.16, 7.6], [0.45, CF + 0.76, 7.2], 32), EV.clock, 0.004) },
+      { t: EV.ontime - 0.1, dur: 10, c: push(FL(TH, 0, 48), EV.ontime, 0.002) }],
   // 7: through the windshield from behind: the empty platform sliding up on the left
   7: [{ t: sh(7), c: push(W_([-6.6, 1.7, 104], [-1.2, 1.2, 140], 50), sh(7), 0.002) }],
-  // 8: hard cut, the trainer points out at the platform
+  // 8: the trainer points out at the platform
   8: [{ t: sh(8), c: push(FL(TH, 0, 44, 0.03), sh(8), 0.003) }],
   // 9: you, close, side-eye at him
   9: [{ t: sh(9), c: push(cabCam([-1.05, CF + 1.3, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 48), sh(9), 0.003) }],
@@ -168,7 +176,7 @@ const CAMS: Record<number, Key[]> = {
   10: [{ t: sh(10), c: push(W_([-5.6, 1.5, -3.6], [-1.6, 1.45, 3.4], 44), sh(10), 0.002) },
        // "everyone does it": down the platform, a line of people along the edge pointing at the track one after another
        // a cut, not a move: the glide from the opening camera passed through a platform sign
-       { t: EV.notice - 0.1, cut: true, c: (f) => { const u = smooth((f / FPS - EV.notice + 0.1) / 1.5), z = 7.0 + 5.0 * u; return { pos: [-5.6, 1.5, z], look: [-1.7, 1.15, z + 4.6], fov: 50 }; } },
+       { t: EV.notice - 0.1, cut: true, dis: 6, c: (f) => { const u = smooth((f / FPS - EV.notice + 0.1) / 1.5), z = 7.0 + 5.0 * u; return { pos: [-5.6, 1.5, z], look: [-1.7, 1.15, z + 4.6], fov: 50 }; } },
        // the fly down the platform to the conductor: its own path along the open aisle between the seats and the
        // edge (the lanes and queues there are empty for this shot), arching above head height
        { t: EV.conductor - 0.25, dur: 1, c: (f) => {
@@ -176,10 +184,10 @@ const CAMS: Record<number, Key[]> = {
            if (u >= 1) return end;
            const x = -2.4 - 3.2 * Math.pow(1 - e, 6), y = lerp(1.5, 1.55, e) + 0.75 * Math.sin(Math.PI * e), z = lerp(11.7, 88.5, e);
            return mixCam({ pos: [x, y, z], look: [x + 0.6, y - 0.15, z + 9], fov: lerp(50, 44, e) }, end, smooth((e - 0.65) / 0.35)); } },
-       { t: EV.guy - 0.1, cut: true, c: push(W_([-3.6, 1.45, -10], [0.6, 1.7, -24], 46), EV.guy, 0.002) }],
+       { t: EV.guy - 0.1, cut: true, dis: 6, c: push(W_([-3.6, 1.45, -10], [0.6, 1.7, -24], 46), EV.guy, 0.002) }],
   // 11: in the cab: he hands you the controls; you just look; way cooler
   11: [{ t: sh(11), c: push(SIDE(42), sh(11), 0.003) },
-       { t: EV.look - 0.15, cut: true, c: push(cabCam([-1.05, CF + 1.3, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 46), EV.look, 0.003) }],
+       { t: EV.look - 0.15, cut: true, dis: 6, c: push(cabCam([-1.05, CF + 1.3, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 46), EV.look, 0.003) }],
   // 12: on the platform by the stop marker: the cab sails past; the passengers watch their platform roll away
   // side-on from the platform (screen-right is +z, the train runs right to left): the long nose slides in past the
   // 停止位置 sign and the guard; the camera runs along with the cab, a little slower, so your window slides past the
@@ -188,20 +196,20 @@ const CAMS: Record<number, Key[]> = {
        // once your window is past, the camera eases from 4.6 to 1.5 m/s, so the passenger windows stream past
        { t: EV.sail - 0.1, dur: 16, c: (f) => { const t = f / FPS, d = Math.max(0, t - EV.stop - 0.35), z = 3.72 - 4.6 * (t - EV.stop) + 3.1 * (d - 0.3 * (1 - Math.exp(-d / 0.3))), u = smooth((t - EV.two + 0.3) / 0.8);
          return { pos: [-3.3 - 0.25 * u, 1.42 - 0.1 * u, z], look: [0.4, 1.32 - 0.22 * u, z + 0.65], fov: 58 - 3 * u }; } }],
-  // 13: the trainer, close: he turns purple with rage and steams; hard cut to you, sweating
+  // 13: the trainer, close: he turns purple with rage and steams; a whip pan to you, sweating
   13: [{ t: sh(13), c: (f) => { const k = push(cabCam([-1.05, CF + 1.5, 6.85], [TH[0], TH[1] + 0.02, TH[2]], 56, -0.03), sh(13), 0.002)(f); return { ...k, fov: 56 - 6 * smooth((f / FPS - sh(13) - 0.1) / 0.9) }; } },
-       { t: EV.didnt - 0.08, cut: true, c: push(cabCam([-1.05, CF + 1.3, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 46, -0.04), EV.didnt, 0.003) }],
+       { t: EV.didnt - 0.12, dur: 7, c: push(cabCam([-1.05, CF + 1.3, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 46, -0.04), EV.didnt, 0.003) }],
   // 14: in the cab: the sleepy autopilot brain, then everything wakes up
   14: [{ t: sh(14), c: push(cabCam([-0.58, CF + 1.45, 6.52], [RH[0] + 0.02, CF + 1.64, RH[2]], 62), sh(14), 0.0015) },
        { t: EV.point - 0.3, dur: 16, c: push(cabCam([-0.55, CF + 1.46, 6.53], [RH[0] - 0.01, CF + 1.65, RH[2]], 63, 0.02), EV.point, 0.0012) }],
   // 15: the lab: researchers, the test bench, the chart drops
   15: [{ t: sh(15), c: push(W_([0.6, LAB_Y + 1.5, 5.4], [0.6, LAB_Y + 1.3, -1.6], 60), sh(15), 0.0025) },
-       { t: EV.mistakes - 0.1, cut: true, c: push(W_([0.6, LAB_Y + 1.85, 2.2], [0.6, LAB_Y + 1.8, -3.4], 48), EV.mistakes, 0.002) }],
+       { t: EV.mistakes - 0.1, cut: true, dis: 6, c: push(W_([0.6, LAB_Y + 1.85, 2.2], [0.6, LAB_Y + 1.8, -3.4], 48), EV.mistakes, 0.002) }],
   // 16: the next morning: you point at the signal (from behind, the green light ahead)
   16: [{ t: sh(16), c: push(POV(50), sh(16), 0.0004) },
        // a cut, not a glide: the move from over the nose to inside the cab would pass through the dashboard
-       { t: EV.point2 - 0.2, cut: true, c: push(cabCam([-1.05, CF + 1.35, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 48), EV.point2 - 0.2, 0.003) }],
-  // 17: hard cut, you close: "Signal, green!"
+       { t: EV.point2 - 0.2, cut: true, dis: 6, c: push(cabCam([-1.05, CF + 1.35, 6.8], [RH[0] + 0.1, RH[1] + 0.05, RH[2]], 48), EV.point2 - 0.2, 0.003) }],
+  // 17: you close: "Signal, green!"
   17: [{ t: sh(17), c: push(cabCam([-1.0, CF + 1.25, 7.15], [RH[0] + 0.1, RH[1] - 0.06, RH[2]], 40, 0.03), sh(17), 0.004) }],
   // 18: the tourist films the weird guy: the train pulls in; settle on the tourist and the cab
   18: [{ t: sh(18), c: push(W_([-6.4, 1.55, -5.2], [-2.3, 1.35, 4.2], 46), sh(18), 0.002) },
@@ -403,7 +411,7 @@ function stage(id: number, f: number, st: Station): Stage {
       cast.push({ who: "res2", pose: t < EV.mistakes ? "clip" : "point", flip: false, face: faceAt([[0, "neutral"], [F(EV.dropped), "wow"]], f, 6), p: L(2.55, -2.75) });
       // the test: two volunteers watch the test signal; the one who just looks racks up red crosses, the one who
       // points and calls it gets green ticks
-      const [va, vb] = VOLS; if (t < EV.mistakes - 0.1) {
+      const [va, vb] = VOLS; if (t < EV.mistakes - 0.1 || OLDPASS) {
       cast.push({ who: va, pose: "rest", flip: MAN[va].face_dir < 0, face: faceAt([[0, "bored"], [F(VX[0]), "oh"]], f, 7), p: L(-0.3, -0.9), sq: squashAt(f, F(VX[0]), 0.93) });
       cast.push({ who: vb, pose: t < EV.tested - 0.1 ? "rest" : "point", flip: MAN[vb].face_dir > 0, face: faceAt([[0, "neutral"], [F(EV.tested - 0.1), "say"], [F(VT[1] + 0.3), "smile"]], f, 8), p: L(1.5, -0.9), sq: squashAt(f, F(EV.tested - 0.1), 0.9), hop: hopAt(f, F(VT[1]), 7, 0.06) });
       VX.forEach((t0, i) => { if (after(t0, t)) add({ key: "markX", draw: mark(false), p: L(-0.3 - 0.18 + 0.36 * i, -0.85).map((v, k) => (k === 1 ? v + 2.0 + 0.04 * i : v)) as V3, size: pop(t0, 0.3), rot: -0.08 + 0.16 * i }); });
@@ -537,7 +545,7 @@ installSoftShadows();
     const sec = Math.floor(t) % 60; clock.set(`w${sec}`, (g, w, h) => watchDraw(g, w, h, sec));
     if (s.lab) { const k = smooth((t - EV.dropped - 0.05) / 0.7), k0 = clamp01((t - EV.mistakes + 0.1) / 0.4); lab.chart.set(`c${k0.toFixed(2)}|${k.toFixed(2)}`, (g, w, h) => chartDraw(g, w, h, k0, k)); lab.lamps.forEach((m, i) => (m.emissiveIntensity = Math.floor(t * 2 + i) % 4 === 0 ? 2.5 : 0.25));
       const red = t > EV.tested - 0.2 && t < EV.mistakes && Math.floor((t - EV.tested + 0.2) * 2.4) % 2 === 1; sigMat.emissiveIntensity = red ? 0.15 : 2.4; sigMat2.emissiveIntensity = red ? 2.6 : 0.15; }
-    sigPost.visible = !!s.lab && t < EV.mistakes - 0.1;   // the chart close-up (a cut) leaves the test out
+    sigPost.visible = !!s.lab && (t < EV.mistakes - 0.1 || OLDPASS);   // the chart close-up (a cut) leaves the test out
     // the crowd: walkers, the boarding lines, faces in the train windows
     const list: Put[] = [...s.cast];
     if (!s.lab) {
@@ -613,7 +621,14 @@ installSoftShadows();
   W.renderFrame = (f: number) => {
     const t = f / FPS;
     const j = JOINS.find((q) => q.d > 0 && f >= q.f && f < q.f + q.d);
+    const sid = shotOf(f).id, keys = CAMS[sid], kd = j ? -1 : keys.findIndex((k) => !!k.dis && f >= F(k.t) && f < F(k.t) + k.dis);
     if (j) { show(j.from, f); view.render(); og.globalAlpha = 1; og.clearRect(0, 0, over.width, over.height); og.drawImage(view.r.domElement, 0, 0); over.style.opacity = String(1 - (f - j.f + 1) / (j.d + 1)); over.style.display = "block"; }
+    else if (kd > 0) {
+      // an in-shot dissolve: the old camera's picture on top, fading out over the new one
+      OLDPASS = true; show(sid, f, () => run(keys.slice(0, kd), f)); OLDPASS = false; view.render();
+      og.globalAlpha = 1; og.clearRect(0, 0, over.width, over.height); og.drawImage(view.r.domElement, 0, 0);
+      over.style.opacity = String(1 - (f - F(keys[kd].t) + 1) / (keys[kd].dis! + 1)); over.style.display = "block";
+    }
     else over.style.display = "none";
     show(shotOf(f).id, f); view.render();
     setCap(t); setWm(t);

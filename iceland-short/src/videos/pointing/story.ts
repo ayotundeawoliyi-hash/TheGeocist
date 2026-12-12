@@ -61,7 +61,7 @@ export const QUOTES: { who: string; s: number; e: number }[] = [
   { who: "trainer", s: LINES[10].s, e: LINES[10].e }, { who: "rook", s: LINES[19].s, e: LINES[19].e },
 ];
 export const JOINS: { f: number; from: number; to: number; d: number }[] = SHOTS.slice(1).map((s, i) => ({
-  f: s.a, from: SHOTS[i].id, to: s.id, d: [4, 8, 17].includes(s.id) ? 0 : 6,
+  f: s.a, from: SHOTS[i].id, to: s.id, d: s.id === 4 ? 0 : 6,   // one hard cut (the first "Signal, green!"), dissolves elsewhere (Rick's: 0-1 hard cuts)
 }));
 
 // ---------------- the train's position ----------------
