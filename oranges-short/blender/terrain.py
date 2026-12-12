@@ -22,8 +22,7 @@ saturated blue by a shared "GroveNight" value (0 day palette .. 1 night palette)
              day, wisps with moon-lit rims by night) from an equirect band texture; the lighting sees a separate
              sky / ground ambient
 Trypophobia rules: no dots, pores, pebbles or bubbles; strokes, streaks and big soft lobes only; no star field."""
-import bpy, math, os, random, time
-import numpy as np
+import array, bpy, math, os, random, time
 from mathutils import Vector, Matrix, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -412,19 +411,20 @@ def mat_post():
 
 # ---------------------------------------------------------------------------------------------------------------------
 def load_mask():
-    """terrain_mask.png as a numpy array [y, x, 4] (row 0 = y min), for placing the tufts where the shader puts grass"""
+    """terrain_mask.png as a flat float array (rows from y min), for placing the tufts where the shader puts grass"""
     im = image("terrain_mask.png", True)
     w, h = im.size
-    a = np.empty(w * h * 4, np.float32)
+    a = array.array('f', bytes(4 * w * h * 4))
     im.pixels.foreach_get(a)
-    return a.reshape(h, w, 4)
+    return (a, w, h)
 
 
 def mask_at(M, x, y):
-    h, w = M.shape[:2]
-    i = np.clip(((x - GX0) / (GX1 - GX0) * w).astype(int), 0, w - 1)
-    j = np.clip(((y - GY0) / (GY1 - GY0) * h).astype(int), 0, h - 1)
-    return M[j, i]
+    a, w, h = M
+    i = min(w - 1, max(0, int((x - GX0) / (GX1 - GX0) * w)))
+    j = min(h - 1, max(0, int((y - GY0) / (GY1 - GY0) * h)))
+    k = (j * w + i) * 4
+    return a[k], a[k + 1], a[k + 2], a[k + 3]
 
 
 MARKS = [(-0.72, -7.1), (0.72, -7.1), (-1.4, -6.9), (1.4, -6.9), (-2.6, -7.9), (-3.85, -5.75), (3.85, -5.75),
@@ -435,146 +435,138 @@ KEEP_OUT = [(b[0], b[1], 0.75) for b in BARRELS] + [(c[0], c[1], 0.7) for c in C
 
 def build_grass(root, M):
     """modelled blade tufts in the near zone; one mesh, no shadows (receives them)"""
-    rng = np.random.default_rng(17)
-    pts = []
+    rng = random.Random(17)
+    U = rng.uniform
+    la, lb = LANE_Y
+    trees = [(x, y) for x in ROWS_F + ROWS_N for y in TREES_Y if y <= 14]
+    mxy = MARKS
+    tufts = []
     # candidate points: the orchard band beside the lane and the field across it
     for (x0, x1, y0, y1, dens) in ((-44, 44, -8.6, 17.0, 5.0), (-44, 44, -24.0, -10.6, 3.2)):
-        n = int((x1 - x0) * (y1 - y0) * dens)
-        pts.append(np.stack([rng.uniform(x0, x1, n), rng.uniform(y0, y1, n)], -1))
-    P = np.concatenate(pts)
-    X, Y = P[:, 0], P[:, 1]
-    mk = mask_at(M, X, Y)
-    soil, lane, track = mk[:, 0], mk[:, 1], mk[:, 2]
-    grass = np.clip((1 - soil * 1.15) * (1 - lane * 1.2), 0, 1)
-    la, lb = LANE_Y
-    # verges: the 1.4 m either side of the lane edges (tall); the hump between the wheel tracks (short)
-    d_edge = np.minimum(np.abs(Y - lb), np.abs(Y - la))
-    verge = 1 - np.clip((d_edge - 0.3) / 1.4, 0, 1)
-    in_lane = (Y > la + 0.4) & (Y < lb - 0.4)
-    # the orchard aisles fade out with distance from the lane; the field across the lane too
-    far = np.where(Y > lb, 1 - np.clip((Y - 2.0) / 15.0, 0, 1), 1 - np.clip((la - 9.0 - Y) / 5.0, 0, 1))
-    soil_edge = np.clip(1 - np.abs(soil - 0.45) / 0.35, 0, 1)        # tufts poking into the bare strips' edges
-    p = grass * (0.38 + 0.62 * verge) * far + 0.55 * soil_edge * far
-    p = np.where(in_lane, (1 - lane) * (1 - track) * 0.35, p)
-    p *= np.where(np.abs(X) > 40, np.clip((44 - np.abs(X)) / 4, 0, 1), 1.0)
-    # tree bases: a ring of tufts round every trunk near the lane
-    trees = [(x, y) for x in ROWS_F + ROWS_N for y in TREES_Y if y <= 14]
-    tx = np.array([t[0] for t in trees]); ty = np.array([t[1] for t in trees])
-    dt = np.min(np.hypot(X[:, None] - tx[None], Y[:, None] - ty[None]), axis=1)
-    p = np.maximum(p, np.where((dt > 0.22) & (dt < 0.85), 0.75 * far, 0.0))
-    p = np.where(dt < 0.2, 0.0, p)
-    # the fence line: tufts along it and round its posts
-    fence = (np.abs(X - FENCE_X) < 0.35) & (Y > -7.6) & (Y < 16)
-    p = np.where(fence, np.maximum(p, 0.8), p)
-    for (kx, ky, kr) in KEEP_OUT:
-        p = np.where(np.hypot(X - kx, Y - ky) < kr, 0.0, p)
-    tx_, ty_ = TRUCK[0], TRUCK[1]
-    p = np.where((np.abs(X - tx_) < 3.0) & (np.abs(Y - ty_) < 1.4), 0.0, p)
-    keep = rng.uniform(0, 1, len(p)) < p * 0.62
-    X, Y, verge, in_lane, dt, fence = X[keep], Y[keep], verge[keep], in_lane[keep], dt[keep], fence[keep]
-    soil_k = soil[keep]
-    nT = len(X)
-    # tuft height: mowed aisles short, verges, tree bases and the fence tall; short at the characters' marks
-    H = rng.uniform(0.11, 0.2, nT)
-    tall = np.clip(verge * (1 - in_lane), 0, 1)
-    H = H + tall * rng.uniform(0.12, 0.34, nT)
-    H = np.where((dt < 0.9) | fence, rng.uniform(0.22, 0.42, nT), H)
-    H = np.where(in_lane, rng.uniform(0.07, 0.13, nT), H)
-    H = np.where((Y < LANE_Y[0] - 1.2), rng.uniform(0.16, 0.42, nT), H)
-    H = np.where(soil_k > 0.35, H * 0.8, H)
-    mx = np.array([m_[0] for m_ in MARKS]); my = np.array([m_[1] for m_ in MARKS])
-    dm = np.min(np.hypot(X[:, None] - mx[None], Y[:, None] - my[None]), axis=1)
-    H = np.where(dm < 0.9, np.minimum(H, 0.06 + 0.12 * np.clip((dm - 0.35) / 0.55, 0, 1)), H)
-    H *= rng.uniform(0.85, 1.15, nT)
-    nb = np.clip((7 + H * 22 + rng.uniform(-2, 2, nT)).astype(int), 5, 18)
-    rad = 0.05 + H * 0.28
-    rt = rng.uniform(0, 1, nT)
-    # blades
-    tid = np.repeat(np.arange(nT), nb)
-    nB = len(tid)
-    ang = rng.uniform(0, TAU, nB)
-    rr = np.sqrt(rng.uniform(0, 1, nB)) * rad[tid]
-    bx = X[tid] + np.cos(ang) * rr
-    by = Y[tid] + np.sin(ang) * rr
-    lean_dir = ang + rng.normal(0, 0.5, nB)
-    hb = H[tid] * rng.uniform(0.55, 1.15, nB)
-    th1 = np.radians(rng.uniform(4, 22, nB)) * (0.4 + rr / np.maximum(rad[tid], 1e-3))
-    th2 = th1 + np.radians(rng.uniform(8, 38, nB))
-    w0 = np.clip(hb * 0.07, 0.006, 0.022) * rng.uniform(0.8, 1.3, nB)
-    dxh, dyh = np.cos(lean_dir), np.sin(lean_dir)
-    twist = lean_dir + np.pi / 2 + rng.normal(0, 0.35, nB)
-    sx, sy = np.cos(twist), np.sin(twist)
-    zb = np.zeros(nB) - 0.01
-    mid = np.stack([bx + dxh * np.sin(th1) * hb * 0.5, by + dyh * np.sin(th1) * hb * 0.5, zb + np.cos(th1) * hb * 0.5], -1)
-    tip = mid + np.stack([dxh * np.sin(th2) * hb * 0.5, dyh * np.sin(th2) * hb * 0.5, np.cos(th2) * hb * 0.5], -1)
-    base = np.stack([bx, by, zb], -1)
-    sv = np.stack([sx, sy, np.zeros(nB)], -1)
-    v = np.empty((nB, 5, 3), np.float32)
-    v[:, 0] = base - sv * w0[:, None] * 0.5
-    v[:, 1] = base + sv * w0[:, None] * 0.5
-    v[:, 2] = mid - sv * w0[:, None] * 0.32
-    v[:, 3] = mid + sv * w0[:, None] * 0.32
-    v[:, 4] = tip
-    o = (np.arange(nB) * 5)[:, None]
-    tris = np.concatenate([o + np.array([0, 1, 3]), o + np.array([0, 3, 2]), o + np.array([2, 3, 4])], 0).astype(np.int32)
+        for _ in range(int((x1 - x0) * (y1 - y0) * dens)):
+            X, Y = U(x0, x1), U(y0, y1)
+            soil, lane, track, _b = mask_at(M, X, Y)
+            grass = max(0.0, 1 - soil * 1.15) * max(0.0, 1 - lane * 1.2)
+            d_edge = min(abs(Y - lb), abs(Y - la))
+            verge = 1 - min(1.0, max(0.0, (d_edge - 0.3) / 1.4))
+            in_lane = la + 0.4 < Y < lb - 0.4
+            far = 1 - min(1.0, max(0.0, (Y - 2.0) / 15.0)) if Y > lb else 1 - min(1.0, max(0.0, (la - 9.0 - Y) / 5.0))
+            soil_edge = max(0.0, 1 - abs(soil - 0.45) / 0.35)
+            p = grass * (0.38 + 0.62 * verge) * far + 0.55 * soil_edge * far
+            if in_lane:
+                p = (1 - lane) * (1 - track) * 0.35
+            if abs(X) > 40:
+                p *= max(0.0, (44 - abs(X)) / 4)
+            dt = min(math.hypot(X - tx, Y - ty) for tx, ty in trees)
+            if 0.22 < dt < 0.85:
+                p = max(p, 0.75 * far)
+            if dt < 0.2:
+                p = 0.0
+            fence = abs(X - FENCE_X) < 0.35 and -7.6 < Y < 16
+            if fence:
+                p = max(p, 0.8)
+            if any(math.hypot(X - kx, Y - ky) < kr for kx, ky, kr in KEEP_OUT):
+                p = 0.0
+            if abs(X - TRUCK[0]) < 3.0 and abs(Y - TRUCK[1]) < 1.4:
+                p = 0.0
+            if rng.random() >= p * 0.62:
+                continue
+            # tuft height: mowed aisles short; verges, tree bases and the fence tall; short at the characters' marks
+            H = U(0.11, 0.2) + max(0.0, verge * (0 if in_lane else 1)) * U(0.12, 0.34)
+            if dt < 0.9 or fence:
+                H = U(0.22, 0.42)
+            if in_lane:
+                H = U(0.07, 0.13)
+            if Y < la - 1.2:
+                H = U(0.16, 0.42)
+            if soil > 0.35:
+                H *= 0.8
+            dm = min(math.hypot(X - mx, Y - my) for mx, my in mxy)
+            if dm < 0.9:
+                H = min(H, 0.06 + 0.12 * min(1.0, max(0.0, (dm - 0.35) / 0.55)))
+            H *= U(0.85, 1.15)
+            tufts.append((X, Y, H))
+    verts, cols = [], []
+    tv = (0.0, 0.0, 0.5, 0.5, 1.0)
+    for (X, Y, H) in tufts:
+        nb = min(18, max(5, int(7 + H * 22 + U(-2, 2))))
+        rad = 0.05 + H * 0.28
+        rt = rng.random()
+        for _ in range(nb):
+            ang = U(0, TAU)
+            f = math.sqrt(rng.random())
+            bx, by = X + math.cos(ang) * f * rad, Y + math.sin(ang) * f * rad
+            ld = ang + rng.gauss(0, 0.5)
+            hb = H * U(0.55, 1.15)
+            th1 = math.radians(U(4, 22)) * (0.4 + f)
+            th2 = th1 + math.radians(U(8, 38))
+            w0 = min(0.022, max(0.006, hb * 0.07)) * U(0.8, 1.3)
+            dx, dy = math.cos(ld), math.sin(ld)
+            tw = ld + math.pi / 2 + rng.gauss(0, 0.35)
+            sx, sy = math.cos(tw) * w0 * 0.5, math.sin(tw) * w0 * 0.5
+            mx_, my_, mz_ = bx + dx * math.sin(th1) * hb * 0.5, by + dy * math.sin(th1) * hb * 0.5, -0.01 + math.cos(th1) * hb * 0.5
+            tx_, ty_, tz_ = mx_ + dx * math.sin(th2) * hb * 0.5, my_ + dy * math.sin(th2) * hb * 0.5, mz_ + math.cos(th2) * hb * 0.5
+            verts.extend((bx - sx, by - sy, -0.01, bx + sx, by + sy, -0.01, mx_ - sx * 0.64, my_ - sy * 0.64, mz_,
+                          mx_ + sx * 0.64, my_ + sy * 0.64, mz_, tx_, ty_, tz_))
+            r2 = rt * 0.7 + rng.random() * 0.3
+            for t in tv:
+                cols.extend((t, r2, 0.0, 1.0))
+    nB = len(verts) // 15
+    tris = array.array('i')
+    for b in range(nB):
+        o = b * 5
+        tris.extend((o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 4))
+    nt_ = len(tris) // 3
     me = bpy.data.meshes.new("GroveGrass")
     me.vertices.add(nB * 5)
-    me.vertices.foreach_set("co", v.reshape(-1))
-    me.loops.add(len(tris) * 3)
-    me.loops.foreach_set("vertex_index", tris.reshape(-1))
-    me.polygons.add(len(tris))
-    me.polygons.foreach_set("loop_start", np.arange(0, len(tris) * 3, 3, dtype=np.int32))
-    me.polygons.foreach_set("loop_total", np.full(len(tris), 3, np.int32))
+    me.vertices.foreach_set("co", array.array('f', verts))
+    me.loops.add(len(tris))
+    me.loops.foreach_set("vertex_index", tris)
+    me.polygons.add(nt_)
+    me.polygons.foreach_set("loop_start", array.array('i', range(0, len(tris), 3)))
+    me.polygons.foreach_set("loop_total", array.array('i', [3]) * nt_)
     me.update(calc_edges=True)
     ca = me.color_attributes.new("gb", 'FLOAT_COLOR', 'POINT')
-    tv = np.array([0.0, 0.0, 0.5, 0.5, 1.0], np.float32)
-    cols = np.empty((nB, 5, 4), np.float32)
-    cols[..., 0] = tv[None]
-    cols[..., 1] = (rt[tid] * 0.7 + rng.uniform(0, 0.3, nB))[:, None]
-    cols[..., 2] = 0.0
-    cols[..., 3] = 1.0
-    ca.data.foreach_set("color", cols.reshape(-1))
+    ca.data.foreach_set("color", array.array('f', cols))
     me.materials.append(mat_blades())
     ob = bpy.data.objects.new("GroveGrass", me)
     root.objects.link(ob)
-    print(f"[terrain] grass: {nT} tufts, {nB} blades, {len(tris)} tris")
+    print(f"[terrain] grass: {len(tufts)} tufts, {nB} blades, {nt_} tris")
     return ob
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 def build_near_ground(root):
-    def grid(x0, x1, y0, y1, nx, ny, f=None):
-        xs = np.linspace(x0, x1, nx + 1)
-        ys = np.linspace(y0, y1, ny + 1)
-        Xg, Yg = np.meshgrid(xs, ys)
-        Z = f(Xg, Yg) if f else np.zeros_like(Xg)
-        v = np.stack([Xg, Yg, Z], -1).reshape(-1, 3)
-        a = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None, :]).reshape(-1)
-        fc = np.stack([a, a + 1, a + nx + 2, a + nx + 1], -1)
-        return v, fc
-
+    """flat at z 0 where the story stands; the lane's two wheel tracks pressed in, a low hump between them"""
     la, lb = LANE_Y
     m_ = (la + lb) / 2
 
-    def rut(Xg, Yg):
-        yr = Yg - 0.12 * np.sin(Xg * 0.09 + 1.0)
-        g = np.exp(-((yr - (m_ - 0.82)) ** 2) / 0.03) + np.exp(-((yr - (m_ + 0.82)) ** 2) / 0.03)
-        g *= np.clip((Yg - (la + 0.3)) / 0.5, 0, 1) * np.clip(((lb - 0.3) - Yg) / 0.5, 0, 1)
-        hump = np.clip(1 - np.abs(yr - m_) / 0.5, 0, 1) * np.clip((Yg - (la + 1.5)) / 1.0, 0, 1) * np.clip(((lb - 1.5) - Yg) / 1.0, 0, 1)
+    def rut(x, y):
+        yr = y - 0.12 * math.sin(x * 0.09 + 1.0)
+        g = math.exp(-((yr - (m_ - 0.82)) ** 2) / 0.03) + math.exp(-((yr - (m_ + 0.82)) ** 2) / 0.03)
+        g *= min(1.0, max(0.0, (y - (la + 0.3)) / 0.5)) * min(1.0, max(0.0, ((lb - 0.3) - y) / 0.5))
+        hump = max(0.0, 1 - abs(yr - m_) / 0.5) * min(1.0, max(0.0, (y - (la + 1.5)))) * min(1.0, max(0.0, ((lb - 1.5) - y)))
         return -0.045 * g + 0.025 * hump
 
-    parts = [grid(GX0, GX1, -6.0, GY1, 64, 43), grid(GX0, GX1, GY0, -13.0, 64, 9)]
+    V, F = [], []
+
+    def grid(x0, x1, y0, y1, nx, ny, f=None):
+        b = len(V)
+        for j in range(ny + 1):
+            for i in range(nx + 1):
+                x, y = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
+                V.append((x, y, f(x, y) if f else 0.0))
+        for j in range(ny):
+            for i in range(nx):
+                a = b + j * (nx + 1) + i
+                F.append((a, a + 1, a + nx + 2, a + nx + 1))
+
+    grid(GX0, GX1, -6.0, GY1, 64, 43)
+    grid(GX0, GX1, GY0, -13.0, 64, 9)
     for i in range(4):
-        parts.append(grid(GX0 + i * 40, GX0 + (i + 1) * 40, -13.0, -6.0, 40, 70, rut))
-    V, F, nv = [], [], 0
-    for v, f in parts:
-        F.append(f + nv)
-        V.append(v)
-        nv += len(v)
-    V = np.concatenate(V)
-    F = np.concatenate(F)
+        grid(GX0 + i * 40, GX0 + (i + 1) * 40, -13.0, -6.0, 40, 70, rut)
     me = bpy.data.meshes.new("GroveGroundNear")
-    me.from_pydata(V.tolist(), [], F.tolist())
+    me.from_pydata(V, [], F)
     me.polygons.foreach_set("use_smooth", [True] * len(F))
     me.update()
     me.materials.append(mat_ground())
@@ -639,7 +631,7 @@ def height_at(r, th, rp=None):
 
 def build_horizon(root):
     nth = 900
-    rs = list(np.arange(R_IN, 150.0, 5.0)) + list(np.arange(150.0, R_OUT + 0.1, 5.5))
+    rs = [R_IN + 5.0 * i for i in range(20)] + [150.0 + 5.5 * i for i in range(int((R_OUT - 150.0) / 5.5) + 1)]
     nr = len(rs)
     V = []
     params = []

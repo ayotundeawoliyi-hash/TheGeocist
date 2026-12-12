@@ -3,8 +3,11 @@
 (pointing-short/chars/make_pointing.py): white round bean heads, plum ink, barrel torsos, arms from the shoulder,
 round ball hands, thick dark legs, Rick's eyes and brows (ricks_eyes.py), hair on everyone, men only.
 
-Cast: the farmer (flannel jacket, red cap with hair under it), the farmer in his pajamas (3 a.m.), the neighbour
-(denim jacket, cowboy hat; the only one who talks), three friends (puffer, parka, beanie), seated for the show.
+Cast: the farmer (flannel jacket), the farmer in his pajamas (3 a.m.), the neighbour (denim jacket; the only one who
+talks), three friends (puffer, parka, parka), seated for the show. No hats (the user: "no hat please, hair please"):
+each man has his own Rick-style hair (hats.py) drawn in the hat layer: the farmer a slicked near-black plum cap with a
+side part (the same in his pajamas), the neighbour a grey quiff, the friends a blond bowl cut, a ginger crop of spikes
+and the dad's short brown hair.
 Props held in the hands are drawn here: the neighbour's lighting torch, a crumpled bag of crisps, a hand warmer.
 Run:  python3 make_oranges.py   ->  iceland-short/public/oranges/chars/*.png + src/videos/oranges/sprites.json/.ts
 """
@@ -14,7 +17,7 @@ import make_characters as M
 from make_characters import INK, mix, stroke, poly, catmull, ink_ring, face_lib2, talk_face, eye, tapered
 import coats as C
 import ricks_eyes as R
-import hats as HT       # hats rebuilt on the kit's straw-hat / cap construction, matched to their sheriff and cap frames    # Rick's Clips eyes: tall ovals under a flat lid line, thick brow dashes
+import hats as HT       # the hat layer: Rick-style hair (slick, quiff, bowl, spiky, short) hugging the head outline
 
 ROOT = "/home/user/thegeocist/iceland-short"
 OUT = f"{ROOT}/public/oranges/chars"
@@ -326,19 +329,19 @@ GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24",
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
     dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
-         hat=HT.work_cap("#2f62c9"), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.slick_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
          show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
     dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
-         hat=HT.night_cap("#4f7fd0"), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.slick_hair(), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
-         hat=HT.cowboy_hat(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
+         hat=HT.quiff_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
          show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
     dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
-         hat=HT.beanie("#43a86b"), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
+         hat=HT.bowl_hair(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
-         hat=HT.work_cap("#f2c230"), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
+         hat=HT.spiky_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#8e5bd0", pants="#2f4c8a", build="slim", scale=S,
          hat=HT.short_hair("#7a5232"), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
@@ -408,9 +411,11 @@ def hat_svg(c):
         M.INK_DIR = keep
 
 _ROOM = {}
-def brow_room(c, margin=0.012):
-    """how far over the eye line the hat's brim leaves room for the brows, on the screen-left and screen-right halves of
-    the face (head widths), measured on the hat layer itself; None without a hat. The brows are fitted under it."""
+HAIR_GAP = 0.02     # the bare forehead Rick leaves between the brow tops and the hairline's ink: 0.02-0.08 W
+def brow_room(c, margin=HAIR_GAP):
+    """how far over the eye line the hair (or a hat's brim) leaves room for the brows, on the screen-left and
+    screen-right halves of the face (head widths), measured on the hat layer itself; None without a hat. A face whose
+    brows would come within HAIR_GAP of the hair has them fitted under it (fit_face); the rest keep them as drawn."""
     if not c.get("hat"): return None
     key = (c["id"], c.get("seed"))
     if key in _ROOM: return _ROOM[key]
@@ -431,6 +436,37 @@ def brow_room(c, margin=0.012):
     _ROOM[key] = tuple(float(v) for v in out)
     return _ROOM[key]
 
+_FLOOR = {}
+def _alpha(svg):
+    import cairosvg, io, numpy as np
+    from PIL import Image
+    return np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).getchannel("A")) > 60
+
+def hair_floor(c, gap=HAIR_GAP):
+    """per column of the head box, the lowest row of the hat layer's ink (px; -1 where it has none), widened sideways
+    by `gap` head widths so a brow beside a lock keeps its distance too"""
+    key = (c["id"], c.get("seed"))
+    if key not in _FLOOR:
+        import numpy as np
+        a = _alpha(hat_svg(c)); W = geom(c)["W"]
+        low = np.where(a.any(0), a.shape[0] - 1 - np.argmax(a[::-1], 0), -1)
+        k = int(round(gap*W))
+        _FLOOR[key] = np.array([low[max(0, x - k):x + k + 1].max() for x in range(len(low))])
+    return _FLOOR[key]
+
+def brows_clear(c, fn, gap=HAIR_GAP):
+    """True when every bit of this face's ink stays at least `gap` head widths under the hair, column by column"""
+    import numpy as np
+    a = _alpha(face_svg(c, fn)); floor = hair_floor(c, gap)
+    top = np.where(a.any(0), np.argmax(a, 0), 10**6)
+    return bool(np.all(top > floor + gap*geom(c)["W"]))
+
+def fit_face(c, make, room):
+    """make(ceil) -> a face drawing. The face as drawn (ceil None) when its brows keep clear of the hair: the hair is cut
+    high over the brows, so nearly every face keeps its brows exactly; otherwise its brows fitted under the room"""
+    fn = make(None)
+    return fn if room is None or brows_clear(c, fn) else make(room)
+
 def png(svg, path, scale):
     import cairosvg
     m = __import__("re").search(r'width="(\d+(?:\.\d+)?)"', svg); w = float(m.group(1))
@@ -446,21 +482,25 @@ def build(c, scale, man):
         entry["bodies"][pose] = dict(hx=round(CX), hy=round(g["hcy"], 1))
     lid, tilt = c.get("rest", (0.0, 0.0)); mouth = c.get("mouth", "flat")
     room = brow_room(c)
-    faces = {k: R.face(k, lid, tilt, mouth, room) for k in c["faces"]}
-    # blinks: the closed line and the half blink (a 0.03 W slit) keeping the held face's brows and mouth (Rick's blinks
-    # never move the brows); "blink"/"blink_half" are the generic ones with the resting mouth
-    faces["blink"] = R.face("blink", lid, tilt, mouth, room)
-    faces["blink_half"] = R.face("blink_half", lid, tilt, mouth, room)
+    # every face is tested as drawn against the hair (fit_face); a blink or talk frame has its held face's brows, so it
+    # is fitted the same way (Rick's blinks never move the brows)
+    fit = lambda make: fit_face(c, make, room)
+    faces = {k: fit(lambda r, k=k: R.face(k, lid, tilt, mouth, r)) for k in c["faces"]}
+    # blinks: the closed line and the half blink (a 0.03 W slit) keeping the held face's brows and mouth;
+    # "blink"/"blink_half" are the generic ones with the resting mouth
+    faces["blink"] = fit(lambda r: R.face("blink", lid, tilt, mouth, r))
+    faces["blink_half"] = fit(lambda r: R.face("blink_half", lid, tilt, mouth, r))
     for k in R.BLINK_KINDS:
         if k in c["faces"]:
-            faces[f"blink_{k}"] = R.face(f"blink_{k}", lid, tilt, mouth, room)
-            faces[f"blink_half_{k}"] = R.face(f"blink_half_{k}", lid, tilt, mouth, room)
+            faces[f"blink_{k}"] = fit(lambda r, k=k: R.face(f"blink_{k}", lid, tilt, mouth, r))
+            faces[f"blink_half_{k}"] = fit(lambda r, k=k: R.face(f"blink_half_{k}", lid, tilt, mouth, r))
     if c.get("talk"):
-        for st in (0, 1, 2): faces[f"talk_{st}"] = R.talk_face(R.talk_eyes(lid, tilt, room), st, mouth)
+        for st in (0, 1, 2): faces[f"talk_{st}"] = fit(lambda r, st=st: R.talk_face(R.talk_eyes(lid, tilt, r), st, mouth))
         # a talker keeps his expression through the line: talk_<kind>_<state> = that face's eyes and brows + the same
         # three talk mouths
         for k in R.TALK_KINDS:
-            for st in (0, 1, 2): faces[f"talk_{k}_{st}"] = R.talk_face(R.expr_eyes(k, lid, tilt, room), st, mouth)
+            for st in (0, 1, 2):
+                faces[f"talk_{k}_{st}"] = fit(lambda r, k=k, st=st: R.talk_face(R.expr_eyes(k, lid, tilt, r), st, mouth))
     faces.update(c.get("extra_faces", {}))
     for k, fn in faces.items():
         if acc and not k.startswith("cool_"): fn = M.with_overlay(fn, acc)
