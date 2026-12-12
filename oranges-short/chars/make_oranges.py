@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import make_characters as M
 from make_characters import INK, mix, stroke, poly, catmull, ink_ring, face_lib2, talk_face, eye, tapered
 import coats as C
-import ricks_eyes as R    # Rick's Clips eyes: tall ovals under a flat lid line, thick brow dashes
+import ricks_eyes as R
+import hats as HT       # hats rebuilt on the kit's straw-hat / cap construction, matched to their sheriff and cap frames    # Rick's Clips eyes: tall ovals under a flat lid line, thick brow dashes
 
 ROOT = "/home/user/thegeocist/iceland-short"
 OUT = f"{ROOT}/public/oranges/chars"
@@ -28,6 +29,19 @@ NAVY, NAVY_D, GOLD = "#26386e", "#1c2550", "#e9b949"
 # "regular" figure's, standing or seated. The project's "thin" build is a head taller, so narrow people use "slim":
 # narrow but no taller (added here, the generator file stays as it is).
 M.BUILDS.setdefault("slim", dict(w=0.78, h=0.96, legs=0.76, egg=0.0))
+# Their figures, measured on the coaster kid, the captain and the chef (full-body frames): the torso is an egg-shaped
+# bean, narrower at the round shoulders and widest low down, with a round bottom; the legs are near-black sticks,
+# straight, with only a stub of a foot; no shine line on the legs. Proportions (3.5 heads tall, torso ~1 head, legs
+# ~1.5 heads) already matched and stay as they are.
+def rick_bean(cx, top, w, h, f, seed, egg=0.0):
+    ctrl = [(0.00, 0.00), (0.30, 0.02), (0.42, 0.12), (0.47, 0.35), (0.51, 0.64), (0.49, 0.86), (0.32, 0.99),
+            (0.00, 1.02), (-0.32, 0.99), (-0.49, 0.86), (-0.51, 0.64), (-0.47, 0.35), (-0.42, 0.12), (-0.30, 0.02)]
+    pts = [(cx + x*w*(1 + egg*0.35*math.sin(math.pi*y))*f + f*(y - 0.5)*w*-0.04, top + y*h) for x, y in ctrl]
+    if f < 0: pts = pts[::-1]
+    return M.wobble(M.catmull(pts), w*0.010, seed)
+M.bean_shape = rick_bean
+LEGS = dict(pants="#2a1d26", toe=9, leg_shine=False, far_leg_light=0.06)
+
 def same_height(c, seated=False):
     b, r = M.BUILDS[c.get("build", "regular")], M.BUILDS["regular"]
     # a regular figure's torso + legs, in head heights; seated, the hip sits ~0.33 m up (half the standing leg)
@@ -305,24 +319,25 @@ GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24",
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
     dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
-         hat=R.hair_under(M.make_hair("cap", "#2f62c9", 301), BROWN, 1, "sweep"), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.work_cap("#2f62c9"), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
          show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
     dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
-         hat=R.hair_under(night_cap("#4f7fd0"), BROWN, 1, "sweep"), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.night_cap("#4f7fd0"), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
-         hat=R.hair_under(cowboy_hat(), DBROWN, -1, "sweep"), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
+         hat=HT.cowboy_hat(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
          show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
     dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
-         hat=R.hair_under(M.make_hair("beanie", "#43a86b", 304), BLACK, -1, "bowl"), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
+         hat=HT.beanie("#43a86b"), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
-         hat=R.hair_under(M.make_hair("cap", "#f2c230", 305), GINGER, -1, "sweep"), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
+         hat=HT.work_cap("#f2c230"), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#8e5bd0", pants="#2f4c8a", build="slim", scale=S,
          hat=R.hair(GREY, -1, "part"), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]
+for _c in CAST: _c.update(LEGS)
 def make_crowd(n=0, seed=0): return []
 # ---------------- layers ----------------
 def body_svg(c, pose):

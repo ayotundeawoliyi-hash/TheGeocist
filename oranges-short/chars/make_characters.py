@@ -184,7 +184,7 @@ def character(c, ox, oy):
     pants = c.get("pants", INK)
     for side in (-f, f):                      # far leg first, near leg on top
         dark = mix(pants, INK, 0.65)
-        col = mix(dark, "#ffffff", 0.18) if side == -f else dark
+        col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if side == -f else dark
         hx = cx + side*torso_w*0.20                      # hips sit wide under the torso
         ax = cx + side*torso_w*0.24
         ay = oy - 4*s
@@ -195,12 +195,12 @@ def character(c, ox, oy):
         st = c.get("stride", {}).get("near" if side == f else "far", (0, 0))
         ax += f*st[0]*s; ay -= st[1]*s
         kx += f*(st[0]*0.5 + st[1]*0.9)*s; ky -= st[1]*0.55*s
-        toe = ax + f*24*s
+        toe = ax + f*c.get("toe", 24)*s
         # one smooth curve that passes through the knee (control = 2*knee - midpoint of hip/ankle)
         h0y = hip_y - 10*s
         qx, qy = 2*kx - (hx+ax)/2, 2*ky - (h0y+ay)/2
         g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {toe:.1f} {ay-3*s:.1f}", s, 9, col))
-        if side == f:
+        if side == f and c.get("leg_shine", True):
             g.append(stroke(f"M {hx-2*s:.1f} {h0y+20*s:.1f} Q {qx-2*s:.1f} {qy:.1f} {ax-2*s:.1f} {ay-30*s:.1f}", s, 2, mix(col, "#ffffff", 0.35)))
 
     # shorts (optional)

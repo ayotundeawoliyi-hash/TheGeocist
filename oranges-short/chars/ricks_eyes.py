@@ -43,14 +43,14 @@ def _oval_eye(cx, cy, W, lid=0.0):
     cid = f"rce{next(_ids)}"
     out = (f'<clipPath id="{cid}"><rect x="{cx-rx*2:.1f}" y="{ly:.1f}" width="{rx*4:.1f}" height="{ry*3:.1f}"/></clipPath>'
            f'<ellipse clip-path="url(#{cid})" cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{INK}"/>')
-    out += stroke(f"M {cx-rx*1.45:.1f} {ly:.1f} L {cx+rx*1.45:.1f} {ly:.1f}", 1, 0.026*W)
+    out += stroke(f"M {cx-rx*1.25:.1f} {ly:.1f} L {cx+rx*1.25:.1f} {ly:.1f}", 1, 0.019*W)   # thinner than the brow, like theirs
     return out, ly
 
-def _brow(cx, top, W, side, tilt=0.0, lift=0.0, arch=0.016):
+def _brow(cx, top, W, side, tilt=0.0, lift=0.0, arch=0.005):
     """a short THICK bar over the eye, gently arched, level at rest. tilt < 0 drops the inner end onto the eye
     (angry, determined), tilt > 0 raises it (worried); lift raises the whole bar (happy, surprised, skeptical)"""
     hw = 0.056*W
-    y = top - 0.040*W - lift*W
+    y = top - 0.052*W - lift*W                     # a clear gap above the lid, like their kid's and chef's brows
     yi, yo = y - tilt*0.03*W, y + tilt*0.03*W
     xi, xo = cx - side*hw, cx + side*hw
     return (f'<path d="M {xi:.1f} {yi:.1f} Q {cx:.1f} {(yi+yo)/2 - arch*W*2:.1f} {xo:.1f} {yo:.1f}" stroke="{INK}" '

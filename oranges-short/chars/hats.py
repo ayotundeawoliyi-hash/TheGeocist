@@ -1,0 +1,260 @@
+"""Hats for the ice-oranges cast, rebuilt on the kit's approved construction (make_characters.straw_hat / kid_cap):
+every hat is built from the head's own outline, so it wraps the skull instead of floating on it, and it sits
+above the brows (P063: the hat is the character's head marker; the face stays fully readable).
+
+Rules kept from the user's notes: flat fills in two or three tones (P146), a near-black contour (P070), no white
+highlight lines, no clusters of small round shapes (stitching is dashes, never dots; one pompom at most).
+No hair shows under a hat: their sheriff, cap kid and tow guy show none from the front.
+
+Head geometry (make_oranges.geom): W = head width, H = head height, (cx, hcy) = head centre, f = facing side
+(+1 right, -1 left). The face is drawn at (cx + 0.10 f W, hcy + 0.08 H); the brows reach up to about hcy - 0.21 H
+on the most surprised faces, so every brim and bill keeps its lower edge above that line over the face.
+"""
+import math
+from make_characters import INK, mix, stroke, poly, catmull, ink_ring, tapered
+
+_n = [0]
+def _cid(p):
+    _n[0] += 1
+    return f"{p}{_n[0]}"
+
+def _fill(pts, col, ring=8.0, s=1.0, taper=0.45):
+    return f'<path d="{poly(pts)}" fill="{col}"/>' + ink_ring(pts, ring*s, taper)
+
+def _clip(pts, inner, p="hc"):
+    c = _cid(p)
+    return f'<clipPath id="{c}"><path d="{poly(pts)}"/></clipPath><g clip-path="url(#{c})">{inner}</g>'
+
+def head_span(hp, y):
+    """left and right x of the head outline at height y"""
+    xs = []
+    for (x1, y1), (x2, y2) in zip(hp, hp[1:] + hp[:1]):
+        if (y1 - y)*(y2 - y) <= 0 and y1 != y2:
+            xs.append(x1 + (y - y1)*(x2 - x1)/(y2 - y1))
+    return (min(xs), max(xs)) if xs else (None, None)
+
+def dome(hp, cx, hcy, W, H, base, sag, grow, fc, lift=0.0, lean=0.0):
+    """the top of the skull above a base curve (lowest at the face centre fc, sag px), grown by `grow` and lifted
+    by `lift` px so the hat stands a little proud of the head; lean shifts the crown toward one side (px)"""
+    def by(x):
+        u = (x - fc)/(W*0.62)
+        return base + sag*max(0.0, 1 - u*u)
+    pts = []
+    for x, y in hp:
+        gx, gy = cx + (x - cx)*grow, hcy + (y - hcy)*grow - lift
+        k = max(0.0, (base - gy)/(H*0.5))          # 0 at the base, ~1 at the crown
+        gx += lean*k
+        pts.append((gx, gy))
+    top = [p for p in pts if p[1] < by(p[0])]
+    top.sort(key=lambda p: math.atan2(p[1] - hcy, p[0] - cx))      # left end, over the crown, right end
+    xl, xr = top[0][0], top[-1][0]
+    steps = 18
+    close = [(xr + (xl - xr)*i/steps, by(xr + (xl - xr)*i/steps)) for i in range(steps + 1)]
+    return top + close, by
+
+def side_hair(color, f, back=0.13, front=0.06, top=0.30, back_end=-0.02, front_end=-0.11):
+    """hair showing under a hat: a sideburn on the facing side and a fuller patch over the ear on the back side,
+    both hugging the head outline from the hat's base down (fractions of H below the head centre)"""
+    dark = mix(color, INK, 0.40)
+    def draw(cx, hcy, W, H, s, f_, hp):
+        out = ""
+        for side in (-1, 1):
+            is_back = side == -f
+            th = (back if is_back else front)*W
+            y0, y1 = hcy - top*H, hcy + (back_end if is_back else front_end)*H
+            n = 14
+            outer, inner = [], []
+            for i in range(n + 1):
+                y = y0 + (y1 - y0)*i/n
+                xl, xr = head_span(hp, y)
+                if xl is None: continue
+                x = xr if side > 0 else xl
+                ox = cx + (x - cx)*1.035
+                t = th*(1 - 0.75*(i/n)**1.6)
+                outer.append((ox, y))
+                inner.append((ox - side*t, y + (4*s if i == n else 0)))
+            if len(outer) < 3: continue
+            shape = catmull(outer + inner[::-1], 6)
+            out += f'<path d="{poly(shape)}" fill="{color}"/>'
+            st = ""
+            for q in range(2 if is_back else 1):
+                xa = outer[1][0] - side*th*(0.35 + 0.3*q)
+                st += stroke(f"M {xa:.1f} {y0 + 6*s:.1f} Q {xa - side*4*s:.1f} {(y0 + y1)/2:.1f} {outer[-2][0] - side*th*0.2:.1f} {y1 - 6*s:.1f}", s, 2.4, dark)
+            out += _clip(shape, st, "sh") + ink_ring(shape, 6*s, 0.35)
+        return out
+    return draw
+
+def under(hair, hat):
+    def draw(*a):
+        return hair(*a) + hat(*a)
+    return draw
+
+# ---------------------------------------------------------------- work cap
+def bowl(cx, top_y, band_y, hw, f, sag, n=48):
+    """a cap crown like theirs: half a ball sitting on the head, as wide as the head at its band, with a soft
+    point toward the back; the band curves down a little toward the front"""
+    pts = []
+    for i in range(n + 1):
+        a = math.pi + math.pi*i/n                       # left end, over the top, right end
+        x, y = math.cos(a), math.sin(a)
+        k = 1.0 + 0.04*math.exp(-((a - (1.5*math.pi - 0.35*f))**2)/0.08)
+        pts.append((cx + hw*x*k, band_y + (band_y - top_y)*y*k))
+    for i in range(1, n):
+        u = 1 - 2*i/n                                   # right end back to the left end
+        pts.append((cx + hw*u, band_y + sag*(1 - u*u)))
+    return pts
+
+def work_cap(color, band_f=0.27, top_f=0.62):
+    """a work cap drawn the way their kid's cap is: half a ball on the head (as wide as the head at the band), six
+    panels with seams and dashed stitching beside them, a cloth button on top, a dark band with a stitch line, and a
+    short stub of bill poking out on the facing side"""
+    dark, light, band_c = mix(color, INK, 0.30), mix(color, "#ffffff", 0.22), mix(color, INK, 0.55)
+    stitch = mix(color, "#ffffff", 0.60)
+    def draw(cx, hcy, W, H, s, f, hp):
+        dash = lambda d, w=2.4: (f'<path d="{d}" stroke="{stitch}" stroke-width="{w*s:.1f}" stroke-dasharray="{7*s:.1f} {5*s:.1f}" '
+                                 f'stroke-linecap="round" fill="none" opacity="0.9"/>')
+        bx = cx + f*0.03*W
+        band_y, top_y, hw, sag = hcy - band_f*H, hcy - top_f*H, 0.53*W, 0.035*H
+        cap = bowl(bx, top_y, band_y, hw, f, sag)
+        by = lambda x: band_y + sag*max(0.0, 1 - ((x - bx)/hw)**2)
+        crown = (bx - f*0.02*W, top_y + 2*s)
+        inner = (f'<ellipse cx="{bx - f*0.40*W:.1f}" cy="{band_y - 0.10*H:.1f}" rx="{0.26*W:.1f}" ry="{0.30*H:.1f}" fill="{dark}" opacity="0.55"/>'
+                 f'<ellipse cx="{bx + f*0.08*W:.1f}" cy="{top_y + 0.10*H:.1f}" rx="{0.28*W:.1f}" ry="{0.09*H:.1f}" fill="{light}" opacity="0.65"/>')
+        for xb, bend in ((bx - f*0.30*W, -0.10), (bx + f*0.16*W, 0.06), (bx + f*0.46*W, 0.14)):    # panel seams
+            yb = by(xb) - 0.05*H
+            inner += stroke(f"M {crown[0]:.1f} {crown[1]:.1f} Q {xb + f*bend*W:.1f} {(crown[1] + yb)/2 - 0.04*H:.1f} {xb:.1f} {yb:.1f}", s, 3.0, dark)
+            inner += dash(f"M {crown[0] + f*9*s:.1f} {crown[1] + 7*s:.1f} Q {xb + f*bend*W + f*9*s:.1f} {(crown[1] + yb)/2 - 0.04*H:.1f} {xb + f*9*s:.1f} {yb - 4*s:.1f}")
+        # the band: a dark strip along the bottom with a stitch line above it
+        bh = 0.055*H
+        bp = [(bx - hw*1.1 + 2.2*hw*i/20, by(bx - hw*1.1 + 2.2*hw*i/20)) for i in range(21)]
+        inner += f'<path d="M {bp[0][0]:.1f} {bp[0][1] - bh:.1f} ' + " ".join(f"L {x:.1f} {y - bh:.1f}" for x, y in bp[1:]) + \
+                 " ".join(f" L {x:.1f} {y + 4*s:.1f}" for x, y in bp[::-1]) + f' Z" fill="{band_c}"/>'
+        inner += dash("M " + " L ".join(f"{x:.1f} {y - bh - 7*s:.1f}" for x, y in bp), 2.2)
+        out = f'<path d="{poly(cap)}" fill="{color}"/>' + _clip(cap, inner, "cp") + ink_ring(cap, 8.5*s, 0.45)
+        out += (f'<ellipse cx="{crown[0]:.1f}" cy="{crown[1]:.1f}" rx="{0.055*W:.1f}" ry="{0.032*W:.1f}" fill="{color}" '
+                f'stroke="{INK}" stroke-width="{3.6*s:.1f}"/>')
+        # a short stub of bill on the facing side, at band level, tipping a little down
+        ex = bx + f*hw*0.90; ey = by(ex)
+        bill = [(ex - f*0.10*W, ey - bh*0.9), (ex + f*0.10*W, ey - bh*0.6), (ex + f*0.22*W, ey + 0.01*H),
+                (ex + f*0.20*W, ey + 0.05*H), (ex + f*0.06*W, ey + 0.045*H), (ex - f*0.14*W, ey + 0.012*H)]
+        bill = catmull(bill if f > 0 else bill[::-1], 8)
+        out += _fill([(x, y + 5*s) for x, y in bill], band_c, 6.5, s, 0.4)
+        out += f'<path d="{poly(bill)}" fill="{mix(color, INK, 0.18)}"/>' + ink_ring(bill, 7*s, 0.4)
+        return out
+    return draw
+
+# ---------------------------------------------------------------- cowboy hat
+def cowboy_hat(color="#9a6538", band="#3a2418"):
+    """the neighbour's felt cowboy hat on the straw-hat construction: an oval brim seen from slightly above with
+    the sides curling up hard, the brim's thickness under its front edge, a tall pinched crown with a centre crease
+    and front dents, and a dark band"""
+    dark, light, under_c = mix(color, INK, 0.32), mix(color, "#ffffff", 0.12), mix(color, INK, 0.50)
+    def draw(cx, hcy, W, H, s, f, hp):
+        sx = cx + f*0.04*W
+        bcy = hcy - 0.47*H
+        rx, ry, lift = 0.84*W, 0.13*W, 0.15*W
+        tilt = math.radians(-3*f)
+        def brim_pts(dy=0.0, k=1.0):
+            pts = []
+            for i in range(160):
+                a = 2*math.pi*i/160
+                x, y = rx*k*math.cos(a), ry*k*math.sin(a)
+                y -= lift*abs(math.cos(a))**3                      # the sides curl up
+                if math.sin(a) > 0: y += 0.035*W*math.sin(a)**3     # a slight dip at the front
+                pts.append((sx + x*math.cos(tilt) - y*math.sin(tilt), bcy + dy + x*math.sin(tilt) + y*math.cos(tilt)))
+            return pts
+        # the brim's soft shadow on the forehead (their sheriff), clipped to the head
+        sh = f'<ellipse cx="{sx:.1f}" cy="{bcy + ry + 0.02*H:.1f}" rx="{0.62*W:.1f}" ry="{0.07*H:.1f}" fill="#5a4e66" opacity="0.30"/>'
+        out = _clip(hp, sh, "hs")
+        out += _fill(brim_pts(7*s), under_c, 7, s, 0.4)               # thickness
+        brim = brim_pts()
+        inner = f'<ellipse cx="{sx:.1f}" cy="{bcy - 0.02*H:.1f}" rx="{0.62*W:.1f}" ry="{0.09*W:.1f}" fill="{dark}" opacity="0.45"/>'
+        inner += f'<ellipse cx="{sx + f*0.30*W:.1f}" cy="{bcy + 0.10*W:.1f}" rx="{0.36*W:.1f}" ry="{0.05*W:.1f}" fill="{light}" opacity="0.6"/>'
+        out += f'<path d="{poly(brim)}" fill="{color}"/>' + _clip(brim, inner, "br") + ink_ring(brim, 8*s, 0.4)
+        # crown
+        cw, ch = 0.41*W, 0.44*H
+        cr = sx + f*0.06*W                                         # the crease sits a little toward the face
+        crown = [(sx - cw, bcy + ry*0.10), (sx - cw*1.06, bcy - ch*0.50), (sx - cw*0.90, bcy - ch*0.90),
+                 (sx - cw*0.50, bcy - ch*1.05), (cr - 0.06*W, bcy - ch*1.0), (cr, bcy - ch*0.94), (cr + 0.06*W, bcy - ch*1.0),
+                 (sx + cw*0.50, bcy - ch*1.05), (sx + cw*0.90, bcy - ch*0.90), (sx + cw*1.06, bcy - ch*0.50),
+                 (sx + cw, bcy + ry*0.10), (sx + cw*0.5, bcy + ry*0.36), (sx, bcy + ry*0.42), (sx - cw*0.5, bcy + ry*0.36)]
+        crown = catmull(crown, 10)
+        bt = bcy - ch*0.20
+        inner = f'<ellipse cx="{sx - f*cw*0.95:.1f}" cy="{bcy - ch*0.45:.1f}" rx="{cw*0.50:.1f}" ry="{ch*0.75:.1f}" fill="{dark}" opacity="0.6"/>'
+        inner += f'<ellipse cx="{cr + f*cw*0.40:.1f}" cy="{bcy - ch*0.62:.1f}" rx="{cw*0.28:.1f}" ry="{ch*0.30:.1f}" fill="{light}" opacity="0.5"/>'
+        inner += (f'<path d="M {sx - cw*1.2:.1f} {bt:.1f} Q {sx:.1f} {bt + ry*0.40:.1f} {sx + cw*1.2:.1f} {bt:.1f} '
+                  f'L {sx + cw*1.2:.1f} {bcy + ry*0.6:.1f} L {sx - cw*1.2:.1f} {bcy + ry*0.6:.1f} Z" fill="{band}"/>')
+        out += f'<path d="{poly(crown)}" fill="{color}"/>' + _clip(crown, inner, "cw")
+        out += tapered((cr, bcy - ch*0.84), (cr + f*0.01*W, bcy - ch*0.66), (cr - f*0.01*W, bcy - ch*0.48), 4.5, 1)   # crease
+        out += ink_ring(crown, 8.5*s, 0.45)
+        return out
+    return draw
+
+# ---------------------------------------------------------------- night cap
+def night_cap(color="#4f7fd0", cuff="#f1ede4", pom="#f1ede4"):
+    """a pajama night cap: a soft cloth cone over the skull above a rolled cuff, its long tail flopping over the
+    crown and hanging down the back of the head, ending in one round pompom"""
+    dark = mix(color, INK, 0.30); light = mix(color, "#ffffff", 0.18)
+    def draw(cx, hcy, W, H, s, f, hp):
+        P = lambda u, v: (cx + f*u*W, hcy + v*H)                  # u > 0 = toward the face
+        y0 = hcy - 0.33*H                                         # top of the cuff
+        body = [P(0.47, -0.30), P(0.45, -0.46), P(0.30, -0.64), P(0.06, -0.78), P(-0.24, -0.86), P(-0.52, -0.78),
+                P(-0.72, -0.56), P(-0.82, -0.26), P(-0.82, 0.02), P(-0.73, 0.0), P(-0.70, -0.22), P(-0.62, -0.42),
+                P(-0.50, -0.38), P(-0.46, -0.30)]
+        body = catmull(body if f > 0 else body[::-1], 8)
+        inner = f'<ellipse cx="{P(-0.55, -0.35)[0]:.1f}" cy="{P(-0.55, -0.35)[1]:.1f}" rx="{0.30*W:.1f}" ry="{0.32*H:.1f}" fill="{dark}" opacity="0.5"/>'
+        inner += f'<ellipse cx="{P(0.10, -0.55)[0]:.1f}" cy="{P(0.10, -0.55)[1]:.1f}" rx="{0.26*W:.1f}" ry="{0.07*H:.1f}" fill="{light}" opacity="0.6"/>'
+        for q in range(2):                                         # soft folds where the tail bends
+            a_, c_, b_ = P(-0.06 - 0.18*q, -0.74), P(-0.46 - 0.08*q, -0.66), P(-0.60 - 0.06*q, -0.36 + 0.04*q)
+            inner += stroke(f"M {a_[0]:.1f} {a_[1]:.1f} Q {c_[0]:.1f} {c_[1]:.1f} {b_[0]:.1f} {b_[1]:.1f}", s, 2.8, dark)
+        out = f'<path d="{poly(body)}" fill="{color}"/>' + _clip(body, inner, "nc") + ink_ring(body, 8*s, 0.45)
+        # rolled cuff: a rounded band across the head
+        y1 = hcy - 0.22*H; hw = 0.47*W; bxc = cx + f*0.02*W; r = (y1 - y0)/2
+        top = [(bxc - hw + 2*hw*i/16, y0 + 0.03*H*(1 - (2*i/16 - 1)**2)) for i in range(17)]
+        bot = [(bxc + hw - 2*hw*i/16, y1 + 0.035*H*(1 - (2*i/16 - 1)**2)) for i in range(17)]
+        rend = [(bxc + hw + r*0.6*math.sin(math.pi*i/8), (y0 + y1)/2 - r*math.cos(math.pi*i/8)) for i in range(1, 8)]
+        lend = [(bxc - hw - r*0.6*math.sin(math.pi*i/8), (y0 + y1)/2 + r*math.cos(math.pi*i/8)) for i in range(1, 8)]
+        cu = top + rend + bot + lend
+        cin = stroke("M " + " L ".join(f"{x:.1f} {y + r*0.9:.1f}" for x, y in top[2:-2]), s, 2.4, mix(cuff, INK, 0.22))
+        out += f'<path d="{poly(cu)}" fill="{cuff}"/>' + _clip(cu, cin, "cu") + ink_ring(cu, 7*s, 0.4)
+        # one pompom, shaded so it reads as a ball
+        px, py = P(-0.78, 0.07); rr = 0.09*W
+        ball = [(px + math.cos(t)*rr, py + math.sin(t)*rr*0.96) for t in [i*math.pi/24 for i in range(48)]]
+        sh = f'<ellipse cx="{px + f*0.30*rr:.1f}" cy="{py + 0.35*rr:.1f}" rx="{rr*0.85:.1f}" ry="{rr*0.72:.1f}" fill="{mix(pom, INK, 0.22)}" opacity="0.8"/>'
+        out += f'<path d="{poly(ball)}" fill="{pom}"/>' + _clip(ball, sh, "pp") + ink_ring(ball, 6.5*s, 0.35)
+        return out
+    return draw
+
+# ---------------------------------------------------------------- beanie
+def beanie(color="#43a86b"):
+    """a knit beanie pulled down over the skull: a soft dome with knit rows converging at the crown, slouching a
+    little to the back, above a folded ribbed cuff that hugs the head (no pompom)"""
+    dark, light, cuff_c = mix(color, INK, 0.30), mix(color, "#ffffff", 0.14), mix(color, INK, 0.10)
+    def draw(cx, hcy, W, H, s, f, hp):
+        fc = cx + f*W*0.10
+        base = hcy - 0.21*H
+        y0 = base - 0.12*H                                         # top of the cuff
+        d, by = dome(hp, cx, hcy, W, H, y0 + 0.02*H, 0.03*H, 1.09, fc, lift=0.08*H, lean=-f*0.07*W)
+        top_y = min(p[1] for p in d)
+        crown = (cx - f*0.08*W, top_y + 0.04*H)
+        inner = f'<ellipse cx="{cx - f*0.42*W:.1f}" cy="{hcy - 0.36*H:.1f}" rx="{0.30*W:.1f}" ry="{0.36*H:.1f}" fill="{dark}" opacity="0.5"/>'
+        inner += f'<ellipse cx="{fc + f*0.08*W:.1f}" cy="{y0 - 0.10*H:.1f}" rx="{0.22*W:.1f}" ry="{0.09*H:.1f}" fill="{light}" opacity="0.5"/>'
+        for k in (-2, -1, 0, 1, 2):                                # knit rows converging at the crown
+            xb = fc + k*0.20*W
+            inner += stroke(f"M {crown[0]:.1f} {crown[1]:.1f} Q {crown[0] + (xb - crown[0])*0.75:.1f} {(crown[1] + y0)/2 - 0.02*H:.1f} {xb:.1f} {y0 + 0.03*H:.1f}", s, 2.4, dark)
+        out = f'<path d="{poly(d)}" fill="{color}"/>' + _clip(d, inner, "bd") + ink_ring(d, 8*s, 0.45)
+        # folded cuff, ribbed, hugging the head
+        y1 = base + 0.02*H
+        l0, r0 = head_span(hp, y0); l1, r1 = head_span(hp, y1)
+        g = 1.08
+        L0, R0 = cx + (l0 - cx)*g, cx + (r0 - cx)*g
+        L1, R1 = cx + (l1 - cx)*g, cx + (r1 - cx)*g
+        cu = catmull([(L1, y1 - 0.01*H), (fc, y1 + 0.04*H), (R1, y1 - 0.01*H), (R0, y0 - 0.01*H), (fc, y0 + 0.035*H), (L0, y0 - 0.01*H)], 8)
+        ribs = ""
+        for k in range(-7, 8):
+            x = fc + k*0.075*W
+            ribs += stroke(f"M {x:.1f} {y0 - 0.03*H:.1f} L {x + (x - fc)*0.04:.1f} {y1 + 0.06*H:.1f}", s, 2.2, mix(cuff_c, INK, 0.35))
+        ribs += f'<ellipse cx="{cx - f*0.45*W:.1f}" cy="{(y0 + y1)/2:.1f}" rx="{0.22*W:.1f}" ry="{0.12*H:.1f}" fill="{dark}" opacity="0.45"/>'
+        out += f'<path d="{poly(cu)}" fill="{cuff_c}"/>' + _clip(cu, ribs, "rb") + ink_ring(cu, 7.5*s, 0.4)
+        return out
+    return draw
