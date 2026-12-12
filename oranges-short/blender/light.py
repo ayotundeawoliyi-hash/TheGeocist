@@ -1,54 +1,72 @@
 """Light rigs for the orchard set (Blender 4.0, legacy EEVEE). apply(scene, rig) with rig one of
 "dusk", "night", "late", "sunrise", "explain".
 
-Each rig sets the sky (gradient, glow round the moon or sun, the moon or sun disc), the ambient light (sky above,
-ground bounce below), one dominant key (a sun lamp with soft shadows), a cool or warm fill without shadows, the
-distance haze, and the porch lamps. Colour management is Standard / no look / exposure 0 / gamma 1 / sRGB, with a
-light EEVEE bloom so lamps and the sun glow. Lit set surfaces stay mostly below clipping; the contrast comes from
-light placement and colour. Night rigs are bright enough to read (median around 60-80 / 255).
+Look target: Rick's Clips' stylised 3D. Night is a bright, saturated blue world (sky hue ~225, ground and trees hue
+205-225), not black: a big blue-white moon with a tight halo, wisps with moon-lit rims, one cool key with soft
+shadows plus a coloured ambient (P074: lit / shadow 1.4-2.5), haze that layers the depth (near rows dark and
+saturated, far hills almost sky colour). Warm light only from fires, lamps and the oranges (P069). Day / sunrise:
+warm key, blue shadows (P073), cumulus with warm rims, saturated yellow-green grass, soft haze.
+
+Each rig sets the sky (gradient, halo round the moon or sun, the disc, the clouds), the ambient light (sky above,
+ground bounce below), one dominant key (a sun lamp with soft shadows), a fill without shadows, the distance haze,
+the night grade (the shared GroveNight value terrain.py's materials read: 1 = night palette, 0 = day) and the porch
+lamps. Colour management is Standard / no look / exposure 0 / gamma 1 / sRGB with a light EEVEE bloom.
 """
 import bpy, math
 from mathutils import Vector
 
+
+def _c(h):
+    """'#rrggbb' (display) -> linear RGB"""
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
 RIGS = {
-    # sky: horizon, mid, zenith (linear); glow: dir toward the moon or sun, colour, power; disc: colour, size (cos)
+    # sky: horizon, mid, zenith (linear); mid_pos; glow: dir toward the moon or sun, halo colour, (a1, w1 deg, a2, w2 deg)
+    # disc: colour, angular radius (deg); clouds: mode (0 cumulus, 1 wisps), amount, lit, shadow, rim, rim_base
     # key: direction the light comes FROM, colour, strength, angle (deg); fill: from, colour, strength
-    # ambient: sky, ground; haze: colour, start, distance, amount; lamps: porch lamp scale
+    # ambient: sky, ground; haze: colour, start, distance, amount; night: grade 0..1; lamps: porch lamp scale
     "night": dict(
-        sky=((0.10, 0.17, 0.40), (0.04, 0.085, 0.25), (0.012, 0.032, 0.12)),
-        glow=((0.16, 0.95, 0.30), (0.20, 0.27, 0.45), 40.0), disc=((2.6, 2.75, 2.9), 0.99994),
-        key=((-0.3, -0.78, 0.56), (0.84, 0.9, 1.0), 2.7, 4.0),
-        fill=((0.45, 0.8, 0.35), (0.30, 0.42, 0.75), 0.7),
-        ambient=((0.075, 0.11, 0.24), (0.03, 0.035, 0.055)),
-        haze=((0.075, 0.13, 0.30), 14.0, 75.0, 0.9), lamps=1.0),
+        sky=(_c("#2a4ba3"), _c("#2b438c"), _c("#202c63")), mid_pos=0.2,
+        glow=((0.12, 0.97, 0.235), (0.55, 0.7, 1.0), (0.2, 1.5, 0.145, 5.5)), disc=(_c("#c4cfe8"), 1.9),
+        clouds=(1.0, 0.95, _c("#3c5aa8"), _c("#1b2a62"), (0.22, 0.32, 0.72), 0.22),
+        key=((-0.3, -0.78, 0.56), (0.55, 0.68, 1.0), 3.4, 4.0),
+        fill=((0.45, 0.8, 0.35), (0.25, 0.42, 0.95), 0.9),
+        ambient=((0.075, 0.13, 0.42), (0.03, 0.05, 0.13)),
+        haze=(_c("#2d4790"), 8.0, 150.0, 0.8), night=1.0, lamps=1.0),
     "late": dict(
-        sky=((0.07, 0.125, 0.30), (0.028, 0.06, 0.19), (0.008, 0.022, 0.09)),
-        glow=((-0.35, 0.9, 0.18), (0.14, 0.2, 0.36), 50.0), disc=((2.2, 2.4, 2.6), 0.99994),
-        key=((-0.4, -0.72, 0.5), (0.76, 0.86, 1.0), 2.2, 4.0),
-        fill=((0.5, 0.75, 0.3), (0.26, 0.4, 0.72), 0.55),
-        ambient=((0.06, 0.095, 0.21), (0.025, 0.032, 0.05)),
-        haze=((0.06, 0.105, 0.24), 10.0, 55.0, 0.92), lamps=0.8),
+        sky=(_c("#243f8c"), _c("#233a7a"), _c("#1a2556")), mid_pos=0.2,
+        glow=((-0.35, 0.92, 0.19), (0.5, 0.64, 1.0), (0.18, 1.5, 0.12, 5.5)), disc=(_c("#b8c4e2"), 1.8),
+        clouds=(1.0, 0.95, _c("#33509a"), _c("#172456"), (0.2, 0.29, 0.66), 0.2),
+        key=((-0.4, -0.72, 0.5), (0.52, 0.65, 1.0), 3.0, 4.0),
+        fill=((0.5, 0.75, 0.3), (0.24, 0.4, 0.9), 0.75),
+        ambient=((0.065, 0.11, 0.36), (0.026, 0.042, 0.11)),
+        haze=(_c("#28407f"), 8.0, 140.0, 0.82), night=1.0, lamps=0.8),
     "dusk": dict(
-        sky=((0.62, 0.32, 0.2), (0.11, 0.13, 0.34), (0.022, 0.045, 0.16)),
-        glow=((-0.62, 0.78, -0.02), (0.85, 0.36, 0.14), 7.0), disc=((0, 0, 0), 0.99999),
-        key=((-0.85, 0.35, 0.2), (1.0, 0.6, 0.36), 2.2, 3.0),
-        fill=((0.4, -0.7, 0.6), (0.34, 0.45, 0.85), 0.9),
-        ambient=((0.09, 0.1, 0.22), (0.045, 0.035, 0.04)),
-        haze=((0.22, 0.17, 0.28), 14.0, 80.0, 0.85), lamps=0.9, mid_pos=0.16),
+        sky=((0.62, 0.3, 0.17), (0.12, 0.13, 0.36), (0.025, 0.05, 0.17)), mid_pos=0.16,
+        glow=((-0.62, 0.78, -0.02), (0.95, 0.42, 0.16), (0.25, 3.0, 0.35, 14.0)), disc=((0.0, 0.0, 0.0), 0.0),
+        clouds=(0.0, 0.85, (0.62, 0.32, 0.26), (0.1, 0.1, 0.24), (0.9, 0.45, 0.2), 0.12),
+        key=((-0.85, 0.35, 0.2), (1.0, 0.6, 0.36), 2.4, 3.0),
+        fill=((0.4, -0.7, 0.6), (0.34, 0.45, 0.9), 1.0),
+        ambient=((0.1, 0.11, 0.26), (0.05, 0.04, 0.06)),
+        haze=((0.24, 0.17, 0.3), 10.0, 160.0, 0.78), night=0.55, lamps=0.9),
     "sunrise": dict(
-        sky=((1.0, 0.6, 0.3), (0.7, 0.5, 0.52), (0.22, 0.32, 0.62)),
-        glow=((0.78, 0.6, 0.05), (1.0, 0.55, 0.25), 5.0), disc=((8.0, 5.6, 3.0), 0.99978),
-        key=((0.78, 0.6, 0.14), (1.0, 0.68, 0.42), 4.2, 2.0),
-        fill=((-0.5, -0.6, 0.6), (0.42, 0.52, 0.85), 0.75),
-        ambient=((0.3, 0.3, 0.44), (0.16, 0.11, 0.09)),
-        haze=((0.95, 0.68, 0.52), 20.0, 120.0, 0.55), lamps=0.3, mid_pos=0.24),
+        sky=((1.0, 0.6, 0.3), (0.7, 0.5, 0.52), (0.22, 0.32, 0.62)), mid_pos=0.24,
+        glow=((0.78, 0.6, 0.05), (1.0, 0.6, 0.3), (0.6, 2.0, 0.5, 12.0)), disc=((9.0, 6.0, 3.2), 1.4),
+        clouds=(0.0, 0.9, (1.0, 0.86, 0.72), (0.5, 0.45, 0.62), (1.0, 0.62, 0.3), 0.15),
+        key=((0.78, 0.6, 0.18), (1.0, 0.72, 0.45), 4.6, 2.0),
+        fill=((-0.5, -0.6, 0.6), (0.4, 0.52, 0.95), 0.8),
+        ambient=((0.3, 0.33, 0.52), (0.18, 0.14, 0.1)),
+        haze=((0.9, 0.68, 0.56), 15.0, 220.0, 0.6), night=0.0, lamps=0.3),
     "explain": dict(
-        sky=((0.09, 0.19, 0.5), (0.045, 0.1, 0.34), (0.016, 0.045, 0.18)),
-        glow=((0.16, 0.95, 0.30), (0.18, 0.26, 0.5), 50.0), disc=((2.4, 2.55, 2.75), 0.99994),
-        key=((-0.3, -0.75, 0.6), (0.82, 0.9, 1.0), 3.0, 3.0),
-        fill=((0.5, 0.75, 0.3), (0.32, 0.45, 0.85), 0.8),
-        ambient=((0.09, 0.13, 0.3), (0.035, 0.04, 0.07)),
-        haze=((0.08, 0.15, 0.38), 20.0, 120.0, 0.85), lamps=1.0),
+        sky=(_c("#2f55b4"), _c("#2e4a9c"), _c("#22316e")), mid_pos=0.2,
+        glow=((0.16, 0.95, 0.27), (0.55, 0.7, 1.0), (0.22, 1.5, 0.16, 5.5)), disc=(_c("#c8d2ec"), 1.9),
+        clouds=(1.0, 0.9, _c("#4060b0"), _c("#1e2f6a"), (0.24, 0.34, 0.75), 0.22),
+        key=((-0.3, -0.75, 0.6), (0.58, 0.7, 1.0), 3.6, 3.0),
+        fill=((0.5, 0.75, 0.3), (0.28, 0.45, 0.95), 0.95),
+        ambient=((0.085, 0.15, 0.46), (0.035, 0.055, 0.14)),
+        haze=(_c("#3150a0"), 10.0, 170.0, 0.78), night=1.0, lamps=1.0),
 }
 
 
@@ -92,37 +110,60 @@ def sun(scene, name, frm, col, strength, angle_deg, shadow):
     return ob
 
 
+def _set(nt, name, v):
+    """set a named node's value / colour if the world has it (older worlds may lack some)"""
+    n = nt.nodes.get(name)
+    if n is None:
+        return
+    if n.type == 'RGB':
+        n.outputs[0].default_value = tuple(v) + (1.0,)
+    elif n.type == 'VALUE':
+        n.outputs[0].default_value = v
+    elif n.type == 'COMBXYZ':
+        for i in range(3):
+            n.inputs[i].default_value = v[i]
+
+
 def apply(scene, rig):
     R = RIGS[rig]
     render_setup(scene)
     w = scene.world
     nt = w.node_tree
     hz, md, zn = R["sky"]
-    el = nt.nodes["sky_ramp"].color_ramp.elements
-    el[0].color, el[1].color, el[2].color = hz + (1,), md + (1,), zn + (1,)
-    el[1].position = R.get("mid_pos", 0.12)
-    gd, gc, gp = R["glow"]
-    sd = nt.nodes["sun_dir"]
-    for i in range(3):
-        sd.inputs[i].default_value = gd[i]
-    nt.nodes["glow_color"].outputs[0].default_value = gc + (1,)
-    nt.nodes["glow_power"].outputs[0].default_value = gp
+    ramp = nt.nodes.get("sky_ramp")
+    if ramp is not None:
+        el = ramp.color_ramp.elements
+        el[0].color, el[1].color, el[2].color = hz + (1,), md + (1,), zn + (1,)
+        el[1].position = R.get("mid_pos", 0.12)
+    gd, gc, (a1, w1, a2, w2) = R["glow"]
+    _set(nt, "sun_dir", gd)
+    _set(nt, "glow_color", gc)
+    for k, v in (("halo_a1", a1), ("halo_w1", w1), ("halo_a2", a2), ("halo_w2", w2)):
+        _set(nt, k, v)
     dc, ds = R["disc"]
-    nt.nodes["disc_color"].outputs[0].default_value = dc + (1,)
-    nt.nodes["disc_size"].outputs[0].default_value = ds
+    _set(nt, "disc_color", dc)
+    _set(nt, "disc_size", ds)
+    mode, amount, clit, csh, crim, rb = R["clouds"]
+    for k, v in (("cloud_mode", mode), ("cloud_amount", amount), ("cloud_lit", clit), ("cloud_shadow", csh),
+                 ("cloud_rim", crim), ("rim_base", rb)):
+        _set(nt, k, v)
     amb, gnd = R["ambient"]
-    nt.nodes["ambient"].outputs[0].default_value = amb + (1,)
-    nt.nodes["ambient_ground"].outputs[0].default_value = gnd + (1,)
+    _set(nt, "ambient", amb)
+    _set(nt, "ambient_ground", gnd)
     kf, kc, ks, ka = R["key"]
     sun(scene, "GroveKey", kf, kc, ks, ka, True)
     ff, fc, fs = R["fill"]
     sun(scene, "GroveFill", ff, fc, fs, 10.0, False)
     hc, h0, hd, ha = R["haze"]
-    ng = bpy.data.node_groups["GroveHaze"]
-    ng.nodes["color"].outputs[0].default_value = hc + (1,)
-    ng.nodes["start"].outputs[0].default_value = h0
-    ng.nodes["distance"].outputs[0].default_value = hd
-    ng.nodes["amount"].outputs[0].default_value = ha
+    ng = bpy.data.node_groups.get("GroveHaze")
+    if ng is not None:
+        ng.nodes["color"].outputs[0].default_value = hc + (1,)
+        ng.nodes["start"].outputs[0].default_value = h0
+        ng.nodes["distance"].outputs[0].default_value = hd
+        ng.nodes["amount"].outputs[0].default_value = ha
+    gn = bpy.data.node_groups.get("GroveNight")
+    if gn is not None and "value" in gn.nodes:
+        gn.nodes["value"].outputs[0].default_value = R["night"]
     for ob in scene.objects:
         if ob.type == 'LIGHT' and ob.name.endswith("_porchlamp"):
             ob.data.energy = 120.0 * R["lamps"]
