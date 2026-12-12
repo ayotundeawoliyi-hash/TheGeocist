@@ -11,6 +11,8 @@ Measured on oar.jpg (his head 625 px wide) and his storyboard frames t16-t21, in
   0.22 x 0.085 W that grows downward; t21 it is back to 0.26 x 0.052. Never teeth.
 - t20: eyes closed (one line where the eye was, brows level); t21: one brow raised, the other low; t16-t17: the whole
   figure leans 20-25 deg.
+- "oh" is his startle face (P090), from the face crops: his touching oval ring eyes (crops 02/06), the brows jumped up,
+  and crop 06's big open mouth measured against the rings.
 Features are a soft plum (cop_study.FEATURE), not the outline ink. Under his cap the brows are fitted below the brim
 (make_oranges.brow_room measures it), so a raised brow never disappears under the cap.
 
@@ -30,7 +32,16 @@ GAZE = 0.046/R.GAZE_K                    # 0.046 lid lengths toward his look (R.
 BROW_L, BROW_T, BROW_ARC = 0.18, 0.042, 0.009
 MOUTH_DY = 0.014                         # cop_study puts his mouth 0.014 W under the cast's mouth line
 SHUT = dict(L=0.20, T=0.036, sag=0.005)  # t20: the closed line is about as long as the lid
-RING = dict(D=0.25, wall=0.031, pD=0.075, off=0.30, ang=-15.0)
+# the startle's ring eyes, drawn like his shocked eyes (ricks_eyes.ring_pair, measured on crops 02/04/06/16): two
+# horizontal oval rings that touch and share the wall between them, height 0.92 of the width (02 0.98, 06 0.90),
+# 1.07 eye spacings wide on average; his cop is nearly frontal, so the near ring is only 1.04x / the far 0.96x; one solid
+# pupil 0.27 of the ring width, a little toward his look
+RING = dict(ratio=0.92, pk=0.27, px=0.20, py=0.05)
+RING_K = (1.04, 0.96)
+# the startle mouth = crop 06's open mouth against his rings: 0.866 x 0.433 ring spacings (0.236 x 0.118 W at ES 0.272),
+# its middle 0.868 spacings under the rings; an egg-shaped lens, the ends 0.42 of its height under the top (flat top,
+# round bottom); solid dark like every mouth
+GAPE = dict(w=0.236, h=0.118, below=0.236, ends=0.42)
 CHIN_UP = 0.065                          # the chef's chin-up: the face slides up 0.06-0.07 W
 
 def B(h, tilt, T=BROW_T, arch=BROW_ARC): return (h, tilt, T, arch)
@@ -47,7 +58,9 @@ STATES = {
     "smug":       dict(eyes=("shut",), brows=(B(0.167, 0.0, arch=0.011), B(0.205, 0.0, arch=0.011)), chin=CHIN_UP),
     "blink_half": dict(eyes=("half",), brows=NEUTRAL_BROWS),
     "blink":      dict(eyes=("shut",), brows=NEUTRAL_BROWS),
-    "oh":         dict(eyes=("ring",), brows=(B(0.205, 6.5), B(0.24, 6.5)), mouth="oh"),
+    # the startle (P090): ring eyes, the brows jump up (02: their middles 0.141 / 0.159 W over the ring tops; fitted
+    # under the cap brim, which leaves them 0.06 W over the resting brows), the open mouth of crop 06
+    "oh":         dict(eyes=("ring",), brows=(B(0.141, 6.1, 0.042, 0.015), B(0.159, 7.2, 0.042, 0.016)), mouth="gape", brow_ref="eye"),
 }
 # talk mouths (outer width, above, below the mouth line, in W): 0 = his resting pill (= cop_study's), 1 half, 2 open
 MOUTHS = {0: (0.288, 0.028, 0.028), 1: (0.255, 0.026, 0.050), 2: (0.225, 0.030, 0.075)}
@@ -73,6 +86,16 @@ def _lens(x, my, W, w, a, b, st=0.026):
     d = f"M {x-hw:.1f} {my:.1f} Q {x:.1f} {my+ct:.1f} {x+hw:.1f} {my:.1f} Q {x:.1f} {my+cb:.1f} {x-hw:.1f} {my:.1f} Z"
     return f'<path d="{d}" fill="{FEATURE}" stroke="{FEATURE}" stroke-width="{st*W:.1f}" stroke-linejoin="round"/>'
 
+def _gape(x, yc, W, w=GAPE["w"], h=GAPE["h"], ends=GAPE["ends"], st=0.012):
+    """the startle's open mouth: an egg-shaped dark lens w x h (outer), its ends `ends` of h under the top: two cubics,
+    the top one flat across the middle, the bottom one round"""
+    hw, top = (w - st)/2*W, yc - (h - st)/2*W
+    ye = top + ends*(h - st)*W; bot = top + (h - st)*W
+    ct, cb = ye - (ye - top)/0.75, ye + (bot - ye)/0.75
+    d = (f"M {x-hw:.1f} {ye:.1f} C {x-hw*0.78:.1f} {ct:.1f} {x+hw*0.78:.1f} {ct:.1f} {x+hw:.1f} {ye:.1f} "
+         f"C {x+hw*0.80:.1f} {cb:.1f} {x-hw*0.80:.1f} {cb:.1f} {x-hw:.1f} {ye:.1f} Z")
+    return f'<path d="{d}" fill="{FEATURE}" stroke="{FEATURE}" stroke-width="{st*W:.1f}" stroke-linejoin="round"/>'
+
 def face(state, talk=None):
     S = STATES[state]
     def fn(x, y, W, H, s, f):
@@ -80,6 +103,10 @@ def face(state, talk=None):
         ye = ye0 - S.get("chin", 0.0)*W; my -= S.get("chin", 0.0)*W
         rm = room(); out = ""
         top_ref = ye + (OVAL[1] - DEPTH - LID["T"])*W               # the resting lid's top
+        tops = None
+        if S["eyes"][0] == "ring":
+            rs, tops = R.ring_pair(x, ye, W, f, es=ES, k=RING_K, **RING)
+            out += rs
         for side in (-1, 1):
             cx = x + side*ES/2*W
             e = S["eyes"]
@@ -89,12 +116,13 @@ def face(state, talk=None):
                 out += R._lid_eye(cx, ye, W, f, R.HALF_DEPTH, GAZE, LID["L"], LID["T"], LID["arc"], *OVAL)[0]
             elif e[0] == "shut":
                 out += R._shut_eye(cx, ye, W, f, **SHUT)[0]
-            elif e[0] == "ring":
-                out += R._ring_eye(cx, ye, W, f, **RING)[0]
             ceil_y = None if rm is None else ye0 - (rm[0] if side < 0 else rm[1])*W
             b = S["brows"][1] if side == f else S["brows"][0]
-            out += R._brow_fit(cx, side, W, top_ref, b, ceil_y, L=BROW_L)
-        if S.get("mouth") == "oh" and talk is None:
+            ref = tops[side] if (tops and S.get("brow_ref") == "eye") else top_ref
+            out += R._brow_fit(cx, side, W, ref, b, ceil_y, L=BROW_L)
+        if S.get("mouth") == "gape" and talk is None:
+            out += _gape(x, ye + R.RING_DY*W + GAPE["below"]*W, W)
+        elif S.get("mouth") == "oh" and talk is None:
             out += f'<ellipse cx="{x:.1f}" cy="{my + 0.02*W:.1f}" rx="{0.052*W:.1f}" ry="{0.05*W:.1f}" fill="{FEATURE}"/>'
         else:
             out += _lens(x, my, W, *MOUTHS[talk or 0])

@@ -340,7 +340,10 @@ def _brow_fit(cx, side, W, eye_top, b, ceil_y=None, L=BROW_L, taper=BROW_TAPER):
         tilt *= 0.8; arch *= 0.8
     return _tbrow(cx, side, W, eye_top - h*W + max(0.0, ceil_y - y0), tilt, T, L, arch, taper)[0]
 
-def _B(h, tilt, T=BROW_T, arch=BROW_ARC, dx=0.0, L=None): return (h, tilt, T, arch, dx, L)
+# - his brows sit a little closer to the nose than the eyes: 0.02 W in the median of the crops (0.00-0.04; one brow
+#   0.04-0.09, the closed-eye face 0.075 near)
+BROW_IN = 0.02
+def _B(h, tilt, T=BROW_T, arch=BROW_ARC, dx=BROW_IN, L=None): return (h, tilt, T, arch, dx, L)
 
 # the ring faces: (height/width, pupil size of the outer width, pupil x, y in inner radii)
 RINGS = {"stunned": (0.98, 0.27, 0.25, 0.10),                    # 02
@@ -365,7 +368,7 @@ def spec(kind, rest_lid=0.0):
     if kind == "unimpressed": return "lid", dict(d=depth_of(max(L, 0.43)), g=0.3), _B(0.137, 3.5), _B(0.145, 7.0)   # 11
     if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55)), g=0.3), _B(0.14, 3.0), _B(0.15, 3.0)
     if kind in ("smirk", "one_brow"):        # 08, 10: the NEAR brow up (a little toward the nose), the far one down flat
-        return "lid", dict(d=d0, g=0.85), _B(0.17, -2.0, 0.057, 0.014, 0.045, 0.242), _B(0.055, -3.0, BROW_T, 0.0)
+        return "lid", dict(d=d0, g=0.85), _B(0.17, -2.0, 0.057, 0.014, 0.045, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
     if kind == "oh":          return "full", dict(), _B(0.15, 6.0), _B(0.17, 6.0)
     if kind in ("stunned", "wow"): return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015), _B(0.159, 7.2, 0.052, 0.016)  # 02
@@ -378,11 +381,11 @@ def spec(kind, rest_lid=0.0):
         return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, **STERN), _B(0.186, -12.4, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
     if kind == "determined":  return "lid", dict(d=0.125, g=0.25), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)       # 13
-    if kind == "worried":                                            # 14: the near brow higher and longer, 34 / 29 deg
-        return "worried", dict(), _B(0.196, 33.8, 0.059, 0.009, 0.0, 0.262), _B(0.155, 28.7, 0.059, 0.009, 0.0, 0.262)
+    if kind == "worried":                                            # 14: the near brow higher, 34 / 29 deg
+        return "worried", dict(), _B(0.196, 33.8, 0.059, 0.009, BROW_IN, 0.235), _B(0.155, 28.7, 0.059, 0.009, BROW_IN, 0.235)
     if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052), _B(0.225, -6.1, 0.052)                   # 05
     if kind in ("eyes_shut", "smug"):                                # 12, 15
-        return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.0, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.0, 0.2375)
+        return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.045, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.0, 0.2375)
     if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"): return "happy", dict(), _B(0.175, 4.0), _B(0.195, 4.0)
     if kind == "lol":         return "lol", dict(), _B(0.153, 0.0), _B(0.17, 0.0)
     if kind == "smile":       return "lid", dict(d=depth_of(L*0.6)), _B(0.175, 7.0), _B(0.205, 7.0)

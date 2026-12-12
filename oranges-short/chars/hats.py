@@ -335,6 +335,10 @@ def _hair_frame(cx, hcy, W, f, hp):
     U = lambda u, v: (cx + f*u*W, hcy - v*W)
     return r, O, U
 
+def _lin(x, a, b):
+    """0 at a, 1 at b, straight (the pointed ends of a hair shape keep a clear angle)"""
+    return min(1.0, max(0.0, (x - a)/(b - a))) if b != a else 1.0
+
 def _ramp(x, a, b):
     """0 at a, 1 at b, smooth"""
     t = min(1.0, max(0.0, (x - a)/(b - a))) if b != a else 1.0
@@ -351,9 +355,12 @@ def _hair_ink(shape, n_outer, s, line=4.2):
         x0, y0 = shape[i-1]; x1, y1 = shape[i]; x2, y2 = shape[(i+1) % n]
         tx, ty = x2 - x0, y2 - y0; L = math.hypot(tx, ty) or 1
         nx, ny = ty/L, -tx/L
-        w = 8.16*s*(1 + 0.59*math.cos(math.atan2(ny, nx) - th)) if i < n_outer else line*s
+        w = line*s
+        if i < n_outer:                                             # the outer edge, easing into the line at both ends
+            e = min(i, n_outer - 1 - i)
+            w = line*s + (8.16*s*(1 + 0.59*math.cos(math.atan2(ny, nx) - th)) - line*s)*min(1.0, e/4)
         outer.append((x1 + nx*w*0.55, y1 + ny*w*0.55)); inner.append((x1 - nx*w*0.45, y1 - ny*w*0.45))
-    return f'<path d="{poly(outer)} {poly(inner[::-1])}" fill="{INK}" fill-rule="evenodd"/>'
+    return outer, inner
 
 def _hair_body(color, s, f, outer, inner, details):
     """fill, the inside details clipped to the shape, and the ink: outer runs from the back end over the crown to the
@@ -363,7 +370,12 @@ def _hair_body(color, s, f, outer, inner, details):
     if f < 0:                                                       # clockwise on screen for the ink's normals
         shape = shape[::-1]
         shape = shape[len(inner):] + shape[:len(inner)]             # the outer edge first again
-    return f'<path d="{poly(shape)}" fill="{color}"/>' + _clip(shape, details, "hr") + _hair_ink(shape, k, s)
+    # the ink is the shape grown by the outer half of the line, the hair the shape shrunk by the inner half laid
+    # over it (no even-odd ring: where the line's inner edge folds over itself at a pointed end it stays ink-free
+    # hair, never a hole)
+    ink_out, ink_in = _hair_ink(shape, k, s)
+    hair = f'<path d="{poly(ink_in)}" fill="{color}"/>' + _clip(ink_in, details, "hr")
+    return f'<path d="{poly(ink_out)}" fill="{INK}"/>' + _clip(shape, hair, "hk")   # never past the shape's own edge
 
 def _band(pts, W, s, col, up=0.030, w=0.040, op=0.55):
     """a darker band just inside the hairline: the hairline points moved up by `up` W, stroked `w` W wide"""
@@ -401,9 +413,9 @@ def _cr(pts, per=8):
     out.append(pts[-1])
     return out
 
-def _needle(base, tip, bend, bw, col, s):
-    """one thin pointed strand standing out of the cap (the dad's tufts, the realtor's spikes): a curved sliver from a
-    base of half-width bw (px) to a sharp tip, bending `bend` px sideways, filled and inked like the cap"""
+def _needle(base, tip, bend, bw):
+    """one thin pointed strand standing out of the cap (the dad's tufts, the realtor's spikes): the path of a curved
+    sliver from a base of half-width bw (px) to a sharp tip, bending `bend` px sideways"""
     bx, by = base; tx, ty = tip
     dx, dy = tx - bx, ty - by; L = math.hypot(dx, dy) or 1.0
     nx, ny = -dy/L, dx/L
@@ -411,7 +423,21 @@ def _needle(base, tip, bend, bw, col, s):
     a = (bx + nx*bw, by + ny*bw); b = (bx - nx*bw, by - ny*bw)
     d = (f"M {a[0]:.1f} {a[1]:.1f} Q {mx + nx*bw*0.45:.1f} {my + ny*bw*0.45:.1f} {tx:.1f} {ty:.1f} "
          f"Q {mx - nx*bw*0.45:.1f} {my - ny*bw*0.45:.1f} {b[0]:.1f} {b[1]:.1f} Z")
-    return f'<path d="{d}" fill="{col}" stroke="{INK}" stroke-width="{4.2*s:.1f}" stroke-linejoin="round"/>'
+    return d
+
+def _grown(paths, col, s, ink=4.4, keep=None):
+    """strands that GROW out of a cap, with no ink across their roots: under the cap each is drawn with a double-width
+    ink stroke; over the cap its fill alone is laid again, which hides the cap's outline where it rises and the inner
+    half of its own stroke, leaving one even ink line (ink x s) down its sides into the cap's outline"""
+    under = "".join(f'<path d="{d}" fill="{col}" stroke="{INK}" stroke-width="{2*ink*s:.1f}" stroke-linejoin="round"/>' for d in paths)
+    over = "".join(f'<path d="{d}" fill="{col}"/>' for d in paths)
+    if keep:                                                          # (hair shape, head outline): only over the hair or off the head
+        shape, hp = keep; c = _cid("gr")
+        area = sum(x0*y1 - x1*y0 for (x0, y0), (x1, y1) in zip(hp, hp[1:] + hp[:1]))
+        hole = hp[::-1] if area > 0 else hp                           # wound against the big rectangle (cairosvg: nonzero only)
+        over = (f'<clipPath id="{c}"><path d="{poly(shape)}"/><path d="M -9999 -9999 H 9999 V 9999 H -9999 Z {poly(hole)}"/>'
+                f'</clipPath><g clip-path="url(#{c})">{over}</g>')
+    return under, over
 
 def slick_hair(color="#3a2b3b"):
     """the farmer (day and night: the same man): Rick's commonest hair, a near-black plum cap that hugs the skull
@@ -423,15 +449,15 @@ def slick_hair(color="#3a2b3b"):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
         ab, af = -76.0, 64.0                                       # back end (v 0.12), front end (v 0.21)
         def prof(a):
-            k = _ramp(a, ab, ab + 16)*_ramp(-a, -af, -af + 12)
+            k = 0.3 + 0.7*_lin(a, ab, ab + 16)*_lin(-a, -af, -af + 12)
             return 0.004 + (0.036 + 0.018*_ramp(a, -40, 0)*(1 - _ramp(a, 10, 50)))*k   # a little fuller over the sweep
         outer = _arc(O, ab, af, prof, 140)
         # the hairline from the front end: the temple corner, the notched sweep, the part, the back
-        corner = [O(af, 0.0), U(0.368, 0.222), U(0.322, 0.318)]
+        corner = [U(0.368, 0.222), U(0.322, 0.318)]
         sweep = [U(0.262, 0.362), U(0.205, 0.376), U(0.192, 0.360), U(0.112, 0.386), U(0.022, 0.402),
                  U(0.008, 0.386), U(-0.080, 0.410), U(-0.150, 0.430)]            # two blocky notches, rising to the part
         part = [U(-0.178, 0.456), U(-0.205, 0.424)]                              # the part: a small V up into the cap
-        back = [U(-0.258, 0.395), U(-0.312, 0.345)] + _strip(O, -46, ab, lambda a: 0.078*(1 - _ramp(a, -58, ab)) + 0.002)
+        back = [U(-0.258, 0.395), U(-0.312, 0.345)] + _strip(O, -46, ab, lambda a: 0.036 + 0.042*(1 - _lin(a, -58, ab)))
         inner = corner + sweep + part + back
         det = _lines([_cr([U(-0.17, 0.50), U(0.02, 0.505), U(0.22, 0.455), U(0.36, 0.34)]),
                       _cr([U(-0.21, 0.46), U(0.00, 0.465), U(0.20, 0.42), U(0.34, 0.30)]),
@@ -449,21 +475,21 @@ def quiff_hair(color="#a7a3b0"):
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
         ab, af = -80.0, 66.0
-        prof = lambda a: 0.004 + 0.024*_ramp(a, ab, ab + 14)
+        prof = lambda a: 0.012 + 0.016*_lin(a, ab, ab + 14)
         back = _arc(O, ab, -12, prof, 70)
-        crest = _cr([O(-12, 0.026), U(0.02, 0.540), U(0.14, 0.592), U(0.27, 0.622), U(0.36, 0.612), U(0.402, 0.575),
-                     U(0.395, 0.530), U(0.370, 0.508), U(0.388, 0.455), O(50, 0.022)], 10)
-        front = _arc(O, 50, af, lambda a: 0.022 - 0.018*_ramp(a, 54, af), 16)
+        crest = _cr([O(-12, 0.026), U(0.02, 0.540), U(0.14, 0.592), U(0.27, 0.622), U(0.36, 0.612), U(0.402, 0.578),
+                     U(0.406, 0.528), U(0.392, 0.470), O(50, 0.022)], 10)
+        front = _arc(O, 50, af, lambda a: 0.022 - 0.010*_lin(a, 54, af), 16)
         outer = back + crest[1:] + front[1:]
         line = _cr([U(0.335, 0.300), U(0.270, 0.360), U(0.150, 0.396), U(0.030, 0.410), U(-0.090, 0.408),
                     U(-0.200, 0.388), U(-0.290, 0.350)], 6)
-        inner = [O(af, 0.0), U(0.392, 0.222)] + line + _strip(O, -40, ab, lambda a: 0.060*(1 - _ramp(a, -64, ab)) + 0.002)
+        inner = [U(0.392, 0.222)] + line + _strip(O, -40, ab, lambda a: 0.034 + 0.026*(1 - _lin(a, -64, ab)))
         det = _band(line, W, s, band, up=0.030, w=0.036, op=0.50)
         det += _lines([_cr([U(0.30, 0.60), U(0.15, 0.585), U(-0.02, 0.535), U(-0.22, 0.47)]),
                        _cr([U(0.34, 0.55), U(0.18, 0.535), U(0.00, 0.49), U(-0.26, 0.42)]),
                        _cr([U(0.33, 0.47), U(0.17, 0.47), U(-0.02, 0.44), U(-0.30, 0.36)])], s, 3.0, comb, 0.85)
         det += _lines([_cr([U(0.20, 0.625), U(0.30, 0.615), U(0.37, 0.585)])], s, 4.0, hi, 0.9)   # a shine along the crest
-        det += _lines([_cr([U(0.385, 0.505), U(0.355, 0.515), U(0.345, 0.545)])], s, 3.0, comb, 0.9)   # the curl
+        det += _lines([_cr([U(0.392, 0.500), U(0.365, 0.520), U(0.352, 0.552)])], s, 3.0, comb, 0.9)   # the curl
         return _hair_body(color, s, f, outer, inner, det)
     return draw
 
@@ -474,19 +500,19 @@ def bowl_hair(color="#d9aa45"):
     band, comb = mix(color, INK, 0.30), mix(color, INK, 0.34)
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -84.0, 84.0
+        ab, af = -79.0, 79.0
         def prof(a):
-            k = _ramp(abs(a), 84, 66)
+            k = 0.35 + 0.65*_lin(abs(a), 79, 64)
             return 0.004 + (0.030 + 0.045*math.cos(math.radians(a))**2)*k
         outer = _arc(O, ab, af, prof, 140)
         teeth = []
-        n = 9; u0, u1 = 0.305, -0.305
-        for i in range(n + 1):                                         # the fringe: straight, with short choppy points
-            u = u0 + (u1 - u0)*i/n
-            teeth.append(U(u, 0.392))
-            if i < n: teeth.append(U(u + (u1 - u0)/(2*n) + 0.006, 0.368 if i % 3 != 1 else 0.374))
-        side = lambda k: _cr([U(k*0.305, 0.392), U(k*0.322, 0.330), U(k*0.352, 0.230), U(k*0.410, 0.110)], 6)
-        inner = [O(af, 0.0)] + side(1)[::-1][:-1] + teeth + side(-1)[1:] + [O(ab, 0.0)]
+        cuts = (0.300, 0.262, 0.205, 0.150, 0.083, 0.030, -0.035, -0.100, -0.150, -0.212, -0.262, -0.300)
+        for i, u in enumerate(cuts):                                   # the fringe: straight, cut in short uneven points
+            teeth.append(U(u, 0.392 - (0.004 if i % 2 else 0.0)))
+            if i < len(cuts) - 1:
+                teeth.append(U((u + cuts[i + 1])/2 + 0.008, (0.366, 0.372, 0.364, 0.370)[i % 4]))
+        side = lambda k: _cr([U(k*0.300, 0.392), U(k*0.318, 0.330), U(k*0.348, 0.230), U(k*0.392, 0.125)], 6)
+        inner = side(1)[::-1][:-1] + teeth + side(-1)[1:]
         det = _band(teeth[1:-1], W, s, band, up=0.028, w=0.030, op=0.40)
         cr = U(0.0, 0.575)
         fan = [_cr([cr, U(u*0.55, 0.50), U(u, 0.415)]) for u in (-0.20, -0.07, 0.07, 0.20)]
@@ -506,19 +532,18 @@ def spiky_hair(color="#c4622d"):
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
         ab, af = -76.0, 66.0
-        prof = lambda a: 0.004 + 0.040*_ramp(a, ab, ab + 12)*_ramp(-a, -af, -af + 10)
+        prof = lambda a: 0.004 + 0.040*(0.3 + 0.7*_lin(a, ab, ab + 12)*_lin(-a, -af, -af + 10))
         outer = _arc(O, ab, af, prof, 140)
-        out = ""
-        for a, L, b in spikes:
-            base = O(a, -0.01)
-            tip = O(a - 5.0, prof(a) + L)
-            out += _needle(base, tip, f*b*W, 0.046*W, color, s)
+        paths = [_needle(O(a, -0.015), O(a - 5.0, prof(a) + L), f*b*W, 0.046*W) for a, L, b in spikes]
         teeth = [U(0.395, 0.215), U(0.340, 0.300), U(0.300, 0.360), U(0.255, 0.384), U(0.222, 0.366), U(0.175, 0.398),
                  U(0.110, 0.410), U(0.072, 0.386), U(0.022, 0.418), U(-0.060, 0.422), U(-0.100, 0.396),
                  U(-0.150, 0.418), U(-0.215, 0.400), U(-0.262, 0.372), U(-0.305, 0.345)]
-        inner = [O(af, 0.0)] + teeth + _strip(O, -44, ab, lambda a: 0.066*(1 - _ramp(a, -62, ab)) + 0.002)
-        det = _lines([_cr([O(a, -0.10), O(a - 2.0, -0.04), O(a - 4.0, 0.03)]) for a, _, _ in spikes[1:-1]], s, 2.6, band, 0.7)
-        return out + _hair_body(color, s, f, outer, inner, det)
+        inner = teeth + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
+        under, over = _grown(paths, color, s, keep=(outer + inner, hp))
+        det = _lines([_cr([O(a, -0.10), O(a - 2.0, -0.05), O(a - 3.0, -0.01)]) for a, _, _ in spikes[1:-1]], s, 2.6, band, 0.7)
+        cut = _lines([_cr([O(a - 0.5, 0.0), O(a - 2.5, prof(a) + 0.45*L*0.6), O(a - 4.0, prof(a) + 0.6*L*0.6)]) for a, L, _ in spikes[1:-1]],
+                     s, 2.4, band, 0.7)                               # a strand line up each spike
+        return under + _hair_body(color, s, f, outer, inner, det) + over + cut
     return draw
 
 def _star(x, y, r, col, s, rot=0.0):
