@@ -337,7 +337,8 @@ class Mats:
 
 # ------------------------------------------------------------------ effect materials (driven per object through Object Info)
 def spray_mat(name, sheet):
-    """streaked glossy water (tubes) or a fine mist fan (sheet). Object colour R = on; vertex colour amp: R strength, B pulse"""
+    """streaked clear water (tubes) or a fine mist fan (sheet), unlit and tinted by the key light. Object colour R = on;
+    vertex colour amp: R strength, B pulse"""
     m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=not sheet, backface=True)
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["UV"], sp.inputs[0])
     s_, v_ = sp.outputs[0], sp.outputs[1]
@@ -362,12 +363,15 @@ def spray_mat(name, sheet):
         pl = mrange(nt, math_(nt, "SINE", math_(nt, "ADD", math_(nt, "MULTIPLY", tm.outputs[0], 11.3), math_(nt, "MULTIPLY", rnd, 40.0))), 0.2, 1.0)
         pm = math_(nt, "ADD", math_(nt, "SUBTRACT", 1.0, ac.outputs[2]), math_(nt, "MULTIPLY", ac.outputs[2], pl))
         alpha = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", a, on), pm, clamp=True)
-        gl = nd(nt, "ShaderNodeBsdfGlossy", Color=(0.9, 0.95, 1.0, 1), Roughness=0.12) if SPRAY_LIT else nd(nt, "ShaderNodeEmission", Color=(0.0, 0.0, 0.0, 1))
-        lw2 = nd(nt, "ShaderNodeLayerWeight", Blend=0.35)
-        em = nd(nt, "ShaderNodeEmission", Color=(0.6, 0.74, 0.95, 1)); ln(nt, math_(nt, "ADD", 0.22, math_(nt, "MULTIPLY", lw2.outputs["Fresnel"], 0.35)), em.inputs["Strength"])
-        ad = nt.nodes.new("ShaderNodeAddShader"); ln(nt, gl.outputs[0], ad.inputs[0]); ln(nt, em.outputs[0], ad.inputs[1])
+        # unlit (a lit transparent shader costs ~1 s/frame here): the colour of the key light (set per frame in "tint"),
+        # brighter at grazing angles and along thin glinting streaks, so the water reads glossy and clear
+        tint = nt.nodes.new("ShaderNodeRGB"); tint.name = "tint"; tint.outputs[0].default_value = SPRAY_TINT
+        lw2 = nd(nt, "ShaderNodeLayerWeight", Blend=0.3)
+        glint = mrange(nt, nz.outputs["Fac"], 0.6, 0.74)
+        k = math_(nt, "ADD", math_(nt, "ADD", 0.9, math_(nt, "MULTIPLY", lw2.outputs["Fresnel"], 1.5)), math_(nt, "MULTIPLY", glint, 2.6))
+        em = nt.nodes.new("ShaderNodeEmission"); ln(nt, tint.outputs[0], em.inputs["Color"]); ln(nt, k, em.inputs["Strength"])
         tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mx = nt.nodes.new("ShaderNodeMixShader")
-        ln(nt, alpha, mx.inputs[0]); ln(nt, tr.outputs[0], mx.inputs[1]); ln(nt, ad.outputs[0], mx.inputs[2]); out(nt, mx.outputs[0])
+        ln(nt, alpha, mx.inputs[0]); ln(nt, tr.outputs[0], mx.inputs[1]); ln(nt, em.outputs[0], mx.inputs[2]); out(nt, mx.outputs[0])
     else:
         u = math_(nt, "ADD", math_(nt, "SUBTRACT", math_(nt, "MULTIPLY", s_, 2.0), math_(nt, "MULTIPLY", tm.outputs[0], 0.9)), math_(nt, "MULTIPLY", rnd, 9.0))
         cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, u, cv.inputs[0]); ln(nt, math_(nt, "MULTIPLY", v_, 9.0), cv.inputs[1])
@@ -376,7 +380,8 @@ def spray_mat(name, sheet):
         env = math_(nt, "MULTIPLY", mrange(nt, s_, 0.08, 0.3), mrange(nt, s_, 0.7, 1.0, 1.0, 0.0))
         env = math_(nt, "MULTIPLY", env, math_(nt, "MULTIPLY", math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, v_), 1.4), mrange(nt, v_, 0.0, 0.08)))
         alpha = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", env, math_(nt, "ADD", 0.14, math_(nt, "MULTIPLY", streak, 0.4))), on, clamp=True)
-        em = nd(nt, "ShaderNodeEmission", Color=(0.72, 0.84, 1.0, 1), Strength=0.8); tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        tint = nt.nodes.new("ShaderNodeRGB"); tint.name = "tint"; tint.outputs[0].default_value = SPRAY_TINT
+        em = nd(nt, "ShaderNodeEmission", Strength=1.7); ln(nt, tint.outputs[0], em.inputs["Color"]); tr = nt.nodes.new("ShaderNodeBsdfTransparent")
         mx = nt.nodes.new("ShaderNodeMixShader"); ln(nt, alpha, mx.inputs[0]); ln(nt, tr.outputs[0], mx.inputs[1]); ln(nt, em.outputs[0], mx.inputs[2]); out(nt, mx.outputs[0])
     return m
 
@@ -484,7 +489,13 @@ def set_time(mats, t):
 
 
 # ------------------------------------------------------------------ sprinklers
-SPRAY_LIT = os.environ.get("PROPS_SPRAY_LIT", "1") == "1"   # glossy water (catches the moon and fire light) or unlit
+SPRAY_TINT = (0.15, 0.18, 0.245, 1.0)          # the water's colour before the light rig is known (night)
+def spray_tint():
+    """the water takes the colour and strength of the rig's key light (light.py's GroveKey sun) plus a little sky"""
+    k = bpy.data.objects.get("GroveKey")
+    if k is None or k.type != "LIGHT": return SPRAY_TINT
+    c, e = k.data.color, k.data.energy
+    return (c[0] * e * 0.075 + 0.03, c[1] * e * 0.075 + 0.035, c[2] * e * 0.075 + 0.05, 1.0)
 RISER = 4.3                                    # heads just above the ~4 m canopies (over-tree frost sprinklers)
 HEAD_S = 1.35
 SPR_ROWS_F = ROWS_F[:3]
@@ -581,6 +592,8 @@ def build_sprinklers(M, coll):
 
     def update(farmer_on, neigh_on, t):
         set_time((jm, sm), t)
+        tc = spray_tint()
+        for m in (jm, sm): m.node_tree.nodes["tint"].outputs[0].default_value = tc
         for h in heads:
             on = clamp01(neigh_on if h["grp"] else farmer_on); run = on > 0.001
             if h["part"]:
@@ -818,7 +831,7 @@ def build_pump(M, coll):
     sb.lathe([(0.055, 1.28), (0.055, 1.43), (0.03, 1.47), (0.012, 1.5), (0.0, 1.5)], seg=14, mi=5, M=T(-1.3, 1.17, 0))
     sb.lathe([(0.045, 1.28), (0.045, 1.4), (0.0, 1.41)], seg=14, mi=6, M=T(-1.12, 1.2, 0))
     sb.box(0.22, 0.16, 0.14, (-0.75, 1.18, 1.28), mi=3)
-    sb.lathe([(0.0, -0.24), (0.11, -0.24), (0.12, -0.22), (0.12, 0.22), (0.11, 0.24), (0.0, 0.24)], seg=18, mi=5, M=T(-0.35, 1.16, 1.62) @ R(0, math.pi / 2, 0))
+    sb.lathe([(0.0, -0.24), (0.11, -0.24), (0.12, -0.22), (0.12, 0.22), (0.11, 0.24), (0.0, 0.24)], seg=18, mi=6, M=T(-0.35, 1.16, 1.62) @ R(0, math.pi / 2, 0))
     for dx in (-0.15, 0.15): sb.box(0.04, 0.16, 0.12, (-0.35 + dx, 1.22, 1.46), mi=4)
     sb.pipe([(-0.35, 1.1, 1.5), (-0.35, 1.0, 1.4), (-0.3, 0.72, 0.95), (-0.25, 0.66, 0.78)], 0.006, bend=0.06, seg=6, mi=4)
     # the pump: base, volute (axis along Y), bearing, suction down the well, discharge up and out of the east wall
@@ -1016,7 +1029,7 @@ def build_thermos(M, coll):
             body = (MINUS + str(-c)) if c < 0 else str(c)
             objs.append(text(f"thermo_{label.lower()}_n{c}", body, 0.044 if c == 0 else 0.034, FONT_BOLD if c == 0 else FONT_SEMI,
                              blue if c == 0 else ink, coll, parent=rt, loc=(TX - 0.056, -0.0072, z_of(c)), align="RIGHT"))
-        objs.append(text(f"thermo_{label.lower()}_unit", "°C", 0.03, FONT_BOLD, ink, coll, parent=rt, loc=(-0.045, -0.0072, 0.2)))
+        objs.append(text(f"thermo_{label.lower()}_unit", "°C", 0.034, FONT_BOLD, ink, coll, parent=rt, loc=(-0.04, -0.0072, -0.25)))
         objs.append(text(f"thermo_{label.lower()}_label", label, 0.052 if label == "AIR" else 0.04, FONT_BOLD, white, coll, parent=rt, loc=(0, -0.0099, 0.263)))
     # the probe: from the bottom of the ORANGE board, sagging, into the hero orange
     bpy.context.view_layer.update()
@@ -1380,7 +1393,12 @@ VIEWS = {
     "warmer": (((8.687, -10.947, 0.705), (8.85, -10.5, 0.575), 40), "night", dict(warmer=0.65, fires=0.8)),
 }
 
-def _preview(outdir, which, standins=False, t=3.2):
+NCPU = os.cpu_count() or 4
+def _cpu():
+    import resource
+    r = resource.getrusage(resource.RUSAGE_SELF); return r.ru_utime + r.ru_stime
+
+def _preview(outdir, which, standins=False, t=3.2, reps=2):
     os.makedirs(outdir, exist_ok=True)
     G = LIGHT = None
     if not standins:
@@ -1419,22 +1437,25 @@ def _preview(outdir, which, standins=False, t=3.2):
         if wv is not None: api["warmer"](wv)
         for o in api["warmer_objs"]: o.hide_render = wv is None
         glow.hide_render = wv is None
-        if wv is not None: glow.location = Vector(WARMER_AT) + Vector((0, 0, 0.12)); glow.data.energy = 3.0 * wv     # film.py uses 72 W here
+        if wv is not None: glow.location = Vector(WARMER_AT) + Vector((0, 0, 0.12)); glow.data.energy = 0.3 * wv     # film.py uses 60 * 1.2 * warmer W here: far too bright at 12 cm
         scene.render.filepath = os.path.join(outdir, name + ".png")
-        times = []
-        for k in range(2):
-            a = time.time(); bpy.ops.render.render(write_still=True); times.append(time.time() - a)
-        api["collection"].hide_render = True
-        scene.render.filepath = os.path.join(outdir, name + "_noprops.png")
-        a = time.time(); bpy.ops.render.render(write_still=False); base = time.time() - a
+        bpy.ops.render.render(write_still=True)          # compiles the shaders, writes the still
+        w, c = [], []
+        for k in range(reps):                             # alternate with / without props; keep the best of each
+            for hide in (False, True):
+                api["collection"].hide_render = hide
+                a, b = time.time(), _cpu(); bpy.ops.render.render(write_still=False)
+                (w if not hide else c).append((time.time() - a, (_cpu() - b) / NCPU))
         api["collection"].hide_render = False
-        res[name] = (times[-1], base)
-        print(f"[props] {name}: {times[-1]:.2f}s/frame with props (first {times[0]:.1f}s incl. shader compile), {base:.2f}s without -> props add {times[-1] - base:.2f}s", flush=True)
-    print("[props] SUMMARY " + "  ".join(f"{k}: {a:.2f}/{b:.2f} (+{a - b:.2f})" for k, (a, b) in res.items()), flush=True)
+        wp, wn = min(x[0] for x in w), min(x[0] for x in c); cp, cn = min(x[1] for x in w), min(x[1] for x in c)
+        res[name] = (cp, cn)
+        print(f"[props] {name}: with props {cp:.2f}s, without {cn:.2f}s -> props add {cp - cn:.2f}s per frame "
+              f"(CPU time / {NCPU} cores; wall clock on this shared machine {wp:.2f} / {wn:.2f})", flush=True)
+    print("[props] SUMMARY s/frame with/without props: " + "  ".join(f"{k} {a:.2f}/{b:.2f} (+{a - b:.2f})" for k, (a, b) in res.items()), flush=True)
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--preview" in argv:
         od = argv[argv.index("--preview") + 1]
         which = list(VIEWS.keys()) if "--views" not in argv else argv[argv.index("--views") + 1].split(",")
-        _preview(od, which, standins="--standins" in argv)
+        _preview(od, which, standins="--standins" in argv, reps=int(argv[argv.index("--reps") + 1]) if "--reps" in argv else 2)

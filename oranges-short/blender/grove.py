@@ -15,7 +15,8 @@ Per-frame callables (cheap: node values, shape-key values, a few transforms; nev
   set_frost(u)  0 .. 1 the neighbour's oranges and leaves frozen solid (dull, pale, frosted, frost-burnt leaves)
   crack(u)      the hero orange's ice shell: 0 whole, then cracks, five shards split and fall, 1 gone
 Objects: hero (the hero orange at HERO_ORANGE), hero_ice (its shell), neigh_hero (at NEIGH_ORANGE).
-Preview: blender -b --python grove.py -- --preview <outdir> [--res 1080x1920] [--views wide,medium,...]
+Preview: blender -b --python grove.py -- --preview <outdir> [--res 1080x1920] [--views wide,medium,...] [--time] [--no-ao]
+  (--time renders each view twice and reports the second, shader-compiled, time; VIEWS lists the named views)
 
 Trypophobia rules: no pores, dots, pits, gravel or bubbles; leaf textures are elongated leaves; fruit is smooth.
 """
@@ -125,8 +126,9 @@ def obj(name, me, coll, mats=(), loc=(0, 0, 0)):
     return o
 
 
-def tube(mb, pts, rads, seg, tile, steps=3, col=(1, 1, 1), mi=0):
-    """tapered tube along a Catmull-Rom path into mesh builder mb (UV in metres / tile)"""
+def tube(mb, pts, rads, seg, tile, steps=3, col=(1, 1, 1), mi=0, cap=False):
+    """tapered tube along a Catmull-Rom path into mesh builder mb (UV in metres / tile); cap closes the far end
+    with a short rounded tip"""
     def cr(p0, p1, p2, p3, t):
         t2, t3 = t * t, t * t * t
         return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
@@ -162,6 +164,13 @@ def tube(mb, pts, rads, seg, tile, steps=3, col=(1, 1, 1), mi=0):
             ub = b[1] if j + 1 < seg else circ / tile
             ud = d[1] if j + 1 < seg else circ / tile
             mb.face((a[0], b[0], d[0], c[0]), [(a[1], a[2]), (ub, b[2]), (ud, d[2]), (c[1], c[2])], [col] * 4, mi=mi)
+    if cap:
+        T = (path[n] - path[n - 1]).normalized()
+        tip = mb.add(path[n] + T * rads[-1] * 1.3)
+        v = length / tile + rads[-1] / tile
+        for j in range(seg):
+            a, b = rings[n][j], rings[n][(j + 1) % seg]
+            mb.face((a[0], b[0], tip), [(a[1], a[2]), (b[1] if j + 1 < seg else circ / tile, b[2]), (a[1], v)], [col] * 3, mi=mi)
 
 
 # =====================================================================================================================
@@ -439,15 +448,20 @@ def mat_orange(name, farmer):
         up = world_up(nt)
         bw = N(nt, "ShaderNodeRGBToBW", -700, 450)
         L(nt, col, bw.inputs[0])
-        pale = mixrgb(nt, 0.35, col, bw.outputs[0], 'MIX', -550, 450)
-        pale = mixrgb(nt, 1.0, pale, (0.74, 0.5, 0.26, 1), 'MULTIPLY', -400, 450)
+        pale = mixrgb(nt, 0.3, col, bw.outputs[0], 'MIX', -550, 450)
+        pale = mixrgb(nt, 1.0, pale, (0.64, 0.56, 0.28, 1), 'MULTIPLY', -400, 450)
         c1 = mixrgb(nt, fr, col, pale, 'MIX', -250, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.08, 0.06, x=-400, y=750, clamp=True), x=-250, y=750)
-        col = mixrgb(nt, rime, c1, (0.62, 0.64, 0.68, 1), 'MIX', -100, 400)
-        rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.42, 0.34, x=-100, y=100)
+        # frost only as a soft pale cap on top (an even veil over the whole fruit read as pink)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.35, 0.95, up), 0.32, x=-400, y=750), x=-250, y=750)
+        col = mixrgb(nt, rime, c1, (0.74, 0.74, 0.72, 1), 'MIX', -100, 400)
+        rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.3, 0.34, x=-100, y=100)
         coat = math_n(nt, 'MULTIPLY_ADD', fr, -0.4, 0.4, x=-100, y=-50)
+        spec = math_n(nt, 'MULTIPLY_ADD', fr, -0.35, 0.6, x=-100, y=-200)     # frozen: dull, no white sheen
     p = principled(nt, Base_Color=col, Roughness=rough, Coat_Weight=coat, Coat_Roughness=0.16, Normal=bump.outputs[0])
-    p.inputs["Specular IOR Level"].default_value = 0.6
+    if farmer:
+        p.inputs["Specular IOR Level"].default_value = 0.6
+    else:
+        L(nt, spec, p.inputs["Specular IOR Level"])
     finish(nt, p.outputs[0])
     return m
 
@@ -742,6 +756,9 @@ def icicle_into(mb, keys, root, length, rad, tilt, seg=6, rings=3):
 
 
 # =====================================================================================================================
+HERO_BARE = 0.8     # hero trees: clumps this close to the hero orange have no core (twigs instead), see TreeParts
+
+
 def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_list=None, keep_core=None):
     """leaf clumps: for each (centre, radius, kind) a dark lumpy core plus a shell of leaf cards at several depths,
     normals radiating from the clump centre (blended a little with the whole crown's) so each clump has a lit top
@@ -863,6 +880,8 @@ class TreeParts:
         sp = Vector((lx, ly, self.hf))
         tube(mb, [Vector((0, 0, -0.1)), Vector((lx * 0.3, ly * 0.3, self.hf * 0.5)), sp], [0.125, 0.1, 0.09], seg, 0.45, 2)
         self.segs = []
+        h = self.hero
+        bare = lambda c, rr: h is not None and (c - h).length <= rr + HERO_BARE   # clumps left without a core (see crown)
         main = [c for c in self.clumps if c[2] in ("mid", "hero")]
         rest = [c for c in self.clumps if c[2] in ("top", "low")]
         limbs = []
@@ -870,28 +889,31 @@ class TreeParts:
             hdir = Vector((c.x, c.y, 0)).normalized()
             p1 = sp + hdir * 0.12 + Vector((0, 0, 0.2))
             p2 = sp.lerp(c, 0.5) + Vector((0, 0, -0.05 + r.random() * 0.1)) - hdir * 0.08
-            end = c + Vector((0, 0, -rr * 0.2))
-            tube(mb, [sp - Vector((0, 0, 0.06)), p1, p2, end], [0.068, 0.056, 0.04, 0.02], seg - 1, 0.45, 3)
+            end = c + Vector((0, 0, -rr * (0.35 if bare(c, rr) else 0.2)))
+            tube(mb, [sp - Vector((0, 0, 0.06)), p1, p2, end], [0.068, 0.056, 0.036, 0.014 if bare(c, rr) else 0.02],
+                 seg - 1, 0.45, 3, cap=True)
             limbs.append((p1, p2, end))
             self.segs += [(p1, p2, 0.045), (p2, end, 0.03)]
         for (c, rr, kind) in rest:
             # branch off the limb nearest in direction, from a point 30-60 % along it
             best = max(limbs, key=lambda L: (L[2] - sp).normalized().dot((c - sp).normalized()))
             b0 = best[0].lerp(best[1], 0.3 + r.random() * 0.4)
-            end = c + Vector((0, 0, -rr * 0.25))
+            end = c + Vector((0, 0, -rr * (0.4 if bare(c, rr) else 0.25)))
             m = b0.lerp(end, 0.5) + Vector((0, 0, 0.05 if kind == "low" else 0.12))
             rad0 = 0.032 if kind == "low" else 0.034
-            tube(mb, [b0, m, end], [rad0, rad0 * 0.7, 0.012], seg - 2, 0.45, 3)
+            tube(mb, [b0, m, end], [rad0, rad0 * 0.7, 0.012], seg - 2, 0.45, 3, cap=True)
             self.segs.append((b0, end, rad0 * 0.8))
         # twigs from each clump's branch end into the clump's sides (show between clumps)
         for (c, rr, kind) in self.clumps:
             if kind == "fill":
                 continue
-            for k in range(2 if hi else 1):
-                a = r.random() * TAU
-                e = c + Vector((math.cos(a) * rr * 0.75, math.sin(a) * rr * 0.75, (r.random() - 0.6) * rr * 0.5))
-                b0 = c + Vector((0, 0, -rr * 0.35))
-                tube(mb, [b0, b0.lerp(e, 0.5) + Vector((0, 0, 0.04)), e], [0.014, 0.01, 0.005], 5 if hi else 4, 0.45, 2)
+            nb = bare(c, rr)
+            for k in range(5 if nb else (2 if hi else 1)):
+                # a bare clump's branch splits into twigs fanning up and out to its leaves
+                a = r.random() * TAU if not nb else (k + 0.5) / 5 * TAU + r.random() * 0.6
+                e = c + Vector((math.cos(a) * rr * 0.75, math.sin(a) * rr * 0.75, (r.random() - (0.2 if nb else 0.6)) * rr * 0.5))
+                b0 = c + Vector((0, 0, -rr * (0.38 if nb else 0.35)))
+                tube(mb, [b0, b0.lerp(e, 0.5) + Vector((0, 0, 0.04)), e], [0.014, 0.01, 0.005], 5 if hi else 4, 0.45, 2, cap=True)
         self.mb_wood = mb
 
     # ---- clump cores + leaf cards ----
@@ -901,7 +923,7 @@ class TreeParts:
         keep = None
         if self.hero is not None:
             h = self.hero
-            keep = lambda c, rr: (c - h).length > rr + 0.5      # no dark core showing through the hole round the hero orange
+            keep = lambda c, rr: (c - h).length > rr + HERO_BARE   # no dark core showing through the hole round the hero orange
         self.mb_core, self.mb_cards = clump_crown(self.r, self.clumps, Vector((0, 0, self.H * 0.52)), n, size, 0.4,
                                                   2 if self.hi else 1, self.card_centres, keep)
 
