@@ -1,10 +1,14 @@
 """The orchard set for "To Save His Oranges, He Covered Them in Ice" (Blender 4.0, legacy EEVEE, metres, Z up).
 
 build(scene) -> dict builds everything once: the ground (sandy soil under the rows, mowed grass middles with a frost
-crust, the rutted dirt lane, driveways), the farmer's grove (-X) and the neighbour's (+X) of citrus trees (bark trunk
-and limbs, a crown of overlapping leaf clumps on alpha leaf cards with outward normals over a dark inner crown,
-oranges on the outer canopy), the wire fence on x = 0, two farmhouses across the lane, a barn, a water tower, poles,
-windbreaks, far fields, low hills and the sky. Repeated trees are collection instances of a few variants.
+crust, the rutted dirt lane, driveways; colour and masks baked by tex/make_ground_tex.py), the farmer's grove (-X) and
+the neighbour's (+X) of citrus trees, the wire fence on x = 0, two farmhouses across the lane, a barn, a water tower,
+poles, windbreaks, far fields, low hills and the sky.
+Citrus trees (3.5-4 m): a bark trunk clear for 0.55-0.75 m that forks into limbs; 8-10 separate leaf clumps at the
+limb ends with sky gaps between them, each a dark lumpy core inside a shell of alpha leaf cards whose normals radiate
+from the clump centre (lit tops, dark undersides); oranges at the clump edges, more on the lower clumps. Repeated
+trees are collection instances of 5 near and 3 far variants with random turn and scale; the two hero trees are unique,
+with modelled leaves round the hero oranges.
 
 Per-frame callables (cheap: node values, shape-key values, a few transforms; never geometry):
   set_ice(u)    0 bare .. 1 the farmer's oranges in clear ice shells, glazed leaves, icicles on twigs, branches, fruit
@@ -34,11 +38,6 @@ def clamp01(x):
 def sstep(a, b, x):
     t = clamp01((x - a) / (b - a))
     return t * t * (3 - 2 * t)
-
-
-def smax(a, b, k):
-    h = max(k - abs(a - b), 0) / k
-    return max(a, b) + h * h * k * 0.25
 
 
 def fbm(v, o=3):
@@ -100,6 +99,21 @@ class MB:
 
     def mesh(self, name, normals=False, cols=True, smooth=True):
         return mk_mesh(name, self.v, self.f, self.uv, self.nor if normals else None, self.col if cols else None, self.mi, smooth)
+
+
+def mb_append(dst, src, Mx, dst_keys=None, src_keys=None):
+    """append builder src transformed by matrix Mx into dst (normals rotated; shape-key coords transformed too)"""
+    R = Mx.to_3x3().normalized()
+    base = len(dst.v)
+    dst.v.extend(tuple(Mx @ Vector(p)) for p in src.v)
+    dst.f.extend(tuple(base + i for i in f) for f in src.f)
+    dst.uv.extend(src.uv)
+    dst.col.extend(src.col)
+    dst.mi.extend(src.mi)
+    if src.nor:
+        dst.nor.extend(tuple((R @ Vector(n)).normalized()) for n in src.nor)
+    if dst_keys is not None:
+        dst_keys.extend(tuple(Mx @ Vector(p)) for p in src_keys)
 
 
 def obj(name, me, coll, mats=(), loc=(0, 0, 0)):
@@ -381,9 +395,9 @@ def mat_leaf(name, mode):
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
         L(nt, base, bw.inputs[0])
-        dead = mixrgb(nt, 1.0, bw.outputs[0], (0.82, 0.74, 0.42, 1.0), 'MULTIPLY', -450, 500)
+        dead = mixrgb(nt, 1.0, bw.outputs[0], (0.5, 0.42, 0.2, 1.0), 'MULTIPLY', -450, 500)
         c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.85, x=-450, y=700), base, dead, 'MIX', -300, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.22, 0.2, x=-450, y=850, clamp=True), x=-300, y=850)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.2, 0.9, up), 0.4, x=-450, y=850), x=-300, y=850)
         col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.4, 0.46, x=-250, y=100)
         p = principled(nt, Base_Color=col, Roughness=rough)
@@ -419,19 +433,19 @@ def mat_orange(name, farmer):
     bump = N(nt, "ShaderNodeBump", -600, -200, i_Strength=0.025, i_Distance=0.002)
     L(nt, nz.outputs[0], bump.inputs["Height"])
     col = vc.outputs[0]
-    rough, coat = 0.34, 0.55
+    rough, coat = 0.34, 0.4
     if not farmer:
         fr = grp(nt, "frost", -900, 650).outputs[0]
         up = world_up(nt)
         bw = N(nt, "ShaderNodeRGBToBW", -700, 450)
         L(nt, col, bw.inputs[0])
-        pale = mixrgb(nt, 0.55, col, bw.outputs[0], 'MIX', -550, 450)
-        pale = mixrgb(nt, 1.0, pale, (1.15, 0.86, 0.66, 1), 'MULTIPLY', -400, 450)
+        pale = mixrgb(nt, 0.4, col, bw.outputs[0], 'MIX', -550, 450)
+        pale = mixrgb(nt, 1.0, pale, (0.8, 0.62, 0.45, 1), 'MULTIPLY', -400, 450)
         c1 = mixrgb(nt, fr, col, pale, 'MIX', -250, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.25, 0.3, x=-400, y=750, clamp=True), x=-250, y=750)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.12, 0.1, x=-400, y=750, clamp=True), x=-250, y=750)
         col = mixrgb(nt, rime, c1, (0.62, 0.64, 0.68, 1), 'MIX', -100, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.42, 0.34, x=-100, y=100)
-        coat = math_n(nt, 'MULTIPLY_ADD', fr, -0.55, 0.55, x=-100, y=-50)
+        coat = math_n(nt, 'MULTIPLY_ADD', fr, -0.4, 0.4, x=-100, y=-50)
     p = principled(nt, Base_Color=col, Roughness=rough, Coat_Weight=coat, Coat_Roughness=0.16, Normal=bump.outputs[0])
     p.inputs["Specular IOR Level"].default_value = 0.6
     finish(nt, p.outputs[0])
@@ -575,79 +589,6 @@ def N_sm(nt, a, b, x, invert=False):
     n.inputs[3].default_value, n.inputs[4].default_value = (1.0, 0.0) if invert else (0.0, 1.0)
     L(nt, x, n.inputs[0])
     return n.outputs[0]
-
-
-# =====================================================================================================================
-# the citrus crown: a union of lumpy clumps around a core, with a skirt and a hollow underside (tree-local, Z up)
-class Shape:
-    def __init__(self, seed, base, top, Rh, side=7, lower=5, tops=4, amp=0.05, yu=None):
-        r = random.Random(seed)
-        H = top - base
-        self.zc, self.top, self.Rh, self.base = base + H * 0.42, top, Rh, base
-        self.cl = [(Vector((0, 0, H * 0.05)), min(Rh, H * 0.5) * 0.74)]
-
-        def ring(n, f):
-            a0 = r.random() * TAU
-            for i in range(n):
-                self.cl.append(f(a0 + i / n * TAU + (r.random() - 0.5) * 0.55))
-
-        def fs(a):
-            rr = Rh * (0.44 + r.random() * 0.12); d = Rh * (0.96 + r.random() * 0.08) - rr
-            return Vector((math.cos(a) * d, math.sin(a) * d, (r.random() - 0.4) * H * 0.22)), rr
-
-        def fl(a):
-            rr = Rh * (0.34 + r.random() * 0.1); d = Rh * (0.88 + r.random() * 0.08) - rr
-            return Vector((math.cos(a) * d, math.sin(a) * d, base + rr * (0.95 + r.random() * 0.25) - self.zc)), rr
-
-        def ft(a):
-            rr = Rh * (0.38 + r.random() * 0.12); d = Rh * (0.12 + r.random() * 0.38)
-            return Vector((math.cos(a) * d, math.sin(a) * d, top - rr * (1.0 + r.random() * 0.12) - self.zc)), rr
-
-        def fm(a):
-            rr = Rh * (0.42 + r.random() * 0.12); d = Rh * (0.9 + r.random() * 0.1) - rr
-            return Vector((math.cos(a) * d, math.sin(a) * d, H * (0.2 + r.random() * 0.2))), rr
-        ring(side, fs)
-        ring(lower, fl)
-        ring(tops, ft)
-        if H > Rh * 2.6:
-            ring(5, fm)
-        self.rim = [base + r.random() * 0.16 * (Rh / 1.75) for _ in range(16)]
-        self.yu = yu if yu is not None else base + 0.6 * (Rh / 1.75)
-        self.rs = Rh * 0.86
-        self.ns = Vector(((seed % 997) * 0.731, (seed % 101) * 0.37, 0.5))
-        self.amp = amp
-        self.dent = None
-
-    def rim_at(self, phi):
-        n = len(self.rim)
-        t = ((phi / TAU) % 1.0) * n
-        i = int(t) % n
-        f = t - int(t)
-        e = f * f * (3 - 2 * f)
-        return self.rim[i] + (self.rim[(i + 1) % n] - self.rim[i]) * e
-
-    def surf(self, d):
-        """outer crown point in direction d from the crown centre -> (point, lift); lift > 0 on the underside"""
-        R, first = 0.0, True
-        for c, rr in self.cl:
-            b = d.dot(c)
-            disc = b * b - c.length_squared + rr * rr
-            if disc < 0:
-                continue
-            t = b + math.sqrt(disc)
-            R = t if first else smax(R, t, 0.2)
-            first = False
-        R *= 1 + self.amp * 2.6 * fbm(d * 2.4 + self.ns, 3)
-        if self.dent:
-            dd, k, w = self.dent
-            R *= 1 - k * math.exp(-(1 - d.dot(dd)) / w)
-        p = Vector((d.x * R, d.y * R, self.zc + d.z * R))
-        rho = math.hypot(p.x, p.y)
-        rim = self.rim_at(math.atan2(p.y, p.x))
-        zb = rim + (self.yu - rim) * max(0.0, 1 - rho / self.rs) ** 1.4
-        lift = zb - p.z
-        p.z = smax(p.z, zb, 0.12)
-        return p, lift
 
 
 def fib_dirs(n, seed):
@@ -814,16 +755,17 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
     for ci, (c, rr, kind) in enumerate(clumps):
         ns = Vector((ci * 3.1 + r.random() * 9, r.random() * 9, 1.7))
         sq = 0.84
-        k0 = {"fill": 0.6, "hero": 0.4}.get(kind, 0.55)
+        k0 = {"fill": 0.6, "hero": 0.3}.get(kind, 0.55)
         base = len(core.v)
         for d in ico_v:
-            k = k0 * (1 + 0.34 * fbm(d * 1.5 + ns, 2))
+            k = k0 * (1 + 0.5 * fbm(d * 1.7 + ns, 2))
             core.add(c + Vector((d.x * rr * k, d.y * rr * k, d.z * rr * k * sq)))
+        blot = [0.55 + 0.45 * r.random() for _ in ico_v]
         for f in ico_f:
             cols = []
             for i in f:
-                ao = 0.4 + 0.6 * sstep(-0.9, 0.75, ico_v[i].z)
-                cols.append((ao, ao, ao))
+                ao = (0.4 + 0.6 * sstep(-0.9, 0.75, ico_v[i].z)) * blot[i]
+                cols.append((ao, ao * 1.05, ao * 0.9))
             core.face([base + i for i in f], cols=cols)
         if kind == "fill":
             continue
@@ -837,8 +779,8 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
             dist = rr * lump * (0.66 + r.random() * 0.3)
             cpos = c + Vector((d.x * dist, d.y * dist, d.z * dist * sq))
             q = d.to_track_quat('Z', 'Y')
-            tilt = (r.random() - 0.5) * 1.1
-            if r.random() < 0.12:
+            tilt = (r.random() - 0.5) * (1.1 if d.z > -0.3 else 0.5)
+            if r.random() < 0.12 and d.z > -0.3:
                 tilt = (1.2 if r.random() < 0.5 else -1.2) + (r.random() - 0.5) * 0.4
             m3 = q.to_matrix() @ Matrix.Rotation(tilt, 3, 'X') @ Matrix.Rotation(r.random() * TAU, 3, 'Z')
             ex, ey = m3.col[0] * size * 0.5, m3.col[1] * size * 0.5
@@ -854,9 +796,9 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
                 nors.append(tuple((n1 * 0.75 + n2 * 0.25 + Vector((0, 0, 0.1))).normalized()))
             top = sstep(-0.6, 0.8, d.z)
             depth = clamp01((dist / rr - 0.62) / 0.4)
-            v = (0.55 + 0.45 * top) * (0.72 + 0.28 * depth) * (0.88 + 0.24 * r.random())
+            v = (0.8 + 0.5 * top) * (0.75 + 0.25 * depth) * (0.88 + 0.24 * r.random())
             hue = r.random()
-            col = (v * (0.9 + 0.16 * top + 0.08 * hue), v * (1.0 + 0.04 * hue), v * (0.86 - 0.1 * top))
+            col = (v * (0.95 + 0.3 * top + 0.1 * hue), v * (1.05 + 0.08 * top + 0.04 * hue), v * (0.8 - 0.12 * top))
             i0 = [cards.add(cc) for cc in corners]
             cards.face(i0, uvs, [col] * 4, nors)
             i1 = [cards.add(cc) for cc in corners[::-1]]
@@ -998,7 +940,7 @@ class TreeParts:
             if hero is not None:
                 rel = cp - hero
                 t = rel.dot(front)
-                if t > -0.05 and (rel - front * t).length < 0.17 + 0.25 * max(0.0, t):
+                if t > -0.05 and (rel - front * t).length < 0.12 + 0.2 * max(0.0, t):
                     drop.add(fi)
         if drop:
             mb = self.mb_cards
@@ -1086,47 +1028,62 @@ def build(scene):
     }
     shell_keys, icicle_keys, shrivel_keys = [], [], []
 
-    def tree_objects(tp, name, coll, side, hi, extra_roots=()):
-        """objects of one tree into coll; side 'F' gets ice parts, 'N' frost materials"""
-        wd = obj(f"{name}_wood", tp.mb_wood.mesh(f"{name}_wood", cols=False), coll, [M["bark"]])
-        co = obj(f"{name}_core", tp.mb_core.mesh(f"{name}_core"), coll, [M["core" + side]])
-        cd = obj(f"{name}_cards", tp.mb_cards.mesh(f"{name}_cards", normals=True), coll, [M["leaf" + side]])
+    def tree_geo(tp, side, hi, extra_roots=()):
+        """one tree's geometry builders (tree-local): name -> (builder, shape-key coords or None)"""
+        g = {"wood": (tp.mb_wood, None), "core": (tp.mb_core, None), "cards": (tp.mb_cards, None)}
         fm = MB()
         unit = UNIT_HI if hi else UNIT_LO
         for (pos, q, scl, colmul) in tp.fruits:
             add_orange(fm, Matrix.LocRotScale(pos, q, Vector((scl, scl, scl))), unit, CAL, colmul)
-        fr = obj(f"{name}_fruit", fm.mesh(f"{name}_fruit"), coll, [M["or" + side], M["calyx"]])
-        if side == "N":  # frozen fruit shrivels a little
+        keys = None
+        if side == "N":  # frozen fruit shrivels a little: pull each vertex toward its fruit centre with soft lobes
             keys = []
-            co_ = [Vector(v) for v in fm.v]
-            # pull every vertex toward its fruit centre with soft lobes
             centres = [f[0] for f in tp.fruits]
-            for v in co_:
+            for v in fm.v:
+                v = Vector(v)
                 c = min(centres, key=lambda cc: (cc - v).length_squared)
                 d = v - c
-                lob = math.sin(d.normalized().dot(Vector((2.3, 1.7, -1.9))) * 2.6) * math.sin(d.normalized().dot(Vector((-1.4, 2.1, 1.3))) * 2.2)
+                dn = d.normalized()
+                lob = math.sin(dn.dot(Vector((2.3, 1.7, -1.9))) * 2.6) * math.sin(dn.dot(Vector((-1.4, 2.1, 1.3))) * 2.2)
                 keys.append(tuple(c + d * (1 - 0.07 - 0.03 * lob)))
-            shrivel_keys.append(add_shape_key(fr, "shrivel", keys))
-        out = [wd, co, cd, fr]
+        g["fruit"] = (fm, keys)
         if side == "F":
             (smb, skeys), groups = tp.ice_parts(hi, extra_roots)
-            sh = obj(f"{name}_shells", smb.mesh(f"{name}_shells", cols=False), coll, [M["ice"]])
-            shell_keys.append((add_shape_key(sh, "ice", skeys), sh))
-            sh.hide_render = True
-            out.append(sh)
+            g["shells"] = (smb, skeys)
             for gi, (imb, ikeys) in enumerate(groups):
-                if not imb.f:
-                    continue
-                ic = obj(f"{name}_icicles{gi}", imb.mesh(f"{name}_icicles{gi}", cols=False), coll, [M["icicle"]])
-                icicle_keys.append((add_shape_key(ic, "grow", ikeys), (0.0, 0.18, 0.4)[gi], ic))
-                ic.hide_render = True
-                out.append(ic)
+                g[f"icicles{gi}"] = (imb, ikeys)
+        return g
+
+    def tree_objects(placed, name, coll, side):
+        """join the geometry of placed trees [(geo, matrix)] into one object per part"""
+        out = []
+        for part in ("wood", "core", "cards", "fruit", "shells", "icicles0", "icicles1", "icicles2"):
+            if part not in placed[0][0]:
+                continue
+            acc, keys = MB(), []
+            has_keys = placed[0][0][part][1] is not None
+            for geo, Mx in placed:
+                mb_append(acc, geo[part][0], Mx, keys if has_keys else None, geo[part][1])
+            if not acc.f:
+                continue
+            me = acc.mesh(f"{name}_{part}", normals=(part == "cards"), cols=part in ("core", "cards", "fruit"))
+            mats = {"wood": [M["bark"]], "core": [M["core" + side]], "cards": [M["leaf" + side]], "fruit": [M["or" + side], M["calyx"]]}.get(part, [M["ice"] if part == "shells" else M["icicle"]])
+            o = obj(f"{name}_{part}", me, coll, mats)
+            out.append(o)
+            if part == "fruit" and has_keys:
+                shrivel_keys.append(add_shape_key(o, "shrivel", keys))
+            elif part == "shells":
+                shell_keys.append((add_shape_key(o, "ice", keys), o))
+                o.hide_render = True
+            elif part.startswith("icicles"):
+                icicle_keys.append((add_shape_key(o, "grow", keys), (0.0, 0.18, 0.4)[int(part[-1])], o))
+                o.hide_render = True
         return out
 
     global UNIT_HI, UNIT_LO, CAL
     UNIT_HI, UNIT_LO, CAL = orange_unit(20, 12, 3), orange_unit(10, 7, 5), calyx_unit()
 
-    # ---- tree variants (collections instanced over the rows) ----
+    # ---- tree variants (collections), instanced over the rows: each tree culls on its own in close shots ----
     variants = {}
     for hi, nv in ((True, 5), (False, 3)):
         for k in range(nv):
@@ -1134,9 +1091,8 @@ def build(scene):
             for side in ("F", "N"):
                 c = bpy.data.collections.new(f"Tree{side}{'H' if hi else 'L'}{k}")
                 lib.children.link(c)
-                tree_objects(tp, c.name, c, side, hi)
+                tree_objects([(tree_geo(tp, side, hi), Matrix.Identity(4))], c.name, c, side)
                 variants.setdefault((side, hi), []).append(c)
-    # ---- place the rows ----
     trees = []
     rr = random.Random(42)
     insts = bpy.data.collections.new("GroveTrees")
@@ -1154,12 +1110,11 @@ def build(scene):
                 e.instance_collection = vs[rr.randrange(len(vs))]
                 e.location = (x + (rr.random() - 0.5) * 0.1, y + (rr.random() - 0.5) * 0.1, 0)
                 e.rotation_euler = (0, 0, rr.random() * TAU)
-                s = 0.93 + rr.random() * 0.14
-                e.scale = (s, s, s * (0.95 + rr.random() * 0.1))
+                s_ = 0.93 + rr.random() * 0.14
+                e.scale = (s_, s_, s_ * (0.95 + rr.random() * 0.1))
                 insts.objects.link(e)
 
     # ---- the two hero trees (unique) with modelled leaves round their hero oranges ----
-    heroes = {}
     for side, tpos, opos, seed in (("F", HERO_TREE, HERO_ORANGE, 4242), ("N", NEIGH_TREE, NEIGH_ORANGE, 4343)):
         local = Vector(opos) - Vector(tpos)
         tp = TreeParts(seed, True, 3.9, 3.9, hero=local)
@@ -1168,12 +1123,11 @@ def build(scene):
         hc = bpy.data.collections.new(f"HeroTree{side}")
         root.children.link(hc)
         leaves, extra = hero_leaves(local, front, seed)
-        objs = tree_objects(tp, f"HeroTree{side}", hc, side, True, extra if side == "F" else ())
+        objs = tree_objects([(tree_geo(tp, side, True, extra if side == "F" else ()), Matrix.Identity(4))], f"HeroTree{side}", hc, side)
         lv = obj(f"HeroLeaves{side}", leaves.mesh(f"HeroLeaves{side}"), hc, [hero_leaf_mat(M, side)])
         objs.append(lv)
         for o in objs:
             o.location = tpos
-        heroes[side] = (tp, local, hc)
 
     # ---- the hero oranges and the hero ice shell ----
     # tree fruit casts no shadow (cheap); the two hero oranges do
@@ -1197,7 +1151,7 @@ def build(scene):
     gval = lambda k: G[k].nodes["value"].outputs[0]
 
     def ground_frost():
-        gval("gfrost").default_value = 0.08 + max(0.5 * state["frost"], 0.22 * state["ice"])
+        gval("gfrost").default_value = 0.08 + max(0.32 * state["frost"], 0.18 * state["ice"])
 
     def set_ice(u):
         u = clamp01(float(u))
@@ -1287,6 +1241,7 @@ def hero_leaves(local, front, seed):
 def hero_leaf_mat(M, side):
     m = bpy.data.materials.new(f"GroveHeroLeaf{side}")
     m.use_backface_culling = True
+    m.shadow_method = 'NONE'   # keep the hero orange in the light
     nt = node_tree(m)
     uv = N(nt, "ShaderNodeUVMap", -1200, 0)
     d = N(nt, "ShaderNodeTexImage", -1000, 200)
@@ -1311,9 +1266,9 @@ def hero_leaf_mat(M, side):
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
         L(nt, col, bw.inputs[0])
-        dead = mixrgb(nt, 1.0, bw.outputs[0], (0.82, 0.74, 0.42, 1.0), 'MULTIPLY', -450, 500)
+        dead = mixrgb(nt, 1.0, bw.outputs[0], (0.5, 0.42, 0.2, 1.0), 'MULTIPLY', -450, 500)
         c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.85, x=-450, y=700), col, dead, 'MIX', -300, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.22, 0.2, x=-450, y=850, clamp=True), x=-300, y=850)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.2, 0.9, up), 0.4, x=-450, y=850), x=-300, y=850)
         col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
         p = principled(nt, Base_Color=col, Roughness=math_n(nt, 'MULTIPLY_ADD', fr, 0.45, 0.42, x=-250, y=100), Normal=nmap.outputs[0])
         p.inputs["Specular IOR Level"].default_value = 0.25
@@ -1382,13 +1337,20 @@ def hero_shell(pos, M, coll):
             edges.setdefault((min(a, b), max(a, b)), []).append(ti)
     shards = []
     for k in range(5):
-        v, f = [], []
+        v, f, sm = [], [], []
+        vo, vi = {}, {}   # shared (smooth) outer and inner vertices of this shard
+
+        def vid(mp, i, src):
+            if i not in mp:
+                mp[i] = len(v)
+                v.append(src[i])
+            return mp[i]
         for ti, t in enumerate(tris):
             if reg[ti] != k:
                 continue
-            b = len(v)
-            v += [outer[t[0]], outer[t[1]], outer[t[2]], inner[t[0]], inner[t[2]], inner[t[1]]]
-            f += [(b, b + 1, b + 2), (b + 3, b + 4, b + 5)]
+            f.append((vid(vo, t[0], outer), vid(vo, t[1], outer), vid(vo, t[2], outer)))
+            f.append((vid(vi, t[0], inner), vid(vi, t[2], inner), vid(vi, t[1], inner)))
+            sm += [True, True]
             for e in range(3):
                 i0, i1 = t[e], t[(e + 1) % 3]
                 other = [o for o in edges[(min(i0, i1), max(i0, i1))] if o != ti]
@@ -1397,8 +1359,10 @@ def hero_shell(pos, M, coll):
                 b = len(v)
                 v += [outer[i0], inner[i0], inner[i1], outer[i1]]
                 f.append((b, b + 1, b + 2, b + 3))
+                sm.append(False)
         cen = sum(v, Vector()) / len(v)
-        me = mk_mesh(f"HeroIceShard{k}", [tuple(p - cen) for p in v], f, smooth=False)
+        me = mk_mesh(f"HeroIceShard{k}", [tuple(p - cen) for p in v], f)
+        me.polygons.foreach_set("use_smooth", sm)
         o = obj(f"HeroIceShard{k}", me, coll, [M["ice"]])
         o.parent = rootE
         shards.append((o, cen, r.random()))
@@ -1686,7 +1650,7 @@ def window_image(seed):
             g = math.exp(-(((u - cx) / 0.35) ** 2 + ((v - 0.65) / 0.3) ** 2))
             c = [min(1.0, c[k] + g * (0.35, 0.3, 0.2)[k]) for k in range(3)]
             if 0.35 < u < 0.62 and 0.58 < v < 0.78:
-                c = [c[k] * 0.6 for k in range(3)]
+                c = [c[k] * 0.88 for k in range(3)]
             if u < 0.24 or u > 0.76:
                 f = 0.75 + 0.25 * math.sin(u * 60)
                 c = [0.75 * f, 0.26 * f, 0.15 * f]
@@ -1936,6 +1900,16 @@ VIEWS = {
     "crack": ((-2.62, -5.45, 1.62), (-3.0, -5.0, 1.5), 40, "sunrise", 1.0, 0.0, 0.5),
     "sunrise": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "sunrise", 1.0, 1.0, 0.0),
     "neigh": ((6.0, -10.5, 1.6), (6.0, 0.0, 1.5), 46, "sunrise", 0.0, 1.0, 0.0),
+    "neigh_orange": ((2.72, -5.36, 1.6), (3.0, -5.0, 1.55), 40, "sunrise", 1.0, 1.0, 0.0),
+    "houses": ((-17.0, -9.0, 2.0), (-26.0, -20.0, 2.6), 50, "dusk", 0.0, 0.0, 0.0),
+    "houseN": ((15.0, -9.5, 2.0), (24.0, -22.0, 2.6), 50, "dusk", 0.0, 0.0, 0.0),
+    "glazed_tree": ((-1.2, -3.0, 1.7), (-4.0, 2.0, 1.9), 46, "night", 1.0, 0.0, 0.0),
+    "frozen_tree": ((1.2, -3.0, 1.7), (4.0, 2.0, 1.9), 46, "sunrise", 0.0, 1.0, 0.0),
+    "lane_low": ((1.0, -10.8, 0.45), (7.0, -9.2, 0.1), 50, "night", 0.0, 0.0, 0.0),
+    "barn": ((-38.0, -18.0, 3.0), (-58.0, -34.0, 3.5), 50, "dusk", 0.0, 0.0, 0.0),
+    "wide_dusk": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "dusk", 0.0, 0.0, 0.0),
+    "wide_late": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "late", 0.6, 0.6, 0.0),
+    "wide_explain": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "explain", 0.0, 0.0, 0.0),
     "crane": ((6.0, -30.0, 26.0), (0.0, 10.0, 0.0), 45, "night", 1.0, 0.0, 0.0),
     "fence": ((0.6, -11.0, 1.6), (0.0, 20.0, 1.5), 45, "night", 1.0, 0.6, 0.0),
 }

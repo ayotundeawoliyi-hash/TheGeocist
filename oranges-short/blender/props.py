@@ -338,7 +338,7 @@ class Mats:
 # ------------------------------------------------------------------ effect materials (driven per object through Object Info)
 def spray_mat(name, sheet):
     """streaked glossy water (tubes) or a fine mist fan (sheet). Object colour R = on; vertex colour amp: R strength, B pulse"""
-    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=not sheet, backface=sheet)
+    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=not sheet, backface=True)
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["UV"], sp.inputs[0])
     s_, v_ = sp.outputs[0], sp.outputs[1]
     at = nd(nt, "ShaderNodeAttribute", attribute_name="amp"); ac = nd(nt, "ShaderNodeSeparateColor"); ln(nt, at.outputs["Color"], ac.inputs[0])
@@ -379,7 +379,7 @@ def spray_mat(name, sheet):
 def flame_mat(name, core):
     """additive flame tongues: rising noise carves each tongue into licks of uneven height, soft at the silhouette.
     Vertex colour amp: R = height along its own tongue (0..1), G = the tongue's seed. Object colour R = strength (0 = out)"""
-    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
+    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=True)
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
     oi = nt.nodes.new("ShaderNodeObjectInfo"); oc = nd(nt, "ShaderNodeSeparateColor"); ln(nt, oi.outputs["Color"], oc.inputs[0])
     at = nd(nt, "ShaderNodeAttribute", attribute_name="amp"); ac = nd(nt, "ShaderNodeSeparateColor"); ln(nt, at.outputs["Color"], ac.inputs[0])
@@ -398,11 +398,11 @@ def flame_mat(name, core):
     top = mrange(nt, math_(nt, "ADD", q, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", tongue, 0.5), 1.4)), 0.2, 0.95, 1.0, 0.0)
     bot = mrange(nt, q, 0.0, 0.14)
     lw = nd(nt, "ShaderNodeLayerWeight", Blend=0.5)
-    edge = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 1.8)
+    edge = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 1.3)
     heat = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", edge, top), bot), 1.8)
     heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", fine, 0.45), 1.0 if core else 1.7))
     heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", q, 0.3))
-    mask = mrange(nt, heat, 0.0, 0.32)
+    mask = mrange(nt, heat, 0.0, 0.42)
     if core:
         col = ramp(nt, heat, [(0.0, (1.0, 0.34, 0.03, 1)), (0.5, (1.0, 0.62, 0.14, 1)), (1.0, (1.0, 0.86, 0.52, 1))]); k = 1.3
     else:
@@ -690,31 +690,24 @@ FIRE_SHADOW = os.environ.get("PROPS_FIRE_SHADOW", "0") == "1"      # soft shadow
 FIRE_CUT = float(os.environ.get("PROPS_FIRE_CUT", "9"))            # light reach (m)
 FIRE_W = 130.0
 TONGUES = [  # dx, dy, height, base radius, lean about x, lean about y (each leans outward)
-    (0.0, 0.0, 1.2, 0.17, 0.0, 0.0), (0.1, 0.05, 0.92, 0.13, -0.1, 0.22), (-0.11, 0.05, 1.0, 0.13, -0.12, -0.24),
-    (0.04, -0.12, 0.8, 0.14, 0.24, 0.06), (-0.05, 0.12, 0.72, 0.12, -0.22, -0.05), (0.12, -0.08, 0.58, 0.11, 0.18, 0.28),
-    (-0.12, -0.07, 0.64, 0.11, 0.2, -0.26)]
+    (0.0, 0.0, 1.15, 0.23, 0.0, 0.0), (0.09, 0.05, 0.85, 0.19, -0.08, 0.15), (-0.1, 0.04, 0.95, 0.19, -0.07, -0.16),
+    (0.03, -0.1, 0.75, 0.2, 0.16, 0.04), (-0.04, 0.1, 0.7, 0.18, -0.15, -0.03), (0.1, -0.07, 0.55, 0.17, 0.12, 0.18)]
 
 def build_fires(M, coll):
     fo, fc, smk, emb = flame_mat("fx_flame", False), flame_mat("fx_flame_core", True), smoke_mat("fx_smoke"), ember_mat("fx_embers")
     gdm = glow_disc_mat("fx_fire_pool", (1.0, 0.42, 0.13, 1), 0.22)
     soot = glow_photo(photo("p_soot", "rusty_metal_05", 0.9, tint="#5a4436", rough=1.0, metal=0.2), "p_soot_glow", (1.0, 0.36, 0.08, 1), 1.4, 0.45, 0.85)
-    vent = emission_mat("fx_vent", "#ff7a1c", 0.0)
-    vnt = vent.node_tree; oi, oc = objcol(vnt)
-    ln(vnt, math_(vnt, "MULTIPLY", oc.outputs[0], 1.1), vnt.nodes[vent["emit"]].inputs["Strength"])
-    # barrel shell (rust outside, sooty glowing inside), coals, the draft vent, two charred log ends over the rim
+    # barrel shell (rust outside, sooty glowing inside), the coals
     bb = MB()
     bb.lathe([(BAR_R, 0.0), (BAR_R, BAR_H)], seg=36)
     bb.ring(BAR_R, 0.012, seg=8, n=40, M=T(0, 0, BAR_H))
     for z in (0.015, BAR_H * 0.34, BAR_H * 0.67): bb.ring(BAR_R + 0.002, 0.008, seg=6, n=40, M=T(0, 0, z))
     bb.lathe([(BAR_R - 0.006, BAR_H - 0.004), (BAR_R - 0.006, 0.3)], seg=36, mi=1)
     bb.lathe([(0.0, 0.70), (BAR_R - 0.007, 0.70)][::-1], seg=36, mi=2)
-    bb.grid(lambda u, v: Vector((math.sin((u - 0.5) * 0.52) * (BAR_R + 0.003), -math.cos((u - 0.5) * 0.52) * (BAR_R + 0.003), 0.07 + 0.1 * v)), 6, 1, mi=3)
-    bb.rod((0.1, -0.06, 0.62), (0.21, -0.17, 0.97), 0.03, 0.026, seg=7, mi=4)
-    bb.rod((-0.12, 0.05, 0.6), (-0.24, 0.13, 0.93), 0.026, 0.022, seg=7, mi=4)
-    barrel_me = mesh_only("fire_barrel_proto", bb, [M.rust, soot, emb, vent, M.char])
+    barrel_me = mesh_only("fire_barrel_proto", bb, [M.rust, soot, emb])
     # flame: several tongues of uneven height leaning outward + a short hot core in the mouth
     def shell(h, r, n):
-        return [(r * (math.sin(min(1.0, (i / n) / 0.25) * math.pi / 2) ** 0.6) * (1 - i / n) ** 0.8, h * i / n) for i in range(n + 1)]
+        return [(r * (math.sin(min(1.0, (i / n) / 0.3) * math.pi / 2) ** 0.5) * (1 - i / n) ** 0.65, h * i / n) for i in range(n + 1)]
     flb = MB(); flb.has_col = True
     def tongue(dx, dy, h, r, ax, ay, mi, seed, seg, n=14):
         st = len(flb.v)
@@ -722,7 +715,7 @@ def build_fires(M, coll):
         for k in range(seg):
             for i in range(n + 1): flb.c[st + k * (n + 1) + i] = (i / n, seed, 0.0, 1.0)
     for k, tg in enumerate(TONGUES): tongue(*tg, 0, hsh(k * 3.7 + 1.3), 14)
-    tongue(0.0, 0.0, 0.52, 0.23, 0.0, 0.0, 1, 0.37, 18)
+    tongue(0.0, 0.0, 0.5, 0.26, 0.0, 0.0, 1, 0.37, 18)
     flame_me = mesh_only("fire_flame_proto", flb, [fo, fc])
     pb = MB(); pb.lathe([(math.sin(math.pi * i / 8) * 0.5, -0.5 * math.cos(math.pi * i / 8)) for i in range(9)], seg=12)
     puff_me = mesh_only("fx_puff_proto", pb, [smk])
@@ -789,6 +782,8 @@ ROOF_F, ROOF_B, ROOF_Y0, ROOF_Y1 = 2.5, 2.12, -1.2, 1.45       # skillion roof: 
 def roof_z(y): return ROOF_F + (ROOF_B - ROOF_F) * (y - ROOF_Y0) / (ROOF_Y1 - ROOF_Y0)
 CORR = 3.66 / 61                                                 # corrugation pitch of the roof texture (61 per tile)
 
+PX = 0.62                                                      # the pump's x in the shed (engine at -0.35)
+
 def build_pump(M, coll):
     """an open lean-to over a pad: back and east walls of weathered boards, a rusty corrugated roof, a hanging bulb;
     a green hit-and-miss engine belted to a red centrifugal pump (suction down the well, discharge out the east wall,
@@ -823,15 +818,15 @@ def build_pump(M, coll):
     for dx in (-0.15, 0.15): sb.box(0.04, 0.16, 0.12, (-0.35 + dx, 1.22, 1.46), mi=4)
     sb.pipe([(-0.35, 1.1, 1.5), (-0.35, 1.0, 1.4), (-0.3, 0.72, 0.95), (-0.25, 0.66, 0.78)], 0.006, bend=0.06, seg=6, mi=4)
     # the pump: base, volute (axis along Y), bearing, suction down the well, discharge up and out of the east wall
-    sb.box(0.36, 0.4, 0.12, (0.95, 0.6, 0.06), mi=4)
-    sb.lathe([(0.0, -0.07), (0.15, -0.07), (0.17, -0.05), (0.17, 0.05), (0.15, 0.07), (0.0, 0.07)], seg=24, mi=5, M=T(0.95, 0.6, 0.38) @ R(-math.pi / 2, 0, 0))
-    sb.rod((0.95, 0.53, 0.38), (0.95, 0.14, 0.38), 0.028, seg=10, mi=4)
-    sb.box(0.1, 0.12, 0.2, (0.95, 0.33, 0.18), mi=4)
-    sb.pipe([(0.95, 0.67, 0.38), (0.95, 1.0, 0.38), (0.95, 1.0, -0.3)], 0.045, bend=0.12, seg=12, mi=8)
-    sb.lathe([(0.0, 0.04), (0.17, 0.04), (0.16, 0.12), (0.0, 0.13)], seg=18, mi=1, M=T(0.95, 1.0, 0))
-    sb.pipe([(0.95, 0.6, 0.53), (0.95, 0.6, 1.02), (1.95, 0.6, 1.02), (1.95, 0.6, -0.2)], 0.045, bend=0.14, seg=12, mi=8)
-    sb.rod((0.95, 0.6, 0.86), (0.95, 0.47, 0.86), 0.012, seg=8, mi=4)
-    sb.lathe([(0.0, -0.022), (0.072, -0.022), (0.075, -0.015), (0.075, 0.012), (0.066, 0.016), (0.0, 0.016)], seg=28, mi=4, M=T(0.95, 0.445, 0.86) @ R(math.pi / 2, 0, 0))
+    sb.box(0.36, 0.4, 0.12, (PX, 0.6, 0.06), mi=4)
+    sb.lathe([(0.0, -0.07), (0.15, -0.07), (0.17, -0.05), (0.17, 0.05), (0.15, 0.07), (0.0, 0.07)], seg=24, mi=5, M=T(PX, 0.6, 0.38) @ R(-math.pi / 2, 0, 0))
+    sb.rod((PX, 0.53, 0.38), (PX, 0.14, 0.38), 0.028, seg=10, mi=4)
+    sb.box(0.1, 0.12, 0.2, (PX, 0.33, 0.18), mi=4)
+    sb.pipe([(PX, 0.67, 0.38), (PX, 1.0, 0.38), (PX, 1.0, -0.3)], 0.045, bend=0.12, seg=12, mi=8)
+    sb.lathe([(0.0, 0.04), (0.17, 0.04), (0.16, 0.12), (0.0, 0.13)], seg=18, mi=1, M=T(PX, 1.0, 0))
+    sb.pipe([(PX, 0.6, 0.53), (PX, 0.6, 1.02), (1.95, 0.6, 1.02), (1.95, 0.6, -0.2)], 0.045, bend=0.14, seg=12, mi=8)
+    sb.rod((PX, 0.6, 0.86), (PX, 0.47, 0.86), 0.012, seg=8, mi=4)
+    sb.lathe([(0.0, -0.022), (0.072, -0.022), (0.075, -0.015), (0.075, 0.012), (0.066, 0.016), (0.0, 0.016)], seg=28, mi=4, M=T(PX, 0.445, 0.86) @ R(math.pi / 2, 0, 0))
     # the bulb: cord, enamel shade
     bx, by = 0.15, 0.1; bz = roof_z(by) - 0.32
     sb.rod((bx, by, roof_z(by)), (bx, by, bz + 0.005), 0.004, seg=6, mi=4)
@@ -844,15 +839,15 @@ def build_pump(M, coll):
     ld.shadow_soft_size = 0.05; ld.use_shadow = False; ld.use_custom_distance = True; ld.cutoff_distance = 6.5
     blo = obj("pump_bulb_light", ld, coll, parent=root, loc=(bx, by, bz - 0.12))
     # the gauge face (static) and its needle
-    gb = MB(); gb.lathe([(0.064, 0.0), (0.0, 0.0)], seg=28, M=T(0.95, 0.4225, 0.86) @ R(math.pi / 2, 0, 0))
+    gb = MB(); gb.lathe([(0.064, 0.0), (0.0, 0.0)], seg=28, M=T(PX, 0.4225, 0.86) @ R(math.pi / 2, 0, 0))
     gt = MB()
     for k in range(9):
         th = math.radians(-135 + 270 * k / 8); L_ = 0.014 if k % 2 == 0 else 0.009
         c, s_ = math.sin(th), math.cos(th)
-        gt.box(0.0025, 0.002, L_, (0, 0, 0), M=T(0.95 + c * (0.055 - L_ / 2), 0.4215, 0.86 + s_ * (0.055 - L_ / 2)) @ R(0, th, 0), z0=False)
+        gt.box(0.0025, 0.002, L_, (0, 0, 0), M=T(PX + c * (0.055 - L_ / 2), 0.4215, 0.86 + s_ * (0.055 - L_ / 2)) @ R(0, th, 0), z0=False)
     make("pump_gauge_face", gb, [gface], coll, parent=root); make("pump_gauge_ticks", gt, [ink], coll, parent=root)
     nb = MB(); nb.box(0.004, 0.002, 0.05, (0, 0, -0.006)); nb.lathe([(0.0, -0.002), (0.007, -0.002), (0.007, 0.003), (0.0, 0.004)], seg=12, M=R(math.pi / 2, 0, 0))
-    needle = make("pump_gauge_needle", nb, [red], coll, parent=root, loc=(0.95, 0.418, 0.86))
+    needle = make("pump_gauge_needle", nb, [red], coll, parent=root, loc=(PX, 0.418, 0.86))
     # ---- the engine (one object that shakes) with its flywheels, pulleys and belt as children
     E0 = Vector((-0.35, 0.6, 0.06))
     eng = empty("pump_engine", coll, parent=root, loc=E0)
@@ -869,8 +864,8 @@ def build_pump(M, coll):
     eb.rod((0, -0.56, 0.45), (0, 0.5, 0.45), 0.03, seg=10, mi=4)
     eb.lathe([(0.03, 0.0), (0.03, 0.05), (0.022, 0.07), (0.026, 0.09), (0.0, 0.1)], seg=12, mi=3, M=T(0.0, 0.0, 0.64))
     eb.rod((0.2, 0.12, 0.62), (0.2, 0.25, 0.62), 0.018, seg=8, mi=3)
-    eb.pipe([(0.58, 0, 0.5), (0.58, 0, 1.42), (0.58, -1.45, 1.42), (0.58, -1.45, 1.68)], 0.035, bend=0.16, seg=12, mi=5)
-    eb.lathe([(0.0, 0.85), (0.06, 0.85), (0.075, 0.88), (0.075, 1.17), (0.06, 1.2), (0.0, 1.2)], seg=16, mi=5, M=T(0.58, 0, 0))
+    eb.pipe([(0.58, 0, 0.5), (0.58, 0, 1.15), (0.58, -1.45, 1.15), (0.58, -1.45, 1.38)], 0.035, bend=0.14, seg=12, mi=5)
+    eb.lathe([(0.0, 0.74), (0.06, 0.74), (0.075, 0.77), (0.075, 0.99), (0.06, 1.02), (0.0, 1.02)], seg=16, mi=5, M=T(0.58, 0, 0))
     make("pump_engine_body", eb, [M.green, M.iron, M.wood, M.brass, M.steel, M.rust, water], coll, parent=eng)
     fb = MB()
     fb.ring(0.4, 1.0, seg=4, n=56, prof=[(-0.035, -0.024), (0.035, -0.024), (0.035, 0.024), (-0.035, 0.024)])
@@ -887,9 +882,9 @@ def build_pump(M, coll):
         for k in range(4): pb_.box(0.01, 0.002, r * 1.6, (0, -w / 2 - 0.001, 0), M=R(0, math.pi / 4 * k, 0), z0=False)
         return pb_
     pe = make("pump_pulley_engine", pulley(0.11, 0.07), [M.iron], coll, parent=eng, loc=(0, -0.52, 0.45))
-    pp = make("pump_pulley_pump", pulley(0.075, 0.06), [M.iron], coll, parent=root, loc=(0.95, 0.08, 0.38))
+    pp = make("pump_pulley_pump", pulley(0.075, 0.06), [M.iron], coll, parent=root, loc=(PX, 0.08, 0.38))
     # belt (in engine space) around both pulleys
-    Ec, Pc = Vector((0.0, 0.45)), Vector((0.95 - E0.x, 0.38 - E0.z)); rE, rP = 0.112, 0.077
+    Ec, Pc = Vector((0.0, 0.45)), Vector((PX - E0.x, 0.38 - E0.z)); rE, rP = 0.112, 0.077
     dv = Pc - Ec; D = dv.length; phi = math.atan2(dv.y, dv.x); beta = math.asin((rE - rP) / D)
     pts = []
     for k in range(17):
@@ -901,7 +896,7 @@ def build_pump(M, coll):
     # exhaust puffs
     pf = MB(); pf.lathe([(math.sin(math.pi * i / 8) * 0.5, -0.5 * math.cos(math.pi * i / 8)) for i in range(9)], seg=12)
     pf_me = mesh_only("pump_puff_proto", pf, [exh])
-    STACK = Vector(PUMP) + E0 + Vector((0.58, -1.45, 1.72))
+    STACK = Vector(PUMP) + E0 + Vector((0.58, -1.45, 1.42))
     puffs = []
     for j in range(6):
         p = obj(f"pump_puff_{j}", pf_me, coll, loc=STACK); p.color = (0, 0, 0, 1); puffs.append(p)
@@ -950,7 +945,7 @@ def build_valve(M, coll):
     vb.lathe([(0.0, 0.77), (0.095, 0.77), (0.095, 0.8), (0.065, 0.81), (0.082, 0.85), (0.086, 0.95), (0.07, 0.99), (0.095, 1.0), (0.095, 1.03), (0.0, 1.03)], seg=24, mi=1)
     vb.rod((0, -0.04, 0.9), (0, -0.2, 0.9), 0.055, 0.04, seg=16, mi=1)
     vb.rod((0, -0.2, 0.9), (0, -0.25, 0.9), 0.03, seg=12, mi=1)
-    vb.pipe([(0, 0, 1.02), (0, 0, 1.35), (0, dy, 1.35), (0, dy, 0.05), (-0.32, dy, 0.05)], 0.05, bend=0.2, seg=14, mi=0)
+    vb.pipe([(0, 0, 1.02), (0, 0, 1.2), (0, dy, 1.2), (0, dy, 0.05), (-0.32, dy, 0.05)], 0.05, bend=0.18, seg=14, mi=0)
     root = make("valve_body", vb, [M.galv, M.iron, M.concrete], coll, loc=VALVE)
     sm = MB(); sm.rod((0, 0.04, 0), (0, -0.1, 0), 0.011, seg=8)
     stem = make("valve_stem", sm, [M.steel], coll, parent=root, loc=(0, -0.24, 0.9))
@@ -970,8 +965,9 @@ def build_valve(M, coll):
 
 
 # ------------------------------------------------------------------ the two thermometers (explanation shots)
-THERMO_AIR = (-3.55, -6.1, 1.05)          # on its own stake in the open, left of the hero tree
-THERMO_FRUIT = (-3.35, -5.45, 1.4)        # hanging from a branch by the hero orange, probe cable into the orange
+THERMO_AIR = (-3.62, -6.1, 1.0)           # on its own stake in the open, left of the hero tree
+THERMO_FRUIT = (-3.33, -5.42, 1.42)       # hanging from a branch beside the hero orange, probe cable into the orange
+THERMO_S = 1.3                            # board 0.31 x 0.88 m
 THERMO_CAM = (-2.70, -8.75)               # shot 14's camera (story.py); both faces turn toward it
 MINUS = "−"
 
@@ -988,7 +984,7 @@ def build_thermos(M, coll):
     objs, roots, cols = [], [], []
     for label, (x, y, z) in (("AIR", THERMO_AIR), ("ORANGE", THERMO_FRUIT)):
         yaw = math.atan2(THERMO_CAM[0] - x, -(THERMO_CAM[1] - y))
-        rt = empty(f"thermo_{label.lower()}", coll, loc=(x, y, z), rot=(0, 0, yaw)); roots.append(rt); objs.append(rt)
+        rt = empty(f"thermo_{label.lower()}", coll, loc=(x, y, z), rot=(0, 0, yaw)); rt.scale = (THERMO_S,) * 3; roots.append(rt); objs.append(rt)
         tb = MB()   # 0 wood, 1 face, 2 band, 3 ink, 4 blue
         tb.box(0.24, 0.025, 0.68, (0, 0.0125, 0), z0=False)
         tb.box(0.21, 0.006, 0.64, (0, -0.003, 0), mi=1, z0=False)
@@ -999,9 +995,9 @@ def build_thermos(M, coll):
             tb.box(L_ * 0.6, 0.002, w, (TX + 0.017 + L_ * 0.3, -0.0068, z_of(c)), mi=3, z0=False)
         tb.box(0.17, 0.0022, 0.0035, (0.0, -0.0072, z_of(0)), mi=4, z0=False)
         if label == "AIR":
-            tb.box(0.05, 0.05, 1.5, (0, 0.05, -z), mi=0)
+            tb.box(0.05, 0.05, (z + 0.42) / THERMO_S, (0, 0.05, -z / THERMO_S), mi=0)
         else:
-            tb.rod((0, 0.005, 0.34), (0, 0.03, 1.05), 0.0015, seg=5, mi=3)
+            tb.rod((0, 0.005, 0.34), (0, 0.03, 0.85), 0.0015, seg=5, mi=3)
             for sx in (-0.1, 0.1): tb.rod((sx, 0.005, 0.338), (0, 0.006, 0.42), 0.0015, seg=5, mi=3)
         objs.append(make(f"thermo_{label.lower()}_board", tb, [M.planks_dark, face, band[label], ink, blue], coll, parent=rt))
         gl = MB(); gl.rod((TX, -0.019, -0.255), (TX, -0.019, 0.215), 0.009, seg=14)
@@ -1373,7 +1369,7 @@ def _render_settings(scene, w=1080, h=1920):
 # name: camera (pos, look, vertical fov), light rig, set state
 VIEWS = {
     "fire_barrel": (((4.6, -8.1, 1.35), (3.0, -6.2, 0.95), 40), "night", dict(fires=1.0, spr=1.0)),
-    "sprinkler": (((-6.9, -7.9, 1.6), (-3.4, 1.0, 3.5), 50), "night", dict(spr=1.0, fires=1.0)),
+    "sprinkler": (((-7.0, -8.0, 1.8), (-5.0, -1.0, 3.3), 55), "night", dict(spr=1.0, fires=1.0)),
     "pump": (((-10.43, -13.08, 1.19), (-11.0, -10.4, 0.8), 44), "late", dict(choke=0.7, fires=0.5, spr=0.5)),
     "lane": (((5.4, -15.2, 1.75), (10.6, -9.7, 0.85), 46), "night", dict(fires=1.0, truck=True, spr=1.0)),
     "valve": (((-1.25, -9.35, 1.35), (-2.2, -7.55, 0.85), 40), "dusk", dict(valve=0.5, fires=1.0)),
@@ -1420,7 +1416,7 @@ def _preview(outdir, which, standins=False, t=3.2):
         if wv is not None: api["warmer"](wv)
         for o in api["warmer_objs"]: o.hide_render = wv is None
         glow.hide_render = wv is None
-        if wv is not None: glow.location = Vector(WARMER_AT) + Vector((0, 0, 0.12)); glow.data.energy = 60.0 * 1.2 * wv
+        if wv is not None: glow.location = Vector(WARMER_AT) + Vector((0, 0, 0.12)); glow.data.energy = 3.0 * wv     # film.py uses 72 W here
         scene.render.filepath = os.path.join(outdir, name + ".png")
         times = []
         for k in range(2):

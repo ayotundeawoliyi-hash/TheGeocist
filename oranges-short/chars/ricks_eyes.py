@@ -31,6 +31,10 @@ REST_LID = 0.30
 # + 0.08 H). Theirs are spread over the head like an adult's: eyes on the head's middle line, mouth ~0.2 H below.
 # Features bunched low on a big round head read as a baby face ("cute"), which is not their look.
 EYE_Y, MOUTH_Y = -0.08, 0.13
+# brow half-length and the brow's rise above the eye centre (fractions of the eye scale We); a style study can set them
+BROW_HW, BROW_UP = 0.068, 0.10
+# the lid line's half length in eye radii, and how far its ends droop (fraction of We)
+LID_K, LID_ARCH = 2.1, 0.0
 
 # ---------------- parts ----------------
 def _oval_eye(cx, cy, W, lid=0.0):
@@ -43,13 +47,16 @@ def _oval_eye(cx, cy, W, lid=0.0):
     cid = f"rce{next(_ids)}"
     out = (f'<clipPath id="{cid}"><rect x="{cx-rx*2:.1f}" y="{ly:.1f}" width="{rx*4:.1f}" height="{ry*3:.1f}"/></clipPath>'
            f'<ellipse clip-path="url(#{cid})" cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{INK}"/>')
-    out += stroke(f"M {cx-rx*2.1:.1f} {ly:.1f} L {cx+rx*2.1:.1f} {ly:.1f}", 1, 0.022*W)   # their lid: about twice the eye's width
+    if LID_ARCH:   # a lid that droops a little at its ends (a style study sets it; the cast keeps the straight lid)
+        out += stroke(f"M {cx-rx*LID_K:.1f} {ly + LID_ARCH*W:.1f} Q {cx:.1f} {ly - LID_ARCH*W:.1f} {cx+rx*LID_K:.1f} {ly + LID_ARCH*W:.1f}", 1, 0.022*W)
+    else:
+        out += stroke(f"M {cx-rx*LID_K:.1f} {ly:.1f} L {cx+rx*LID_K:.1f} {ly:.1f}", 1, 0.022*W)   # their lid: about twice the eye's width
     return out, ly
 
 def _brow(cx, top, W, side, tilt=0.0, lift=0.0, arch=0.008):
     """a short THICK bar over the eye, gently arched, level at rest. tilt < 0 drops the inner end onto the eye
     (angry, determined), tilt > 0 raises it (worried); lift raises the whole bar (happy, surprised, skeptical)"""
-    hw = 0.068*W
+    hw = BROW_HW*W
     y = top - 0.052*W - lift*W                     # a clear gap above the lid, like their kid's and chef's brows
     yi, yo = y - tilt*0.03*W, y + tilt*0.03*W
     xi, xo = cx - side*hw, cx + side*hw
@@ -111,7 +118,7 @@ def eyes(x, y, W, f, state="open", lid=0.0, brows=None, odd_brow=None):
         # their brows sit HIGH and at one height whatever the eyes do (measured on their chef and coaster kid:
         # brow ~0.18 head widths above the eye centre, with forehead showing between lid and brow; their cop in the
         # burglar short: brow-to-lid gap ~1.7-2 eye widths)
-        if b: out += _brow(cx, y - 0.10*We, We, side, *b)
+        if b: out += _brow(cx, y - BROW_UP*We, We, side, *b)
     return out
 
 # ---------------- mouths ----------------

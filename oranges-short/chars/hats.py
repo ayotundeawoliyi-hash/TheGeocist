@@ -300,3 +300,45 @@ def short_hair(color, fringe=0.05):
         out += _clip(shape, inner, "sh") + ink_ring(shape, 8.0*s, 0.45)
         return out
     return draw
+
+def _star(x, y, r, col, s, rot=0.0):
+    pts = []
+    for i in range(10):
+        a = -math.pi/2 + rot + i*math.pi/5
+        rr = r if i % 2 == 0 else r*0.45
+        pts.append((x + rr*math.cos(a), y + rr*math.sin(a)))
+    return (f'<path d="{poly(pts)}" fill="{col}" stroke="{INK}" stroke-width="{3.6*s:.1f}" stroke-linejoin="round"/>')
+
+def police_cap(color="#2f5bd0", band="#1b2554", peak="#16121c", star="#f4c430"):
+    """the cop's peaked cap from their furniture short: it sits on top of the head, a crown front wider than the
+    head and wider at the top (a flat top seen edge-on, rounded corners), darker toward the back, a dark band, a
+    black peak curving out under the band on the facing side, and a big gold star on the front"""
+    dark, light = mix(color, INK, 0.38), mix(color, "#ffffff", 0.18)
+    def draw(cx, hcy, W, H, s, f, hp):
+        sx = cx + f*0.02*W
+        htop = min(y for x, y in hp)
+        base = htop + 0.12*H                                      # bottom of the band: the cap sits ON the head
+        bt = base - 0.065*H                                       # top of the band
+        top = bt - 0.24*H                                         # top edge of the crown
+        tw, bw = 0.62*W, 0.55*W                                   # half widths: top, band
+        r = 0.03*W                                                # the two top corners, cut and then rounded by the ink
+        crown = [(sx - bw, bt + 2*s), (sx - tw, top + r), (sx - tw + r, top), (sx, top - 0.006*H),
+                 (sx + tw - r, top), (sx + tw, top + r), (sx + bw, bt + 2*s), (sx, bt + 0.012*H)]
+        gid = _cid("pg")
+        grad = (f'<linearGradient id="{gid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{light if f > 0 else dark}"/>'
+                f'<stop offset="0.45" stop-color="{color}"/><stop offset="1" stop-color="{dark if f > 0 else light}"/></linearGradient>')
+        inner = (grad + f'<rect x="{sx - tw - 4*s:.1f}" y="{top - 0.02*H:.1f}" width="{2*tw + 8*s:.1f}" height="{bt - top + 0.05*H:.1f}" fill="url(#{gid})"/>'
+                 f'<ellipse cx="{sx - f*0.18*W:.1f}" cy="{top + 0.06*H:.1f}" rx="{0.24*W:.1f}" ry="{0.04*H:.1f}" fill="#ffffff" opacity="0.12"/>')
+        out = f'<path d="{poly(crown)}" fill="{color}"/>' + _clip(crown, inner, "pc") + ink_ring(crown, 9*s, 0.45)
+        bandp = [(sx - bw + 0.01*W, bt), (sx, bt + 0.012*H), (sx + bw - 0.01*W, bt), (sx + bw - 0.012*W, base),
+                 (sx, base + 0.014*H), (sx - bw + 0.012*W, base)]
+        out += f'<path d="{poly(bandp)}" fill="{band}"/>' + ink_ring(bandp, 6.5*s, 0.4)
+        out += stroke(f"M {sx - bw + 0.03*W:.1f} {bt + 0.022*H:.1f} Q {sx:.1f} {bt + 0.034*H:.1f} {sx + bw - 0.03*W:.1f} {bt + 0.022*H:.1f}", s, 2.2, mix(band, "#ffffff", 0.12))
+        x0, x1 = sx - f*0.16*W, sx + f*0.56*W                      # the peak, out toward the facing side
+        pk = catmull([(x0, base - 2*s), (sx + f*0.20*W, base + 0.006*H), (x1, base - 0.015*H),
+                      (x1 - f*0.02*W, base + 0.035*H), (sx + f*0.24*W, base + 0.068*H), (x0 + f*0.04*W, base + 0.032*H)], 8)
+        out += f'<path d="{poly(pk)}" fill="{peak}"/>' + ink_ring(pk, 6*s, 0.4)
+        out += stroke(f"M {x1 - f*0.10*W:.1f} {base + 0.022*H:.1f} Q {x1 - f*0.05*W:.1f} {base + 0.018*H:.1f} {x1 - f*0.035*W:.1f} {base + 0.004*H:.1f}", s, 2.8, "#e8e6ee")
+        out += _star(sx + f*0.01*W, (top + bt)/2 + 0.01*H, 0.09*W, star, s)
+        return f'<g transform="rotate({2.5*f:.1f} {sx:.1f} {base:.1f})">{out}</g>'      # their cap sits a little askew
+    return draw
