@@ -40,12 +40,17 @@ def rick_bean(cx, top, w, h, f, seed, egg=0.0):
     if f < 0: pts = pts[::-1]
     return M.wobble(M.catmull(pts), w*0.010, seed)
 M.bean_shape = rick_bean
-LEGS = dict(pants="#2a1d26", toe=9, leg_shine=False, far_leg_light=0.06)
+# Rick's legs (the dad, the burglar, the cop): 0.053-0.059 W thick, 0.25-0.34 W apart at the hem spreading to 0.38-0.53 W
+# at the feet -> leg_w 11 (0.052 W, was 9) and ankles at 0.30 of the torso width (was 0.24)
+LEGS = dict(pants="#2a1d26", toe=9, leg_shine=False, far_leg_light=0.06, ankle=0.30, leg_w=11)
 
+LEG_K = 1.25                           # (1.27 put the head box 0.2 px from the canvas top; 1.25 leaves 6 px)
 def same_height(c, seated=False):
     b, r = M.BUILDS[c.get("build", "regular")], M.BUILDS["regular"]
-    # a regular figure's torso + legs, in head heights; seated, the hip sits ~0.33 m up (half the standing leg)
-    target = 1.15*r["h"] + 1.55*r["legs"]*(0.50 if seated else 1.0)
+    # a regular figure's torso + legs, in head heights; seated, the hip sits ~0.33 m up (half the standing leg).
+    # Standing legs are 1.25x the old ones: Rick's everyday figures measure 1.13-1.31 (mean 1.24) head widths from the
+    # hem to the sole and 3.1 head widths in all; ours were 0.93-1.02 and 2.82 (the user: "his is like taller")
+    target = 1.15*r["h"] + 1.55*r["legs"]*(0.50 if seated else LEG_K)
     return max(0.25, (target - 1.15*b["h"]) / (1.55*b["legs"]))
 
 # ---------------- arm poses: (left side, right side), each (elbow, hand) in head widths / torso heights ----------------
@@ -391,12 +396,16 @@ def head_box(c):
 
 def face_svg(c, fn):
     hb = head_box(c); g = geom(c); W, H, s, f = g["W"], g["H"], g["s"], c.get("face_dir", 1)
-    return M.svg_doc(fn(hb["hx"] + f*W*0.10, hb["hy"] + H*0.08, W, H, s, f), hb["w"], hb["h"])
+    return M.svg_doc(fn(hb["hx"] + f*W*M.FACE_DX, hb["hy"] + H*0.08, W, H, s, f), hb["w"], hb["h"])
 
 def hat_svg(c):
     hb = head_box(c); g = geom(c); W, H, s, f = g["W"], g["H"], g["s"], c.get("face_dir", 1)
     hp = M.head_shape(hb["hx"], hb["hy"], W, f, c["seed"])
-    return M.svg_doc(c["hat"](hb["hx"], hb["hy"], W, H, s, f, hp), hb["w"], hb["h"])
+    keep = M.INK_DIR; M.INK_DIR = M.rim_dir(f, c.get("rim_side"))     # the hat's ink follows the body's (thick at the back)
+    try:
+        return M.svg_doc(c["hat"](hb["hx"], hb["hy"], W, H, s, f, hp), hb["w"], hb["h"])
+    finally:
+        M.INK_DIR = keep
 
 _ROOM = {}
 def brow_room(c, margin=0.012):
@@ -409,7 +418,7 @@ def brow_room(c, margin=0.012):
     from PIL import Image
     hb = head_box(c); g = geom(c); W, H, f = g["W"], g["H"], c.get("face_dir", 1)
     a = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=hat_svg(c).encode()))).getchannel("A")) > 60
-    fx, ey = hb["hx"] + f*W*0.10, hb["hy"] + H*0.08 + H*R.EYE_Y
+    fx, ey = hb["hx"] + f*W*M.FACE_DX, hb["hy"] + H*0.08 + H*R.EYE_Y
     out = []
     for side in (-1, 1):
         lo = 9.0

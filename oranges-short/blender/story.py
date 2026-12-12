@@ -36,7 +36,9 @@ def L(n, d=0.0): return LINES[n - 1]["s"] + d
 K_MPP = 1.6 / 1187.0          # metres per sprite pixel (a standing figure is 1.6 m)
 CANVAS = (1200, 1500); FOOT_PX = (600, 1464)
 HEAD_D = 0.53                  # head width (m)
-HEAD_Z = {"stand": 1.33, "seat": 1.04}
+# head-centre height = (FOOT_PX y - body hy x 1.5) x K_MPP from sprites.json: standing 1.47 since the legs grew 1.25x to Rick's
+# proportions (was 1.33 with hy 319.1; now hy 247.9); seated unchanged (hy 461.5)
+HEAD_Z = {"stand": 1.47, "seat": 1.04}
 def head(x, y, kind="stand", dz=0.0): return (x, y, HEAD_Z[kind] + dz)
 
 # ---------------- cameras ----------------

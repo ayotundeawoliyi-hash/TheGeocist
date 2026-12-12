@@ -61,8 +61,15 @@ def room():
     return _room
 
 def _lens(x, my, W, w, a, b, st=0.026):
-    """a solid dark lens with round ends: w wide (outer), a above and b below the mouth line"""
+    """a solid dark lens with round ends: w wide (outer), a above and b below the mouth line. The closed pill (a = b) is
+    two quadratic arcs (= cop_study's); an open mouth (b > a) gets a round U bottom (a cubic with the same depth) like
+    his t19 talking mouth, not the quadratic's V"""
     hw, ct, cb = (w - st)/2*W, -(a - st/2)*2*W, (b - st/2)*2*W
+    if b > a:
+        c3 = (b - st/2)*W/0.75                                  # a cubic with both handles at c3 sags 0.75 c3 deep
+        d = (f"M {x-hw:.1f} {my:.1f} Q {x:.1f} {my+ct:.1f} {x+hw:.1f} {my:.1f} "
+             f"C {x+hw*0.62:.1f} {my+c3:.1f} {x-hw*0.62:.1f} {my+c3:.1f} {x-hw:.1f} {my:.1f} Z")
+        return f'<path d="{d}" fill="{FEATURE}" stroke="{FEATURE}" stroke-width="{st*W:.1f}" stroke-linejoin="round"/>'
     d = f"M {x-hw:.1f} {my:.1f} Q {x:.1f} {my+ct:.1f} {x+hw:.1f} {my:.1f} Q {x:.1f} {my+cb:.1f} {x-hw:.1f} {my:.1f} Z"
     return f'<path d="{d}" fill="{FEATURE}" stroke="{FEATURE}" stroke-width="{st*W:.1f}" stroke-linejoin="round"/>'
 
@@ -110,9 +117,10 @@ if __name__ == "__main__":
     for k in names:
         fa = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=O.face_svg(CS.COP, FACES[k]).encode()))).getchannel("A")) > 100
         covered[k] = int((fa & hat).sum())
-        svg = M.svg_doc(O.body_inner(CS.COP, "hips", 400, 1030, FACES[k], True)[0], 800, 1150, bg="#f3f0ea")
+        frag, gb = O.body_inner(CS.COP, "hips", 400, 1030, FACES[k], True)
+        svg = M.svg_doc(frag, 800, 1150, bg="#f3f0ea")
         im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=1600))).convert("RGB")
-        k2 = 2.0; hcy = g["hcy"] + (1030 - O.FOOT)                  # body_inner at oy=1030 moves the head down by 75
+        k2 = 2.0; hcy = gb["hcy"]                                  # the head centre of this render (leg length included)
         cell = im.crop((int((400 - 0.62*W)*k2), int((hcy - 0.95*W)*k2), int((400 + 0.62*W)*k2), int((hcy + 0.62*W)*k2)))
         cell = cell.resize((360, int(360*cell.height/cell.width)), Image.LANCZOS)
         ImageDraw.Draw(cell).text((8, 6), k, fill=(170, 0, 0), font=F); cells.append(cell)

@@ -5,9 +5,21 @@ PNG export needs cairosvg (pip install cairosvg) or rsvg-convert; SVGs are alway
 import math, random, subprocess, os, shutil
 
 INK = "#241726"
-HEAD = "#fbfaf6"
-HEAD_SHADE = "#e2dde6"
+HEAD = "#fefbf6"                # Rick's face: ONE flat warm white (his cop: every cell of a 9x9 grid is #fefbf6)
+HEAD_RIM = "#eee4ef"            # ... with a lilac band along the bottom and the back of the head (see head_fill)
+HEAD_SHADE = "#e2dde6"          # (old shade, kept for anything that imports it)
 LIGHT = math.radians(-135)      # light from upper-left; ink is thicker on the opposite side
+# Rick's light (measured on his cop, the burglar and the ref crops): the ink is thickest at the lower BACK of the head
+# and torso (147 deg on screen for a figure facing right, 0 = right, 90 = down) and thinnest at the upper facing side,
+# and the lilac rim band sits on the same side. While character() draws, INK_DIR holds that screen angle (radians) and
+# every ink_ring follows it; outside character() (None) ink_ring keeps the old LIGHT rule.
+INK_DIR = None
+FACE_DX = 0.0                   # face point, head widths toward the facing side (his features are centred: -0.01 W)
+
+def rim_dir(f, rim_side=None):
+    """screen angle (radians) of the thick ink / lilac rim: the lower back (rim_side = -f) unless a shot overrides it"""
+    side = -f if rim_side is None else rim_side
+    return math.radians(147 if side < 0 else 33)
 
 # ---------- geometry helpers ----------
 def catmull(ctrl, per=24):
@@ -38,15 +50,17 @@ def wobble(pts, amp, seed):
 def poly(pts):
     return "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pts) + " Z"
 
-def ink_ring(pts, w0, var=0.45):
-    """Variable-width outline as a filled ring: thick on the shadow (lower-right) side."""
+def ink_ring(pts, w0, var=0.45, thick=None):
+    """Variable-width outline as a filled ring: w0*(1 + var*cos(normal - thick)), thickest where the outward normal
+    points at `thick` (screen radians); default: INK_DIR while a character is drawn, else the side away from LIGHT."""
     n = len(pts); outer, inner = [], []
+    th = thick if thick is not None else (INK_DIR if INK_DIR is not None else LIGHT + math.pi)
     for i in range(n):
         x0, y0 = pts[i-1]; x1, y1 = pts[i]; x2, y2 = pts[(i+1) % n]
         tx, ty = x2-x0, y2-y0; L = math.hypot(tx, ty) or 1
         nx, ny = ty/L, -tx/L                       # outward normal for clockwise (screen) order
         ang = math.atan2(ny, nx)
-        w = w0 * (1 + var*math.cos(ang - (LIGHT + math.pi)))
+        w = w0 * (1 + var*math.cos(ang - th))
         outer.append((x1 + nx*w*0.55, y1 + ny*w*0.55))
         inner.append((x1 - nx*w*0.45, y1 - ny*w*0.45))
     return (f'<path d="{poly(outer)} {poly(inner[::-1])}" fill="{INK}" fill-rule="evenodd"/>')
@@ -68,28 +82,53 @@ def tapered(p0, p1, p2, w, s):
     return f'<path d="{poly(left + right[::-1])}" fill="{INK}"/>'
 
 # ---------- body parts ----------
+# Rick's cop's head outline (oar.jpg, his head 627 px wide), as the radius of the ink ring's centre line in head widths:
+# a 5-harmonic fit to his visible contour (rms 0.0025 W) with the crown taken from the conic through it. Against our
+# old bean: no cheek bulge on the facing side, the chin's lowest point 0.07 W toward the BACK, a fuller back-bottom
+# with a flat diagonal facet at 140-160 deg, upper sides tucked in, a round crown (H/W 0.956).
+HEAD_R = (0.4846, -0.0110, 0.0119, 0.0096, -0.0008, 0.0050, -0.0017, 0.0021, 0.0031, -0.0019, -0.0040)
+
+def head_r(t, f=1):
+    """ring radius / W at screen angle t (0 = right, pi/2 = down) for a head facing f"""
+    tm = t if f > 0 else math.pi - t
+    return HEAD_R[0] + sum(HEAD_R[2*k-1]*math.cos(k*tm) + HEAD_R[2*k]*math.sin(k*tm) for k in range(1, 6))
+
 def head_shape(cx, cy, W, f, seed):
-    """Imperfect head: an ellipse (H/W ~0.93) with hand-drawn deformations.
+    """Rick's head (see HEAD_R): 200 points of the ink ring's centre line, clockwise on screen, hand wobble 0.004 W.
     f = +1 facing viewer's right, -1 facing left."""
-    def bump(t, c, width):
-        d = math.atan2(math.sin(t - c), math.cos(t - c))
-        return math.exp(-(d*d) / (2*width*width))
-    a, b = W*0.5, W*0.485
     pts = []
     for i in range(200):
         t = 2*math.pi*i/200                       # 0 = right, pi/2 = down (screen coords)
-        x, y = math.cos(t), math.sin(t)
-        if y > 0:                                  # fuller, slightly flatter lower half
-            x = math.copysign(abs(x)**0.88, x); y = math.copysign(abs(y)**0.92, y)
-        fx = x*f                                   # +1 = facing side
-        tt = math.atan2(y, fx)
-        k = 1.0
-        k += 0.045*bump(tt, -math.pi/2 - 0.25, 0.22)   # crown: soft point, toward the back
-        k += 0.040*bump(tt, 0.30, 0.45)                # cheek bulge on the facing side
-        k -= 0.035*bump(tt, math.pi - 0.15, 0.40)      # back of head a little flatter
-        k -= 0.020*bump(tt, math.pi/2 + 0.2, 0.30)     # chin slightly tucked
-        pts.append((cx + a*x*k, cy + b*y*k))
-    return wobble(pts, W*0.008, seed)
+        r = head_r(t, f)*W
+        pts.append((cx + r*math.cos(t), cy + r*math.sin(t)))
+    return wobble(pts, W*0.004, seed)
+
+def head_fill(cx, cy, W, f, gid, skin=None, rim_side=None):
+    """Rick's head shading as one radial gradient (fitted on his cop, mean error 0.3 G levels): a flat warm white
+    inside a circle of radius 0.461 W centred 0.083 W toward the lit side and 0.058 W up, lilac outside it, with a soft
+    edge (sigma 0.0176 W). The band shows only at the bottom and the back (0.12 W wide at the lower back, nothing on
+    top or on the facing side). skin = another core colour (the band is the same lilac shift of it)."""
+    side = -f if rim_side is None else rim_side
+    core = skin or HEAD
+    rim = mix(core, "#9362c7", 0.15) if skin else HEAD_RIM          # #fefbf6 -> #eee4ef is a 0.15 mix toward #9362c7
+    gx, gy = cx - side*0.083*W, cy - 0.058*W
+    R, sg = 0.461*W, 0.0176*W
+    rg = R + 2.2*sg
+    stops = "".join(f'<stop offset="{d/rg:.4f}" stop-color="{mix(core, rim, t)}"/>'
+                    for d, t in ((R - 2*sg, 0.023), (R - sg, 0.159), (R, 0.5), (R + sg, 0.841), (R + 2*sg, 0.977)))
+    return (f'<radialGradient id="{gid}" gradientUnits="userSpaceOnUse" cx="{gx:.1f}" cy="{gy:.1f}" r="{rg:.1f}">'
+            f'<stop offset="0" stop-color="{core}"/>{stops}<stop offset="1" stop-color="{rim}"/></radialGradient>')
+
+def cloth_tones(col):
+    """Rick's shirt bands for any cloth colour (his cop: rim #467ae5 / base #1c4ba3 / shadow #0d2b67): the lit rim is
+    the same hue with S x0.83 and V x1.40, the shadow S x1.05 and V x0.63"""
+    import colorsys
+    r, g, b = (int(col[i:i+2], 16)/255 for i in (1, 3, 5))
+    h, s_, v = colorsys.rgb_to_hsv(r, g, b)
+    def hsv(ks, kv):
+        rr, gg, bb = colorsys.hsv_to_rgb(h, min(1.0, s_*ks), min(1.0, v*kv))
+        return "#" + "".join(f"{round(c*255):02x}" for c in (rr, gg, bb))
+    return hsv(0.83, 1.40), col, hsv(1.05, 0.63)
 
 # Rick's Clips bodies are SKINNY: measured on their frames, the torso is a tall straight-sided pill about 0.6-0.7 of
 # the head's width and about one head-width tall. The first table here (regular = 0.82 W, chubby 1.3x) drew torsos
@@ -157,6 +196,17 @@ def weave(x0, y0, w, h, s, col):
 FABRIC = False
 
 def character(c, ox, oy):
+    """draw a figure; every ink ring inside it is thickest at the lower back (INK_DIR, see rim_dir); c["rim_side"]
+    (-1 screen-left, +1 screen-right) moves the thick ink and the head's lilac rim to the other side for a shot"""
+    global INK_DIR
+    keep = INK_DIR
+    INK_DIR = rim_dir(c.get("face_dir", 1), c.get("rim_side"))
+    try:
+        return _character(c, ox, oy)
+    finally:
+        INK_DIR = keep
+
+def _character(c, ox, oy):
     s = c.get("scale", 1.0); f = c.get("face_dir", 1)
     W = 200*s; H = 0.93*W
     kid = c.get("kid", False)
@@ -186,7 +236,7 @@ def character(c, ox, oy):
         dark = mix(pants, INK, 0.65)
         col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if side == -f else dark
         hx = cx + side*torso_w*0.20                      # hips sit wide under the torso
-        ax = cx + side*torso_w*0.24
+        ax = cx + side*torso_w*c.get("ankle", 0.24)          # Rick's legs spread toward the feet (A-stance)
         ay = oy - 4*s
         kx = cx + side*torso_w*0.22 + f*7*s              # knee pushed forward -> soft visible bend
         ky = hip_y + (ay-hip_y)*0.50
@@ -199,7 +249,7 @@ def character(c, ox, oy):
         # one smooth curve that passes through the knee (control = 2*knee - midpoint of hip/ankle)
         h0y = hip_y - 10*s
         qx, qy = 2*kx - (hx+ax)/2, 2*ky - (h0y+ay)/2
-        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {toe:.1f} {ay-3*s:.1f}", s, 9, col))
+        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {toe:.1f} {ay-3*s:.1f}", s, c.get("leg_w", 9), col))
         if side == f and c.get("leg_shine", True):
             g.append(stroke(f"M {hx-2*s:.1f} {h0y+20*s:.1f} Q {qx-2*s:.1f} {qy:.1f} {ax-2*s:.1f} {ay-30*s:.1f}", s, 2, mix(col, "#ffffff", 0.35)))
 
@@ -223,23 +273,26 @@ def character(c, ox, oy):
     tpath = poly(tp); cid = f"tc{c['id']}"
     g.append(f'<clipPath id="{cid}"><path d="{tpath}"/></clipPath>')
     tc = c["torso"]; gid = f"tg{c['id']}"
-    g.append(f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="1">'
-             f'<stop offset="0" stop-color="{mix(tc, "#fff4dc", 0.16)}"/><stop offset="0.55" stop-color="{tc}"/>'
-             f'<stop offset="1" stop-color="{mix(tc, "#1b1030", 0.28)}"/></linearGradient></defs>')
+    # Rick's shirt (his cop, measured across the widest row): three flat bands across, lit from the BACK side (the
+    # side of the thick ink): a light rim (u 0-.07), the base (u .16-.57), the shadow half (u .75-1), short ramps
+    # between; no vertical change, no shadow from the head, no darker hem
+    rim, base, shade = cloth_tones(tc)
+    back_left = INK_DIR is not None and math.cos(INK_DIR) < 0
+    xa, xb = ("0", "1") if back_left else ("1", "0")
+    g.append(f'<defs><linearGradient id="{gid}" x1="{xa}" y1="0" x2="{xb}" y2="0">'
+             + "".join(f'<stop offset="{o}" stop-color="{col}"/>' for o, col in
+                       ((0, rim), (0.07, rim), (0.16, base), (0.57, base), (0.75, shade), (1, shade)))
+             + '</linearGradient></defs>')
     g.append(f'<path d="{tpath}" fill="url(#{gid})"/>')
     g.append(f'<g clip-path="url(#{cid})">'
              + c.get("torso_extra", lambda *a: "")(cx, torso_top, torso_w, torso_h, s) +
-             f'<ellipse cx="{cx+torso_w*0.62}" cy="{torso_top+torso_h*0.6}" rx="{torso_w*0.42}" ry="{torso_h*0.8}" fill="#1b1030" opacity="0.16"/>'
-             + (f'<path d="M {cx-torso_w*0.6} {torso_top+torso_h*0.86} Q {cx} {torso_top+torso_h*0.90} {cx+torso_w*0.6} {torso_top+torso_h*0.86}" '
-                f'stroke="#1b1030" stroke-width="{2.4*s}" stroke-dasharray="{9*s} {6*s}" fill="none" opacity="0.35"/>'
-                + speckle(cx-torso_w*0.6, torso_top, torso_w*1.2, torso_h, seed+5, int(260*s), s, [("#000000", 0.10), ("#ffffff", 0.12)])
-                + weave(cx-torso_w*0.6, torso_top, torso_w*1.2, torso_h, s, mix(tc, "#1b1030", 0.4)) if FABRIC else "")
-             # soft shadow the head casts onto the top of the torso
-             + f'<ellipse cx="{cx+4*s}" cy="{torso_top+2*s}" rx="{torso_w*0.50}" ry="{torso_h*0.16}" fill="#1b1030" opacity="0.22"/>'
-             # bottom occlusion (darker hem area)
-             + f'<ellipse cx="{cx}" cy="{torso_top+torso_h*1.02}" rx="{torso_w*0.7}" ry="{torso_h*0.14}" fill="#1b1030" opacity="0.18"/>' +
+             (f'<path d="M {cx-torso_w*0.6} {torso_top+torso_h*0.86} Q {cx} {torso_top+torso_h*0.90} {cx+torso_w*0.6} {torso_top+torso_h*0.86}" '
+              f'stroke="#1b1030" stroke-width="{2.4*s}" stroke-dasharray="{9*s} {6*s}" fill="none" opacity="0.35"/>'
+              + speckle(cx-torso_w*0.6, torso_top, torso_w*1.2, torso_h, seed+5, int(260*s), s, [("#000000", 0.10), ("#ffffff", 0.12)])
+              + weave(cx-torso_w*0.6, torso_top, torso_w*1.2, torso_h, s, mix(tc, "#1b1030", 0.4)) if FABRIC else "") +
              '</g>')
-    g.append(ink_ring(tp, 9*s, 0.5))
+    # his torso line: 0.057 W on the back side, 0.018 W on the facing side
+    g.append(ink_ring(tp, 7.4*s, 0.55))
 
     # arms: start ON the torso outline at the shoulder, upper arm runs down the side,
     # forearm can come across the front; round ball hands
@@ -265,26 +318,16 @@ def character(c, ox, oy):
     # back hair / hat back (drawn behind head)
     if "behind" in c: g.append(c["behind"](cx, head_cy, W, H, s, f))
 
-    # head
+    # head: Rick's outline, his flat white with the lilac rim band, his ink (0.017 W on the upper facing side,
+    # 0.065 W at the lower back)
     hp = head_shape(cx, head_cy, W, f, seed)
-    hpath = poly(hp); hid = f"hc{c['id']}"
-    g.append(f'<clipPath id="{hid}"><path d="{hpath}"/></clipPath>')
-    rg = f"hg{c['id']}"
-    skin = c.get("skin")                    # optional skin tone for the head only (default: white head)
-    h_lit, h_mid, h_dark = (mix(skin, "#fffaf2", 0.35), skin, mix(skin, "#7a4a44", 0.22)) if skin else ("#fffdf8", HEAD, "#d9d3df")
-    h_shade = mix(skin, "#7a4a5a", 0.28) if skin else HEAD_SHADE
-    g.append(f'<defs><radialGradient id="{rg}" cx="0.40" cy="0.36" r="0.72">'
-             f'<stop offset="0" stop-color="{h_lit}"/><stop offset="0.62" stop-color="{h_mid}"/>'
-             f'<stop offset="1" stop-color="{h_dark}"/></radialGradient></defs>')
+    hpath = poly(hp); rg = f"hg{c['id']}"
+    g.append(f'<defs>{head_fill(cx, head_cy, W, f, rg, c.get("skin"), c.get("rim_side"))}</defs>')
     g.append(f'<path d="{hpath}" fill="url(#{rg})"/>')
-    g.append(f'<g clip-path="url(#{hid})"><ellipse cx="{cx+W*0.34}" cy="{head_cy+H*0.46}" rx="{W*0.55}" ry="{H*0.40}" fill="{h_shade}" opacity="0.75"/>'
-             f'<ellipse cx="{cx-W*0.04}" cy="{head_cy+H*0.02}" rx="{W*0.52}" ry="{H*0.50}" fill="url(#{rg})"/>'
+    g.append(ink_ring(hp, 8.16*s, 0.59))
 
-             + ("" if (not FABRIC or c.get("clean_face", bool(skin))) else speckle(cx-W*0.55, head_cy-H*0.55, W*1.1, H*1.1, seed+9, int(140*s), s, [("#6a6075", 0.07)])) + '</g>')
-    g.append(ink_ring(hp, 9.5*s, 0.5))
-
-    # face: features shifted toward the facing side
-    fx = cx + f*W*0.10; ey = head_cy + H*0.08
+    # face: his features are centred on the head (FACE_DX)
+    fx = cx + f*W*FACE_DX; ey = head_cy + H*0.08
     g.append(c["face"](fx, ey, W, H, s, f))
     if "hat" in c: g.append(c["hat"](cx, head_cy, W, H, s, f, hp))
     # props held in the hands (drawn last, over everything)

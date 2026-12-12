@@ -309,36 +309,81 @@ def _star(x, y, r, col, s, rot=0.0):
         pts.append((x + rr*math.cos(a), y + rr*math.sin(a)))
     return (f'<path d="{poly(pts)}" fill="{col}" stroke="{INK}" stroke-width="{3.6*s:.1f}" stroke-linejoin="round"/>')
 
-def police_cap(color="#2f5bd0", band="#1b2554", peak="#16121c", star="#f4c430"):
-    """the cop's peaked cap from their furniture short: it sits on top of the head, a crown front wider than the
-    head and wider at the top (a flat top seen edge-on, rounded corners), darker toward the back, a dark band, a
-    black peak curving out under the band on the facing side, and a big gold star on the front"""
-    dark, light = mix(color, INK, 0.38), mix(color, "#ffffff", 0.18)
+def _rounded(pts, r, n=5):
+    """a closed polygon with its corners rounded (quadratic, radius r px), densely sampled"""
+    out = []; m = len(pts)
+    for i in range(m):
+        p0, p1, p2 = pts[i-1], pts[i], pts[(i+1) % m]
+        d0 = math.hypot(p1[0]-p0[0], p1[1]-p0[1]) or 1; d2 = math.hypot(p2[0]-p1[0], p2[1]-p1[1]) or 1
+        r0, r2 = min(r, d0*0.45), min(r, d2*0.45)
+        a = (p1[0] + (p0[0]-p1[0])*r0/d0, p1[1] + (p0[1]-p1[1])*r0/d0)
+        b = (p1[0] + (p2[0]-p1[0])*r2/d2, p1[1] + (p2[1]-p1[1])*r2/d2)
+        for k in range(n + 1):
+            t = k/n
+            out.append(((1-t)**2*a[0] + 2*(1-t)*t*p1[0] + t*t*b[0], (1-t)**2*a[1] + 2*(1-t)*t*p1[1] + t*t*b[1]))
+    return out
+
+# his cap front (oar.jpg, x fraction across the crown, light on the BACK side): a flat horizontal gradient
+CAP_GRAD = ((0, "#2f5ac1"), (0.10, "#2651bc"), (0.25, "#1f46a6"), (0.50, "#143086"), (0.75, "#12266a"),
+            (0.90, "#0e205c"), (1, "#0d1c53"))
+
+def police_cap(color="#2f5bd0", band="#10162c", peak="#0e1525", star="#f4c430"):
+    """the cop's peaked cap, measured on their furniture short (oar.jpg, head W = 627 px, y from the head centre):
+    a crown front about one head wide (fill -0.51..+0.46 W at the top, -0.48..+0.44 lower, centred 0.02 W to the
+    back) and 0.23 W tall, its top edge ARCHED (-0.71 W in the middle, -0.63/-0.64 at the corners), the bottom at
+    -0.48 W; a flat horizontal gradient light on the back side (CAP_GRAD), no highlight ellipse, one thin glint line
+    under the top edge near the facing corner; a near-black navy band (-0.48..-0.42 W); a dark peak like a flat
+    lens under the band from -0.22 W out past the crown on the facing side, its lower edge -0.33 W in the middle, with
+    a small glint at its tip; an even ink line about 0.03 W. It sits at a fixed height on the head (cap top -0.74 W,
+    head visible from -0.33 W): it does not follow the head's top point."""
+    if color.lower() == "#2f5bd0":
+        stops = CAP_GRAD
+    else:
+        from make_characters import cloth_tones
+        lt, md, dk = cloth_tones(color)
+        stops = ((0, lt), (0.25, md), (1, dk))
     def draw(cx, hcy, W, H, s, f, hp):
-        sx = cx + f*0.02*W
-        htop = min(y for x, y in hp)
-        base = htop + 0.12*H                                      # bottom of the band: the cap sits ON the head
-        bt = base - 0.065*H                                       # top of the band
-        top = bt - 0.24*H                                         # top edge of the crown
-        tw, bw = 0.62*W, 0.55*W                                   # half widths: top, band
-        r = 0.03*W                                                # the two top corners, cut and then rounded by the ink
-        crown = [(sx - bw, bt + 2*s), (sx - tw, top + r), (sx - tw + r, top), (sx, top - 0.006*H),
-                 (sx + tw - r, top), (sx + tw, top + r), (sx + bw, bt + 2*s), (sx, bt + 0.012*H)]
+        P = lambda u, v: (cx + f*u*W, hcy + v*W)                 # u > 0 toward the facing side, v down (head widths)
+        ring = 0.030*W/s                                          # ink width, in kit units (x s)
+        def shape(pts, r=0.0, smooth=False):
+            """points in (u, v) along the ink's centre line, clockwise for f = +1; corners rounded by r (W)"""
+            pts = [P(u, v) for u, v in pts]
+            if f < 0: pts = pts[::-1]
+            return catmull(pts, 8) if smooth else (_rounded(pts, r*W) if r > 0 else pts)
+        arch = lambda u, k: -0.720 + k*(u + 0.02)**2              # the crown's arched top (his: -0.72 / -0.664 / -0.69)
+        # the peak: a flat dark lens under the band, from -0.22 W out past the crown on the facing side
+        def bez(p0, p1, p2, p3, n=16):
+            return [tuple((1-t)**3*p0[i] + 3*(1-t)**2*t*p1[i] + 3*(1-t)*t*t*p2[i] + t**3*p3[i] for i in (0, 1))
+                    for t in [k/n for k in range(n)]]
+        lt, rt = (-0.222, -0.362), (0.565, -0.362)                # a sharp back tip, a round facing tip
+        lens = (bez(lt, (-0.05, -0.402), (0.40, -0.406), (0.545, -0.384)) + bez((0.545, -0.384), (0.585, -0.374), (0.585, -0.348), (0.54, -0.340), 5)
+                + bez((0.54, -0.340), (0.45, -0.320), (0.0, -0.324), lt))
+        pk = shape(lens, 0.0)
+        out = f'<path d="{poly(pk)}" fill="{peak}"/>' + ink_ring(pk, ring*s, 0.1)
+        gx, gy = P(0.41, -0.372)
+        out += (f'<rect x="{gx - 0.0065*W:.1f}" y="{gy - 0.0095*W:.1f}" width="{0.013*W:.1f}" height="{0.019*W:.1f}" '
+                f'rx="{0.005*W:.1f}" fill="#cbc5ca"/>')
+        # the band: near-black navy between two ink lines, its ends rounded
+        top = [(-0.476, -0.446), (-0.25, -0.458), (-0.02, -0.468), (0.20, -0.462), (0.444, -0.458)]
+        bot = [(0.440, -0.402), (0.20, -0.403), (-0.02, -0.407), (-0.25, -0.399), (-0.472, -0.392)]
+        bp = shape(top + bot, 0.022)
+        out += f'<path d="{poly(bp)}" fill="{band}"/>' + ink_ring(bp, ring*s, 0.1)
+        # the crown front: an arched top, sides leaning OUT toward the top (a trapezoid), a slightly curved bottom
+        tl = [(u, arch(u, 0.388)) for u in (-0.47, -0.40, -0.30, -0.20, -0.10)]
+        tr = [(u, arch(u, 0.293)) for u in (-0.02, 0.08, 0.18, 0.28, 0.37, 0.44)]
+        cr = shape([(-0.523, -0.628)] + tl + tr + [(0.482, -0.646), (0.470, -0.58), (0.452, -0.46), (0.20, -0.462),
+                   (-0.02, -0.469), (-0.25, -0.457), (-0.484, -0.444), (-0.503, -0.54)], 0.02)
         gid = _cid("pg")
-        grad = (f'<linearGradient id="{gid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{light if f > 0 else dark}"/>'
-                f'<stop offset="0.45" stop-color="{color}"/><stop offset="1" stop-color="{dark if f > 0 else light}"/></linearGradient>')
-        inner = (grad + f'<rect x="{sx - tw - 4*s:.1f}" y="{top - 0.02*H:.1f}" width="{2*tw + 8*s:.1f}" height="{bt - top + 0.05*H:.1f}" fill="url(#{gid})"/>'
-                 f'<ellipse cx="{sx - f*0.18*W:.1f}" cy="{top + 0.06*H:.1f}" rx="{0.24*W:.1f}" ry="{0.04*H:.1f}" fill="#ffffff" opacity="0.12"/>')
-        out = f'<path d="{poly(crown)}" fill="{color}"/>' + _clip(crown, inner, "pc") + ink_ring(crown, 9*s, 0.45)
-        bandp = [(sx - bw + 0.01*W, bt), (sx, bt + 0.012*H), (sx + bw - 0.01*W, bt), (sx + bw - 0.012*W, base),
-                 (sx, base + 0.014*H), (sx - bw + 0.012*W, base)]
-        out += f'<path d="{poly(bandp)}" fill="{band}"/>' + ink_ring(bandp, 6.5*s, 0.4)
-        out += stroke(f"M {sx - bw + 0.03*W:.1f} {bt + 0.022*H:.1f} Q {sx:.1f} {bt + 0.034*H:.1f} {sx + bw - 0.03*W:.1f} {bt + 0.022*H:.1f}", s, 2.2, mix(band, "#ffffff", 0.12))
-        x0, x1 = sx - f*0.16*W, sx + f*0.56*W                      # the peak, out toward the facing side
-        pk = catmull([(x0, base - 2*s), (sx + f*0.20*W, base + 0.006*H), (x1, base - 0.015*H),
-                      (x1 - f*0.02*W, base + 0.035*H), (sx + f*0.24*W, base + 0.068*H), (x0 + f*0.04*W, base + 0.032*H)], 8)
-        out += f'<path d="{poly(pk)}" fill="{peak}"/>' + ink_ring(pk, 6*s, 0.4)
-        out += stroke(f"M {x1 - f*0.10*W:.1f} {base + 0.022*H:.1f} Q {x1 - f*0.05*W:.1f} {base + 0.018*H:.1f} {x1 - f*0.035*W:.1f} {base + 0.004*H:.1f}", s, 2.8, "#e8e6ee")
-        out += _star(sx + f*0.01*W, (top + bt)/2 + 0.01*H, 0.09*W, star, s)
-        return f'<g transform="rotate({2.5*f:.1f} {sx:.1f} {base:.1f})">{out}</g>'      # their cap sits a little askew
+        xa, xb = ("0", "1") if f > 0 else ("1", "0")               # light on the back side
+        grad = (f'<linearGradient id="{gid}" x1="{xa}" x2="{xb}" y1="0" y2="0">'
+                + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + '</linearGradient>')
+        out += f'<defs>{grad}</defs><path d="{poly(cr)}" fill="url(#{gid})"/>'
+        # one thin glint line under the top edge near the facing corner (his: 0.08 W long, about 2 px)
+        a, b, c = P(0.365, -0.648), P(0.41, -0.641), P(0.452, -0.627)
+        out += (f'<path d="M {a[0]:.1f} {a[1]:.1f} Q {b[0]:.1f} {b[1]:.1f} {c[0]:.1f} {c[1]:.1f}" stroke="#a9c2f2" '
+                f'stroke-width="{0.0055*W:.1f}" stroke-linecap="round" fill="none" opacity="0.85"/>')
+        out += ink_ring(cr, ring*s, 0.1)
+        st = P(-0.019, -0.587)
+        out += _star(st[0], st[1], 0.078*W, star, s)                  # his: 0.10 W of yellow tip to tip
+        return out
     return draw
