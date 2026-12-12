@@ -361,26 +361,22 @@ def mat_leaf(name, mode):
     d = N(nt, "ShaderNodeTexImage", -1000, 200)
     d.image = image(os.path.join(TEX, "leaf_atlas_diff.png"))
     d.image.alpha_mode = 'STRAIGHT'
-    nimg = N(nt, "ShaderNodeTexImage", -1000, -150)
-    nimg.image = image(os.path.join(TEX, "leaf_atlas_nor.png"), True)
-    L(nt, uv.outputs[0], d.inputs[0]); L(nt, uv.outputs[0], nimg.inputs[0])
+    L(nt, uv.outputs[0], d.inputs[0])
     vc = N(nt, "ShaderNodeVertexColor", -1000, 450, layer_name="col")
     base = mixrgb(nt, 1.0, d.outputs[0], vc.outputs[0], 'MULTIPLY', -750, 300)
-    nmap = N(nt, "ShaderNodeNormalMap", -500, -150, i_Strength=0.55)
-    L(nt, nimg.outputs[0], nmap.inputs["Color"])
     up = world_up(nt)
     if mode == "plain":
-        p = principled(nt, Base_Color=base, Roughness=0.5, Normal=nmap.outputs[0])
-        p.inputs["Specular IOR Level"].default_value = 0.3
+        p = principled(nt, Base_Color=base, Roughness=0.5)
+        p.inputs["Specular IOR Level"].default_value = 0.1
     elif mode == "F":
         ice = grp(nt, "ice", -900, 650).outputs[0]
-        upf = math_n(nt, 'MULTIPLY_ADD', up, 0.25, 0.25, x=-650, y=650)       # 0..0.5
-        fac = math_n(nt, 'MULTIPLY', ice, math_n(nt, 'ADD', upf, 0.12, x=-500, y=650), x=-350, y=650, clamp=True)
-        icy = mixrgb(nt, 1.0, base, (0.55, 0.66, 0.8, 1.0), 'SCREEN', -450, 400)
+        upf = math_n(nt, 'MULTIPLY_ADD', up, 0.1, 0.1, x=-650, y=650)       # 0..0.2
+        fac = math_n(nt, 'MULTIPLY', ice, math_n(nt, 'ADD', upf, 0.08, x=-500, y=650), x=-350, y=650, clamp=True)
+        icy = mixrgb(nt, 1.0, base, (0.2, 0.26, 0.34, 1.0), 'SCREEN', -450, 400)
         col = mixrgb(nt, fac, base, icy, 'MIX', -250, 350)
-        rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.36, 0.46, x=-250, y=100)
-        p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
-        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.6, 0.32, x=-250, y=-300), p.inputs["Specular IOR Level"])
+        rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.38, 0.46, x=-250, y=100)
+        p = principled(nt, Base_Color=col, Roughness=rough)
+        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.8, 0.12, x=-250, y=-300), p.inputs["Specular IOR Level"])
     else:
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
@@ -390,8 +386,8 @@ def mat_leaf(name, mode):
         rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.22, 0.2, x=-450, y=850, clamp=True), x=-300, y=850)
         col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.4, 0.46, x=-250, y=100)
-        p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
-        p.inputs["Specular IOR Level"].default_value = 0.32
+        p = principled(nt, Base_Color=col, Roughness=rough)
+        p.inputs["Specular IOR Level"].default_value = 0.12
     finish(nt, p.outputs[0], d.outputs["Alpha"])
     return m
 
@@ -401,11 +397,12 @@ def mat_core(name, farmer):
     m = bpy.data.materials.new(name)
     nt = node_tree(m)
     vc = N(nt, "ShaderNodeVertexColor", -900, 300, layer_name="col")
-    col = mixrgb(nt, 1.0, (0.03, 0.075, 0.022, 1), vc.outputs[0], 'MULTIPLY', -500, 100)
+    col = mixrgb(nt, 1.0, (0.02, 0.05, 0.015, 1), vc.outputs[0], 'MULTIPLY', -500, 100)
     if not farmer:
         fr = grp(nt, "frost", -700, 500).outputs[0]
         col = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.6, x=-500, y=500), col, (0.04, 0.04, 0.02, 1), 'MIX', -300, 200)
-    p = principled(nt, Base_Color=col, Roughness=0.6)
+    p = principled(nt, Base_Color=col, Roughness=0.7)
+    p.inputs["Specular IOR Level"].default_value = 0.1
     finish(nt, p.outputs[0])
     return m
 
@@ -441,7 +438,7 @@ def mat_orange(name, farmer):
     return m
 
 
-def mat_ice(name, opacity=0.9, tint=(0.86, 0.94, 1.0), edge=(0.55, 0.68, 0.82)):
+def mat_ice(name, opacity=0.9, tint=(0.93, 0.97, 1.0), edge=(0.6, 0.72, 0.85)):
     """clear ice: see-through (tinted, a touch milkier at the edges like refraction), strong glossy highlights"""
     m = bpy.data.materials.new(name)
     m.blend_method = 'BLEND'
@@ -454,16 +451,24 @@ def mat_ice(name, opacity=0.9, tint=(0.86, 0.94, 1.0), edge=(0.55, 0.68, 0.82)):
     tcol = mixrgb(nt, facing, tint + (1.0,), (edge[0] * opacity, edge[1] * opacity, edge[2] * opacity, 1.0), 'MIX', -300, 250)
     tr = N(nt, "ShaderNodeBsdfTransparent", -100, 250)
     L(nt, tcol, tr.inputs[0])
-    gl = N(nt, "ShaderNodeBsdfGlossy", -100, 0, i_Roughness=0.025)
+    gl = N(nt, "ShaderNodeBsdfGlossy", -100, 0, i_Roughness=0.03)
     gl.distribution = 'GGX'
+    tc = N(nt, "ShaderNodeTexCoord", -1100, -300)
+    nz = N(nt, "ShaderNodeTexNoise", -900, -300, i_Scale=28.0, i_Detail=1.0)
+    L(nt, tc.outputs["Object"], nz.inputs[0])
+    bump = N(nt, "ShaderNodeBump", -700, -300, i_Strength=0.35, i_Distance=0.01)
+    L(nt, nz.outputs[0], bump.inputs["Height"])
+    L(nt, bump.outputs[0], gl.inputs["Normal"])
     fr = N(nt, "ShaderNodeFresnel", -500, -100, i_IOR=1.31)
-    gw = math_n(nt, 'MULTIPLY_ADD', fr.outputs[0], 0.7, 0.3, x=-300, y=-100)
+    L(nt, bump.outputs[0], fr.inputs["Normal"])
+    gw = math_n(nt, 'MULTIPLY_ADD', fr.outputs[0], 0.92, 0.08, x=-300, y=-100)
     gc = N(nt, "ShaderNodeCombineXYZ", -200, -150)
     for i in range(3):
         L(nt, gw, gc.inputs[i])
     L(nt, gc.outputs[0], gl.inputs["Color"])
-    em = N(nt, "ShaderNodeEmission", -100, -250, i_Strength=0.04)
+    em = N(nt, "ShaderNodeEmission", -100, -250)
     em.inputs["Color"].default_value = (0.75, 0.88, 1.0, 1)
+    L(nt, math_n(nt, 'MULTIPLY_ADD', math_n(nt, 'POWER', lw.outputs["Facing"], 3.0, x=-500, y=-450), 0.09, 0.004, x=-300, y=-450), em.inputs["Strength"])
     a1 = N(nt, "ShaderNodeAddShader", 150, 100)
     L(nt, tr.outputs[0], a1.inputs[0]); L(nt, gl.outputs[0], a1.inputs[1])
     a2 = N(nt, "ShaderNodeAddShader", 350, 100)
@@ -473,10 +478,12 @@ def mat_ice(name, opacity=0.9, tint=(0.86, 0.94, 1.0), edge=(0.55, 0.68, 0.82)):
 
 
 def mat_ground():
-    """one material for all ground: soil strips under the rows, grass middles (frost crust), the lane with two ruts
-    and a grassy hump, driveways. The masks are painted textures (tex/make_ground_mask.py) over x -80..80,
-    y -40..80 in object space (the ground objects sit at the origin), extended outward beyond"""
+    """one material for the set's ground: soil strips under the rows, grass middles (frost crust), the lane with two
+    ruts and a grassy hump, driveways. Colour and masks are baked (tex/make_ground_tex.py) over x -80..80, y -40..80
+    in object space (the ground object sits at the origin); a tiled detail texture adds the fine grain up close.
+    Three texture lookups in all, no normal map (cheap: the ground fills half of most frames)"""
     m = bpy.data.materials.new("GroveGround")
+    m.shadow_method = 'NONE'
     nt = node_tree(m)
     tc = N(nt, "ShaderNodeTexCoord", -2400, 0)
     mm = N(nt, "ShaderNodeMapping", -2200, 300)
@@ -485,63 +492,79 @@ def mat_ground():
     L(nt, tc.outputs["Object"], mm.inputs[0])
     mk = N(nt, "ShaderNodeTexImage", -2000, 300)
     mk.image = image(os.path.join(TEX, "ground_mask.png"), True)
+    mk.image.alpha_mode = 'CHANNEL_PACKED'
     mk.extension = 'EXTEND'
     L(nt, mm.outputs[0], mk.inputs[0])
     sm = N(nt, "ShaderNodeSeparateColor", -1750, 300)
     L(nt, mk.outputs[0], sm.inputs[0])
-    soil, lane, rut = sm.outputs[0], sm.outputs[1], sm.outputs[2]
-    mv = N(nt, "ShaderNodeMapping", -2200, -100)
-    mv.inputs["Scale"].default_value = (1 / 64, 1 / 64, 1)
-    L(nt, tc.outputs["Object"], mv.inputs[0])
-    vt = N(nt, "ShaderNodeTexImage", -2000, -100)
-    vt.image = image(os.path.join(TEX, "ground_var.png"), True)
-    L(nt, mv.outputs[0], vt.inputs[0])
-    sv = N(nt, "ShaderNodeSeparateColor", -1750, -100)
-    L(nt, vt.outputs[0], sv.inputs[0])
-    fine, broad = sv.outputs[0], sv.outputs[1]
-
-    def mp(scale, y):
-        n = N(nt, "ShaderNodeMapping", -1500, y)
-        n.inputs["Scale"].default_value = (1 / scale, 1 / scale, 1)
-        L(nt, tc.outputs["Object"], n.inputs[0])
-        return n.outputs[0]
-    vS, vG, vL = mp(5.0, 900), mp(2.6, 650), mp(3.2, -700)
-    tS, tG, tL = tex(nt, "dirt_aerial_03", "diff", vS, -1250, 900), tex(nt, "sparse_grass", "diff", vG, -1250, 650), tex(nt, "dirt_floor", "diff", vL, -1250, -700)
-    nS, nG, nL = tex(nt, "dirt_aerial_03", "nor", vS, -1000, 1400), tex(nt, "sparse_grass", "nor", vG, -1000, 1200), tex(nt, "dirt_floor", "nor", vL, -1000, 1000)
-    cS = mixrgb(nt, 1.0, tS.outputs[0], (0.62, 0.52, 0.44, 1), 'MULTIPLY', -900, 900)
-    cG = mixrgb(nt, 1.0, tG.outputs[0], (0.85, 1.05, 0.62, 1), 'MULTIPLY', -900, 650)
-    cG = mixrgb(nt, math_n(nt, 'MULTIPLY', broad, 0.45, x=-1000, y=500), cG, (0.2, 0.18, 0.07, 1), 'MIX', -700, 600)
-    cL = mixrgb(nt, 1.0, tL.outputs[0], (0.84, 0.74, 0.62, 1), 'MULTIPLY', -900, -600)
-    cL = mixrgb(nt, math_n(nt, 'MULTIPLY', rut, 0.42, x=-900, y=-400), cL, (0.05, 0.035, 0.025, 1), 'MIX', -700, -550)
-    # frost crust on grass (and a little on soil and lane), amount from the shared "gfrost" value
-    gf = grp(nt, "gfrost", -900, 1700).outputs[0]
-    bw = N(nt, "ShaderNodeRGBToBW", -600, 750)
-    L(nt, cG, bw.inputs[0])
-    frg = math_n(nt, 'MULTIPLY', gf, math_n(nt, 'MULTIPLY_ADD', fine, 0.9, 0.3, x=-600, y=1500), x=-450, y=1500, clamp=True)
-    frost_col = mixrgb(nt, 1.0, (0.62, 0.68, 0.78, 1), math_n(nt, 'MULTIPLY_ADD', bw.outputs[0], 2.0, 0.4, x=-450, y=750), 'MULTIPLY', -300, 700)
-    cG = mixrgb(nt, math_n(nt, 'MULTIPLY', frg, 0.8, x=-300, y=1500), cG, frost_col, 'MIX', -150, 650)
-    cS = mixrgb(nt, math_n(nt, 'MULTIPLY', frg, 0.2, x=-300, y=1400), cS, (0.42, 0.45, 0.52, 1), 'MIX', -150, 850)
-    cL = mixrgb(nt, math_n(nt, 'MULTIPLY', frg, 0.14, x=-300, y=1300), cL, (0.5, 0.52, 0.58, 1), 'MIX', -150, -550)
+    soil, lane, rut, fine = sm.outputs[0], sm.outputs[1], sm.outputs[2], mk.outputs["Alpha"]
+    ck = N(nt, "ShaderNodeTexImage", -2000, 650)
+    ck.image = image(os.path.join(TEX, "ground_col.jpg"))
+    ck.extension = 'EXTEND'
+    L(nt, mm.outputs[0], ck.inputs[0])
+    md = N(nt, "ShaderNodeMapping", -2200, -200)
+    md.inputs["Scale"].default_value = (1 / 2.5, 1 / 2.5, 1)
+    L(nt, tc.outputs["Object"], md.inputs[0])
+    dk = N(nt, "ShaderNodeTexImage", -2000, -200)
+    dk.image = image(os.path.join(TEX, "ground_detail.jpg"), True)
+    L(nt, md.outputs[0], dk.inputs[0])
+    sd = N(nt, "ShaderNodeSeparateColor", -1750, -200)
+    L(nt, dk.outputs[0], sd.inputs[0])
+    d = math_n(nt, 'ADD', math_n(nt, 'MULTIPLY', sd.outputs[0], math_n(nt, 'SUBTRACT', 1.0, soil, x=-1600, y=0), x=-1450, y=-100),
+               math_n(nt, 'MULTIPLY', sd.outputs[1], soil, x=-1450, y=-250), x=-1300, y=-150)
+    d = math_n(nt, 'ADD', math_n(nt, 'MULTIPLY', d, math_n(nt, 'SUBTRACT', 1.0, lane, x=-1300, y=0), x=-1150, y=-100),
+               math_n(nt, 'MULTIPLY', sd.outputs[2], lane, x=-1150, y=-250), x=-1000, y=-150)
+    dm = math_n(nt, 'MULTIPLY_ADD', d, 1.7, 0.15, x=-850, y=-150)          # 0.5 -> 1.0
+    col = mixrgb(nt, 1.0, ck.outputs[0], dm, 'MULTIPLY', -700, 500)
+    # frost crust, mostly on the grass; amount from the shared "gfrost" value
+    gf = grp(nt, "gfrost", -900, 1200).outputs[0]
+    grass = math_n(nt, 'MULTIPLY', math_n(nt, 'SUBTRACT', 1.0, soil, x=-1000, y=1000), math_n(nt, 'SUBTRACT', 1.0, lane, x=-1000, y=900), x=-850, y=950)
+    where = math_n(nt, 'MULTIPLY_ADD', grass, 0.65, 0.15, x=-700, y=950)
+    frg = math_n(nt, 'MULTIPLY', math_n(nt, 'MULTIPLY', gf, math_n(nt, 'MULTIPLY_ADD', fine, 0.9, 0.3, x=-700, y=1200), x=-550, y=1200), where, x=-400, y=1100, clamp=True)
+    bw = N(nt, "ShaderNodeRGBToBW", -500, 700)
+    L(nt, col, bw.inputs[0])
+    frost_col = mixrgb(nt, 1.0, (0.62, 0.68, 0.78, 1), math_n(nt, 'MULTIPLY_ADD', bw.outputs[0], 2.0, 0.4, x=-350, y=800), 'MULTIPLY', -200, 750)
+    col = mixrgb(nt, frg, col, frost_col, 'MIX', -50, 600)
     # the farmer's ground goes dark and glossy under ice (x < -1 inside the grove rows' y range)
-    ice = grp(nt, "ice", -900, 1900).outputs[0]
-    sep = N(nt, "ShaderNodeSeparateXYZ", -1750, 1900)
+    ice = grp(nt, "ice", -900, 1700).outputs[0]
+    sep = N(nt, "ShaderNodeSeparateXYZ", -1750, 1700)
     L(nt, tc.outputs["Object"], sep.inputs[0])
     X, Y = sep.outputs[0], sep.outputs[1]
-    farm = math_n(nt, 'MULTIPLY', math_n(nt, 'MULTIPLY', N_sm(nt, -1.6, -0.9, X, True), N_sm(nt, -37.0, -36.0, X), x=-700, y=1900),
-                  math_n(nt, 'MULTIPLY', N_sm(nt, -6.6, -5.7, Y), N_sm(nt, 41.2, 42.6, Y, True), x=-700, y=2050), x=-550, y=1900)
-    wet = math_n(nt, 'MULTIPLY', ice, farm, x=-400, y=1900)
-    col = mixrgb(nt, soil, cG, cS, 'MIX', 100, 700)
-    col = mixrgb(nt, lane, col, cL, 'MIX', 250, 500)
-    col = mixrgb(nt, math_n(nt, 'MULTIPLY', wet, 0.45, x=100, y=1900), col, (0.6, 0.7, 0.85, 1), 'MULTIPLY', 400, 500)
-    nrm = mixrgb(nt, soil, nG.outputs[0], nS.outputs[0], 'MIX', -300, 1250)
-    nrm = mixrgb(nt, lane, nrm, nL.outputs[0], 'MIX', -100, 1200)
-    nmap = N(nt, "ShaderNodeNormalMap", 100, 1200, i_Strength=0.9)
-    L(nt, nrm, nmap.inputs["Color"])
+    farm = math_n(nt, 'MULTIPLY', math_n(nt, 'MULTIPLY', N_sm(nt, -1.6, -0.9, X, True), N_sm(nt, -37.0, -36.0, X), x=-700, y=1700),
+                  math_n(nt, 'MULTIPLY', N_sm(nt, -6.6, -5.7, Y), N_sm(nt, 41.2, 42.6, Y, True), x=-700, y=1850), x=-550, y=1700)
+    wet = math_n(nt, 'MULTIPLY', ice, farm, x=-400, y=1700)
+    col = mixrgb(nt, math_n(nt, 'MULTIPLY', wet, 0.45, x=100, y=1700), col, (0.6, 0.7, 0.85, 1), 'MULTIPLY', 200, 500)
     rough = math_n(nt, 'MULTIPLY_ADD', rut, -0.3, 0.92, x=200, y=200)
     rough = math_n(nt, 'MULTIPLY_ADD', wet, -0.7, rough, x=350, y=200)
-    p = principled(nt, 650, 400, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
+    p = principled(nt, 650, 400, Base_Color=col, Roughness=rough)
     p.inputs["Specular IOR Level"].default_value = 0.35
     finish(nt, p.outputs[0], x=1000)
+    return m
+
+
+def mat_far_ground():
+    """the far fields and hills: one tiled grass lookup with broad variation"""
+    m = bpy.data.materials.new("GroveFarGround")
+    m.shadow_method = 'NONE'
+    nt = node_tree(m)
+    tc = N(nt, "ShaderNodeTexCoord", -1400, 0)
+    mp = N(nt, "ShaderNodeMapping", -1200, 0)
+    mp.inputs["Scale"].default_value = (1 / 7.0, 1 / 7.0, 1)
+    L(nt, tc.outputs["Object"], mp.inputs[0])
+    t = tex(nt, "sparse_grass", "diff", mp.outputs[0], -1000, 0)
+    vm = N(nt, "ShaderNodeMapping", -1200, -300)
+    vm.inputs["Scale"].default_value = (1 / 300, 1 / 300, 1)
+    L(nt, tc.outputs["Object"], vm.inputs[0])
+    vk = N(nt, "ShaderNodeTexImage", -1000, -300)
+    vk.image = image(os.path.join(TEX, "ground_mask.png"), True)
+    L(nt, vm.outputs[0], vk.inputs[0])
+    col = mixrgb(nt, 1.0, t.outputs[0], (0.55, 1.3, 0.42, 1), 'MULTIPLY', -700, 0)
+    col = mixrgb(nt, math_n(nt, 'MULTIPLY', vk.outputs["Alpha"], 0.5, x=-800, y=-300), col, (0.2, 0.18, 0.07, 1), 'MIX', -500, 0)
+    gf = grp(nt, "gfrost", -900, 300).outputs[0]
+    col = mixrgb(nt, math_n(nt, 'MULTIPLY', gf, 0.6, x=-500, y=300), col, (0.42, 0.47, 0.55, 1), 'MIX', -300, 100)
+    p = principled(nt, Base_Color=col, Roughness=0.95)
+    p.inputs["Specular IOR Level"].default_value = 0.3
+    finish(nt, p.outputs[0])
     return m
 
 
@@ -641,11 +664,11 @@ def fib_dirs(n, seed):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-ORANGE = srgb("#f0700c")
+ORANGE = srgb("#f26a08")
 OR = 0.04
 
 
-def orange_unit(seg, rings, seed, irr=0.03):
+def orange_unit(seg, rings, seed, irr=0.014):
     """an orange in its own frame: verts, faces (quads/tris), per-vertex colour factor; slightly squashed, slightly
     irregular, a shallow dimple at the stem end"""
     ns = Vector((seed * 1.37, seed * 0.71, 3.3))
@@ -657,7 +680,7 @@ def orange_unit(seg, rings, seed, irr=0.03):
             d = Vector((math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th)))
             dip = 0.075 * math.exp(-((th / 0.24) ** 2))
             nav = 0.03 * math.exp(-(((math.pi - th) / 0.3) ** 2))
-            k = (1 + irr * 2.6 * fbm(d * 1.3 + ns, 2)) * (1 - dip - nav)
+            k = (1 + irr * 2.6 * fbm(d * 0.9 + ns, 2)) * (1 - dip - nav)
             verts.append(Vector((d.x * OR * k, d.y * OR * k, d.z * OR * 0.9 * k)))
             shade.append((1 - 0.26 * sstep(0.25, -1, d.z), 0.06 * sstep(0.55, 1, d.z)))
     faces = []
@@ -791,7 +814,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
     for ci, (c, rr, kind) in enumerate(clumps):
         ns = Vector((ci * 3.1 + r.random() * 9, r.random() * 9, 1.7))
         sq = 0.84
-        k0 = 0.62 if kind != "fill" else 0.8
+        k0 = {"fill": 0.6, "hero": 0.4}.get(kind, 0.55)
         base = len(core.v)
         for d in ico_v:
             k = k0 * (1 + 0.34 * fbm(d * 1.5 + ns, 2))
@@ -805,7 +828,7 @@ def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_lis
         if kind == "fill":
             continue
         rel = rr / 0.9
-        n = int(n_base * rel ** (2 - 2 * size_pow))
+        n = int(n_base * rel ** (2 - 2 * size_pow) * (1.6 if kind == "hero" else 1.0))
         for d in fib_dirs(n, int(r.random() * 1e6)):
             if d.z < -0.72 and r.random() < 0.5:
                 continue
@@ -882,9 +905,9 @@ class TreeParts:
         if self.hero is not None:
             h = self.hero
             out = Vector((h.x, h.y, 0)).normalized()
-            hc = h + Vector((0, 0, 0.42)) - out * 0.28
-            cl = [c for c in cl if c[2] == "fill" or (c[0] - hc).length > c[1] + 0.3]
-            cl.append((hc, 0.6, "hero"))
+            hc = h + Vector((0, 0, 0.16)) - out * 0.52
+            cl = [c for c in cl if c[2] == "fill" or (c[0] - hc).length > c[1] + 0.25]
+            cl.append((hc, 0.66, "hero"))
         self.clumps = cl
 
     # ---- trunk, limbs, branches ----
@@ -964,14 +987,18 @@ class TreeParts:
             colmul = ((1.0 + (r.random() - 0.5) * 0.08) * (0.94 + r.random() * 0.12), (0.9 + r.random() * 0.22), (0.85 + r.random() * 0.3))
             self.fruits.append((pos, q, sc, colmul))
 
-    def clear_cards_near(self, pts, front=None):
-        """drop leaf cards that would hide these points (the fruit, the hero orange)"""
+    def clear_cards_near(self, pts, hero=None, front=None):
+        """drop leaf cards that cut through these points (fruit), and those between the hero orange and a camera
+        looking at it from the `front` direction"""
         drop = set()
         for (cp, fi) in self.card_centres:
             for p, rr in pts:
                 if (cp - p).length < rr:
                     drop.add(fi)
-                if front is not None and (cp - p).length < 0.7 and (cp - p).normalized().dot(front) > 0.3:
+            if hero is not None:
+                rel = cp - hero
+                t = rel.dot(front)
+                if t > -0.05 and (rel - front * t).length < 0.17 + 0.25 * max(0.0, t):
                     drop.add(fi)
         if drop:
             mb = self.mb_cards
@@ -1044,18 +1071,18 @@ def build(scene):
     random.seed(7)
     sc = scene
     sc.render.engine = 'BLENDER_EEVEE'
-    G["ice"], G["frost"], G["gfrost"] = value_group("GroveIce", 0.0), value_group("GroveFrost", 0.0), value_group("GroveGroundFrost", 0.12)
+    G["ice"], G["frost"], G["gfrost"] = value_group("GroveIce", 0.0), value_group("GroveFrost", 0.0), value_group("GroveGroundFrost", 0.08)
     G["haze"] = haze_group()
     root = bpy.data.collections.new("Grove")
     sc.collection.children.link(root)
     lib = bpy.data.collections.new("GroveLib")  # tree variants, not linked to the scene (instanced)
     M = {
-        "bark": mat_photo("GroveBark", "trident_maple_bark", (0.78, 0.7, 0.62), 0.45, nstr=1.4),
+        "bark": mat_photo("GroveBark", "trident_maple_bark", (0.78, 0.7, 0.62), 0.45, rough=0.85, nstr=1.4),
         "leafF": mat_leaf("GroveLeafF", "F"), "leafN": mat_leaf("GroveLeafN", "N"), "leafB": mat_leaf("GroveLeafB", "plain"),
         "coreF": mat_core("GroveCoreF", True), "coreN": mat_core("GroveCoreN", False), "coreB": mat_core("GroveCoreB", True),
         "orF": mat_orange("GroveOrangeF", True), "orN": mat_orange("GroveOrangeN", False),
         "calyx": mat_plain("GroveCalyx", "#3d6a22", 0.5),
-        "ice": mat_ice("GroveIce"), "icicle": mat_ice("GroveIcicle", 0.95, (0.74, 0.84, 0.94), (0.5, 0.62, 0.76)),
+        "ice": mat_ice("GroveIce"), "icicle": mat_ice("GroveIcicle", 0.95, (0.84, 0.91, 0.98), (0.55, 0.67, 0.8)),
     }
     shell_keys, icicle_keys, shrivel_keys = [], [], []
 
@@ -1097,7 +1124,7 @@ def build(scene):
         return out
 
     global UNIT_HI, UNIT_LO, CAL
-    UNIT_HI, UNIT_LO, CAL = orange_unit(20, 12, 3), orange_unit(10, 7, 5, 0.02), calyx_unit()
+    UNIT_HI, UNIT_LO, CAL = orange_unit(20, 12, 3), orange_unit(10, 7, 5), calyx_unit()
 
     # ---- tree variants (collections instanced over the rows) ----
     variants = {}
@@ -1137,7 +1164,7 @@ def build(scene):
         local = Vector(opos) - Vector(tpos)
         tp = TreeParts(seed, True, 3.9, 3.9, hero=local)
         front = Vector((local.x, local.y, 0)).normalized()
-        tp.clear_cards_near([(local, 0.3)] + [(f[0], 0.12) for f in tp.fruits], front=(front + Vector((0, 0, -0.1))).normalized())
+        tp.clear_cards_near([(local, 0.13)] + [(f[0], 0.1) for f in tp.fruits], local, (front + Vector((0, 0, 0.05))).normalized())
         hc = bpy.data.collections.new(f"HeroTree{side}")
         root.children.link(hc)
         leaves, extra = hero_leaves(local, front, seed)
@@ -1170,7 +1197,7 @@ def build(scene):
     gval = lambda k: G[k].nodes["value"].outputs[0]
 
     def ground_frost():
-        gval("gfrost").default_value = 0.12 + 0.6 * max(state["ice"], state["frost"])
+        gval("gfrost").default_value = 0.08 + max(0.5 * state["frost"], 0.22 * state["ice"])
 
     def set_ice(u):
         u = clamp01(float(u))
@@ -1242,9 +1269,12 @@ def hero_leaves(local, front, seed):
         e = (r.random() - 0.35) * 1.1
         dirn = (front * math.cos(a) + side * math.sin(a)) * math.cos(e) + Vector((0, 0, math.sin(e)))
         p = local + dirn.normalized() * (0.06 + r.random() * 0.26) - front * 0.08
-        if (p - local).normalized().dot(front) > 0.45 and (p - local).length < 0.3:
+        rel = p - local
+        if rel.normalized().dot(front) > 0.45 and rel.length < 0.3:
             continue
-        L = 0.08 + r.random() * 0.03
+        if rel.z < 0.02 and rel.dot(front) > -0.02:
+            continue
+        L = 0.075 + r.random() * 0.025
         d = (dirn * 0.7 + Vector(((r.random() - 0.5) * 0.8, (r.random() - 0.5) * 0.8, -0.2 - r.random() * 0.5))).normalized()
         upv = (front * 0.6 + Vector((0, 0, 0.8))).normalized()
         v = 0.8 + r.random() * 0.25
@@ -1264,18 +1294,19 @@ def hero_leaf_mat(M, side):
     nimg = N(nt, "ShaderNodeTexImage", -1000, -150)
     nimg.image = image(os.path.join(TEX, "leaf_one_nor.png"), True)
     L(nt, uv.outputs[0], d.inputs[0]); L(nt, uv.outputs[0], nimg.inputs[0])
-    nmap = N(nt, "ShaderNodeNormalMap", -600, -150, i_Strength=0.6)
+    nmap = N(nt, "ShaderNodeNormalMap", -600, -150, i_Strength=0.35)
     L(nt, nimg.outputs[0], nmap.inputs["Color"])
     vc = N(nt, "ShaderNodeVertexColor", -1000, 450, layer_name="col")
     col = mixrgb(nt, 1.0, d.outputs[0], vc.outputs[0], 'MULTIPLY', -700, 300)
     up = world_up(nt)
     if side == "F":
         ice = grp(nt, "ice", -900, 650).outputs[0]
-        fac = math_n(nt, 'MULTIPLY', ice, math_n(nt, 'MULTIPLY_ADD', up, 0.2, 0.3, x=-650, y=650), x=-350, y=650)
-        icy = mixrgb(nt, 1.0, col, (0.55, 0.66, 0.8, 1.0), 'SCREEN', -450, 400)
+        fac = math_n(nt, 'MULTIPLY', ice, math_n(nt, 'MULTIPLY_ADD', up, 0.1, 0.15, x=-650, y=650), x=-350, y=650)
+        icy = mixrgb(nt, 1.0, col, (0.2, 0.26, 0.34, 1.0), 'SCREEN', -450, 400)
         col = mixrgb(nt, fac, col, icy, 'MIX', -250, 350)
-        rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.28, 0.34, x=-250, y=100)
-        p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0], Coat_Weight=math_n(nt, 'MULTIPLY_ADD', ice, 0.7, 0.3, x=-250, y=-50), Coat_Roughness=0.05)
+        rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.3, 0.42, x=-250, y=100)
+        p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0], Coat_Weight=math_n(nt, 'MULTIPLY_ADD', ice, 0.9, 0.08, x=-250, y=-50), Coat_Roughness=0.05)
+        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.5, 0.25, x=-250, y=-200), p.inputs["Specular IOR Level"])
     else:
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
@@ -1284,7 +1315,8 @@ def hero_leaf_mat(M, side):
         c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.85, x=-450, y=700), col, dead, 'MIX', -300, 400)
         rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', up, 0.22, 0.2, x=-450, y=850, clamp=True), x=-300, y=850)
         col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
-        p = principled(nt, Base_Color=col, Roughness=math_n(nt, 'MULTIPLY_ADD', fr, 0.5, 0.34, x=-250, y=100), Normal=nmap.outputs[0])
+        p = principled(nt, Base_Color=col, Roughness=math_n(nt, 'MULTIPLY_ADD', fr, 0.45, 0.42, x=-250, y=100), Normal=nmap.outputs[0])
+        p.inputs["Specular IOR Level"].default_value = 0.25
     finish(nt, p.outputs[0])
     return m
 
@@ -1292,7 +1324,7 @@ def hero_leaf_mat(M, side):
 def hero_orange(name, pos, mat, cal_mat, coll, seed):
     """the hero orange (high resolution), origin at its centre, stem tilted toward the crown"""
     mb = MB()
-    unit = orange_unit(64, 40, seed, 0.03)
+    unit = orange_unit(64, 40, seed, 0.012)
     tilt = UP.rotation_difference(Vector((-0.22, 0.2, 1)).normalized())
     add_orange(mb, Matrix.LocRotScale(Vector(), tilt, Vector((1.06, 1.06, 1.06))), unit, calyx_unit(), (1.0, 1.0, 1.0))
     o = obj(name, mb.mesh(name), coll, [mat, cal_mat], pos)
@@ -1301,8 +1333,9 @@ def hero_orange(name, pos, mat, cal_mat, coll, seed):
     top = tilt @ Vector((0, 0, OR * 0.9 * 1.06 + 0.008))
     d = Vector((-(pos[0] - (HERO_TREE[0] if pos[0] < 0 else NEIGH_TREE[0])), -(pos[1] - HERO_TREE[1]), 0)).normalized()
     pts = [top, top + Vector((0, 0, 0.04)) + d * 0.03, top + Vector((0, 0, 0.1)) + d * 0.12, top + Vector((0, 0, 0.22)) + d * 0.3]
-    tube(tw, pts, [0.003, 0.004, 0.006, 0.008], 7, 0.3, 4)
-    t = obj(name + "_twig", tw.mesh(name + "_twig", cols=False), coll, [bpy.data.materials["GroveBark"]], pos)
+    tube(tw, pts, [0.0026, 0.0032, 0.0042, 0.0055], 7, 0.3, 4)
+    twm = bpy.data.materials.get("GroveTwig") or mat_plain("GroveTwig", "#4a5a24", 0.55)
+    t = obj(name + "_twig", tw.mesh(name + "_twig", cols=False), coll, [twm], pos)
     t.parent = None
     return o
 
@@ -1310,13 +1343,13 @@ def hero_orange(name, pos, mat, cal_mat, coll, seed):
 def hero_shell(pos, M, coll):
     """the hero orange's ice shell: a smooth whole shell (crack = 0) and five curved shards with real thickness;
     a drip icicle under the fruit rides on the bottom shard"""
-    HR, HT = 0.0455, 0.0125
+    HR, HT = 0.0448, 0.0085
     ns = Vector((5.0, 1.0, 2.0))
 
     def deform(d, rad):
-        k = 1 + 0.06 * fbm(d * 2.1 + ns, 2)
+        k = 1 + 0.1 * fbm(d * 2.3 + ns, 2) * (rad - HR) / HT
         p = Vector((d.x * rad * k, d.y * rad * k, d.z * rad * 0.93 * k))
-        p.z -= 0.016 * max(-d.z, 0) ** 6 * (rad / (HR + HT))
+        p.z -= 0.022 * max(-d.z, 0) ** 5 * (rad - HR) / HT
         return p
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
@@ -1457,7 +1490,7 @@ def build_ground(root):
     for i, p in enumerate(v):
         if -80 < p[0] < 80 and -40 < p[1] < 80:
             v[i] = (p[0], p[1], -0.3)
-    obj("GroveGroundFar", mk_mesh("GroveGroundFar", v, keep), root, [m])
+    obj("GroveGroundFar", mk_mesh("GroveGroundFar", v, keep), root, [mat_far_ground()])
     return o
 
 
@@ -1671,33 +1704,26 @@ def build_back(root, M):
     utility poles along the lane: low-detail trees instanced from a few variants"""
     lib = bpy.data.collections.get("GroveLib")
     leafm = M["leafB"]
+    for k in ("leafB", "coreB"):
+        M[k].shadow_method = 'NONE'
     bvars = []
     for k, (kind, seed) in enumerate((("pine", 11), ("pine", 12), ("round", 13), ("round", 14), ("oak", 15), ("oak", 16))):
         r = random.Random(seed)
         clumps = []
-        if kind == "pine":      # a tall narrow windbreak tree: clumps stacked up the trunk
-            top = 13 + r.random() * 4; base = 3.0
-            n = 7
-            for i in range(n):
-                t = i / (n - 1)
-                rr = 2.0 - 1.1 * t + r.random() * 0.3
-                a = r.random() * TAU
-                off = (1 - t) * 0.9 * r.random()
-                clumps.append((Vector((math.cos(a) * off, math.sin(a) * off, base + rr * 0.8 + t * (top - base - rr * 1.6))), rr, "c"))
-            Rh = 2.2
-        else:                    # a round broadleaf or a wide shade oak: clumps over a dome
-            top = (9 + r.random() * 3) if kind == "round" else (10 + r.random() * 3)
-            base = 2.2 if kind == "round" else 2.8
-            Rh = (3.4 + r.random() * 0.8) if kind == "round" else (6.0 + r.random() * 1.2)
-            n = 10 if kind == "round" else 13
-            Hc = (top - base) / 2
-            C = Vector((0, 0, base + Hc))
-            for d in fib_dirs(n, seed):
-                if d.z < -0.45:
-                    d = Vector((d.x, d.y, -d.z * 0.5))
-                rr = (1.6 + r.random() * 0.5) * (1.0 if kind == "round" else 1.25)
-                clumps.append((C + Vector((d.x * (Rh - rr * 0.8), d.y * (Rh - rr * 0.8), d.z * (Hc - rr * 0.7))), rr, "c"))
-            clumps.append((C, Rh * 0.55, "fill"))
+        # clumps over a dome: "pine" = a tall narrow windbreak tree, "round" = a broadleaf, "oak" = a wide shade tree
+        top = {"pine": 13 + r.random() * 4, "round": 9 + r.random() * 3, "oak": 10 + r.random() * 3}[kind]
+        base = {"pine": 2.0, "round": 1.6, "oak": 2.8}[kind]
+        Rh = {"pine": 3.2 + r.random() * 0.5, "round": 3.8 + r.random() * 0.8, "oak": 6.0 + r.random() * 1.2}[kind]
+        n = {"pine": 13, "round": 10, "oak": 13}[kind]
+        rs = {"pine": 0.85, "round": 1.0, "oak": 1.25}[kind]
+        Hc = (top - base) / 2
+        C = Vector((0, 0, base + Hc))
+        for d in fib_dirs(n, seed):
+            if d.z < -0.45:
+                d = Vector((d.x, d.y, -d.z * 0.5))
+            rr = (1.6 + r.random() * 0.5) * rs
+            clumps.append((C + Vector((d.x * (Rh - rr * 0.8), d.y * (Rh - rr * 0.8), d.z * (Hc - rr * 0.7))), rr, "c"))
+        clumps.append((C, min(Rh, Hc) * 0.6, "fill"))
         c = bpy.data.collections.new(f"BackTree{k}")
         lib.children.link(c)
         core, cards = clump_crown(r, clumps, Vector((0, 0, (base + top) / 2)), 34, 0.62, 1.0, 1)
@@ -1727,11 +1753,11 @@ def build_back(root, M):
         bc.objects.link(e)
     x = -150.0
     while x <= 150:
-        put(x + (r.random() - 0.5) * 2, 50.5 + (r.random() - 0.5) * 2.5, ("pine", "round"), 0.95 + r.random() * 0.15)
-        x += 7 + r.random() * 2
+        put(x + (r.random() - 0.5) * 2, 54 + (r.random() - 0.5) * 2.5, ("pine", "round"), 0.72 + r.random() * 0.14)
+        x += 5.5 + r.random() * 1.5
     x = -146.0
     while x <= 150:
-        put(x, 58 + (r.random() - 0.5) * 3, ("pine", "round"), 1.0 + r.random() * 0.15)
+        put(x, 62 + (r.random() - 0.5) * 3, ("pine", "round"), 0.8 + r.random() * 0.15)
         x += 8 + r.random() * 3
     for sx in (-1, 1):
         y = -2.0
@@ -1746,7 +1772,7 @@ def build_back(root, M):
         put(x, y, ("oak",), s)
     # barn near the farmer's house
     barn(root, -58, -34)
-    tower(root, -30, 100)
+    tower(root, -38, 125)
     poles(root)
 
 
@@ -1782,7 +1808,7 @@ def barn(root, x, y):
 
 
 def tower(root, x, y):
-    steel = mat_plain("GroveTowerSteel", "#9aa6b0", 0.5, 0.5)
+    steel = mat_plain("GroveTowerSteel", "#8f9ca6", 0.6, 0.15)
     mb = MB()
     H = 22.0
     for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
@@ -1902,13 +1928,13 @@ def sky_world(sc):
 # preview: blender -b --python grove.py -- --preview <outdir> [--res WxH] [--views a,b] [--rig night]
 VIEWS = {
     # name: (camera, look at, vertical fov deg, rig, ice, frost, crack)
-    "wide": ((-1.6, -14.0, 3.2), (-2.6, 12.0, 1.2), 52, "night", 0.0, 0.0, 0.0),
-    "wide_ice": ((0.6, -14.0, 3.2), (-1.5, 12.0, 1.2), 52, "night", 1.0, 0.6, 0.0),
+    "wide": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "night", 0.0, 0.0, 0.0),
+    "wide_ice": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "night", 1.0, 1.0, 0.0),
     "medium": ((-1.0, -10.2, 1.7), (-3.7, -4.3, 1.75), 46, "night", 0.0, 0.0, 0.0),
     "orange": ((-2.72, -5.36, 1.6), (-3.0, -5.0, 1.55), 40, "night", 0.0, 0.0, 0.0),
     "orange_ice": ((-2.72, -5.36, 1.6), (-3.0, -5.0, 1.55), 40, "night", 1.0, 0.0, 0.0),
     "crack": ((-2.62, -5.45, 1.62), (-3.0, -5.0, 1.5), 40, "sunrise", 1.0, 0.0, 0.5),
-    "sunrise": ((0.6, -14.0, 3.2), (-1.5, 12.0, 1.2), 52, "sunrise", 1.0, 1.0, 0.0),
+    "sunrise": ((0.3, -17.5, 5.2), (0.0, 16.0, 0.4), 55, "sunrise", 1.0, 1.0, 0.0),
     "neigh": ((6.0, -10.5, 1.6), (6.0, 0.0, 1.5), 46, "sunrise", 0.0, 1.0, 0.0),
     "crane": ((6.0, -30.0, 26.0), (0.0, 10.0, 0.0), 45, "night", 1.0, 0.0, 0.0),
     "fence": ((0.6, -11.0, 1.6), (0.0, 20.0, 1.5), 45, "night", 1.0, 0.6, 0.0),

@@ -334,7 +334,7 @@ CAST = [
          hat=HT.work_cap("#f2c230"), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#8e5bd0", pants="#2f4c8a", build="slim", scale=S,
-         hat=R.hair(GREY, -1, "part"), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
+         hat=HT.short_hair("#7a5232"), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]
 for _c in CAST: _c.update(LEGS)

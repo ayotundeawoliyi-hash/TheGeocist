@@ -164,11 +164,32 @@ class MB:
         return s.xf(st, M)
 
 
-COLL = {"root": None}
-def make(name, mb, mats, coll=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), scale=None, smooth_angle=35.0):
-    return obj(name, mesh_only(name, mb, mats, smooth_angle), coll, parent, loc, rot, scale)
+    def loft(s, rings, mi=0, caps=True, smooth=False, M=None):
+        """closed rings of equal length (lists of points), joined in order; caps at both ends (normals fixed later)"""
+        st = len(s.v); m = len(rings[0]); R_ = [[Vector(p) for p in r] for r in rings]
+        for r in R_:
+            for p in r: s.vert(p)
+        vs = [0.0]
+        for i in range(1, len(R_)): vs.append(vs[-1] + (sum(R_[i], Vector()) / m - sum(R_[i - 1], Vector()) / m).length)
+        for i in range(len(R_) - 1):
+            us = [0.0]
+            for k in range(m): us.append(us[-1] + (R_[i][(k + 1) % m] - R_[i][k]).length)
+            for k in range(m):
+                k2 = (k + 1) % m
+                s.face((st + i * m + k, st + i * m + k2, st + (i + 1) * m + k2, st + (i + 1) * m + k),
+                       [(us[k], vs[i]), (us[k + 1], vs[i]), (us[k + 1], vs[i + 1]), (us[k], vs[i + 1])], mi, smooth)
+        if caps:
+            for i, rev in ((0, True), (len(R_) - 1, False)):
+                idx = [st + i * m + k for k in range(m)]; uv = [(p.x, p.y + p.z) for p in R_[i]]
+                if rev: idx, uv = idx[::-1], uv[::-1]
+                s.face(idx, uv, mi, False)
+        return s.xf(st, M)
 
-def mesh_only(name, mb, mats, smooth_angle=35.0):
+COLL = {"root": None}
+def make(name, mb, mats, coll=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), scale=None, smooth_angle=35.0, fix=False):
+    return obj(name, mesh_only(name, mb, mats, smooth_angle, fix), coll, parent, loc, rot, scale)
+
+def mesh_only(name, mb, mats, smooth_angle=35.0, fix=False):
     """a mesh datablock from a builder (shared by linked duplicates)"""
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in mb.v], [], mb.f)
@@ -179,6 +200,9 @@ def mesh_only(name, mb, mats, smooth_angle=35.0):
         ca = me.color_attributes.new("amp", "FLOAT_COLOR", "POINT")
         ca.data.foreach_set("color", [x for c in mb.c for x in c])
     me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(smooth_angle)
+    if fix:   # closed solids: point every face outward
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     for m in (mats if isinstance(mats, (list, tuple)) else [mats]): me.materials.append(m)
     me.update()
     return me
@@ -353,38 +377,49 @@ def spray_mat(name, sheet):
     return m
 
 def flame_mat(name, core):
-    """additive flame shell: rising noise carves it into licking tongues of uneven height, soft at the silhouette.
-    Object colour R = strength (0 = out)"""
+    """additive flame tongues: rising noise carves each tongue into licks of uneven height, soft at the silhouette.
+    Vertex colour amp: R = height along its own tongue (0..1), G = the tongue's seed. Object colour R = strength (0 = out)"""
     m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
     oi = nt.nodes.new("ShaderNodeObjectInfo"); oc = nd(nt, "ShaderNodeSeparateColor"); ln(nt, oi.outputs["Color"], oc.inputs[0])
+    at = nd(nt, "ShaderNodeAttribute", attribute_name="amp"); ac = nd(nt, "ShaderNodeSeparateColor"); ln(nt, at.outputs["Color"], ac.inputs[0])
+    q, seed = ac.outputs[0], ac.outputs[1]
     tm = nd(nt, "ShaderNodeValue"); tm.name = "time"; tm.label = "time"; rnd = oi.outputs["Random"]
     x, y, z = sp.outputs[0], sp.outputs[1], sp.outputs[2]
-    H = 0.62 if core else 1.35
-    def nz(sx, sz, speed, scale, detail, rough, dist, off):
+    def nz(sx, sz, speed, scale, detail, rough, off):
         cv = nd(nt, "ShaderNodeCombineXYZ")
-        ln(nt, math_(nt, "ADD", math_(nt, "MULTIPLY", x, sx), math_(nt, "MULTIPLY", rnd, 17.0 + off)), cv.inputs[0])
-        ln(nt, math_(nt, "MULTIPLY", y, sx), cv.inputs[1])
+        ln(nt, math_(nt, "ADD", math_(nt, "MULTIPLY", x, sx), math_(nt, "ADD", math_(nt, "MULTIPLY", rnd, 17.0 + off), math_(nt, "MULTIPLY", seed, 11.0))), cv.inputs[0])
+        ln(nt, math_(nt, "ADD", math_(nt, "MULTIPLY", y, sx), math_(nt, "MULTIPLY", seed, 7.0 + off)), cv.inputs[1])
         ln(nt, math_(nt, "SUBTRACT", math_(nt, "MULTIPLY", z, sz), math_(nt, "MULTIPLY", tm.outputs[0], speed)), cv.inputs[2])
-        n = nd(nt, "ShaderNodeTexNoise", Scale=scale, Detail=detail, Roughness=rough, Distortion=dist); ln(nt, cv.outputs[0], n.inputs["Vector"])
+        n = nd(nt, "ShaderNodeTexNoise", Scale=scale, Detail=detail, Roughness=rough); ln(nt, cv.outputs[0], n.inputs["Vector"])
         return n.outputs["Fac"]
-    fine = nz(3.2, 1.9, 3.1, 1.6, 2.0 if core else 3.0, 0.55, 0.0, 0.0)       # turbulence that eats the edges
-    tongue = nz(1.6, 0.9, 1.9, 1.3, 1.0, 0.5, 0.0, 5.0)                        # big licks: uneven heights
-    hz = mrange(nt, z, 0.0, H, 0.0, 1.0, smooth=False)
-    top = mrange(nt, math_(nt, "ADD", hz, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", tongue, 0.5), 1.5)), 0.15, 0.95, 1.0, 0.0)
-    bot = mrange(nt, hz, 0.0, 0.1)
+    fine = nz(3.6, 2.1, 3.4, 1.7, 2.0, 0.55, 0.0)        # turbulence that eats the edges
+    tongue = nz(1.9, 1.1, 2.2, 1.4, 1.0, 0.5, 5.0)       # big licks: uneven heights
+    top = mrange(nt, math_(nt, "ADD", q, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", tongue, 0.5), 1.4)), 0.2, 0.95, 1.0, 0.0)
+    bot = mrange(nt, q, 0.0, 0.14)
     lw = nd(nt, "ShaderNodeLayerWeight", Blend=0.5)
-    edge = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 2.2)
-    heat = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", edge, top), bot), 1.7)
-    heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", fine, 0.45), 1.6 if not core else 1.0))
-    heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", hz, 0.35))
-    mask = mrange(nt, heat, 0.0, 0.3)
+    edge = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, lw.outputs["Facing"]), 1.8)
+    heat = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", edge, top), bot), 1.8)
+    heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", fine, 0.45), 1.0 if core else 1.7))
+    heat = math_(nt, "SUBTRACT", heat, math_(nt, "MULTIPLY", q, 0.3))
+    mask = mrange(nt, heat, 0.0, 0.32)
     if core:
-        col = ramp(nt, heat, [(0.0, (1.0, 0.3, 0.02, 1)), (0.5, (1.0, 0.6, 0.12, 1)), (1.0, (1.0, 0.86, 0.5, 1))]); k = 1.5
+        col = ramp(nt, heat, [(0.0, (1.0, 0.34, 0.03, 1)), (0.5, (1.0, 0.62, 0.14, 1)), (1.0, (1.0, 0.86, 0.52, 1))]); k = 1.3
     else:
-        col = ramp(nt, heat, [(0.0, (0.5, 0.03, 0.0, 1)), (0.2, (0.95, 0.13, 0.01, 1)), (0.45, (1.0, 0.3, 0.02, 1)), (0.8, (1.0, 0.52, 0.08, 1)), (1.2, (1.0, 0.75, 0.3, 1))]); k = 1.15
+        col = ramp(nt, heat, [(0.0, (0.5, 0.03, 0.0, 1)), (0.2, (0.95, 0.13, 0.01, 1)), (0.45, (1.0, 0.32, 0.02, 1)), (0.8, (1.0, 0.55, 0.1, 1)), (1.0, (1.0, 0.75, 0.32, 1))]); k = 1.25
     strength = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", mask, oc.outputs[0]), k)
     em = nt.nodes.new("ShaderNodeEmission"); ln(nt, col, em.inputs["Color"]); ln(nt, strength, em.inputs["Strength"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); ad = nt.nodes.new("ShaderNodeAddShader")
+    ln(nt, em.outputs[0], ad.inputs[0]); ln(nt, tr.outputs[0], ad.inputs[1]); out(nt, ad.outputs[0])
+    return m
+
+def glow_disc_mat(name, color, k):
+    """additive pool of light on the ground: UV.x = distance from the centre (0..1); Object colour R = strength"""
+    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["UV"], sp.inputs[0])
+    oi = nt.nodes.new("ShaderNodeObjectInfo"); oc = nd(nt, "ShaderNodeSeparateColor"); ln(nt, oi.outputs["Color"], oc.inputs[0])
+    fall = math_(nt, "POWER", math_(nt, "SUBTRACT", 1.0, sp.outputs[0], clamp=True), 2.4)
+    em = nd(nt, "ShaderNodeEmission", Color=color); ln(nt, math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", fall, oc.outputs[0]), k), em.inputs["Strength"])
     tr = nt.nodes.new("ShaderNodeBsdfTransparent"); ad = nt.nodes.new("ShaderNodeAddShader")
     ln(nt, em.outputs[0], ad.inputs[0]); ln(nt, tr.outputs[0], ad.inputs[1]); out(nt, ad.outputs[0])
     return m

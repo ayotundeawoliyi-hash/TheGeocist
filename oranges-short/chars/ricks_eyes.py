@@ -43,13 +43,13 @@ def _oval_eye(cx, cy, W, lid=0.0):
     cid = f"rce{next(_ids)}"
     out = (f'<clipPath id="{cid}"><rect x="{cx-rx*2:.1f}" y="{ly:.1f}" width="{rx*4:.1f}" height="{ry*3:.1f}"/></clipPath>'
            f'<ellipse clip-path="url(#{cid})" cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{INK}"/>')
-    out += stroke(f"M {cx-rx*1.25:.1f} {ly:.1f} L {cx+rx*1.25:.1f} {ly:.1f}", 1, 0.019*W)   # thinner than the brow, like theirs
+    out += stroke(f"M {cx-rx*2.1:.1f} {ly:.1f} L {cx+rx*2.1:.1f} {ly:.1f}", 1, 0.022*W)   # their lid: about twice the eye's width
     return out, ly
 
-def _brow(cx, top, W, side, tilt=0.0, lift=0.0, arch=0.005):
+def _brow(cx, top, W, side, tilt=0.0, lift=0.0, arch=0.008):
     """a short THICK bar over the eye, gently arched, level at rest. tilt < 0 drops the inner end onto the eye
     (angry, determined), tilt > 0 raises it (worried); lift raises the whole bar (happy, surprised, skeptical)"""
-    hw = 0.056*W
+    hw = 0.068*W
     y = top - 0.052*W - lift*W                     # a clear gap above the lid, like their kid's and chef's brows
     yi, yo = y - tilt*0.03*W, y + tilt*0.03*W
     xi, xo = cx - side*hw, cx + side*hw
@@ -108,7 +108,10 @@ def eyes(x, y, W, f, state="open", lid=0.0, brows=None, odd_brow=None):
             e, top = _closed(cx, y, We), y - 0.03*We
         out += e
         b = odd_brow if (odd_brow and side == f) else brows
-        if b: out += _brow(cx, top, We, side, *b)
+        # their brows sit HIGH and at one height whatever the eyes do (measured on their chef and coaster kid:
+        # brow ~0.18 head widths above the eye centre, with forehead showing between lid and brow; their cop in the
+        # burglar short: brow-to-lid gap ~1.7-2 eye widths)
+        if b: out += _brow(cx, y - 0.10*We, We, side, *b)
     return out
 
 # ---------------- mouths ----------------
@@ -255,7 +258,7 @@ def _cubic(p0, c1, c2, p3, n=24):
     return [((1-t)**3*p0[0] + 3*(1-t)**2*t*c1[0] + 3*(1-t)*t*t*c2[0] + t**3*p3[0],
              (1-t)**3*p0[1] + 3*(1-t)**2*t*c1[1] + 3*(1-t)*t*t*c2[1] + t**3*p3[1]) for t in [k/n for k in range(n+1)]]
 
-def hair(color, part=1, style=None):
+def hair(color, part=1, style=None, rise=0.0):
     """their hair, measured on the boss, the "Japan" guy and the office pair: a cap over the skull that comes DOWN the
     temples to about eye level, a hairline with character (a fringe sweeping diagonally from high on one side to low
     on the other, or two curtains splitting at a side part for the older men), and a few long parallel strand bands
@@ -267,7 +270,7 @@ def hair(color, part=1, style=None):
     hi = mix(color, "#ffffff", 0.30)
     def draw(cx, hcy, W, H, s, f, hp):
         k = part*f                                                     # +1: high side / part on screen right
-        P = lambda u, v: (cx + k*u*W, hcy + v*H)
+        P = lambda u, v: (cx + k*u*W, hcy + (v - rise*(1 - min(1.0, abs(u)/0.55)) if v < 0 else v)*H)   # rise lifts the hairline over the brows
         side_y = hcy + 0.02*H
         arc = [(cx + (x-cx)*1.04, hcy + (y-hcy)*1.04) for x, y in hp if y < side_y]
         arc.sort(key=lambda q: math.atan2(q[1]-(hcy+0.3*H), q[0]-cx))  # screen left end -> over the top -> right end
