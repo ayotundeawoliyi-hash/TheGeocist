@@ -1119,6 +1119,7 @@ class TreeParts:
         for ci, (c, rr, kind) in enumerate(self.clumps):
             if kind == "fill":
                 continue
+            kb = max(0.5, self.keep_core_hero(c, rr)) if self.hero is not None else 1.0    # shrunk bodies (hero trees)
             nb = int((9 if hi else 4) * (rr / 0.75) ** 2)
             ns_ = int((5 if hi else 2) * (rr / 0.75) ** 2)
             for k in range(nb + ns_):
@@ -1127,7 +1128,7 @@ class TreeParts:
                 a = r.random() * TAU
                 s = math.sqrt(max(0.0, 1 - z * z))
                 d = Vector((math.cos(a) * s, math.sin(a) * s, z))
-                p = clump_point(c, rr * 0.88, d, self.ns[ci])
+                p = clump_point(c, rr * 0.88 * kb, d, self.ns[ci])
                 if bottom:
                     L = 0.09 + r.random() ** 1.6 * 0.3
                     add(p, L, L * (0.06 + r.random() * 0.03))
