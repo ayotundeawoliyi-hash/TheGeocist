@@ -593,40 +593,141 @@ def build_sprinklers(M, coll):
     return update
 
 
+# ------------------------------------------------------------------ helpers for the props below
+def bevel(ob, w, seg=3, angle=30.0):
+    """rounded edges (a static modifier, evaluated once)"""
+    md = ob.modifiers.new("bevel", "BEVEL"); md.width = w; md.segments = seg
+    md.limit_method = "ANGLE"; md.angle_limit = math.radians(angle); md.use_clamp_overlap = True
+    return ob
+
+def catmull(pts, n=8):
+    """a smooth curve through the points (Catmull-Rom), n steps per span"""
+    P = [Vector(p) for p in pts]; P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]; res = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n; t2, t3 = t * t, t * t * t
+            res.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    res.append(P[-2]); return res
+
+def objcol(nt):
+    oi = nt.nodes.new("ShaderNodeObjectInfo"); oc = nd(nt, "ShaderNodeSeparateColor"); ln(nt, oi.outputs["Color"], oc.inputs[0])
+    return oi, oc
+
+def paint_mat(name, color, rust=0.5, rough=0.4, coat=0.35, tile=0.9, zr=(0.3, 0.8), fade=0.12):
+    """painted steel with a clear coat, a little sun-faded; rust creeps up from the lower edges in ragged patches
+    (rusty_metal_05, box-projected in object space)"""
+    m, nt = mat_new(name)
+    bs = principled(nt, **{"Specular IOR Level": 0.5}); out(nt, bs.outputs[0])
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nd(nt, "ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1 / tile, 1 / tile, 1 / tile); ln(nt, tc.outputs["Object"], mp.inputs["Vector"])
+    def im(sfx, cs):
+        n = nt.nodes.new("ShaderNodeTexImage"); n.image = img(f"rusty_metal_05_{sfx}.jpg", cs); n.projection = "BOX"; n.projection_blend = 0.35
+        ln(nt, mp.outputs[0], n.inputs[0]); return n.outputs[0]
+    rc, rr, rn = im("diff", "sRGB"), im("rough", "Non-Color"), im("nor", "Non-Color")
+    sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
+    nz = nd(nt, "ShaderNodeTexNoise", Scale=2.4, Detail=6.0, Roughness=0.62); ln(nt, tc.outputs["Object"], nz.inputs["Vector"])
+    nz2 = nd(nt, "ShaderNodeTexNoise", Scale=0.7, Detail=2.0, Roughness=0.5); ln(nt, tc.outputs["Object"], nz2.inputs["Vector"])
+    low = mrange(nt, sp.outputs[2], zr[1], zr[0])
+    msk = math_(nt, "ADD", math_(nt, "MULTIPLY", low, 0.55), math_(nt, "MULTIPLY", nz.outputs["Fac"], 0.75))
+    mask = mrange(nt, msk, 1.0 - 0.32 * rust, 1.06 - 0.32 * rust)
+    pc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, nz2.outputs["Fac"], pc.inputs[0])
+    c = lin(color) if isinstance(color, str) else color
+    pc.inputs[1].default_value = c; pc.inputs[2].default_value = tuple(min(1.0, x * (1 + fade * 2.5) + fade * 0.08) for x in c[:3]) + (1,)
+    dirt = nd(nt, "ShaderNodeMixRGB", blend_type="MULTIPLY"); ln(nt, math_(nt, "MULTIPLY", low, 0.45), dirt.inputs[0])
+    ln(nt, pc.outputs[0], dirt.inputs[1]); dirt.inputs[2].default_value = (0.45, 0.38, 0.3, 1)
+    bc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, mask, bc.inputs[0]); ln(nt, dirt.outputs[0], bc.inputs[1]); ln(nt, rc, bc.inputs[2])
+    ln(nt, bc.outputs[0], bs.inputs["Base Color"])
+    rg = nd(nt, "ShaderNodeMapRange", clamp=True); ln(nt, mask, rg.inputs["Value"]); rg.inputs["To Min"].default_value = rough; ln(nt, rr, rg.inputs["To Max"])
+    ln(nt, rg.outputs[0], bs.inputs["Roughness"])
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "SUBTRACT", 1.0, mask), coat), bs.inputs["Coat Weight"])
+    nm = nd(nt, "ShaderNodeNormalMap"); ln(nt, rn, nm.inputs["Color"]); ln(nt, math_(nt, "ADD", 0.08, math_(nt, "MULTIPLY", mask, 0.9)), nm.inputs["Strength"])
+    ln(nt, nm.outputs[0], bs.inputs["Normal"])
+    return m
+
+def fabric_mat(name, rough=0.92):
+    """woven fabric; colour from the object colour (one material for every chair)"""
+    m, nt = mat_new(name)
+    oi, oc = objcol(nt)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nz = nd(nt, "ShaderNodeTexNoise", Scale=9.0, Detail=4.0, Roughness=0.6); ln(nt, tc.outputs["Object"], nz.inputs["Vector"])
+    mx = nd(nt, "ShaderNodeMixRGB", blend_type="MULTIPLY"); mx.inputs[0].default_value = 1.0
+    ln(nt, oi.outputs["Color"], mx.inputs[1]); ln(nt, mrange(nt, nz.outputs["Fac"], 0.3, 0.7, 0.82, 1.08, False), mx.inputs[2])
+    wv = nd(nt, "ShaderNodeTexWave", wave_type="BANDS", bands_direction="X", Scale=900.0, Distortion=0.0); ln(nt, tc.outputs["Object"], wv.inputs["Vector"])
+    wv2 = nd(nt, "ShaderNodeTexWave", wave_type="BANDS", bands_direction="Y", Scale=900.0, Distortion=0.0); ln(nt, tc.outputs["Object"], wv2.inputs["Vector"])
+    bp = nd(nt, "ShaderNodeBump", Strength=0.12, Distance=0.0005); ln(nt, math_(nt, "MAXIMUM", wv.outputs["Fac"], wv2.outputs["Fac"]), bp.inputs["Height"])
+    bs = principled(nt, **{"Roughness": rough, "Sheen Weight": 0.6, "Specular IOR Level": 0.3})
+    ln(nt, mx.outputs[0], bs.inputs["Base Color"]); ln(nt, bp.outputs[0], bs.inputs["Normal"]); out(nt, bs.outputs[0])
+    return m
+
+def lens_mat(name, base, emit, k, rough=0.06):
+    """glass lens over a reflector; glows with Object colour R (x k)"""
+    m = plain(name, base, rough=rough, coat=1.0, spec=1.0); nt = m.node_tree; bs = nt.nodes[m["bsdf"]]
+    oi, oc = objcol(nt)
+    bs.inputs["Emission Color"].default_value = lin(emit) if isinstance(emit, str) else emit
+    ln(nt, math_(nt, "MULTIPLY", oc.outputs[0], k), bs.inputs["Emission Strength"])
+    return m
+
+FONTS = {}
+def text(name, body, size, path, mat, coll, parent=None, loc=(0, 0, 0), rot=(math.pi / 2, 0, 0), align="CENTER", extrude=0.0006):
+    """a text object (Inter); default orientation reads from -Y"""
+    if path not in FONTS: FONTS[path] = bpy.data.fonts.load(path, check_existing=True)
+    cu = bpy.data.curves.new(name, "FONT"); cu.body = body; cu.font = FONTS[path]; cu.size = size
+    cu.align_x = align; cu.align_y = "CENTER"; cu.extrude = extrude; cu.materials.append(mat)
+    return obj(name, cu, coll, parent, loc, rot)
+
+def cam_info():
+    """(position, forward) of the scene camera, or None: lights switch off when they cannot be seen"""
+    cam = bpy.context.scene.camera
+    if cam is None: return None
+    mw = cam.matrix_world; return mw.translation.copy(), -Vector(mw.col[2][:3]).normalized()
+
+
 # ------------------------------------------------------------------ fire barrels
 BAR_R, BAR_H = 0.29, 0.88
-LIT_FIRE_SHADOW = tuple(int(c) for c in os.environ.get("PROPS_FIRE_SHADOW", "0").split(",") if c != "")          # barrels whose light casts soft shadows (cost: one cube map each)
+FIRE_LIGHTS = int(os.environ.get("PROPS_FIRE_LIGHTS", "5"))        # point lights for the barrels (no shadows; see the report)
+FIRE_SHADOW = os.environ.get("PROPS_FIRE_SHADOW", "0") == "1"      # soft shadows from them: very costly in EEVEE (cube maps per sample)
+FIRE_CUT = float(os.environ.get("PROPS_FIRE_CUT", "9"))            # light reach (m)
+FIRE_W = 130.0
+TONGUES = [  # dx, dy, height, base radius, lean about x, lean about y (each leans outward)
+    (0.0, 0.0, 1.2, 0.17, 0.0, 0.0), (0.1, 0.05, 0.92, 0.13, -0.1, 0.22), (-0.11, 0.05, 1.0, 0.13, -0.12, -0.24),
+    (0.04, -0.12, 0.8, 0.14, 0.24, 0.06), (-0.05, 0.12, 0.72, 0.12, -0.22, -0.05), (0.12, -0.08, 0.58, 0.11, 0.18, 0.28),
+    (-0.12, -0.07, 0.64, 0.11, 0.2, -0.26)]
 
 def build_fires(M, coll):
     fo, fc, smk, emb = flame_mat("fx_flame", False), flame_mat("fx_flame_core", True), smoke_mat("fx_smoke"), ember_mat("fx_embers")
-    soot = glow_photo(photo("p_soot", "rusty_metal_05", 0.9, tint="#5a4436", rough=1.0, metal=0.2), "p_soot_glow", (1.0, 0.36, 0.08, 1), 1.6, 0.45, 0.85)
+    gdm = glow_disc_mat("fx_fire_pool", (1.0, 0.42, 0.13, 1), 0.22)
+    soot = glow_photo(photo("p_soot", "rusty_metal_05", 0.9, tint="#5a4436", rough=1.0, metal=0.2), "p_soot_glow", (1.0, 0.36, 0.08, 1), 1.4, 0.45, 0.85)
     vent = emission_mat("fx_vent", "#ff7a1c", 0.0)
-    vnt = vent.node_tree; oi = vnt.nodes.new("ShaderNodeObjectInfo"); oc = nd(vnt, "ShaderNodeSeparateColor"); ln(vnt, oi.outputs["Color"], oc.inputs[0])
+    vnt = vent.node_tree; oi, oc = objcol(vnt)
     ln(vnt, math_(vnt, "MULTIPLY", oc.outputs[0], 1.1), vnt.nodes[vent["emit"]].inputs["Strength"])
-    # barrel shell (rust outside, sooty glowing inside), coals, the draft vent, two charred sticks
+    # barrel shell (rust outside, sooty glowing inside), coals, the draft vent, two charred log ends over the rim
     bb = MB()
     bb.lathe([(BAR_R, 0.0), (BAR_R, BAR_H)], seg=36)
     bb.ring(BAR_R, 0.012, seg=8, n=40, M=T(0, 0, BAR_H))
     for z in (0.015, BAR_H * 0.34, BAR_H * 0.67): bb.ring(BAR_R + 0.002, 0.008, seg=6, n=40, M=T(0, 0, z))
     bb.lathe([(BAR_R - 0.006, BAR_H - 0.004), (BAR_R - 0.006, 0.3)], seg=36, mi=1)
     bb.lathe([(0.0, 0.70), (BAR_R - 0.007, 0.70)][::-1], seg=36, mi=2)
-    # the draft vent cut low on the lane side: a curved glowing patch
     bb.grid(lambda u, v: Vector((math.sin((u - 0.5) * 0.52) * (BAR_R + 0.003), -math.cos((u - 0.5) * 0.52) * (BAR_R + 0.003), 0.07 + 0.1 * v)), 6, 1, mi=3)
-    bb.rod((0.06, -0.04, 0.55), (-0.16, 0.1, 1.12), 0.028, 0.022, seg=7, mi=4)
-    bb.rod((-0.08, 0.05, 0.55), (0.14, -0.12, 1.02), 0.024, 0.02, seg=7, mi=4)
+    bb.rod((0.1, -0.06, 0.62), (0.21, -0.17, 0.97), 0.03, 0.026, seg=7, mi=4)
+    bb.rod((-0.12, 0.05, 0.6), (-0.24, 0.13, 0.93), 0.026, 0.022, seg=7, mi=4)
     barrel_me = mesh_only("fire_barrel_proto", bb, [M.rust, soot, emb, vent, M.char])
-    # flames: an outer shell and a hot core (surfaces of revolution; the shader erodes them into tongues)
-    def shell(h, r, n=18):
-        prof = []
-        for i in range(n + 1):
-            z = h * i / n; q = z / h
-            rr = r * (math.sin(min(1.0, q / 0.22) * math.pi / 2) ** 0.7) * (1 - q) ** 0.75
-            prof.append((rr, z))
-        return prof
-    flb = MB(); flb.lathe(shell(1.35, 0.3), seg=24, mi=0); flb.lathe(shell(0.62, 0.17), seg=16, mi=1, M=T(0, 0, 0.04))
+    # flame: several tongues of uneven height leaning outward + a short hot core in the mouth
+    def shell(h, r, n):
+        return [(r * (math.sin(min(1.0, (i / n) / 0.25) * math.pi / 2) ** 0.6) * (1 - i / n) ** 0.8, h * i / n) for i in range(n + 1)]
+    flb = MB(); flb.has_col = True
+    def tongue(dx, dy, h, r, ax, ay, mi, seed, seg, n=14):
+        st = len(flb.v)
+        flb.lathe(shell(h, r, n), seg=seg, mi=mi, M=T(dx, dy, 0) @ R(ax, ay, 0))
+        for k in range(seg):
+            for i in range(n + 1): flb.c[st + k * (n + 1) + i] = (i / n, seed, 0.0, 1.0)
+    for k, tg in enumerate(TONGUES): tongue(*tg, 0, hsh(k * 3.7 + 1.3), 14)
+    tongue(0.0, 0.0, 0.52, 0.23, 0.0, 0.0, 1, 0.37, 18)
     flame_me = mesh_only("fire_flame_proto", flb, [fo, fc])
     pb = MB(); pb.lathe([(math.sin(math.pi * i / 8) * 0.5, -0.5 * math.cos(math.pi * i / 8)) for i in range(9)], seg=12)
     puff_me = mesh_only("fx_puff_proto", pb, [smk])
+    gd = MB(); gd.grid(lambda u, v: Vector((2.6 * u * math.cos(TAU * v), 2.6 * u * math.sin(TAU * v), 0.0)), 6, 28, uv=lambda u, v: (u, v))
+    pool_me = mesh_only("fx_pool_proto", gd, [gdm])
 
     bars = []
     for i, (x, y, z) in enumerate(BARRELS):
@@ -634,18 +735,21 @@ def build_fires(M, coll):
         if i % 3 == 1:
             b.material_slots[0].link = "OBJECT"; b.material_slots[0].material = M.rustred
         b.color = (0, 0, 0, 1)
-        f = obj(f"fire_flame_{i}", flame_me, coll, parent=b, loc=(0, 0, 0.6)); f.color = (0, 0, 0, 1)
-        ld = bpy.data.lights.new(f"fire_light_{i}", "POINT"); ld.color = (1.0, 0.52, 0.2); ld.energy = 0.0
-        ld.shadow_soft_size = 0.18; ld.use_shadow = i in LIT_FIRE_SHADOW
-        ld.use_custom_distance = True; ld.cutoff_distance = 14.0
-        lo = obj(f"fire_light_{i}", ld, coll, loc=(x, y, z + 1.25))
+        f = obj(f"fire_flame_{i}", flame_me, coll, parent=b, loc=(0, 0, 0.6), rot=(0, 0, hsh(i * 2.9) * TAU)); f.color = (0, 0, 0, 1)
+        pool = obj(f"fire_pool_{i}", pool_me, coll, loc=(x, y, z + 0.035)); pool.color = (0, 0, 0, 1)
         puffs = []
         for j in range(4):
             p = obj(f"fire_smoke_{i}_{j}", puff_me, coll, loc=(x, y, 2.0)); p.color = (0, 0, 0, 1); puffs.append(p)
-        bars.append(dict(b=b, f=f, l=ld, lo=lo, puffs=puffs, s=hsh(i * 1.7 + 0.4), x=x, y=y, z=z))
+        bars.append(dict(b=b, f=f, pool=pool, puffs=puffs, s=hsh(i * 1.7 + 0.4), x=x, y=y, z=z))
+    lights = []
+    for k in range(max(0, min(FIRE_LIGHTS, len(BARRELS)))):
+        ld = bpy.data.lights.new(f"fire_light_{k}", "POINT"); ld.color = (1.0, 0.5, 0.18); ld.energy = 0.0
+        ld.shadow_soft_size = 0.2; ld.use_shadow = FIRE_SHADOW; ld.use_custom_distance = True; ld.cutoff_distance = FIRE_CUT
+        lo = obj(f"fire_light_{k}", ld, coll, loc=(0, 0, -50)); lo.hide_render = True; lights.append(lo)
 
     def update(lit_list, t):
         set_time((fo, fc, smk, emb), t)
+        cand = []
         for i, B in enumerate(bars):
             L = clamp01(lit_list[i] if i < len(lit_list) else 0.0); s = B["s"]
             fl = 1 + 0.1 * math.sin(11.3 * t + s * 17) + 0.06 * math.sin(23.1 * t + s * 5) + 0.04 * math.sin(37.7 * t + s * 3)
@@ -654,33 +758,585 @@ def build_fires(M, coll):
             f = B["f"]; f.hide_render = amt <= 0.001
             f.scale = (0.75 + 0.25 * L, 0.75 + 0.25 * L, hk); f.color = (amt * fl, 0, 0, 1)
             B["b"].color = (L * fl, 0, 0, 1)
-            B["l"].energy = 140.0 * L * fl; B["lo"].hide_render = L <= 0.001
+            B["pool"].hide_render = L <= 0.001
             for j, p in enumerate(B["puffs"]):
                 age = fract(t * 0.21 + j / 4 + s)
                 p.hide_render = L <= 0.001
                 p.location = (B["x"] + 0.55 * age + 0.06 * math.sin(t * 0.7 + j), B["y"] + 0.25 * age, B["z"] + 1.3 + 0.6 * L + 2.6 * age)
                 sc = (0.32 + 1.05 * age) * (0.7 + 0.3 * L); p.scale = (sc, sc, sc * 0.85)
                 p.color = (0.28 * L * math.sin(math.pi * age) ** 1.2, 0.12, L * (1 - age) * 0.6, 1)
+            if L > 0.001: cand.append((i, Vector((B["x"], B["y"], B["z"] + 1.45)), FIRE_W * L * fl))
+        # the lights: one per barrel, or (fewer lights) the barrels nearest the camera get them. A light fades out
+        # when the camera is far from it (its ground glow disc carries the look there); the disc is stronger without it
+        ci = cam_info()
+        if ci and len(lights) < len(bars):
+            cp, fw = ci
+            cand.sort(key=lambda c: (c[1] - cp).length + (8.0 if fw.dot(c[1] - cp) < -2.0 else 0.0))
+        lf = [0.0] * len(bars)
+        for k, lo in enumerate(lights):
+            if k >= len(cand): lo.hide_render = True; continue
+            i, p, e = cand[k]
+            fade = 1.0 - sstep(FIRE_CUT + 3.0, FIRE_CUT + 8.0, (p - ci[0]).length) if ci else 1.0
+            lf[i] = fade
+            lo.location = p; lo.data.energy = e * fade; lo.hide_render = fade <= 0.001
+        for i, B in enumerate(bars):
+            B["pool"].color = (B["b"].color[0] * (1.0 - 0.55 * lf[i]), 0, 0, 1)
+    return update
+
+
+# ------------------------------------------------------------------ the farmer's pump shed
+ROOF_F, ROOF_B, ROOF_Y0, ROOF_Y1 = 2.5, 2.12, -1.2, 1.45       # skillion roof: high at the open front, low at the back
+def roof_z(y): return ROOF_F + (ROOF_B - ROOF_F) * (y - ROOF_Y0) / (ROOF_Y1 - ROOF_Y0)
+CORR = 3.66 / 61                                                 # corrugation pitch of the roof texture (61 per tile)
+
+def build_pump(M, coll):
+    """an open lean-to over a pad: back and east walls of weathered boards, a rusty corrugated roof, a hanging bulb;
+    a green hit-and-miss engine belted to a red centrifugal pump (suction down the well, discharge out the east wall,
+    a pressure gauge); the exhaust stack pokes out under the front eave"""
+    root = empty("pump_root", coll, loc=PUMP)
+    exh = smoke_mat("fx_exhaust")
+    bulbm = lens_mat("m_shed_bulb", "#fff4dc", (1.0, 0.78, 0.48, 1), 9.0, rough=0.2)
+    enamel = plain("m_enamel_green", "#2d5a3c", rough=0.3, coat=0.4); enamel_w = plain("m_enamel_white", "#efece2", rough=0.35)
+    water = plain("m_water_dark", "#0a1418", rough=0.04, spec=0.9)
+    gface = plain("m_gauge_face", "#f1eee6", rough=0.4); ink = plain("m_ink", "#18181c", rough=0.5); red = plain("m_needle", "#c8231c", rough=0.4)
+    # ---- shed (static): 0 planks, 1 concrete, 2 roof, 3 dark timber, 4 iron, 5 red paint, 6 enamel green, 7 enamel white, 8 galv
+    sb = MB()
+    sb.box(3.8, 2.65, 0.1, (0, 0.17, -0.04), mi=1)
+    sb.box(3.62, 0.04, roof_z(1.32) - 0.08, (0, 1.32, 0.06), mi=0)
+    ze = lambda y: roof_z(y) - 0.05
+    sb.prism([(-0.95, 0.06), (1.34, 0.06), (1.34, ze(1.34)), (-0.95, ze(-0.95))], 0.04, mi=0, M=T(1.78, 0, 0) @ R(0, 0, math.pi / 2))
+    for (x, y) in ((-1.75, -0.95), (1.73, -0.95), (-1.75, 1.28)):
+        sb.box(0.1, 0.1, ze(y) - 0.06, (x, y, 0.06), mi=3)
+    sb.box(3.7, 0.1, 0.14, (0, -0.95, roof_z(-0.95) - 0.155), mi=3)
+    a = math.atan2(roof_z(1.3) - roof_z(-0.95), 2.25)
+    sb.box(0.1, 2.36, 0.14, (0, 0, 0), mi=3, M=T(-1.75, 0.175, (roof_z(-0.95) + roof_z(1.3)) / 2 - 0.085) @ R(a, 0, 0), z0=False)
+    ph = -0.3576
+    sb.grid(lambda u, v: Vector((-2.0 + 4.0 * u, ROOF_Y0 + (ROOF_Y1 - ROOF_Y0) * v, roof_z(ROOF_Y0 + (ROOF_Y1 - ROOF_Y0) * v) + 0.012 * math.sin(TAU * (-2.0 + 4.0 * u) / CORR + ph))),
+            int(4.0 / CORR * 6), 2, mi=2, uv=lambda u, v: (-2.0 + 4.0 * u, v * (ROOF_Y1 - ROOF_Y0) * 1.01))
+    sb.box(4.0, 0.025, 0.12, (0, ROOF_Y0 + 0.012, roof_z(ROOF_Y0) - 0.13), mi=3)
+    # shelf with two oil cans and a box; a fuel tank on brackets over the engine with its line
+    sb.box(1.0, 0.24, 0.03, (-1.0, 1.18, 1.25), mi=3)
+    sb.lathe([(0.055, 1.28), (0.055, 1.43), (0.03, 1.47), (0.012, 1.5), (0.0, 1.5)], seg=14, mi=5, M=T(-1.3, 1.17, 0))
+    sb.lathe([(0.045, 1.28), (0.045, 1.4), (0.0, 1.41)], seg=14, mi=6, M=T(-1.12, 1.2, 0))
+    sb.box(0.22, 0.16, 0.14, (-0.75, 1.18, 1.28), mi=3)
+    sb.lathe([(0.0, -0.24), (0.11, -0.24), (0.12, -0.22), (0.12, 0.22), (0.11, 0.24), (0.0, 0.24)], seg=18, mi=5, M=T(-0.35, 1.16, 1.62) @ R(0, math.pi / 2, 0))
+    for dx in (-0.15, 0.15): sb.box(0.04, 0.16, 0.12, (-0.35 + dx, 1.22, 1.46), mi=4)
+    sb.pipe([(-0.35, 1.1, 1.5), (-0.35, 1.0, 1.4), (-0.3, 0.72, 0.95), (-0.25, 0.66, 0.78)], 0.006, bend=0.06, seg=6, mi=4)
+    # the pump: base, volute (axis along Y), bearing, suction down the well, discharge up and out of the east wall
+    sb.box(0.36, 0.4, 0.12, (0.95, 0.6, 0.06), mi=4)
+    sb.lathe([(0.0, -0.07), (0.15, -0.07), (0.17, -0.05), (0.17, 0.05), (0.15, 0.07), (0.0, 0.07)], seg=24, mi=5, M=T(0.95, 0.6, 0.38) @ R(-math.pi / 2, 0, 0))
+    sb.rod((0.95, 0.53, 0.38), (0.95, 0.14, 0.38), 0.028, seg=10, mi=4)
+    sb.box(0.1, 0.12, 0.2, (0.95, 0.33, 0.18), mi=4)
+    sb.pipe([(0.95, 0.67, 0.38), (0.95, 1.0, 0.38), (0.95, 1.0, -0.3)], 0.045, bend=0.12, seg=12, mi=8)
+    sb.lathe([(0.0, 0.04), (0.17, 0.04), (0.16, 0.12), (0.0, 0.13)], seg=18, mi=1, M=T(0.95, 1.0, 0))
+    sb.pipe([(0.95, 0.6, 0.53), (0.95, 0.6, 1.02), (1.95, 0.6, 1.02), (1.95, 0.6, -0.2)], 0.045, bend=0.14, seg=12, mi=8)
+    sb.rod((0.95, 0.6, 0.86), (0.95, 0.47, 0.86), 0.012, seg=8, mi=4)
+    sb.lathe([(0.0, -0.022), (0.072, -0.022), (0.075, -0.015), (0.075, 0.012), (0.066, 0.016), (0.0, 0.016)], seg=28, mi=4, M=T(0.95, 0.445, 0.86) @ R(math.pi / 2, 0, 0))
+    # the bulb: cord, enamel shade
+    bx, by = 0.15, 0.1; bz = roof_z(by) - 0.32
+    sb.rod((bx, by, roof_z(by)), (bx, by, bz + 0.005), 0.004, seg=6, mi=4)
+    sh = [(0.135, -0.095), (0.13, -0.09), (0.05, -0.02), (0.02, 0.0), (0.0, 0.006)]
+    sb.lathe(sh, seg=20, mi=6, M=T(bx, by, bz)); sb.lathe([(r * 0.97, z - 0.003) for (r, z) in sh][::-1], seg=20, mi=7, M=T(bx, by, bz))
+    make("pump_shed", sb, [M.planks, M.concrete, M.roof, M.planks_dark, M.iron, M.redpaint, enamel, enamel_w, M.galv], coll, parent=root)
+    bm = MB(); bm.lathe([(math.sin(math.pi * i / 8) * 0.032 + (0.008 if i > 5 else 0), -0.03 - 0.032 * math.cos(math.pi * i / 8)) for i in range(9)], seg=14)
+    bulb = make("pump_bulb", bm, [bulbm], coll, parent=root, loc=(bx, by, bz - 0.02)); bulb.color = (1, 0, 0, 1)
+    ld = bpy.data.lights.new("pump_bulb_light", "POINT"); ld.color = (1.0, 0.74, 0.46); ld.energy = 40.0
+    ld.shadow_soft_size = 0.05; ld.use_shadow = False; ld.use_custom_distance = True; ld.cutoff_distance = 6.5
+    blo = obj("pump_bulb_light", ld, coll, parent=root, loc=(bx, by, bz - 0.12))
+    # the gauge face (static) and its needle
+    gb = MB(); gb.lathe([(0.064, 0.0), (0.0, 0.0)], seg=28, M=T(0.95, 0.4225, 0.86) @ R(math.pi / 2, 0, 0))
+    gt = MB()
+    for k in range(9):
+        th = math.radians(-135 + 270 * k / 8); L_ = 0.014 if k % 2 == 0 else 0.009
+        c, s_ = math.sin(th), math.cos(th)
+        gt.box(0.0025, 0.002, L_, (0, 0, 0), M=T(0.95 + c * (0.055 - L_ / 2), 0.4215, 0.86 + s_ * (0.055 - L_ / 2)) @ R(0, th, 0), z0=False)
+    make("pump_gauge_face", gb, [gface], coll, parent=root); make("pump_gauge_ticks", gt, [ink], coll, parent=root)
+    nb = MB(); nb.box(0.004, 0.002, 0.05, (0, 0, -0.006)); nb.lathe([(0.0, -0.002), (0.007, -0.002), (0.007, 0.003), (0.0, 0.004)], seg=12, M=R(math.pi / 2, 0, 0))
+    needle = make("pump_gauge_needle", nb, [red], coll, parent=root, loc=(0.95, 0.418, 0.86))
+    # ---- the engine (one object that shakes) with its flywheels, pulleys and belt as children
+    E0 = Vector((-0.35, 0.6, 0.06))
+    eng = empty("pump_engine", coll, parent=root, loc=E0)
+    eb = MB()   # 0 green, 1 iron, 2 wood, 3 brass, 4 steel, 5 rust, 6 water
+    for x in (-0.22, 0.22): eb.box(0.12, 1.0, 0.1, (x, 0, 0), mi=2)
+    eb.box(0.66, 0.56, 0.06, (0.12, 0, 0.1), mi=1)
+    eb.box(0.36, 0.42, 0.24, (0, 0, 0.16), mi=0)
+    eb.lathe([(0.0, -0.21), (0.17, -0.21), (0.2, -0.18), (0.2, 0.18), (0.17, 0.21), (0.0, 0.21)], seg=24, mi=0, M=T(0, 0, 0.45) @ R(-math.pi / 2, 0, 0))
+    eb.rod((0.15, 0, 0.42), (0.55, 0, 0.42), 0.14, seg=20, mi=0)
+    eb.rod((0.55, 0, 0.42), (0.6, 0, 0.42), 0.12, 0.11, seg=20, mi=1)
+    for (sx, sy, cx, cy) in ((0.34, 0.025, 0.36, 0.1375), (0.34, 0.025, 0.36, -0.1375), (0.025, 0.3, 0.5275, 0.0), (0.025, 0.3, 0.1925, 0.0)):
+        eb.box(sx, sy, 0.26, (cx, cy, 0.5), mi=0)
+    eb.box(0.3, 0.26, 0.004, (0.36, 0, 0.71), mi=6)
+    eb.rod((0, -0.56, 0.45), (0, 0.5, 0.45), 0.03, seg=10, mi=4)
+    eb.lathe([(0.03, 0.0), (0.03, 0.05), (0.022, 0.07), (0.026, 0.09), (0.0, 0.1)], seg=12, mi=3, M=T(0.0, 0.0, 0.64))
+    eb.rod((0.2, 0.12, 0.62), (0.2, 0.25, 0.62), 0.018, seg=8, mi=3)
+    eb.pipe([(0.58, 0, 0.5), (0.58, 0, 1.42), (0.58, -1.45, 1.42), (0.58, -1.45, 1.68)], 0.035, bend=0.16, seg=12, mi=5)
+    eb.lathe([(0.0, 0.85), (0.06, 0.85), (0.075, 0.88), (0.075, 1.17), (0.06, 1.2), (0.0, 1.2)], seg=16, mi=5, M=T(0.58, 0, 0))
+    make("pump_engine_body", eb, [M.green, M.iron, M.wood, M.brass, M.steel, M.rust, water], coll, parent=eng)
+    fb = MB()
+    fb.ring(0.4, 1.0, seg=4, n=56, prof=[(-0.035, -0.024), (0.035, -0.024), (0.035, 0.024), (-0.035, 0.024)])
+    fb.lathe([(0.075, -0.05), (0.075, 0.05)], seg=16, mi=0)
+    fb.lathe([(0.0, -0.05), (0.075, -0.05)][::-1], seg=16, mi=0); fb.lathe([(0.0, 0.05), (0.075, 0.05)], seg=16, mi=0)
+    for k in range(6):
+        th = TAU * k / 6
+        fb.rod((0.07 * math.cos(th), 0.07 * math.sin(th), 0), (0.38 * math.cos(th), 0.38 * math.sin(th), 0), 0.024, 0.016, seg=8, mi=0)
+    fb.xf(0, R(-math.pi / 2, 0, 0))
+    fly_me = mesh_only("pump_flywheel_proto", fb, [M.green])
+    flys = [obj(f"pump_flywheel_{k}", fly_me, coll, parent=eng, loc=(0, y, 0.45)) for k, y in enumerate((-0.31, 0.31))]
+    def pulley(r, w):
+        pb_ = MB(); pb_.lathe([(0.0, -w / 2), (r, -w / 2), (r * 0.92, -w / 2 + 0.01), (r * 0.92, w / 2 - 0.01), (r, w / 2), (0.0, w / 2)], seg=28, M=R(-math.pi / 2, 0, 0))
+        for k in range(4): pb_.box(0.01, 0.002, r * 1.6, (0, -w / 2 - 0.001, 0), M=R(0, math.pi / 4 * k, 0), z0=False)
+        return pb_
+    pe = make("pump_pulley_engine", pulley(0.11, 0.07), [M.iron], coll, parent=eng, loc=(0, -0.52, 0.45))
+    pp = make("pump_pulley_pump", pulley(0.075, 0.06), [M.iron], coll, parent=root, loc=(0.95, 0.08, 0.38))
+    # belt (in engine space) around both pulleys
+    Ec, Pc = Vector((0.0, 0.45)), Vector((0.95 - E0.x, 0.38 - E0.z)); rE, rP = 0.112, 0.077
+    dv = Pc - Ec; D = dv.length; phi = math.atan2(dv.y, dv.x); beta = math.asin((rE - rP) / D)
+    pts = []
+    for k in range(17):
+        a_ = phi + math.pi / 2 + beta + (math.pi - 2 * beta) * k / 16; pts.append((Ec.x + rE * math.cos(a_), -0.52, Ec.y + rE * math.sin(a_)))
+    for k in range(13):
+        a_ = phi - math.pi / 2 - beta + (math.pi + 2 * beta) * k / 12; pts.append((Pc.x + rP * math.cos(a_), -0.52, Pc.y + rP * math.sin(a_)))
+    bl = MB(); bl.sweep(pts, 1.0, closed=True, prof=[(-0.028, -0.004), (0.028, -0.004), (0.028, 0.004), (-0.028, 0.004)], up=(0, 1, 0))
+    make("pump_belt", bl, [M.rubber], coll, parent=eng)
+    # exhaust puffs
+    pf = MB(); pf.lathe([(math.sin(math.pi * i / 8) * 0.5, -0.5 * math.cos(math.pi * i / 8)) for i in range(9)], seg=12)
+    pf_me = mesh_only("pump_puff_proto", pf, [exh])
+    STACK = Vector(PUMP) + E0 + Vector((0.58, -1.45, 1.72))
+    puffs = []
+    for j in range(6):
+        p = obj(f"pump_puff_{j}", pf_me, coll, loc=STACK); p.color = (0, 0, 0, 1); puffs.append(p)
+    st = {"t": None, "a": 0.0}
+    shed_c = Vector(PUMP) + Vector((0, 0.2, 1.2))
+
+    def update(choke, t):
+        c = clamp01(choke)
+        set_time((exh,), t)
+        sput = 0.5 + 0.5 * math.sin(t * 9.1 + 2.0 * math.sin(t * 3.3))
+        w = TAU * (1.5 * (1 - 0.5 * c) - 0.45 * c * sput)
+        if st["t"] is not None and 0.0 < t - st["t"] < 0.5: st["a"] += w * (t - st["t"])
+        else: st["a"] = w * t
+        st["t"] = t; ang = st["a"]
+        for f in flys: f.rotation_euler.y = ang
+        pe.rotation_euler.y = ang; pp.rotation_euler.y = ang * rE / rP
+        beat = math.exp(-fract(t / 1.1) * 9.0)          # the hit-and-miss beat: a kick every ~1.1 s
+        j0 = 0.0012 + 0.011 * c
+        eng.location = E0 + Vector((j0 * (math.sin(t * 37.0) * (0.4 + beat) + 0.9 * c * math.sin(t * 13.1 + math.sin(t * 5.7))),
+                                    j0 * 0.5 * math.sin(t * 41.3 + 1.0), j0 * 0.6 * abs(math.sin(t * 29.0)) * (0.5 + beat + c)))
+        eng.rotation_euler.y = (0.002 * beat + 0.018 * c * sput) * math.sin(t * 17.0 + math.sin(t * 4.1))
+        pr = (1 - 0.8 * c) * (0.93 + 0.07 * beat) + 0.04 * c * math.sin(t * 7.7)
+        needle.rotation_euler.y = math.radians(-135 + 270 * 0.72 * pr)
+        for j, p in enumerate(puffs):
+            u = t / 2.4 + j / len(puffs); age = fract(u); cyc = math.floor(u)
+            miss = hsh(cyc * 3.1 + j * 1.7) < 0.3 * c
+            dens = 0.0 if miss else (0.2 + 0.62 * c)
+            p.location = STACK + Vector((0.1 * age * math.sin(cyc + j) + 0.05 * math.sin(t * 1.3 + j), -0.45 * age, 1.25 * age ** 0.85))
+            sc = 0.07 + (0.32 + 0.4 * c) * age; p.scale = (sc, sc, sc * 0.9)
+            p.color = (dens * math.sin(math.pi * age) ** 1.3, 0.6 * (1 - c) + 0.05, 0.0, 1)
+            p.hide_render = dens <= 0.001
+        fk = 1.0 - c * 0.35 * (0.5 + 0.5 * math.sin(t * 23.0 + 3.0 * math.sin(t * 6.1)))
+        bulb.color = (fk, 0, 0, 1); ld.energy = 40.0 * fk
+        ci = cam_info(); blo.hide_render = bool(ci and (ci[0] - shed_c).length > 18.0)
+    return update
+
+
+# ------------------------------------------------------------------ the farmer's valve
+def build_valve(M, coll):
+    """a gate valve on the main where it rises by the fence corner; a gooseneck over to the header. The red hand wheel
+    faces the lane (-Y) at ~0.9 m and its stem rises as it opens"""
+    dy = HEADER_Y - VALVE[1]
+    vb = MB()
+    vb.lathe([(0.0, -0.02), (0.17, -0.02), (0.16, 0.06), (0.0, 0.07)], seg=18, mi=2)
+    vb.rod((0, 0, -0.1), (0, 0, 0.79), 0.05, seg=14, mi=0)
+    vb.lathe([(0.0, 0.77), (0.095, 0.77), (0.095, 0.8), (0.065, 0.81), (0.082, 0.85), (0.086, 0.95), (0.07, 0.99), (0.095, 1.0), (0.095, 1.03), (0.0, 1.03)], seg=24, mi=1)
+    vb.rod((0, -0.04, 0.9), (0, -0.2, 0.9), 0.055, 0.04, seg=16, mi=1)
+    vb.rod((0, -0.2, 0.9), (0, -0.25, 0.9), 0.03, seg=12, mi=1)
+    vb.pipe([(0, 0, 1.02), (0, 0, 1.35), (0, dy, 1.35), (0, dy, 0.05), (-0.32, dy, 0.05)], 0.05, bend=0.2, seg=14, mi=0)
+    root = make("valve_body", vb, [M.galv, M.iron, M.concrete], coll, loc=VALVE)
+    sm = MB(); sm.rod((0, 0.04, 0), (0, -0.1, 0), 0.011, seg=8)
+    stem = make("valve_stem", sm, [M.steel], coll, parent=root, loc=(0, -0.24, 0.9))
+    wb = MB()
+    wb.ring(0.15, 0.016, seg=10, n=48)
+    wb.lathe([(0.032, -0.025), (0.032, 0.025)], seg=14); wb.lathe([(0.0, 0.025), (0.032, 0.025)], seg=14); wb.lathe([(0.0, -0.025), (0.032, -0.025)][::-1], seg=14)
+    for k in range(4):
+        th = TAU * k / 4 + 0.4
+        wb.rod((0.03 * math.cos(th), 0.03 * math.sin(th), 0), (0.145 * math.cos(th), 0.145 * math.sin(th), 0.0), 0.012, 0.01, seg=8)
+    wb.xf(0, R(-math.pi / 2, 0, 0))
+    wheel = make("valve_wheel", wb, [M.redpaint], coll, parent=root, loc=(0, -0.3, 0.9))
+    def update(open_):
+        o = clamp01(open_)
+        wheel.rotation_euler.y = -o * 2.5 * TAU
+        wheel.location.y = -0.3 - 0.05 * o; stem.location.y = -0.24 - 0.05 * o
+    return update
+
+
+# ------------------------------------------------------------------ the two thermometers (explanation shots)
+THERMO_AIR = (-3.55, -6.1, 1.05)          # on its own stake in the open, left of the hero tree
+THERMO_FRUIT = (-3.35, -5.45, 1.4)        # hanging from a branch by the hero orange, probe cable into the orange
+THERMO_CAM = (-2.70, -8.75)               # shot 14's camera (story.py); both faces turn toward it
+MINUS = "−"
+
+def build_thermos(M, coll):
+    face = plain("m_thermo_face", "#f3f0e8", rough=0.35, coat=0.35); ink = plain("m_thermo_ink", "#1b1c22", rough=0.5)
+    blue = plain("m_thermo_zero", "#1f63c8", rough=0.4); white = plain("m_thermo_white", "#fbfbf8", rough=0.4)
+    band = {"AIR": plain("m_band_air", "#2f78c8", rough=0.35, coat=0.3), "ORANGE": plain("m_band_orange", "#ee7d16", rough=0.35, coat=0.3)}
+    liquid = plain("m_thermo_red", "#d0201a", rough=0.15, coat=0.6, spec=0.8)
+    glass = plain("m_thermo_glass", "#eef6ff", rough=0.03, spec=1.0, coat=1.0, alpha=0.22)
+    cable = plain("m_cable", "#141414", rough=0.55)
+    FONT_SEMI = FONT_BOLD.replace("ExtraBold", "SemiBold")
+    z_of = lambda c: -0.19 + (c + 10.0) * 0.019
+    TX = 0.04
+    objs, roots, cols = [], [], []
+    for label, (x, y, z) in (("AIR", THERMO_AIR), ("ORANGE", THERMO_FRUIT)):
+        yaw = math.atan2(THERMO_CAM[0] - x, -(THERMO_CAM[1] - y))
+        rt = empty(f"thermo_{label.lower()}", coll, loc=(x, y, z), rot=(0, 0, yaw)); roots.append(rt); objs.append(rt)
+        tb = MB()   # 0 wood, 1 face, 2 band, 3 ink, 4 blue
+        tb.box(0.24, 0.025, 0.68, (0, 0.0125, 0), z0=False)
+        tb.box(0.21, 0.006, 0.64, (0, -0.003, 0), mi=1, z0=False)
+        tb.box(0.21, 0.004, 0.09, (0, -0.0075, 0.265), mi=2, z0=False)
+        for c in range(-10, 11):
+            L_ = 0.032 if c % 5 == 0 else 0.016; w = 0.003 if c % 5 == 0 else 0.0017
+            tb.box(L_, 0.002, w, (TX - 0.017 - L_ / 2, -0.0068, z_of(c)), mi=3, z0=False)
+            tb.box(L_ * 0.6, 0.002, w, (TX + 0.017 + L_ * 0.3, -0.0068, z_of(c)), mi=3, z0=False)
+        tb.box(0.17, 0.0022, 0.0035, (0.0, -0.0072, z_of(0)), mi=4, z0=False)
+        if label == "AIR":
+            tb.box(0.05, 0.05, 1.5, (0, 0.05, -z), mi=0)
+        else:
+            tb.rod((0, 0.005, 0.34), (0, 0.03, 1.05), 0.0015, seg=5, mi=3)
+            for sx in (-0.1, 0.1): tb.rod((sx, 0.005, 0.338), (0, 0.006, 0.42), 0.0015, seg=5, mi=3)
+        objs.append(make(f"thermo_{label.lower()}_board", tb, [M.planks_dark, face, band[label], ink, blue], coll, parent=rt))
+        gl = MB(); gl.rod((TX, -0.019, -0.255), (TX, -0.019, 0.215), 0.009, seg=14)
+        gl.lathe([(math.sin(math.pi * i / 10) * 0.021, -0.021 * math.cos(math.pi * i / 10)) for i in range(11)], seg=16, M=T(TX, -0.019, -0.27))
+        objs.append(make(f"thermo_{label.lower()}_glass", gl, [glass], coll, parent=rt))
+        bulb = MB(); bulb.lathe([(math.sin(math.pi * i / 10) * 0.016, -0.016 * math.cos(math.pi * i / 10)) for i in range(11)], seg=14, M=T(TX, -0.019, -0.27))
+        bulb.rod((TX, -0.019, -0.27), (TX, -0.019, -0.25), 0.0052, seg=10)
+        objs.append(make(f"thermo_{label.lower()}_bulb", bulb, [liquid], coll, parent=rt))
+        col = MB(); col.rod((0, 0, 0), (0, 0, 1.0), 0.0052, seg=10)
+        co = make(f"thermo_{label.lower()}_column", col, [liquid], coll, parent=rt, loc=(TX, -0.019, -0.25)); objs.append(co); cols.append(co)
+        for c in (-10, -5, 0, 5, 10):
+            body = (MINUS + str(-c)) if c < 0 else str(c)
+            objs.append(text(f"thermo_{label.lower()}_n{c}", body, 0.044 if c == 0 else 0.034, FONT_BOLD if c == 0 else FONT_SEMI,
+                             blue if c == 0 else ink, coll, parent=rt, loc=(TX - 0.056, -0.0072, z_of(c)), align="RIGHT"))
+        objs.append(text(f"thermo_{label.lower()}_unit", "°C", 0.03, FONT_BOLD, ink, coll, parent=rt, loc=(-0.045, -0.0072, 0.2)))
+        objs.append(text(f"thermo_{label.lower()}_label", label, 0.052 if label == "AIR" else 0.04, FONT_BOLD, white, coll, parent=rt, loc=(0, -0.0099, 0.263)))
+    # the probe: from the bottom of the ORANGE board, sagging, into the hero orange
+    bpy.context.view_layer.update()
+    rt = roots[1]; a = rt.matrix_world @ Vector((TX, -0.012, -0.33)); o = Vector(HERO_ORANGE)
+    d = (a - o); d.z = 0; d = d.normalized() if d.length > 1e-6 else Vector((0, -1, 0))
+    tip = o + d * 0.044
+    mid = (a + tip) / 2; mid.z = min(a.z, tip.z) - 0.16
+    pts = catmull([a, a + Vector((0, 0, -0.08)), mid, tip + d * 0.1 + Vector((0, 0, -0.03)), tip + d * 0.012], 6)
+    cb = MB(); cb.sweep(pts, 0.003, seg=6)
+    cb.rod(tip + d * 0.03, tip - d * 0.02, 0.0018, seg=6, mi=1)
+    cb.rod(tip + d * 0.035, tip + d * 0.012, 0.0042, seg=8, mi=0)
+    objs.append(make("thermo_probe", cb, [cable, M.steel], coll))
+    for ob in objs: ob.hide_render = True
+
+    def update(air_c, fruit_c):
+        for co, cdeg in zip(cols, (air_c, fruit_c)):
+            cdeg = max(-11.5, min(11.5, float(cdeg)))
+            co.scale = (1.0, 1.0, max(0.005, z_of(cdeg) + 0.25))
+        for ob in objs: ob.hide_render = False
+        return roots[0], roots[1]
+    return update, objs
+
+
+# ------------------------------------------------------------------ the click hand warmer (macro, shot 16)
+WARMER_AT = (CHAIRS[1][0] + 0.45, CHAIRS[1][1] - 0.6, 0.55)     # = story.WARMER_AT: on the cooler lid by the middle chair
+COOLER_TOP = 0.545
+POUCH_W, POUCH_H, DISC_Y = 0.072, 0.1, 0.07
+WARMER_TILT, WARMER_YAW = math.radians(48), math.radians(-20)  # leaning back against the crisps bag, facing the macro camera
+
+def warmer_mat(name):
+    """the pouch front: clear liquid that turns to white radial crystal from the disc. Object colour R = crystal (0..1)"""
+    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
+    oi, oc = objcol(nt); c = oc.outputs[0]
+    x, y = sp.outputs[0], sp.outputs[1]
+    dx, dy = x, math_(nt, "SUBTRACT", y, DISC_Y)
+    r = math_(nt, "SQRT", math_(nt, "ADD", math_(nt, "MULTIPLY", dx, dx), math_(nt, "MULTIPLY", dy, dy)))
+    ang = math_(nt, "ARCTAN2", dy, dx)
+    cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, math_(nt, "MULTIPLY", math_(nt, "COSINE", ang), 2.2), cv.inputs[0])
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "SINE", ang), 2.2), cv.inputs[1]); ln(nt, math_(nt, "MULTIPLY", c, 1.5), cv.inputs[2])
+    spk = nd(nt, "ShaderNodeTexNoise", Scale=1.6, Detail=6.0, Roughness=0.7); ln(nt, cv.outputs[0], spk.inputs["Vector"])
+    front = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", c, 0.125), math_(nt, "ADD", 0.55, math_(nt, "MULTIPLY", spk.outputs["Fac"], 0.9)))
+    cry = mrange(nt, math_(nt, "SUBTRACT", r, front), -0.003, 0.0015, 1.0, 0.0)
+    ax, ay = math_(nt, "ABSOLUTE", x), y
+    seal = math_(nt, "MAXIMUM", mrange(nt, ax, POUCH_W / 2 - 0.0055, POUCH_W / 2 - 0.0035), math_(nt, "MAXIMUM", mrange(nt, ay, 0.0055, 0.0035), mrange(nt, ay, POUCH_H - 0.0055, POUCH_H - 0.0035)))
+    cry = math_(nt, "MULTIPLY", cry, math_(nt, "SUBTRACT", 1.0, seal))
+    cv2 = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, math_(nt, "MULTIPLY", math_(nt, "COSINE", ang), 16.0), cv2.inputs[0])
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "SINE", ang), 16.0), cv2.inputs[1]); ln(nt, math_(nt, "MULTIPLY", r, 14.0), cv2.inputs[2])
+    ndl = nd(nt, "ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.6); ln(nt, cv2.outputs[0], ndl.inputs["Vector"])
+    needles = mrange(nt, ndl.outputs["Fac"], 0.3, 0.72)
+    wc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, needles, wc.inputs[0]); wc.inputs[1].default_value = (0.74, 0.72, 0.68, 1); wc.inputs[2].default_value = (0.97, 0.96, 0.93, 1)
+    bc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, cry, bc.inputs[0]); bc.inputs[1].default_value = (0.92, 0.86, 0.62, 1); ln(nt, wc.outputs[0], bc.inputs[2])
+    bs = principled(nt, **{"Specular IOR Level": 0.9, "Coat Weight": 0.7, "Coat Roughness": 0.05, "Emission Color": (1.0, 0.58, 0.28, 1)})
+    ln(nt, bc.outputs[0], bs.inputs["Base Color"])
+    ln(nt, mrange(nt, cry, 0.0, 1.0, 0.05, 0.5, False), bs.inputs["Roughness"])
+    ln(nt, mrange(nt, cry, 0.0, 1.0, 0.18, 0.96, False), bs.inputs["Alpha"])
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", cry, c), 0.3), bs.inputs["Emission Strength"])
+    out(nt, bs.outputs[0])
+    return m
+
+def build_warmer(M, coll):
+    wm = warmer_mat("fx_warmer")
+    root = empty("warmer_root", coll, loc=(WARMER_AT[0], WARMER_AT[1], COOLER_TOP + 0.002), rot=(WARMER_TILT, 0, WARMER_YAW))
+    def puff(u, v):
+        x, y = (u - 0.5) * POUCH_W, v * POUCH_H
+        ex, ey = abs(x) / (POUCH_W / 2 - 0.004), abs(y - POUCH_H / 2) / (POUCH_H / 2 - 0.004)
+        if ex >= 1 or ey >= 1: return 0.0
+        return 0.0075 * ((1 - ex ** 4) * (1 - ey ** 4)) ** 0.55
+    pb = MB()
+    pb.grid(lambda u, v: Vector(((u - 0.5) * POUCH_W, v * POUCH_H, puff(u, v))), 18, 26)
+    pb.grid(lambda u, v: Vector(((u - 0.5) * POUCH_W, v * POUCH_H, -puff(u, v))), 18, 26, flip=True)
+    pouch = make("warmer_pouch", pb, [wm], coll, parent=root, smooth_angle=80.0); pouch.color = (0, 0, 0, 1)
+    db = MB(); db.lathe([(0.0, -0.0006), (0.0105, -0.0002), (0.0115, 0.0), (0.0105, 0.0005), (0.0, 0.0012)], seg=24)
+    disc = make("warmer_disc", db, [M.steel], coll, parent=root, loc=(0, DISC_Y, 0.0))
+    objs = [root, pouch, disc]
+    for ob in objs: ob.hide_render = True
+    def update(crystal):
+        pouch.color = (clamp01(crystal), 0, 0, 1)
+        for ob in objs: ob.hide_render = False
+        return root
+    return update, objs
+
+
+# ------------------------------------------------------------------ the friends' camp: chairs, cooler, crisps, flask, crate + radio
+CHAIR_YAW = math.radians(-60)          # the chairs face the farmer's grove (-X), turned a little toward the lane
+CHAIR_COLORS = ["#2b4f92", "#2f6e3c", "#b23628"]
+COOLER_AT = (WARMER_AT[0] + 0.04, WARMER_AT[1] + 0.02)
+CRATE_AT = (CHAIRS[0][0] + 0.7, CHAIRS[0][1] - 0.85)
+
+def crate_mesh(M, name):
+    """an orange-picking crate of plywood slats (open top), 0.5 x 0.34 x 0.3"""
+    cb = MB(); W, D, H = 0.5, 0.34, 0.3
+    for z in (0.02, 0.12, 0.22):
+        for s_ in (-1, 1):
+            cb.box(W, 0.012, 0.075, (0, s_ * (D / 2 - 0.006), z))
+            cb.box(0.012, D - 0.024, 0.075, (s_ * (W / 2 - 0.006), 0, z))
+    for sx in (-1, 1):
+        for sy in (-1, 1): cb.box(0.035, 0.035, H, (sx * (W / 2 - 0.03), sy * (D / 2 - 0.03), 0), mi=1)
+    for k in range(4): cb.box(W - 0.03, 0.07, 0.012, (0, -D / 2 + 0.05 + k * 0.08, 0.008))
+    return mesh_only(name, cb, [M.ply, M.planks_dark])
+
+def build_lane(M, coll):
+    steel = plain("m_chair_tube", "#3b3f45", rough=0.38, metal=0.75); fab = fabric_mat("m_chair_fabric")
+    black = plain("m_plastic_black", "#1a1a1c", rough=0.5)
+    # ---- chair (local: seat centre at the origin, facing -Y)
+    ch = MB(); tr = 0.011
+    for sx in (-1, 1):
+        x = sx * 0.25
+        ch.rod((x, -0.22, 0.0), (x, -0.22, 0.645), tr, seg=8)
+        ch.rod((x, 0.22, 0.0), (x, 0.22, 0.42), tr, seg=8); ch.rod((x, 0.22, 0.42), (sx * 0.24, 0.34, 1.0), tr, seg=8)
+        ch.rod((x, -0.22, 0.05), (x, 0.22, 0.42), tr, seg=8); ch.rod((x, 0.22, 0.05), (x, -0.22, 0.42), tr, seg=8)
+        ch.rod((x, -0.22, 0.645), (sx * 0.245, 0.3, 0.66), 0.008, seg=6)
+        ch.box(0.065, 0.56, 0.014, (x + sx * 0.012, 0.03, 0.645), mi=2)
+    for y in (-0.22, 0.22):
+        ch.rod((-0.25, y, 0.05), (0.25, y, 0.42), tr, seg=8); ch.rod((0.25, y, 0.05), (-0.25, y, 0.42), tr, seg=8)
+    ch.rod((-0.25, -0.22, 0.44), (0.25, -0.22, 0.44), 0.016, seg=8, mi=1); ch.rod((-0.25, 0.22, 0.42), (0.25, 0.22, 0.42), 0.016, seg=8, mi=1)
+    ch.grid(lambda u, v: Vector(((u - 0.5) * 0.49, -0.22 + 0.44 * v, 0.44 - 0.02 * v - 0.06 * math.sin(math.pi * u) * math.sin(math.pi * v) ** 0.8)), 10, 8, mi=1,
+            uv=lambda u, v: (u * 0.49, v * 0.44))
+    b0, b1 = Vector((0, 0.22, 0.5)), Vector((0, 0.335, 0.99))
+    ch.grid(lambda u, v: Vector(((u - 0.5) * 0.47, 0, 0)) + b0.lerp(b1, v) + Vector((0, 0.035 * math.sin(math.pi * u) * math.sin(math.pi * v) ** 0.5, 0)), 10, 8, mi=1,
+            uv=lambda u, v: (u * 0.47, v * 0.5))
+    ch.ring(0.04, 0.007, seg=6, n=24, M=T(0.3, -0.15, 0.655), mi=2)
+    ch.lathe([(0.038, 0.655), (0.036, 0.57), (0.0, 0.565)][::-1], seg=16, mi=1, M=T(0.3, -0.15, 0))
+    chair_me = mesh_only("lane_chair_proto", ch, [steel, fab, black])
+    for i, (x, y, z) in enumerate(CHAIRS):
+        c = obj(f"lane_chair_{i}", chair_me, coll, loc=(x, y, z), rot=(0, 0, CHAIR_YAW + (hsh(i * 5.1) - 0.5) * 0.3))
+        c.color = lin(CHAIR_COLORS[i % 3])
+    # ---- cooler: red body, white lid, side handles (the warmer's macro sits on its lid)
+    red = plain("m_cooler_red", "#c4352a", rough=0.42, coat=0.25); white = plain("m_cooler_white", "#ecebe6", rough=0.45, coat=0.2)
+    cb = MB(); cb.box(0.6, 0.4, COOLER_TOP - 0.075, (0, 0, 0))
+    co = make("lane_cooler", cb, [red], coll, loc=(COOLER_AT[0], COOLER_AT[1], 0), rot=(0, 0, 0.06)); bevel(co, 0.04, 3)
+    lb = MB(); lb.box(0.62, 0.42, 0.072, (0, 0, COOLER_TOP - 0.073))
+    lo = make("lane_cooler_lid", lb, [white], coll, parent=co); bevel(lo, 0.03, 3)
+    hb = MB()
+    for sx in (-1, 1):
+        hb.pipe([(sx * 0.3, -0.1, 0.36), (sx * 0.335, -0.1, 0.36), (sx * 0.335, 0.1, 0.36), (sx * 0.3, 0.1, 0.36)], 0.011, bend=0.03, seg=8)
+    hb.box(0.07, 0.02, 0.05, (0, -0.21, COOLER_TOP - 0.11))
+    make("lane_cooler_handles", hb, [white], coll, parent=co)
+    # ---- crisps bag on the lid (behind the warmer), plain two-tone foil, no print
+    foil, nt = mat_new("m_crisps_foil")
+    bs = principled(nt, **{"Metallic": 0.55, "Roughness": 0.28, "Coat Weight": 0.4}); out(nt, bs.outputs[0])
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["UV"], sp.inputs[0])
+    ln(nt, ramp(nt, sp.outputs[1], [(0.0, lin("#f2c12c")), (0.38, lin("#f2c12c")), (0.4, lin("#d63a26")), (0.6, lin("#d63a26")), (0.62, lin("#f2c12c")), (1.0, lin("#f2c12c"))]), bs.inputs["Base Color"])
+    def bag(W, H, th):
+        def f(u, v, sgn):
+            x, y = (u - 0.5) * W, (v - 0.5) * H
+            ex, ey = abs(x) / (W / 2), abs(y) / (H / 2 - 0.02)
+            pz = 0.0 if ey >= 1 else th * (1 - ex ** 3) ** 0.6 * (1 - ey ** 4) ** 0.5
+            crimp = 0.002 * math.sin(v * H * 900) if ey >= 1 else 0.0
+            return Vector((x, y, sgn * pz + crimp))
+        b = MB()
+        b.grid(lambda u, v: f(u, v, 1), 14, 20, uv=lambda u, v: (u, v)); b.grid(lambda u, v: f(u, v, -1), 14, 20, uv=lambda u, v: (u, v), flip=True)
+        return b
+    back = Vector((-math.sin(WARMER_YAW), math.cos(WARMER_YAW), 0))
+    bp = Vector(WARMER_AT) + back * 0.15; bp.z = COOLER_TOP + 0.028
+    make("lane_crisps", bag(0.19, 0.27, 0.03), [foil], coll, loc=bp, rot=(0.12, 0.05, WARMER_YAW + 1.45))
+    # ---- flask by the first chair
+    fl = MB()
+    fl.lathe([(0.0, 0.0), (0.042, 0.0), (0.045, 0.01), (0.045, 0.24), (0.035, 0.27), (0.03, 0.28)], seg=20)
+    fl.lathe([(0.0, 0.27), (0.05, 0.27), (0.052, 0.285), (0.05, 0.35), (0.0, 0.355)], seg=20, mi=1)
+    make("lane_flask", fl, [M.steel, red], coll, loc=(CHAIRS[0][0] - 0.25, CHAIRS[0][1] - 0.55, 0))
+    # ---- an upturned crate as a table with the radio on it, and a stack by the truck's tailgate
+    cm = crate_mesh(M, "lane_crate_proto")
+    tbl = obj("lane_crate_table", cm, coll, loc=(CRATE_AT[0], CRATE_AT[1], 0.3), rot=(math.pi, 0, 0.35))
+    rb = MB(); cream = plain("m_radio_cream", "#e9dcc0", rough=0.4, coat=0.3)
+    rb.box(0.28, 0.1, 0.17, (0, 0, 0))
+    rad = make("lane_radio", rb, [cream], coll, loc=(CRATE_AT[0], CRATE_AT[1], 0.3), rot=(0, 0, 0.35 - 0.5)); bevel(rad, 0.018, 3)
+    rd = MB()   # 0 dark grille panel, 1 chrome slats/handle, 2 dial face, 3 red pointer, 4 steel antenna
+    rd.box(0.15, 0.004, 0.12, (-0.05, -0.051, 0.025), mi=0)
+    for k in range(6): rd.box(0.14, 0.006, 0.006, (-0.05, -0.054, 0.035 + k * 0.019), mi=1)
+    rd.lathe([(0.0, 0.0), (0.04, 0.0), (0.042, 0.006), (0.0, 0.008)], seg=24, mi=2, M=T(0.085, -0.05, 0.09) @ R(math.pi / 2, 0, 0))
+    rd.box(0.003, 0.003, 0.03, (0.085, -0.059, 0.085), mi=3)
+    rd.pipe([(-0.1, 0, 0.17), (-0.1, 0, 0.23), (0.1, 0, 0.23), (0.1, 0, 0.17)], 0.007, bend=0.03, seg=8, mi=1)
+    rd.rod((0.12, 0.02, 0.17), (0.2, 0.06, 0.52), 0.0028, 0.0018, seg=6, mi=4)
+    make("lane_radio_parts", rd, [black, M.chrome, plain("m_dial", "#f4efe0", rough=0.3, coat=0.5), plain("m_dial_ptr", "#c62a1e", rough=0.4), M.steel], coll, parent=rad)
+    tx, ty = TRUCK_AT[0], TRUCK_AT[1]
+    back_dir = Vector((math.cos(TRUCK_YAW), math.sin(TRUCK_YAW), 0))
+    side = Vector((-back_dir.y, back_dir.x, 0))
+    base = Vector((tx, ty, 0)) - back_dir * 2.95 - side * 0.35
+    for k, (dx, dz, yr) in enumerate(((0.0, 0.0, 0.1), (0.42, 0.0, -0.05), (0.2, 0.3, 0.25))):
+        p = base + side * dx; obj(f"lane_crate_{k}", cm, coll, loc=(p.x, p.y, dz), rot=(0, 0, TRUCK_YAW + yr))
+
+
+# ------------------------------------------------------------------ the neighbour's friends' pickup
+TRUCK_AT = (TRUCK[0] + 0.3, TRUCK[1] + 1.0, -0.02)   # moved 1 m off the lane's south half: story.py walks the friends out from (12.2..13.8, -10.8..-11.3)
+TRUCK_YAW = math.radians(165)                         # nose toward the farmer's grove (-X), turned 15 deg so the beams clear the chairs
+
+def build_truck(M, coll):
+    """an old rounded step-side pickup (no badges): faded teal paint rusting at the bottom edges, chrome grille,
+    bumpers and hubcaps, pontoon fenders, a plank-floored bed, glass, and headlights that light up (2 spot lights)"""
+    root = empty("truck_root", coll, loc=TRUCK_AT, rot=(0, 0, TRUCK_YAW))
+    paint = paint_mat("p_truck_paint", "#3d8a8c", rust=0.55, rough=0.36, coat=0.45)
+    glass = plain("m_glass_dark", "#0a0e13", rough=0.03, spec=1.0, coat=1.0)
+    tire = plain("m_tire", "#1b1a19", rough=0.78, spec=0.35); rimc = plain("m_rim", "#e4dccb", rough=0.32, coat=0.4)
+    head = lens_mat("m_headlamp", "#dfe3e6", (1.0, 0.93, 0.8, 1), 14.0); tail = lens_mat("m_taillamp", "#8a0f0c", (1.0, 0.1, 0.05, 1), 4.0, rough=0.1)
+    # cab (beltline straight, greenhouse tapered, windshield raked) and hood: rounded by bevels
+    cb = MB()
+    cab = [(0.55, -0.72, 0.42, 0.82), (1.25, -0.72, 0.42, 0.82), (1.9, -0.68, 0.2, 0.7)]
+    cb.loft([[(x0, -w, z), (x1, -w, z), (x1, w, z), (x0, w, z)] for (z, x0, x1, w) in cab], smooth=True)
+    bevel(make("truck_cab", cb, [paint], coll, parent=root, fix=True), 0.12, 4)
+    hb = MB()
+    hood = [(0.42, 0.5, 0.48, 1.27), (1.3, 0.48, 0.46, 1.24), (2.0, 0.46, 0.44, 1.14)]
+    hb.loft([[(x, -wb, 0.62), (x, wb, 0.62), (x, wt, zt), (x, -wt, zt)] for (x, wb, wt, zt) in hood], smooth=True)
+    hb.box(1.7, 0.9, 0.36, (1.2, 0, 0.3), mi=1)
+    bevel(make("truck_hood", hb, [paint, M.iron], coll, parent=root, fix=True), 0.08, 4)
+    # fenders (pontoons over the front wheels, smaller ones on the bed sides)
+    fb = MB()
+    def fender(path, yc, sec, n=8):
+        P = catmull([(x, 0, z) for (x, z) in path], n); st = len(fb.v); m = len(sec)
+        for i, p in enumerate(P):
+            tg = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); nr = Vector((tg.z, 0, -tg.x))
+            for (w, h) in sec: fb.vert(p + nr * h + Vector((0, yc + w, 0)))
+        for i in range(len(P) - 1):
+            for j in range(m - 1):
+                a_ = st + i * m + j; fb.face((a_, a_ + 1, a_ + m + 1, a_ + m), [(j * 0.05, i * 0.05), ((j + 1) * 0.05, i * 0.05), ((j + 1) * 0.05, (i + 1) * 0.05), (j * 0.05, (i + 1) * 0.05)], 0, True)
+    secF = [(-0.19, -0.18), (-0.19, -0.04), (-0.17, 0.03), (-0.11, 0.065), (0.0, 0.08), (0.11, 0.065), (0.17, 0.03), (0.19, -0.04), (0.19, -0.24)]
+    secR = [(-0.16, -0.14), (-0.16, -0.03), (-0.14, 0.03), (-0.09, 0.058), (0.0, 0.07), (0.09, 0.058), (0.14, 0.03), (0.16, -0.03), (0.16, -0.2)]
+    pF = [(2.17, 0.42), (2.2, 0.6), (2.12, 0.77), (1.92, 0.88), (1.6, 0.92), (1.3, 0.92), (1.0, 0.88), (0.76, 0.76), (0.6, 0.6), (0.5, 0.47)]
+    pR = [(-0.98, 0.42), (-1.02, 0.62), (-1.18, 0.8), (-1.4, 0.9), (-1.6, 0.92), (-1.8, 0.9), (-2.02, 0.8), (-2.18, 0.62), (-2.22, 0.42)]
+    mir = lambda sec: [(-w, h) for (w, h) in sec[::-1]]
+    fender(pF, 0.72, secF); fender(pF, -0.72, mir(secF)); fender(pR, 0.8, secR); fender(pR, -0.8, mir(secR))
+    make("truck_fenders", fb, [paint], coll, parent=root, smooth_angle=60.0)
+    # bed, frame, running boards, bumpers, grille, door lines and handles, mirror
+    bb = MB()   # 0 paint, 1 planks, 2 iron, 3 rubber/black, 4 chrome, 5 dark recess
+    bb.box(1.6, 1.26, 0.03, (-1.58, 0, 0.7), mi=1)
+    for s_ in (-1, 1):
+        bb.box(1.6, 0.03, 0.42, (-1.58, s_ * 0.645, 0.72)); bb.rod((-2.38, s_ * 0.645, 1.15), (-0.78, s_ * 0.645, 1.15), 0.022, seg=10)
+        bb.box(4.4, 0.1, 0.14, (-0.1, s_ * 0.42, 0.3), mi=2)
+        bb.box(1.42, 0.2, 0.03, (-0.24, s_ * 0.86, 0.4), mi=3)
+        bb.box(0.006, 0.004, 0.6, (0.28, s_ * 0.821, 0.62), mi=3); bb.box(0.006, 0.004, 0.6, (-0.54, s_ * 0.821, 0.62), mi=3)
+        bb.box(0.1, 0.02, 0.022, (-0.42, s_ * 0.832, 1.15), mi=4)
+    bb.box(0.03, 1.32, 0.48, (-0.78, 0, 0.72)); bb.box(0.03, 1.26, 0.42, (-2.38, 0, 0.72))
+    bb.box(1.0, 1.3, 0.1, (-1.58, 0, 0.6), mi=2)
+    bmp = [(-1, -0.4), (1, -0.4), (1, 0.4), (-1, 0.4)]
+    bb.sweep(catmull([(2.2, -1.0, 0.46), (2.3, -0.88, 0.46), (2.31, 0.0, 0.46), (2.3, 0.88, 0.46), (2.2, 1.0, 0.46)], 6), 0.065, prof=bmp, mi=4)
+    bb.sweep(catmull([(-2.42, -0.98, 0.5), (-2.5, -0.88, 0.5), (-2.51, 0.0, 0.5), (-2.5, 0.88, 0.5), (-2.42, 0.98, 0.5)], 6), 0.06, prof=bmp, mi=4)
+    for s_ in (-1, 1):
+        bb.box(0.3, 0.06, 0.06, (2.1, s_ * 0.6, 0.43), mi=2); bb.box(0.3, 0.06, 0.06, (-2.35, s_ * 0.55, 0.47), mi=2)
+    bb.box(0.006, 0.74, 0.38, (2.005, 0, 0.68), mi=5)
+    for k in range(5): bb.rod((2.03, -0.36, 0.72 + k * 0.078), (2.03, 0.36, 0.72 + k * 0.078), 0.013, seg=10, mi=4)
+    gr = []
+    for (cy, cz, a0) in ((0.33, 1.02, 0), (-0.33, 1.02, 90), (-0.33, 0.72, 180), (0.33, 0.72, 270)):
+        for k in range(5):
+            a_ = math.radians(a0 + 22.5 * k); gr.append((2.03, cy + 0.06 * math.cos(a_), cz + 0.06 * math.sin(a_)))
+    bb.sweep(gr, 0.016, seg=8, closed=True, mi=4)
+    bb.rod((0.3, 0.82, 1.28), (0.34, 1.0, 1.44), 0.008, seg=6, mi=4)
+    bb.lathe([(0.0, -0.012), (0.06, -0.012), (0.065, 0.0), (0.06, 0.012), (0.0, 0.012)], seg=20, mi=4, M=T(0.34, 1.02, 1.46) @ R(0, math.pi / 2, 0))
+    make("truck_body", bb, [paint, M.planks_dark, M.iron, M.rubber, M.chrome, M.dark], coll, parent=root)
+    # glass on the raked windshield, the tapered side windows and the back
+    gb = MB()
+    xz = lambda z: 0.42 - (z - 1.25) * (0.22 / 0.65)
+    yz = lambda z: 0.82 - (z - 1.25) * (0.12 / 0.65)
+    nW = Vector((0.65, 0, 0.22)).normalized() * 0.004
+    q = [(1.31, -1), (1.31, 1), (1.8, 1), (1.8, -1)]
+    gb.face([gb.vert(Vector((xz(z), s_ * (yz(z) - 0.13), z)) + nW) for (z, s_) in q], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    for s_ in (-1, 1):
+        nS = Vector((0, s_ * 0.65, 0.12)).normalized() * 0.004
+        pts = [(-0.55, 1.32), (xz(1.32) - 0.15, 1.32), (xz(1.76) - 0.15, 1.76), (-0.55, 1.76)]
+        idx = [gb.vert(Vector((x, s_ * yz(z), z)) + nS) for (x, z) in pts]
+        gb.face(idx[::-1] if s_ > 0 else idx, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    xb = lambda z: -0.72 + (z - 1.25) * (0.04 / 0.65)
+    gb.face([gb.vert((xb(z) - 0.004, y, z)) for (y, z) in ((0.42, 1.36), (-0.42, 1.36), (-0.42, 1.72), (0.42, 1.72))], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    make("truck_glass", gb, [glass], coll, parent=root)
+    # wheels: tyre, painted disc, chrome hubcap
+    wb = MB()
+    tyre = [(0.25, -0.1), (0.33, -0.105), (0.362, -0.085), (0.372, -0.03), (0.372, 0.03), (0.362, 0.085), (0.33, 0.105), (0.25, 0.1)]
+    disc = [(0.255, 0.095), (0.24, 0.08), (0.2, 0.075), (0.17, 0.06), (0.0, 0.065)]
+    cap = [(0.11, 0.075), (0.1, 0.1), (0.07, 0.12), (0.0, 0.13)]
+    for (x, y) in ((1.3, 0.76), (1.3, -0.76), (-1.6, 0.76), (-1.6, -0.76)):
+        Mw = T(x, y, 0.37) @ R(-math.pi / 2 if y > 0 else math.pi / 2, 0, 0)
+        wb.lathe(tyre, seg=36, mi=0, M=Mw); wb.lathe(disc, seg=28, mi=1, M=Mw); wb.lathe(cap, seg=24, mi=2, M=Mw)
+    make("truck_wheels", wb, [tire, rimc, M.chrome], coll, parent=root)
+    # headlights (in the fender noses) and tail lights: bezel + bucket static, lenses glow
+    lb, lensb, tlb = MB(), MB(), MB()
+    for s_ in (-1, 1):
+        Mh = T(2.17, s_ * 0.72, 0.72) @ R(0, math.pi / 2, 0)
+        lb.ring(0.096, 0.012, seg=8, n=32, M=Mh, mi=0); lb.lathe([(0.104, -0.12), (0.104, -0.005)], seg=24, mi=1, M=Mh)
+        lensb.lathe([(0.09, 0.0), (0.085, 0.014), (0.06, 0.028), (0.0, 0.036)], seg=24, M=Mh)
+        Mt = T(-2.17, s_ * 0.8, 0.72) @ R(0, -math.pi / 2, 0)
+        lb.ring(0.046, 0.008, seg=6, n=24, M=Mt, mi=0); tlb.lathe([(0.042, 0.0), (0.04, 0.01), (0.0, 0.018)], seg=18, M=Mt)
+    make("truck_lamp_bezels", lb, [M.chrome, paint], coll, parent=root)
+    lens = make("truck_headlamps", lensb, [head], coll, parent=root); lens.color = (0, 0, 0, 1)
+    tls = make("truck_taillamps", tlb, [tail], coll, parent=root); tls.color = (0, 0, 0, 1)
+    spots = []
+    for s_ in (-1, 1):
+        ld = bpy.data.lights.new(f"truck_beam_{'L' if s_ > 0 else 'R'}", "SPOT"); ld.color = (1.0, 0.9, 0.74); ld.energy = 0.0
+        ld.spot_size = math.radians(55); ld.spot_blend = 0.45; ld.shadow_soft_size = 0.08; ld.use_shadow = False
+        ld.use_custom_distance = True; ld.cutoff_distance = 30.0
+        so = obj(ld.name, ld, coll, parent=root, loc=(2.24, s_ * 0.72, 0.72), rot=(0, math.radians(-86), 0)); so.hide_render = True; spots.append(so)
+    def update(on):
+        k = 1.0 if (on is True or (not isinstance(on, bool) and float(on) > 0.5)) else 0.0
+        lens.color = (k, 0, 0, 1); tls.color = (k, 0, 0, 1)
+        for so in spots: so.data.energy = 650.0 * k; so.hide_render = k <= 0.0
     return update
 
 
 # ------------------------------------------------------------------ build
 def build(scene):
     root = bpy.data.collections.new("props"); scene.collection.children.link(root); COLL["root"] = root
+    cols = {}
     def sub(n):
-        c = bpy.data.collections.new(n); root.children.link(c); return c
+        c = bpy.data.collections.new("props_" + n); root.children.link(c); cols[n] = c; return c
     M = Mats()
-    api = {"collection": root}
-    api["sprinklers"] = build_sprinklers(M, sub("props_sprinklers"))
-    api["fires"] = build_fires(M, sub("props_fires"))
-    # neutral start
-    api["sprinklers"](0.0, 0.0, 0.0); api["fires"]([0.0] * len(BARRELS), 0.0)
+    api = {"collection": root, "collections": cols}
+    api["sprinklers"] = build_sprinklers(M, sub("sprinklers"))
+    api["fires"] = build_fires(M, sub("fires"))
+    api["pump"] = build_pump(M, sub("pump"))
+    api["valve"] = build_valve(M, sub("valve"))
+    api["thermos"], api["thermos_objs"] = build_thermos(M, sub("thermos"))
+    api["warmer"], api["warmer_objs"] = build_warmer(M, sub("warmer"))
+    build_lane(M, sub("lane"))
+    api["truck_lights"] = build_truck(M, sub("truck"))
+    # neutral start (thermometers and warmer hidden until called)
+    api["sprinklers"](0.0, 0.0, 0.0); api["fires"]([0.0] * len(BARRELS), 0.0); api["pump"](0.0, 0.0); api["valve"](0.0); api["truck_lights"](False)
     return api
 
 
 # ------------------------------------------------------------------ preview
 def _preview_set(scene):
-    """stand-ins for the orchard (the real set is built elsewhere): ground, lane, tree blobs, fence, hero orange, night"""
+    """stand-ins for the orchard when grove.py is not used: ground, lane, tree blobs, fence, hero orange, night"""
     c = bpy.data.collections.new("preview_set"); scene.collection.children.link(c)
     gm = plain("pv_ground", "#5a4632", rough=0.95); lm = plain("pv_lane", "#7a6248", rough=0.95)
     leaf = plain("pv_leaf", "#1f5a26", rough=0.8); bark = plain("pv_bark", "#4a3424", rough=0.9); orng = plain("pv_orange", "#f07a12", rough=0.4)
@@ -691,10 +1347,6 @@ def _preview_set(scene):
     tme = mesh_only("pv_tree_proto", tb, [leaf, bark])
     for row in ROWS_F[:4] + ROWS_N[:4]:
         for y in TREES_Y[:5]: obj("pv_tree", tme, c, loc=(row, y, 0), rot=(0, 0, hsh(row * 3 + y)))
-    fb = MB()
-    for y in [-7.0 + 2.5 * k for k in range(12)]: fb.box(0.09, 0.09, 1.3, (0, y, 0), mi=0)
-    for zz in (0.45, 0.8, 1.15): fb.rod((0, -7.0, zz), (0, 20.5, zz), 0.004, seg=4, mi=1)
-    make("pv_fence", fb, [plain("pv_post", "#7a5c40", rough=0.9), plain("pv_wire", "#8a8e92", rough=0.4, metal=0.8)], c)
     ob = MB(); ob.lathe([(math.sin(math.pi * i / 10) * 0.042, -0.042 * math.cos(math.pi * i / 10)) for i in range(11)], seg=16)
     make("pv_orange", ob, [orng], c, loc=HERO_ORANGE)
     w = bpy.data.worlds.new("pv_night"); w.use_nodes = True; bg = w.node_tree.nodes["Background"]
@@ -706,38 +1358,69 @@ def _preview_set(scene):
 def _camera(scene, loc, look, fov):
     cd = bpy.data.cameras.get("pv_cam") or bpy.data.cameras.new("pv_cam")
     co = bpy.data.objects.get("pv_cam") or obj("pv_cam", cd, scene.collection)
-    cd.sensor_fit = "VERTICAL"; cd.angle = math.radians(fov); cd.clip_start = 0.02; cd.clip_end = 600
+    cd.sensor_fit = "VERTICAL"; cd.angle = math.radians(fov); cd.clip_start = 0.02 if (Vector(look) - Vector(loc)).length < 2 else 0.05; cd.clip_end = 600
     co.location = loc; d = Vector(look) - Vector(loc); co.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
-    scene.camera = co
+    scene.camera = co; bpy.context.view_layer.update()
 
 def _render_settings(scene, w=1080, h=1920):
+    """film.py / light.py settings: EEVEE, TAA 8, soft shadows, GTAO, Standard view, bloom threshold 1.05"""
     r = scene.render; r.engine = "BLENDER_EEVEE"; r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
-    e = scene.eevee; e.taa_render_samples = 8; e.use_bloom = True; e.bloom_threshold = 0.9; e.bloom_intensity = 0.08; e.bloom_radius = 6.0
-    e.use_gtao = True; e.gtao_distance = 1.0; e.use_soft_shadows = True; e.shadow_cube_size = "512"; e.shadow_cascade_size = "2048"
+    e = scene.eevee; e.taa_render_samples = 8; e.use_bloom = True; e.bloom_threshold = 1.05; e.bloom_intensity = 0.05; e.bloom_radius = 6.0; e.bloom_knee = 0.5
+    e.use_gtao = True; e.gtao_distance = 0.8; e.use_soft_shadows = True; e.shadow_cube_size = "512"; e.shadow_cascade_size = "2048"
     scene.view_settings.view_transform = "Standard"; scene.view_settings.look = "None"; scene.view_settings.exposure = 0.0
-    r.image_settings.file_format = "PNG"
+    r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGB"
 
+# name: camera (pos, look, vertical fov), light rig, set state
 VIEWS = {
-    "fire_barrel": dict(cam=((4.6, -8.1, 1.35), (3.0, -6.2, 0.95), 40), state=dict(fires=1.0)),
-    "sprinkler": dict(cam=((-1.0, -11.0, 1.7), (-4.0, 6.0, 2.0), 45), state=dict(spr=1.0)),
+    "fire_barrel": (((4.6, -8.1, 1.35), (3.0, -6.2, 0.95), 40), "night", dict(fires=1.0, spr=1.0)),
+    "sprinkler": (((-6.9, -7.9, 1.6), (-3.4, 1.0, 3.5), 50), "night", dict(spr=1.0, fires=1.0)),
+    "pump": (((-10.43, -13.08, 1.19), (-11.0, -10.4, 0.8), 44), "late", dict(choke=0.7, fires=0.5, spr=0.5)),
+    "lane": (((5.4, -15.2, 1.75), (10.6, -9.7, 0.85), 46), "night", dict(fires=1.0, truck=True, spr=1.0)),
+    "valve": (((-1.25, -9.35, 1.35), (-2.2, -7.55, 0.85), 40), "dusk", dict(valve=0.5, fires=1.0)),
+    "thermos": (((-2.70, -8.75, 1.35), (-3.2, -5.9, 1.04), 44), "explain", dict(thermos=(-6.0, 0.0), spr=1.0, ice=1.0)),
+    "warmer": (((8.687, -10.947, 0.705), (8.85, -10.5, 0.575), 40), "night", dict(warmer=0.65, fires=0.8)),
 }
 
-def _preview(outdir, which):
+def _preview(outdir, which, standins=False, t=3.2):
     os.makedirs(outdir, exist_ok=True)
+    G = LIGHT = None
+    if not standins:
+        try:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            import grove, light
+            t0 = time.time(); G = grove.build(bpy.context.scene); LIGHT = light; print(f"[props] grove built in {time.time() - t0:.1f}s")
+        except Exception as ex:
+            print("[props] grove.py/light.py unavailable, using stand-ins:", ex); G = None
     scene = bpy.context.scene
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    _render_settings(scene); _preview_set(scene)
+    if G is None:
+        for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+        _preview_set(scene)
+    _render_settings(scene)
     t0 = time.time(); api = build(scene); print(f"[props] build {time.time() - t0:.1f}s")
     tris = 0
     for o in api["collection"].all_objects:
         if o.type == "MESH": tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"[props] objects {len(api['collection'].all_objects)}  triangles {tris}")
-    t = 3.2
+    glow = obj("pv_heatglow", bpy.data.lights.new("pv_heatglow", "POINT"), scene.collection); glow.data.color = (1.0, 0.55, 0.2); glow.hide_render = True
+    res = {}
     for name in which:
-        V = VIEWS[name]; st = V["state"]
+        (cam, rig, st) = VIEWS[name]
+        if LIGHT: LIGHT.apply(scene, rig)
+        _render_settings(scene)
+        if G:
+            G["set_ice"](st.get("ice", 0.0)); G["set_frost"](0.0); G["crack"](0.0)
+        _camera(scene, *cam)
         api["sprinklers"](st.get("spr", 0.0), st.get("sprn", 0.0), t)
         api["fires"]([st.get("fires", 0.0)] * len(BARRELS), t)
-        _camera(scene, *V["cam"])
+        api["pump"](st.get("choke", 0.0), t); api["valve"](st.get("valve", 1.0)); api["truck_lights"](st.get("truck", False))
+        th = st.get("thermos")
+        if th: api["thermos"](*th)
+        for o in api["thermos_objs"]: o.hide_render = th is None
+        wv = st.get("warmer")
+        if wv is not None: api["warmer"](wv)
+        for o in api["warmer_objs"]: o.hide_render = wv is None
+        glow.hide_render = wv is None
+        if wv is not None: glow.location = Vector(WARMER_AT) + Vector((0, 0, 0.12)); glow.data.energy = 60.0 * 1.2 * wv
         scene.render.filepath = os.path.join(outdir, name + ".png")
         times = []
         for k in range(2):
@@ -746,11 +1429,13 @@ def _preview(outdir, which):
         scene.render.filepath = os.path.join(outdir, name + "_noprops.png")
         a = time.time(); bpy.ops.render.render(write_still=False); base = time.time() - a
         api["collection"].hide_render = False
-        print(f"[props] {name}: {times[-1]:.2f}s/frame with props (first {times[0]:.1f}s incl. shader compile), {base:.2f}s without -> props add {times[-1] - base:.2f}s")
+        res[name] = (times[-1], base)
+        print(f"[props] {name}: {times[-1]:.2f}s/frame with props (first {times[0]:.1f}s incl. shader compile), {base:.2f}s without -> props add {times[-1] - base:.2f}s", flush=True)
+    print("[props] SUMMARY " + "  ".join(f"{k}: {a:.2f}/{b:.2f} (+{a - b:.2f})" for k, (a, b) in res.items()), flush=True)
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--preview" in argv:
         od = argv[argv.index("--preview") + 1]
         which = list(VIEWS.keys()) if "--views" not in argv else argv[argv.index("--views") + 1].split(",")
-        _preview(od, which)
+        _preview(od, which, standins="--standins" in argv)
