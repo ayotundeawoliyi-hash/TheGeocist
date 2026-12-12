@@ -373,8 +373,9 @@ def mat_plain(name, col, rough=0.6, metal=0.0, emit=None, estr=0.0, spec=0.5):
 
 
 # ---- trees: stylised foliage and bark (painted textures from tex/make_clump_tex.py) ----------------------------------
-NIGHT_TOP = (0.32, 1.15, 1.38)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
-NIGHT_SIDE = (0.42, 0.85, 1.5)     # ... and for sides / undersides: blue
+NIGHT_TOP = (0.3, 1.25, 1.36)     # night re-tint (x albedo luminance) for moonlit leaf tops: blue-teal with a hint of green
+NIGHT_SIDE = (0.48, 0.95, 1.65)     # ... and for sides / undersides: blue
+NIGHT_LIFT = 0.07                   # night self-lift of foliage in shadow (x albedo)
 
 
 def night_shift(nt, col, up=None, k=1.0, top=NIGHT_TOP, side=NIGHT_SIDE, x=-500, y=1100):
@@ -437,16 +438,20 @@ def mat_foliage(name, mode, kind):
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
         L(nt, base, bw.inputs[0])
-        dead = mixrgb(nt, 1.0, bw.outputs[0], (0.5, 0.42, 0.2, 1.0), 'MULTIPLY', -450, 500)
-        c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.85, x=-450, y=700), base, dead, 'MIX', -300, 400)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.2, 0.9, up), 0.4, x=-450, y=850), x=-300, y=850)
-        col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
+        dead = mixrgb(nt, 1.0, math_n(nt, 'MULTIPLY_ADD', bw.outputs[0], 1.3, 0.04, x=-600, y=650), (0.66, 0.6, 0.38, 1.0), 'MULTIPLY', -450, 500)
+        c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.75, x=-450, y=700), base, dead, 'MIX', -300, 400)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY_ADD', N_sm(nt, -0.2, 0.9, up), 0.45, 0.18, x=-450, y=850), x=-300, y=850)
+        col = mixrgb(nt, rime, c1, (0.6, 0.66, 0.74, 1.0), 'MIX', -150, 400)
         rough = math_n(nt, 'MULTIPLY_ADD', fr, 0.36, 0.5, x=-250, y=100)
         p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0])
         L(nt, math_n(nt, 'MULTIPLY_ADD', fr, -0.1, 0.22, x=-250, y=-300), p.inputs["Specular IOR Level"])
     else:
         p = principled(nt, Base_Color=base, Roughness=0.5, Normal=nmap.outputs[0])
         p.inputs["Specular IOR Level"].default_value = 0.2
+    # night only: a faint self-lift (7 % of the night albedo) so leaves in shadow never sink below ~L20 (Rick's night
+    # shadows stay readable blue, not black)
+    L(nt, base, p.inputs["Emission Color"])
+    L(nt, math_n(nt, 'MULTIPLY', grp(nt, "night", -400, -500).outputs[0], NIGHT_LIFT, x=-250, y=-500), p.inputs["Emission Strength"])
     finish(nt, p.outputs[0], d.outputs["Alpha"] if card else None)
     return m
 
@@ -750,11 +755,11 @@ def ico_unit(sub):
     return _ICO[sub]
 
 
-def clump_point(c, rr, d, ns, sq=0.86):
+def clump_point(c, rr, d, ns, sq=0.8):
     """the surface point of a clump body (centre c, radius rr) along unit direction d: rounded and lumpy, a little
     squashed, flatter underneath (Rick's clumps: round lit tops, flatter dark undersides)"""
-    k = 1 + 0.15 * fbm(d * 1.9 + ns, 2) + 0.05 * fbm(d * 4.6 + ns * 1.7, 1)
-    z = d.z if d.z > -0.4 else -0.4 + (d.z + 0.4) * 0.5
+    k = 1 + 0.24 * fbm(d * 1.35 + ns, 2) + 0.07 * fbm(d * 4.2 + ns * 1.7, 1)
+    z = d.z if d.z > -0.3 else -0.3 + (d.z + 0.3) * 0.45
     return c + Vector((d.x * rr * k, d.y * rr * k, z * rr * k * sq))
 
 
@@ -771,12 +776,12 @@ def crown_ao(p, n, clumps, skip, Ct):
             continue
         cv = n.dot(v) / dd
         if cv > 0:
-            occ += cv * min(1.0, (rr * 0.95 / dd) ** 2) * (1.25 if kind == "fill" else 1.0)
+            occ += cv * min(1.0, (rr * 0.95 / dd) ** 2) * (1.25 if kind == "fill" else 0.75)
     w = p - Ct
     if w.length > 1e-4:
         occ += 0.5 * max(0.0, -n.dot(w.normalized()))
     occ += 0.45 * sstep(0.15, -0.9, n.z)
-    return max(0.2, math.exp(-1.1 * occ))
+    return max(0.28, math.exp(-1.05 * occ))
 
 
 def clump_crown(r, clumps, Ct, n_base, size_base, size_pow, core_sub=2, card_list=None, keep_core=None, ref=0.9,
@@ -892,12 +897,12 @@ class TreeParts:
             dz = d.z
             if self.shape == "flat" and dz > 0.25:
                 dz = 0.25 + (dz - 0.25) * 0.4
-            e = Vector((d.x * Rx * (1.08 if self.shape == "flat" else 1.0), d.y * Rx * (1.08 if self.shape == "flat" else 1.0), dz * Rz))
+            e = Vector((d.x * Rx * (1.14 if self.shape == "flat" else 1.06), d.y * Rx * (1.14 if self.shape == "flat" else 1.06), dz * Rz * 1.04))
             if self.shape == "lop":
                 sd = d.x * lop.x + d.y * lop.y
                 e += lop * 0.2 + Vector((0, 0, 0.3 * sd * max(0.0, d.z + 0.3)))
             el = max(e.length, 0.1)
-            c = Ct + e * max(0.3, 1 - rr * 0.8 / el)
+            c = Ct + e * max(0.3, 1 - rr * 0.92 / el)
             c += Vector(((r.random() - 0.5) * 0.16, (r.random() - 0.5) * 0.16, (r.random() - 0.5) * 0.12))
             kind = "top" if d.z > 0.55 else ("low" if d.z < -0.12 else "mid")
             cl.append((c, rr, kind))
@@ -1020,7 +1025,7 @@ class TreeParts:
     def fruit(self):
         r = self.r
         self.fruits = []
-        want = 10 + int(r.random() * 7)
+        want = 9 + int(r.random() * 5)
         idx = [i for i, c in enumerate(self.clumps) if c[2] in ("mid", "low", "hero")]
         others = [c for c in self.clumps if c[2] != "fill"]
         tries = 0
@@ -1041,7 +1046,7 @@ class TreeParts:
             pos = sp + (sp - c).normalized() * OR * 0.35
             if any((pos - c2).length < rr2 * 0.86 for (c2, rr2, k2) in others if (c2 - c).length > 1e-6):
                 continue           # buried in a neighbouring clump
-            if pos.z < 0.8 or any((pos - f[0]).length < 0.48 for f in self.fruits):
+            if pos.z < 0.8 or any((pos - f[0]).length < 0.75 for f in self.fruits):    # singles, never a pair
                 continue
             if self.hero is not None and (pos - self.hero).length < 0.6:
                 continue
@@ -1389,7 +1394,7 @@ def hero_leaf_mat(M, side):
     nimg = N(nt, "ShaderNodeTexImage", -1000, -150)
     nimg.image = image(os.path.join(TEX, "leaf_one_nor.png"), True)
     L(nt, uv.outputs[0], d.inputs[0]); L(nt, uv.outputs[0], nimg.inputs[0])
-    nmap = N(nt, "ShaderNodeNormalMap", -600, -150, i_Strength=0.35)
+    nmap = N(nt, "ShaderNodeNormalMap", -600, -150, i_Strength=0.18)
     L(nt, nimg.outputs[0], nmap.inputs["Color"])
     vc = N(nt, "ShaderNodeVertexColor", -1000, 450, layer_name="col")
     col = mixrgb(nt, 1.0, d.outputs[0], vc.outputs[0], 'MULTIPLY', -700, 300)
@@ -1400,9 +1405,9 @@ def hero_leaf_mat(M, side):
         fac = math_n(nt, 'MULTIPLY', ice, math_n(nt, 'MULTIPLY_ADD', up, 0.1, 0.15, x=-650, y=650), x=-350, y=650)
         icy = mixrgb(nt, 1.0, col, (0.2, 0.26, 0.34, 1.0), 'SCREEN', -450, 400)
         col = mixrgb(nt, fac, col, icy, 'MIX', -250, 350)
-        rough = math_n(nt, 'MULTIPLY_ADD', ice, -0.3, 0.42, x=-250, y=100)
-        p = principled(nt, Base_Color=col, Roughness=rough, Normal=nmap.outputs[0], Coat_Weight=math_n(nt, 'MULTIPLY_ADD', ice, 0.9, 0.08, x=-250, y=-50), Coat_Roughness=0.05)
-        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.5, 0.25, x=-250, y=-200), p.inputs["Specular IOR Level"])
+        p = principled(nt, Base_Color=col, Roughness=math_n(nt, 'MULTIPLY_ADD', ice, -0.3, 0.5, x=-250, y=100), Normal=nmap.outputs[0],
+                       Coat_Weight=math_n(nt, 'MULTIPLY', ice, 0.95, x=-250, y=-50), Coat_Roughness=0.05)
+        L(nt, math_n(nt, 'MULTIPLY_ADD', ice, 0.55, 0.18, x=-250, y=-200), p.inputs["Specular IOR Level"])
     else:
         fr = grp(nt, "frost", -900, 650).outputs[0]
         bw = N(nt, "ShaderNodeRGBToBW", -600, 500)
@@ -1413,6 +1418,8 @@ def hero_leaf_mat(M, side):
         col = mixrgb(nt, rime, c1, (0.55, 0.6, 0.66, 1.0), 'MIX', -150, 400)
         p = principled(nt, Base_Color=col, Roughness=math_n(nt, 'MULTIPLY_ADD', fr, 0.45, 0.42, x=-250, y=100), Normal=nmap.outputs[0])
         p.inputs["Specular IOR Level"].default_value = 0.25
+    L(nt, col, p.inputs["Emission Color"])          # the foliage's night self-lift (see mat_foliage)
+    L(nt, math_n(nt, 'MULTIPLY', grp(nt, "night", -400, -500).outputs[0], NIGHT_LIFT, x=-250, y=-500), p.inputs["Emission Strength"])
     finish(nt, p.outputs[0])
     return m
 
@@ -1770,8 +1777,9 @@ def build_back(root, M):
         clumps.append((C, min(Rh, Hc) * 0.6, "fill"))
         c = bpy.data.collections.new(f"BackTree{k}")
         lib.children.link(c)
-        core, cards = clump_crown(r, clumps, Vector((0, 0, (base + top) / 2)), 20, 0.8, 1.0, 1)
-        obj(f"BackTree{k}_core", core.mesh(f"BackTree{k}_core"), c, [M["coreB"]])
+        # (trees: many smaller leaf sprays, ~0.75 m, so the big crowns keep Rick's leafy clump edges, not giant leaves)
+        core, cards = clump_crown(r, clumps, Vector((0, 0, (base + top) / 2)), 40, 0.55, 0.4, 2)
+        obj(f"BackTree{k}_core", core.mesh(f"BackTree{k}_core", normals=True), c, [M["coreB"]])
         obj(f"BackTree{k}_cards", cards.mesh(f"BackTree{k}_cards", normals=True), c, [leafm])
         wd = MB()
         tw = 0.22 if kind == "pine" else 0.42 if kind == "oak" else 0.26

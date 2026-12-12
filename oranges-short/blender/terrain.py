@@ -216,9 +216,9 @@ def up_normal(nt, x=0, y=0):
 # ---------------------------------------------------------------------------------------------------------------------
 # palettes (sRGB hex, day albedo); the night colours come from night_grade tints
 PAL = dict(
-    grass_dark="#3f7420", grass_mid="#5f9c2c", grass_light="#93c64a", grass_warm="#8aa63a", grass_dry="#a3a457",
-    earth_a="#8f6d4c", earth_b="#b08a62", lane_a="#a6845f", lane_b="#c49f74", track="#8a6c50",
-    blade_base="#2a5a16", blade_mid="#62a42c", blade_tip="#c2e070",
+    grass_dark="#5a9030", grass_mid="#8cbc4a", grass_light="#b0d466", grass_warm="#a6b848", grass_dry="#b8b060",
+    earth_a="#94704c", earth_b="#c09a6e", lane_a="#8a6a4a", lane_b="#cea87c", track="#7a5f46",
+    blade_base="#3a7020", blade_mid="#78b436", blade_tip="#cce47a",
 )
 T_GRASS = (0.30, 0.62, 1.0)      # night tint of grass (teal-blue, hue ~205)
 T_EARTH = (0.52, 0.52, 1.0)      # bare earth at night (violet-blue)
@@ -275,7 +275,7 @@ def mat_ground():
     col = mix(nt, lane, col, lanec, x=-450, y=100)
     # night: grass to teal-blue, earth and lane to violet-blue
     grassness = mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', 1.0, soil, x=-450, y=-500), mth(nt, 'SUBTRACT', 1.0, lane, x=-450, y=-650), x=-300, y=-550)
-    tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.62), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.78), x=-300, y=-350)
+    tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.6), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.5), x=-300, y=-350)
     col = night_grade(nt, col, tint, 1.0, x=-250, y=0)
     # frost crust (mostly on the grass), from the shared ground-frost value
     gf = group_out(nt, "GroveGroundFrost", 300, 900, 0.08)
@@ -296,7 +296,8 @@ def mat_ground():
     col = mix(nt, mth(nt, 'MULTIPLY', wet, 0.45, x=900, y=1500), col, (0.6, 0.7, 0.85), 'MULTIPLY', x=1050, y=500)
     rough = mth(nt, 'MULTIPLY_ADD', track, -0.2, 0.92, x=900, y=200)
     rough = mth(nt, 'MULTIPLY_ADD', wet, -0.7, rough, x=1050, y=200)
-    sh = principled(nt, col, rough, 0.3, x=1250, y=300)
+    sh = principled(nt, col, rough, 0.06, x=1250, y=300)     # matte: grazing specular greys the ground out
+    setin(nt, sh.node.inputs["Specular IOR Level"], mth(nt, 'MULTIPLY_ADD', wet, 0.45, 0.06, x=1050, y=0))
     finish(nt, sh, x=1500)
     return m
 
@@ -329,10 +330,10 @@ def mat_far():
     straw = maprange(nt, n1.outputs["Fac"], 0.62, 0.66, x=-1000, y=-150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', straw, 0.8, x=-850, y=-100), c1, C("grass_dry"), x=-700, y=150)
     c1 = mix(nt, mth(nt, 'MULTIPLY', sp.outputs[0], 0.35, x=-850, y=-350), c1, C("grass_light"), 'OVERLAY', x=-550, y=150)
-    col = night_grade(nt, c1, T_HILL, 1.1, x=-400, y=0, keep=0.1)
+    col = night_grade(nt, c1, T_HILL, 0.75, x=-400, y=0, keep=0.1)
     gf = group_out(nt, "GroveGroundFrost", -100, 400, 0.08)
     col = mix(nt, mth(nt, 'MULTIPLY', gf, 0.6, x=100, y=400), col, (0.42, 0.47, 0.58), x=250, y=100)
-    sh = principled(nt, col, 0.95, 0.25, x=450, y=0)
+    sh = principled(nt, col, 0.95, 0.03, x=450, y=0)
     finish(nt, sh, x=700)
     return m
 
@@ -352,11 +353,11 @@ def mat_blades():
     c = mix(nt, maprange(nt, t, 0.45, 1.0, smooth=False, x=-850, y=300), c, C("blade_tip"), x=-700, y=100)
     c = mix(nt, mth(nt, 'MULTIPLY', rnd, 0.5, x=-700, y=-100), c, C("grass_warm"), x=-550, y=100)
     c = vmath(nt, 'SCALE', c, x=-400, y=-50, scale=mth(nt, 'MULTIPLY_ADD', rnd, 0.3, 0.85, x=-550, y=-250))
-    col = night_grade(nt, c, (0.3, 0.6, 1.0), 0.95, x=-250, y=0)
+    col = night_grade(nt, c, (0.3, 0.6, 1.0), 0.78, x=-250, y=0)
     gf = group_out(nt, "GroveGroundFrost", 100, 400, 0.08)
     fr = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, 1.1, x=250, y=400), maprange(nt, t, 0.4, 1.0, x=250, y=250), x=400, y=350, clamp=True)
     col = mix(nt, fr, col, (0.62, 0.7, 0.82), x=550, y=100)
-    sh = principled(nt, col, 0.75, 0.35, x=750, y=0, normal=up_normal(nt, 550, -250))
+    sh = principled(nt, col, 0.8, 0.08, x=750, y=0, normal=up_normal(nt, 550, -250))
     finish(nt, sh, x=1000)
     return m
 
@@ -380,7 +381,7 @@ def mat_hill_trees():
     cc = mix(nt, mth(nt, 'MULTIPLY', at.outputs["Fac"], 0.5, x=-800, y=-200), cc, srgb("#9aa648"), 'MIX', x=-500, y=100)
     cc = mix(nt, sp.outputs[1], cc, srgb("#5a4a3c"), x=-350, y=100)
     col = night_grade(nt, cc, (0.22, 0.32, 0.8), 0.55, x=-200, y=0, keep=0.04)
-    sh = principled(nt, col, 0.9, 0.2, x=450, y=0, normal=up_normal(nt, 250, -250))
+    sh = principled(nt, col, 0.9, 0.03, x=450, y=0, normal=up_normal(nt, 250, -250))
     finish(nt, sh, x=700, alpha=ti.outputs["Alpha"])
     return m
 
@@ -867,6 +868,8 @@ def sky_world(sc):
                  mth(nt, 'MULTIPLY', cn.outputs["Alpha"], mode, x=-900, y=0), x=-750, y=450)
     band = mth(nt, 'MULTIPLY', maprange(nt, v, 0.0, 0.03, x=-950, y=700), maprange(nt, v, 0.93, 1.0, 1.0, 0.0, x=-950, y=850), x=-750, y=700)
     calpha = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', calpha, band, x=-600, y=550), val_node(nt, "cloud_amount", 0.9, -750, 300), x=-450, y=500)
+    clear = maprange(nt, mth(nt, 'DIVIDE', ang, mth(nt, 'MAXIMUM', dsz, 0.5, x=-600, y=850), x=-450, y=850), 1.25, 3.2, 0.1, 1.0, x=-300, y=850)
+    calpha = mth(nt, 'MULTIPLY', calpha, clear, x=-300, y=500)        # the moon (or sun) stays clear of cloud
     cs = N(nt, "ShaderNodeSeparateColor", -750, 150)
     L(nt, ccol, cs.inputs[0])
     lit, und, rim = cs.outputs[0], cs.outputs[1], cs.outputs[2]

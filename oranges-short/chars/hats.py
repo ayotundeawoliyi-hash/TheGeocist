@@ -276,7 +276,8 @@ def short_hair(color, fringe=0.05):
             if u < -0.22: v -= 0.30*min(1.0, (-0.22 - u)/0.25)**1.2   # down the back of the head toward the ear
             if u > 0.26: v -= 0.22*min(1.0, (u - 0.26)/0.18)**1.3     # a short lock at the temple
             return hcy - v*W
-        G = [(cx + (x - cx)*1.045, top - 0.06*R + (y - top)*1.045) for x, y in hp]
+        # the cap a little fuller than the dad's (0.05 W proud on top): with the hairline cut high it needs the body
+        G = [(cx + (x - cx)*1.05, top - 0.11*R + (y - top)*1.05) for x, y in hp]
         arc = [p for p in G if p[1] < hl(p[0])]
         arc.sort(key=lambda q: math.atan2(q[1] - (hcy + 0.3*H), q[0] - cx))
         xl, xr = arc[0][0], arc[-1][0]
@@ -310,8 +311,10 @@ def short_hair(color, fringe=0.05):
 #   head's top: it stands at most ~0.03 W proud of the skull), outlined in the head's own ink, hairline inked too
 # - over the brows the hairline sits HIGH: 0.265 W (the dad, his brows lower than ours at 0.19), 0.30 (05), 0.31-0.34
 #   (04), 0.40 (08), 0.44 (14, worried brows at 0.36); the gap from the brow tops to the hairline is 0.02-0.08 W.
-#   Ours: every hairline stays at v >= 0.36 over the brows (|u| <= 0.28), so only the worried brows (top 0.374) are
-#   fitted 0.02 W lower by brow_room; every other face keeps its brows exactly
+#   Ours: their brows sit higher than the dad's (scream/stunned tops 0.355 at the centre, 0.31 at |u| 0.20, ending
+#   at |u| ~0.25), so every hairline stays >= 0.39 over the centre and >= 0.35 at |u| 0.22, and _tuck keeps it 0.035 W
+#   inside the skull's outline. make_oranges.fit_face keeps every face as drawn when its ink stays HAIR_GAP (0.02 W)
+#   under the hair: measured gap 0.033-0.046 W on every built face; only the worried brows (top 0.42) are fitted lower
 # - outside the brows (|u| > 0.30) it comes further down: the back side to ~0.15 W above the eye line (the dad, crop 12,
 #   ending in a point), a short pointed lock or sideburn on the facing side (the dad's flap, crop 12's corner)
 # - colours: near-black plum #3c313a / #341e32 (04, 05, 12, 14: the commonest), dark brown #53302a (08), the dad's
