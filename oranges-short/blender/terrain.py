@@ -296,8 +296,8 @@ def mat_ground():
     col = mix(nt, mth(nt, 'MULTIPLY', wet, 0.45, x=900, y=1500), col, (0.6, 0.7, 0.85), 'MULTIPLY', x=1050, y=500)
     rough = mth(nt, 'MULTIPLY_ADD', track, -0.2, 0.92, x=900, y=200)
     rough = mth(nt, 'MULTIPLY_ADD', wet, -0.7, rough, x=1050, y=200)
-    sh = principled(nt, col, rough, 0.06, x=1250, y=300)     # matte: grazing specular greys the ground out
-    setin(nt, sh.node.inputs["Specular IOR Level"], mth(nt, 'MULTIPLY_ADD', wet, 0.45, 0.06, x=1050, y=0))
+    sh = principled(nt, col, rough, 0.0, x=1250, y=300)      # matte (grazing specular greys the ground out) unless wet
+    setin(nt, sh.node.inputs["Specular IOR Level"], mth(nt, 'MULTIPLY', wet, 0.5, x=1050, y=0))
     finish(nt, sh, x=1500)
     return m
 
@@ -333,7 +333,7 @@ def mat_far():
     col = night_grade(nt, c1, T_HILL, 0.75, x=-400, y=0, keep=0.1)
     gf = group_out(nt, "GroveGroundFrost", -100, 400, 0.08)
     col = mix(nt, mth(nt, 'MULTIPLY', gf, 0.6, x=100, y=400), col, (0.42, 0.47, 0.58), x=250, y=100)
-    sh = principled(nt, col, 0.95, 0.03, x=450, y=0)
+    sh = principled(nt, col, 0.95, 0.0, x=450, y=0)
     finish(nt, sh, x=700)
     return m
 
@@ -357,7 +357,7 @@ def mat_blades():
     gf = group_out(nt, "GroveGroundFrost", 100, 400, 0.08)
     fr = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, 1.1, x=250, y=400), maprange(nt, t, 0.4, 1.0, x=250, y=250), x=400, y=350, clamp=True)
     col = mix(nt, fr, col, (0.62, 0.7, 0.82), x=550, y=100)
-    sh = principled(nt, col, 0.8, 0.08, x=750, y=0, normal=up_normal(nt, 550, -250))
+    sh = principled(nt, col, 0.8, 0.0, x=750, y=0, normal=up_normal(nt, 550, -250))
     finish(nt, sh, x=1000)
     return m
 
@@ -381,7 +381,7 @@ def mat_hill_trees():
     cc = mix(nt, mth(nt, 'MULTIPLY', at.outputs["Fac"], 0.5, x=-800, y=-200), cc, srgb("#9aa648"), 'MIX', x=-500, y=100)
     cc = mix(nt, sp.outputs[1], cc, srgb("#5a4a3c"), x=-350, y=100)
     col = night_grade(nt, cc, (0.22, 0.32, 0.8), 0.55, x=-200, y=0, keep=0.04)
-    sh = principled(nt, col, 0.9, 0.03, x=450, y=0, normal=up_normal(nt, 250, -250))
+    sh = principled(nt, col, 0.9, 0.0, x=450, y=0, normal=up_normal(nt, 250, -250))
     finish(nt, sh, x=700, alpha=ti.outputs["Alpha"])
     return m
 
