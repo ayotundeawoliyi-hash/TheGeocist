@@ -1,19 +1,35 @@
 """Props and effects for the ice-oranges short (Blender 4.0, legacy EEVEE; metres, Z up; marks from layout.py).
 
-build(scene) -> dict of per-frame callables. Each one is cheap (object transforms, object colours read by the
-materials through Object Info, light energies, one material value); none rebuilds geometry:
-  sprinklers(farmer_on, neigh_on, t)   0..1 each; t = film seconds (spins the heads, scrolls the water)
-  fires(lit_list, t)                   one 0..1 flame size per barrel (BARRELS order); flicker from t
-  pump(choke, t)                       0..1: the engine shakes, the exhaust puffs dark smoke, the gauge drops
-  valve(open)                          0..1: the red hand wheel turns 2.5 turns
-  thermos(air_c, fruit_c)              needles in degrees C; returns (air_obj, fruit_obj) (roots, hide these)
-  warmer(crystal)                      0..1: clear gel -> white crystal spreading from the disc, warm glow; returns its root
-  truck_lights(on)                     0..1 headlights
-Static: sprinkler risers and ground pipes, fire barrels, the farmer's pump shed and house, the neighbour's house,
-camp chairs, cooler, crisps, flask, pickup truck, crates, radio.
+build(scene) -> dict. Everything lives in the collection api["collection"] ("props"), with one sub-collection per
+group in api["collections"] (sprinklers, fires, pump, valve, thermos, warmer, lane, truck). The callables are cheap
+(object transforms, object colours read by the materials through Object Info, light energies and visibility,
+one material value); none rebuilds geometry:
+  sprinklers(farmer_on, neigh_on, t)   0..1 each; t = film seconds (spins the heads, scrolls the water). The spray
+                                       is unlit; its tint follows the "GroveKey" sun (call it after light.apply)
+  fires(lit_list, t)                   one 0..1 flame size per barrel (BARRELS order); flicker from t. Lights go to
+                                       lit barrels whose surroundings are in frame, nearest the camera first (call
+                                       it after the camera is placed); the others get a ground glow disc instead.
+                                       No barrel lights when one of these props fills the frame within 1 m (macro)
+  pump(choke, t)                       0..1: the engine stumbles and shakes, the exhaust puffs dark smoke, the gauge
+                                       needle drops, the shed bulb flickers. t drives the flywheels
+  valve(open)                          0..1: the red hand wheel turns 2.5 turns and backs out on its stem
+  thermos(air_c, fruit_c)              degrees C (-10..10); un-hides both thermometers, returns (air_root, fruit_root)
+  thermos_objs                         list of EVERY thermometer object (hide_render does not reach children)
+  warmer(crystal)                      0..1: clear gel -> white crystal spreading from the disc, warm glow; un-hides
+                                       it and returns its root
+  warmer_objs                          list of every warmer object
+  truck_lights(on)                     bool or 0..1: headlamp lenses and one spot light
+Static: sprinkler risers and ground pipes, fire barrels, the farmer's pump shed (lean-to with engine, pump, fuel
+tank, gauge, bulb), the valve, camp chairs, cooler, crisps bag, flask, crate table with a radio, crates, the
+pickup truck. The houses, barn, tower, poles, fence and porch lamps come from grove.py, so they are not built here.
 Water is streaked ribbon arcs + a fine mist sheet, never droplets (trypophobia: no dots, holes or bubbles anywhere).
 Textures: tex_props/ (Poly Haven, CC0; CREDITS_props.md).
-Preview: xvfb-run -a blender -b --python props.py -- --preview <outdir> [--all]
+Env: PROPS_FIRE_LIGHTS (point lights shared by the barrels, default 2, each ~0.2 s/frame), PROPS_FIRE_SHADOW (1 =
+soft shadows on those lights, slow), PROPS_FIRE_CUT (light reach in m, default 9: the first light fades out 12-17 m
+from the camera, the others 8-11 m).
+Preview (grove + light rigs, film render settings; prints CPU s/frame with and without props):
+  xvfb-run -a -s "-screen 0 1280x1024x24" blender -b --python props.py -- --preview <outdir>
+      [--views fire_barrel,sprinkler,pump,lane,valve,thermos,warmer] [--reps N] [--standins]
 """
 import bpy, math, os, sys, time, random
 from mathutils import Vector, Matrix, Euler
@@ -699,6 +715,36 @@ def cam_info():
     if cam is None: return None
     mw = cam.matrix_world; return mw.translation.copy(), -Vector(mw.col[2][:3]).normalized()
 
+def cam_macro(dist=1.0):
+    """True when one of these props (not a fire barrel) fills the middle of the frame within dist m of the camera,
+    e.g. the hand-warmer macro: far barrel lights are then not worth their cost (their ground discs stand in)"""
+    sc = bpy.context.scene; cam = sc.camera
+    if cam is None: return False
+    try:
+        mw = cam.matrix_world; o = mw.translation; fw = -Vector(mw.col[2][:3]).normalized()
+        hit, _, _, _, ob, _ = sc.ray_cast(bpy.context.evaluated_depsgraph_get(), o, fw, distance=dist)
+        if not hit or ob is None: return False
+        ob = ob.original if hasattr(ob, "original") else ob
+        props = COLL.get("root")
+        return bool(props and ob.name in props.all_objects and not ob.name.startswith("fire_"))
+    except Exception:
+        return False
+
+def in_view(p, r):
+    """does a sphere (centre p, radius r) reach into the scene camera's frustum? True when there is no camera"""
+    sc = bpy.context.scene; cam = sc.camera
+    if cam is None or cam.type != "CAMERA": return True
+    q = cam.matrix_world.inverted() @ Vector(p); d = -q.z
+    if d < -r: return False
+    rx, ry = sc.render.resolution_x * sc.render.pixel_aspect_x, sc.render.resolution_y * sc.render.pixel_aspect_y
+    cd = cam.data; fit = cd.sensor_fit
+    if fit == "AUTO": fit = "HORIZONTAL" if rx >= ry else "VERTICAL"
+    t = math.tan(cd.angle * 0.5)
+    th, tv = (t, t * ry / rx) if fit == "HORIZONTAL" else (t * rx / ry, t)
+    for tt, u in ((th, q.x), (tv, q.y)):
+        if (abs(u) - d * tt) / math.sqrt(1 + tt * tt) > r: return False
+    return True
+
 
 # ------------------------------------------------------------------ fire barrels
 BAR_R, BAR_H = 0.29, 0.88
@@ -706,6 +752,7 @@ FIRE_LIGHTS = int(os.environ.get("PROPS_FIRE_LIGHTS", "2"))        # point light
 FIRE_SHADOW = os.environ.get("PROPS_FIRE_SHADOW", "0") == "1"      # soft shadows from them: very costly in EEVEE (cube maps per sample)
 FIRE_CUT = float(os.environ.get("PROPS_FIRE_CUT", "9"))            # light reach (m)
 FIRE_W = 130.0
+FIRE_SEEN = 4.0                                                    # a barrel gets a light only if this much of its surroundings is in frame
 TONGUES = [  # dx, dy, height, base radius, lean about x, lean about y (each leans outward)
     (0.0, 0.0, 1.15, 0.23, 0.0, 0.0), (0.09, 0.05, 0.85, 0.19, -0.08, 0.15), (-0.1, 0.04, 0.95, 0.19, -0.07, -0.16),
     (0.03, -0.1, 0.75, 0.2, 0.16, 0.04), (-0.04, 0.1, 0.7, 0.18, -0.15, -0.03), (0.1, -0.07, 0.55, 0.17, 0.12, 0.18)]
@@ -780,13 +827,15 @@ def build_fires(M, coll):
         # when the camera is far from it (its ground glow disc carries the look there); the disc is stronger without it
         ci = cam_info()
         if ci and len(lights) < len(bars):
-            cp, fw = ci
-            cand.sort(key=lambda c: (c[1] - cp).length + (8.0 if fw.dot(c[1] - cp) < -2.0 else 0.0))
+            cp, fw = ci          # only barrels whose lit surroundings (FIRE_SEEN m) reach into the frame; nearest first
+            cand = [] if cam_macro() else [c for c in cand if in_view(c[1] - Vector((0, 0, 1.2)), FIRE_SEEN)]
+            cand.sort(key=lambda c: (c[1] - cp).length)
         lf = [0.0] * len(bars)
         for k, lo in enumerate(lights):
             if k >= len(cand): lo.hide_render = True; continue
             i, p, e = cand[k]
-            fade = 1.0 - sstep(FIRE_CUT + 3.0, FIRE_CUT + 8.0, (p - ci[0]).length) if ci else 1.0
+            near, far = (FIRE_CUT + 3.0, FIRE_CUT + 8.0) if k == 0 else (FIRE_CUT - 1.0, FIRE_CUT + 2.0)   # extra lights only up close
+            fade = 1.0 - sstep(near, far, (p - ci[0]).length) if ci else 1.0
             lf[i] = fade
             lo.location = p; lo.data.energy = e * fade; lo.hide_render = fade <= 0.001
         for i, B in enumerate(bars):     # a barrel with its own light needs no fake pool
@@ -1057,11 +1106,14 @@ def build_thermos(M, coll):
 WARMER_AT = (CHAIRS[1][0] + 0.45, CHAIRS[1][1] - 0.6, 0.55)     # = story.WARMER_AT: on the cooler lid by the middle chair
 COOLER_TOP = 0.545
 POUCH_W, POUCH_H, DISC_Y = 0.072, 0.1, 0.07
-WARMER_TILT, WARMER_YAW = math.radians(48), math.radians(-20)  # leaning back against the crisps bag, facing the macro camera
+WARMER_TILT, WARMER_YAW = math.radians(30), math.radians(-20)  # leaning back against the crisps bag, facing the macro camera
+# (a steeper lean mirrors the night key, which sits behind the macro camera, straight into the lens)
 
 def warmer_mat(name):
-    """the pouch front: clear liquid that turns to white radial crystal from the disc. Object colour R = crystal (0..1)"""
-    m, nt = mat_new(name, blend="BLEND", shadow="NONE", cull=True, backface=False)
+    """the pouch: honey-clear gel that turns to white radial crystal spreading from the steel disc. Object colour
+    R = crystal (0..1). Opaque on purpose (a lit blend cost ~0.5 s/frame at macro size): the gel is shaded as the
+    pale lid seen through it, deeper where the pouch is thick, glossy on top; the disc shows through as steel"""
+    m, nt = mat_new(name)
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["Object"], sp.inputs[0])
     oi, oc = objcol(nt); c = oc.outputs[0]
     x, y = sp.outputs[0], sp.outputs[1]
@@ -1070,7 +1122,7 @@ def warmer_mat(name):
     ang = math_(nt, "ARCTAN2", dy, dx)
     cv = nd(nt, "ShaderNodeCombineXYZ"); ln(nt, math_(nt, "MULTIPLY", math_(nt, "COSINE", ang), 2.2), cv.inputs[0])
     ln(nt, math_(nt, "MULTIPLY", math_(nt, "SINE", ang), 2.2), cv.inputs[1]); ln(nt, math_(nt, "MULTIPLY", c, 1.5), cv.inputs[2])
-    spk = nd(nt, "ShaderNodeTexNoise", Scale=1.6, Detail=6.0, Roughness=0.7); ln(nt, cv.outputs[0], spk.inputs["Vector"])
+    spk = nd(nt, "ShaderNodeTexNoise", Scale=1.6, Detail=3.0, Roughness=0.7); ln(nt, cv.outputs[0], spk.inputs["Vector"])
     front = math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", c, 0.125), math_(nt, "ADD", 0.55, math_(nt, "MULTIPLY", spk.outputs["Fac"], 0.9)))
     cry = mrange(nt, math_(nt, "SUBTRACT", r, front), -0.003, 0.0015, 1.0, 0.0)
     ax, ay = math_(nt, "ABSOLUTE", x), y
@@ -1080,13 +1132,24 @@ def warmer_mat(name):
     ln(nt, math_(nt, "MULTIPLY", math_(nt, "SINE", ang), 16.0), cv2.inputs[1]); ln(nt, math_(nt, "MULTIPLY", r, 14.0), cv2.inputs[2])
     ndl = nd(nt, "ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.6); ln(nt, cv2.outputs[0], ndl.inputs["Vector"])
     needles = mrange(nt, ndl.outputs["Fac"], 0.3, 0.72)
-    wc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, needles, wc.inputs[0]); wc.inputs[1].default_value = (0.74, 0.72, 0.68, 1); wc.inputs[2].default_value = (0.97, 0.96, 0.93, 1)
-    bc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, cry, bc.inputs[0]); bc.inputs[1].default_value = (0.92, 0.86, 0.62, 1); ln(nt, wc.outputs[0], bc.inputs[2])
-    bs = principled(nt, **{"Specular IOR Level": 0.9, "Coat Weight": 0.7, "Coat Roughness": 0.05, "Emission Color": (1.0, 0.58, 0.28, 1)})
+    wc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, needles, wc.inputs[0]); wc.inputs[1].default_value = (0.27, 0.262, 0.245, 1); wc.inputs[2].default_value = (0.4, 0.395, 0.375, 1)
+    # the gel: the lid seen through it, honey-tinted where it is thick
+    thick = mrange(nt, math_(nt, "ABSOLUTE", sp.outputs[2]), 0.0005, 0.0072)
+    gel = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, thick, gel.inputs[0])
+    gel.inputs[1].default_value = (0.42, 0.41, 0.37, 1); gel.inputs[2].default_value = (0.3, 0.235, 0.095, 1)
+    # the steel disc under the film, with one pressed ring
+    dm = mrange(nt, r, 0.0119, 0.0109)
+    groove = mrange(nt, math_(nt, "ABSOLUTE", math_(nt, "SUBTRACT", r, 0.0078)), 0.0011, 0.0004)
+    dcol = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, groove, dcol.inputs[0])
+    dcol.inputs[1].default_value = (0.66, 0.65, 0.62, 1); dcol.inputs[2].default_value = (0.3, 0.29, 0.27, 1)
+    liq = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, dm, liq.inputs[0]); ln(nt, gel.outputs[0], liq.inputs[1]); ln(nt, dcol.outputs[0], liq.inputs[2])
+    bc = nd(nt, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt, cry, bc.inputs[0]); ln(nt, liq.outputs[0], bc.inputs[1]); ln(nt, wc.outputs[0], bc.inputs[2])
+    bs = principled(nt, **{"Specular IOR Level": 0.8, "Emission Color": (1.0, 0.58, 0.28, 1)})
     ln(nt, bc.outputs[0], bs.inputs["Base Color"])
-    ln(nt, mrange(nt, cry, 0.0, 1.0, 0.05, 0.5, False), bs.inputs["Roughness"])
-    ln(nt, mrange(nt, cry, 0.0, 1.0, 0.18, 0.96, False), bs.inputs["Alpha"])
-    ln(nt, math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", cry, c), 0.3), bs.inputs["Emission Strength"])
+    ncry = math_(nt, "SUBTRACT", 1.0, cry)
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", dm, ncry), 0.75), bs.inputs["Metallic"])
+    ln(nt, math_(nt, "ADD", mrange(nt, cry, 0.0, 1.0, 0.05, 0.5, False), math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", dm, ncry), 0.2)), bs.inputs["Roughness"])
+    ln(nt, math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", cry, c), 0.22), bs.inputs["Emission Strength"])
     out(nt, bs.outputs[0])
     return m
 
@@ -1102,9 +1165,7 @@ def build_warmer(M, coll):
     pb.grid(lambda u, v: Vector(((u - 0.5) * POUCH_W, v * POUCH_H, puff(u, v))), 18, 26)
     pb.grid(lambda u, v: Vector(((u - 0.5) * POUCH_W, v * POUCH_H, -puff(u, v))), 18, 26, flip=True)
     pouch = make("warmer_pouch", pb, [wm], coll, parent=root, smooth_angle=80.0); pouch.color = (0, 0, 0, 1)
-    db = MB(); db.lathe([(0.0, -0.0006), (0.0105, -0.0002), (0.0115, 0.0), (0.0105, 0.0005), (0.0, 0.0012)], seg=24)
-    disc = make("warmer_disc", db, [M.steel], coll, parent=root, loc=(0, DISC_Y, 0.0))
-    objs = [root, pouch, disc]
+    objs = [root, pouch]          # the steel disc is painted into the pouch material
     for ob in objs: ob.hide_render = True
     def update(crystal):
         pouch.color = (clamp01(crystal), 0, 0, 1)
@@ -1158,7 +1219,17 @@ def build_lane(M, coll):
         c = obj(f"lane_chair_{i}", chair_me, coll, loc=(x, y, z), rot=(0, 0, CHAIR_YAW + (hsh(i * 5.1) - 0.5) * 0.3))
         c.color = lin(CHAIR_COLORS[i % 3])
     # ---- cooler: red body, white lid, side handles (the warmer's macro sits on its lid)
-    red = plain("m_cooler_red", "#c4352a", rough=0.42, coat=0.25); white = plain("m_cooler_white", "#ecebe6", rough=0.45, coat=0.2)
+    red = plain("m_cooler_red", "#b3302a", rough=0.5); white = plain("m_cooler_white", "#b4b2ab", rough=0.55)
+    for m_ in (red, white):     # moulded plastic: a faint stretched grain
+        nt_ = m_.node_tree; bs_ = nt_.nodes[m_["bsdf"]]
+        nz = nd(nt_, "ShaderNodeTexNoise", Scale=140.0, Detail=1.0); bp_ = nd(nt_, "ShaderNodeBump", Strength=0.06, Distance=0.0003)
+        ln(nt_, nz.outputs["Fac"], bp_.inputs["Height"]); ln(nt_, bp_.outputs[0], bs_.inputs["Normal"])
+        # scuffs and grime: a soft, large-scale shift in colour and gloss
+        tc_ = nt_.nodes.new("ShaderNodeTexCoord"); sc_ = nd(nt_, "ShaderNodeTexNoise", Scale=5.0, Detail=2.0, Roughness=0.5)
+        ln(nt_, tc_.outputs["Object"], sc_.inputs["Vector"]); g_ = mrange(nt_, sc_.outputs["Fac"], 0.42, 0.68)
+        c0 = bs_.inputs["Base Color"].default_value[:]; mx_ = nd(nt_, "ShaderNodeMixRGB", blend_type="MIX"); ln(nt_, g_, mx_.inputs[0])
+        mx_.inputs[1].default_value = c0; mx_.inputs[2].default_value = (c0[0] * 0.82, c0[1] * 0.8, c0[2] * 0.74, 1); ln(nt_, mx_.outputs[0], bs_.inputs["Base Color"])
+        ln(nt_, mrange(nt_, g_, 0.0, 1.0, 0.45, 0.68, False), bs_.inputs["Roughness"])
     cb = MB(); cb.box(0.6, 0.4, COOLER_TOP - 0.075, (0, 0, 0))
     co = make("lane_cooler", cb, [red], coll, loc=(COOLER_AT[0], COOLER_AT[1], 0), rot=(0, 0, 0.06)); bevel(co, 0.04, 3)
     lb = MB(); lb.box(0.62, 0.42, 0.072, (0, 0, COOLER_TOP - 0.073))
@@ -1170,9 +1241,13 @@ def build_lane(M, coll):
     make("lane_cooler_handles", hb, [white], coll, parent=co)
     # ---- crisps bag on the lid (behind the warmer), plain two-tone foil, no print
     foil, nt = mat_new("m_crisps_foil")
-    bs = principled(nt, **{"Metallic": 0.55, "Roughness": 0.28, "Coat Weight": 0.4}); out(nt, bs.outputs[0])
+    bs = principled(nt, **{"Metallic": 0.5, "Roughness": 0.34, "Coat Weight": 0.25, "Coat Roughness": 0.12}); out(nt, bs.outputs[0])
     tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nd(nt, "ShaderNodeSeparateXYZ"); ln(nt, tc.outputs["UV"], sp.inputs[0])
-    ln(nt, ramp(nt, sp.outputs[1], [(0.0, lin("#f2c12c")), (0.38, lin("#f2c12c")), (0.4, lin("#d63a26")), (0.6, lin("#d63a26")), (0.62, lin("#f2c12c")), (1.0, lin("#f2c12c"))]), bs.inputs["Base Color"])
+    mpc = nd(nt, "ShaderNodeMapping"); mpc.inputs["Scale"].default_value = (5.0, 1.4, 1.0); mpc.inputs["Rotation"].default_value = (0, 0, 0.5)
+    ln(nt, tc.outputs["UV"], mpc.inputs["Vector"])
+    crn = nd(nt, "ShaderNodeTexNoise", Scale=6.0, Detail=2.0, Roughness=0.55); ln(nt, mpc.outputs[0], crn.inputs["Vector"])
+    bpc = nd(nt, "ShaderNodeBump", Strength=0.35, Distance=0.002); ln(nt, crn.outputs["Fac"], bpc.inputs["Height"]); ln(nt, bpc.outputs[0], bs.inputs["Normal"])
+    ln(nt, ramp(nt, sp.outputs[1], [(0.0, lin("#d9aa26")), (0.38, lin("#d9aa26")), (0.4, lin("#c23424")), (0.6, lin("#c23424")), (0.62, lin("#d9aa26")), (1.0, lin("#d9aa26"))]), bs.inputs["Base Color"])
     def bag(W, H, th):
         def f(u, v, sgn):
             x, y = (u - 0.5) * W, (v - 0.5) * H
@@ -1385,12 +1460,12 @@ def _render_settings(scene, w=1080, h=1920):
 # name: camera (pos, look, vertical fov), light rig, set state
 VIEWS = {
     "fire_barrel": (((4.6, -8.1, 1.35), (3.0, -6.2, 0.95), 40), "night", dict(fires=1.0, spr=1.0)),
-    "sprinkler": (((-7.0, -8.0, 1.8), (-5.0, -1.0, 3.3), 55), "night", dict(spr=1.0, fires=1.0)),
+    "sprinkler": (((-0.5, -6.0, 3.2), (-3.1, -1.0, 4.4), 48), "night", dict(spr=1.0, fires=1.0)),
     "pump": (((-10.43, -13.08, 1.19), (-11.0, -10.4, 0.8), 44), "late", dict(choke=0.7, fires=0.5, spr=0.5)),
     "lane": (((5.4, -15.2, 1.75), (10.6, -9.7, 0.85), 46), "night", dict(fires=1.0, truck=True, spr=1.0)),
     "valve": (((-1.25, -9.35, 1.35), (-2.2, -7.55, 0.85), 40), "dusk", dict(valve=0.5, fires=1.0)),
     "thermos": (((-2.70, -8.75, 1.35), (-3.2, -5.9, 1.04), 44), "explain", dict(thermos=(-6.0, 0.0), spr=1.0, ice=1.0)),
-    "warmer": (((8.687, -10.947, 0.705), (8.85, -10.5, 0.575), 40), "night", dict(warmer=0.65, fires=0.8)),
+    "warmer": (((8.687, -10.947, 0.705), (8.85, -10.5, 0.575), 40), "night", dict(warmer=0.35, fires=0.8)),
 }
 
 NCPU = os.cpu_count() or 4
