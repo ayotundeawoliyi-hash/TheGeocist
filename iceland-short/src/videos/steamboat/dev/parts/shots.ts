@@ -21,7 +21,15 @@ type Opt = Record<string, string>;
 const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|"); return [b, Object.fromEntries(r.map((s) => s.split("=") as [string, string]))]; };
 const num = (o: Opt, k: string, d: number) => (o[k] !== undefined ? +o[k] : d);
 const H: Record<string, number> = { eng: 1.75, owner: 1.8, rival: 1.85, stoker1: 1.75, stoker2: 1.75, miner: 1.8 };
-const card = (ctx: Ctx, v: string | undefined, p: V3) => { if (v) ctx.card(`cards/${v}.png`, p[0], p[1], p[2], H[v.split(".")[0]] ?? 1.8, 0.995); };
+/** v = cid.pose.face[.p], or with a spoken line: cid.pose.face[.p]^talkface^from^to (lip flap through talkface_0/1/2 in that window) */
+const FLAP = [0, 2, 1, 2, 0, 1];
+const card = (ctx: Ctx, v: string | undefined, p: V3) => {
+  if (!v) return; const [base, tf, a, b] = v.split("^"); const h = H[base.split(".")[0]] ?? 1.8;
+  if (!tf) { ctx.card(`cards/${base}.png`, p[0], p[1], p[2], h, 0.995); return; }
+  const q = base.split("."), url = (f: string) => `cards/${[q[0], q[1], f, ...q.slice(3)].join(".")}.png`;
+  ctx.card(url(q[2]), p[0], p[1], p[2], h, 0.995, { urls: [url(q[2]), url(tf + "_0"), url(tf + "_1"), url(tf + "_2")],
+    pick: (t) => (t >= +a && t < +b ? 1 + FLAP[Math.floor((t - +a) * 10) % 6] : 0) });
+};
 
 function wren(ctx: Ctx, x: number, z: number, o: Opt) {
   const b = littleWren2(); b.position.set(x, LIFT, z); ctx.R.add(b);
@@ -37,8 +45,19 @@ function wren(ctx: Ctx, x: number, z: number, o: Opt) {
   return b;
 }
 
-function build(name: string, ctx: Ctx) {
+type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[] };
+/** anim=i: the shot's animated cast from cards/anim_i.json (plan.py: per-frame image, position and flip for each card) */
+async function animCards(ctx: Ctx, i: string) {
+  const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
+  for (const c of spec.cards) {
+    const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0));
+    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1 });
+  }
+}
+
+async function build(name: string, ctx: Ctx) {
   const [base, o] = parse(name);
+  if (o.anim) await animCards(ctx, o.anim);
   const dy = WREN_MARK.deckY + LIFT;
   if (base === "race") {
     const W = riverWorld2(); ctx.R.add(W.group);
