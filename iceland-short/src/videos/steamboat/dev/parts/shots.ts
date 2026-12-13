@@ -95,7 +95,7 @@ async function build(name: string, ctx: Ctx) {
     const qrun = (t: number) => (wreck ? 0 : V * 1.04) * (Math.min(t, bt) - T0);
     const bz = qz + 4 + qrun(bt) - (sailed(bt, ST) - sailed(T0, ST));
     let wq: THREE.Object3D | null = null;
-    if (o.blast) { emitter(ctx.R, { kind: "blast", at: [QX, 2, bz], start: bt, size: 60, seed: 9 }); wq = ironQueen({ glow: 0, wreck: true }); wq.visible = false; ctx.R.add(wq); }
+    if (o.blast) { emitter(ctx.R, { kind: "blast", at: [QX, 2, bz], start: bt, size: 130, seed: 9 }); wq = ironQueen({ glow: 0, wreck: true }); wq.visible = false; ctx.R.add(wq); }
     if (wreck) QUEEN_MARK.stackTops.forEach((p, i) => emitter(q, { kind: "smoke", at: [p[0], 3, p[2]], wind: WIND, seed: 31 + i, size: 1.0, dark: 0.6, rate: 3 }));
     const qs = queenSea(QX, qz, wreck ? 0.2 : 2.4);
     card(ctx, o.eng, add(WREN_MARK.eng, 0, dy));

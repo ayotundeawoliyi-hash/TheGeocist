@@ -8,16 +8,16 @@ FPS, TAIL, HARD = 30, 7, {21}           # TAIL frames rendered past each shot's 
 R = "race|"
 # slots (world positions; the Wren's deck is at 0.75 with her 0.3 m lift)
 EN, OD, PO = (-0.8, 0.75, 3.0), (-2.1, 0.75, 4.3), (2.0, 3.41, -3.0)
-RV, S1, S2 = (17.5, 4.0, 5.0), (19.3, 0.6, 7.05), (20.7, 0.6, 7.05)
+RV, S1, S2 = (17.5, 4.0, 5.0), (18.72, 0.6, 7.05), (20.12, 0.6, 7.05)   # each stands left of his fire door and shovels INTO it
 TE, TM, VM, VE = (-18.9, 0.75, 272.0), (-26.5, 1.75, 271.0), (0.0, 0.0, -3.75), (0.6, 0.0, 1.25)
 # each shot: start, end, scene (no cards), cam0, cam1, cast: {slot: (pos, [(t, pose, face[, purple])...], talk [(a, b, face)], walk (t0, t1, from, to) | None, flip)}
 def C(pos, keys, talk=(), walk=None, flip=False, cid=None): return dict(pos=pos, keys=keys, talk=list(talk), walk=walk, flip=flip, cid=cid)
 S = [
- (0.00, 4.30, R, (-3.2,2.6,7.2,-0.6,1.9,2.8,46), (-2.4,2.3,5.8,-0.7,1.85,2.9,42), [C(EN, [(0, "drill", "stern"), (2.6, "drill", "smirk")]), C(PO, [(0, "hips", "stern")])]),
+ (0.00, 4.30, R, (-1.30,2.00,4.70,-0.52,1.72,3.15,40), (-2.6,2.4,6.4,-0.7,1.85,2.9,44), [C(EN, [(0, "drill", "stern"), (2.6, "drill", "smirk")]), C(PO, [(0, "hips", "stern")])]),
  (4.30, 9.30, R, (40,34,70,8,0,-10,50), (26,16,44,10,3,0,50), [C(EN, [(0, "plug", "smile")]), C(RV, [(0, "cross", "smirk")])]),
  (9.30, 14.05, "vault", (0.9,0.42,-1.2,-0.35,1.5,-5.8,60), (0.5,0.7,-2.2,-0.2,1.45,-5.8,56), [C(VM, [(0, "contract", "smile"), (11.6, "point", "smirk")])]),
  (14.05, 17.70, R, (-4.6,2.3,6.4,-0.8,1.9,3,44), (-3.4,2.2,5.4,-0.8,1.9,3,40), [C(EN, [(0, "plug", "smile"), (16.3, "plug", "smirk")], walk=(14.05, 15.4, (-3.0, 0.75, 3.4), EN)), C(PO, [(0, "hips", "stern")])]),
- (17.70, 19.50, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "suspicious"), (18.4, "hips", "angry", (18.5, 19.4))]), C(EN, [(0, "plug", "worried")])]),
+ (17.70, 19.50, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "suspicious"), (18.4, "hips", "angry", (18.5, 19.45))]), C(EN, [(0, "plug", "worried")])]),
  (19.50, 21.30, R, (-3.6,2.55,7.0,-2.1,2.0,4.3,30), (-3.2,2.5,6.3,-2.1,2.0,4.3,28), [C(OD, [(0, "point_l", "angry", 1)], talk=[(19.64, 20.90, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
  (21.30, 22.75, R, (-3.0,2.4,6.3,-0.8,1.9,3,42), (-2.6,2.3,5.6,-0.8,1.9,3,42), [C(EN, [(0, "cross", "smirk")]), C(OD, [(0, "point_l", "angry", 1)])]),
  (22.75, 25.10, R, (44,4,14,20,7,0,50), (40,4.5,8,20,7,0,50), [C(RV, [(0, "cross", "smirk")]), C(S1, [(0, "shovel", "neutral")]), C(S2, [(0, "shovel", "neutral")])]),
@@ -26,19 +26,19 @@ S = [
  (28.30, 33.90, R+"stop=29.3", (-3.6,2.9,8.2,0,1.9,2,50), (-2.8,2.6,6.8,0,2.0,2,48), [C(EN, [(0, "plug", "worried"), (29.35, "both_up", "alarmed"), (31.6, "plug", "worried")]), C(PO, [(0, "hips", "stern"), (29.6, "hips", "alarmed")])]),
  (33.90, 35.80, "town", (-24.2,2.9,280.4,-28,2.75,283,42), (-26.6,3.2,287.7,-28,2.75,283,40), [C(TE, [(0, "plug", "unimpressed")]), C(TM, [(0, "contract", "smile")]), C((-28.0, 1.75, 283.0), [(0, "paper", "smile"), (34.75, "paper", "big_laugh")], cid="x5")]),
  (35.80, 40.00, R+"stop=38.2", (-24,3,8,10,5,0,55), (-22,3,-2,10,5,0,55), [C(EN, [(0, "plug", "suspicious"), (38.3, "both_up", "alarmed")]), C(PO, [(0, "hips", "stern")])]),
- (40.00, 43.40, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "angry", (40.1, 40.9)), (41.4, "point_l", "angry", 1)], talk=[(41.52, 42.88, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
+ (40.00, 43.40, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "smirk"), (41.4, "point_l", "smirk")], talk=[(41.52, 42.88, "talk_one_brow")]), C(EN, [(0, "plug", "worried")])]),
  (43.40, 46.20, R+"glow=0.6", (12,8,14,17.5,6.5,4.5,42), (13,7.5,11,17.5,6.3,4.5,40), [C(RV, [(0, "cross", "smirk")], walk=(43.4, 45.0, (16.0, 4.0, 5.0), RV)), C(S1, [(0, "shovel", "smile")]), C(S2, [(0, "shovel", "smile")])]),
  (46.20, 49.30, R+"glow=0.7", (20.6,2.0,12.5,20,1.4,6,52), (20.3,1.9,11,20,1.4,6,50), [C(S1, [(0, "shovel", "content")]), C(S2, [(0, "shovel", "content"), (47.6, "wave", "smile")])]),
  (49.30, 52.40, R+"glow=1", (20,2.6,12.5,20,1.6,5.8,40), (20,2.3,10.8,20,1.57,5.8,34), [C(S1, [(0, "shovel", "content")]), C(S2, [(0, "shovel", "content")])]),
  (52.40, 55.40, R+"glow=1", (19.4,1.7,12.4,20.3,1.5,5.8,44), (19.7,1.65,11.2,20.3,1.5,5.8,40), [C(S1, [(0, "shovel", "oh")]), C(S2, [(0, "shovel", "worried")])]),
  (55.40, 58.60, R+"glow=1", (-16,6,42,10,4,0,50), (-12,5,34,10,4,0,50), [C(EN, [(0, "plug", "stern")]), C(RV, [(0, "cross", "smirk")])]),
  (58.60, 63.10, R+"stop=59.0|glow=1", (-3.6,2.9,8.2,0,1.9,2,50), (-6,4.3,12,0,2.8,0,55), [C(EN, [(0, "plug", "stern"), (58.75, "both_up", "alarmed"), (61.4, "shrug", "worried")]), C(PO, [(0, "hips", "alarmed")])]),
- (63.10, 67.30, R+"stop=0|qz=140|glow=1|quiet=1|blast=66.4", (-2,4,10,18,8,150,46), (-1.5,4,12,18,9,156,26), []),
+ (63.10, 67.30, R+"stop=0|qz=140|glow=1|quiet=1|blast=66.4", (-2,4,10,18,8,150,46), (5,5.5,62,18,9,150,26), []),   # pushes in on the Queen; the fireball then fills the frame
  (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")] + [(69.45 + 0.17 * k, f"sign{k}", "smile") for k in range(6)] + [(70.5, "contract_s", "big_laugh")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
  (71.10, 73.00, R+"wreck=1", (-14,6,30,14,2,0,52), (-12,5.5,26,14,2,0,52), [C(EN, [(0, "plug", "smirk")]), C(PO, [(0, "hips", "smile")])]),
 ]
 # Rick's camera never sits still: every shot swings round what it looks at (film2 arcs between c0 and c1)
-SWING = [30, -35, 15, -30, 20, -20, 30, 40, -30, 35, -25, 0, 30, -20, 25, -30, 25, -20, 30, -35, 25, -15, 35]
+SWING = [0, -35, 15, -30, 20, -20, 30, 40, 8, 35, -25, 0, 30, -20, 8, -8, 8, -8, 30, -35, 0, -15, 35]
 for i, sh in enumerate(S):
     a, b, sc, c0, c1, cast = sh
     if not SWING[i]: continue
@@ -132,7 +132,7 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             t = f / FPS
             key = [kk for kk in c["keys"] if kk[0] <= t or kk is c["keys"][0]][-1]
             pose, face, pur = key[1], key[2], (key[3] if len(key) > 3 else 0)
-            if isinstance(pur, tuple): pur = math.ceil(max(0.0, min(1.0, (t - pur[0]) / (pur[1] - pur[0]))) * 5) / 5   # the flush climbs in fifths
+            if isinstance(pur, tuple): q_ = max(0.0, min(1.0, (t - pur[0]) / (pur[1] - pur[0]))); pur = math.ceil((q_ * q_ * (3 - 2 * q_)) * 12) / 12   # the flush rises smoothly up the face
             if pose == "shovel" and i != 17:
                 pose = f"shovel{(f // 4 + 3 * k) % 6}"
                 if f % 24 == (12 - 12 * k) % 24 and f < f1: EV.append((round(t, 3), "coal"))                                     # shovelling coal, out of step
@@ -153,8 +153,8 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             tk = next((tt for tt in c["talk"] if tt[0] <= t < tt[1]), None)
             if tk: face = f"{tk[2]}_{mouth(f)}"
             else:
-                ph = (t * FPS + k * 23 + i * 7) % 62                               # blink every ~2 s, 4 frames
-                if ph < 4 and not (w and t < w[1]):
+                ph = (t * FPS + k * 23 + i * 7) % 130                              # Rick blinks rarely: every ~4 s, 3 frames
+                if ph < 3 and not (w and t < w[1]):
                     bf = f"blink_{face}" if have(cid, f"blink_{face}", pur) else "blink"
                     if have(cid, bf, pur): face = bf
             if not have(cid, face, pur) or (0 < pur < 1 and not have(cid, face)): face = "neutral"

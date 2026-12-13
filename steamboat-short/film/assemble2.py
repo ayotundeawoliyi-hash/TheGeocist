@@ -48,17 +48,27 @@ def boom_fx(im, n, f0=1992):
     if not 0 <= d < 26: return im
     A = 30 * math.exp(-d / 7); dx, dy = int(A * math.sin(d * 2.7)), int(A * math.cos(d * 3.9))
     im = im.resize((1134, 2016)).crop((27 + dx, 48 + dy, 27 + dx + 1080, 48 + dy + 1920))
-    if d < 5: im = Image.blend(im, Image.new("RGB", im.size, (255, 250, 230)), [0.9, 0.6, 0.35, 0.18, 0.07][d])
-    return im
+    # Rick's blast is white-hot: the fire blooms over the whole frame (white core, yellow, an orange rim), then eases off
+    k = 1.0 if d < 4 else 0.2 + 0.8 * math.exp(-(d - 4) / 9)
+    a = np.asarray(im).astype(np.float32); b = HOT * k
+    return Image.fromarray((255 - (255 - a) * (255 - b) / 255).clip(0, 255).astype(np.uint8))
+def _hot():
+    yy, xx = np.mgrid[0:1920, 0:1080].astype(np.float32); r = np.sqrt((xx - 540) ** 2 + ((yy - 1180) * 0.8) ** 2) / 1250
+    stops = [(0, (255, 253, 240)), (0.35, (255, 236, 150)), (0.7, (255, 170, 60)), (1.2, (230, 90, 30))]
+    out = np.zeros((1920, 1080, 3), np.float32)
+    for c in range(3): out[..., c] = np.interp(r, [p_ for p_, _ in stops], [col[c] for _, col in stops])
+    return out
+HOT = _hot()
 for n in range(N):
     fn = OUT + f"f{n:05d}.jpg"
     caption(boom_fx(frame(n), n), n / 30).save(fn, quality=94)
 print("frames", N)
 # ---- sound: voice, Funkorama bed under it, small SFX at the story beats
 SR = 48000; T = N / 30 + 0.3; L = int(SR * T)
-def load(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32).copy()
+def load(path, ch=1):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).copy()
+    return x if ch == 1 else x.reshape(-1, ch).T.copy()
 rng = np.random.default_rng(7)
 def env(n, a, r): e = np.ones(n); A = int(a * SR); Rr = int(r * SR); e[:A] = np.linspace(0, 1, A) if A else 1; e[n - Rr:] *= np.linspace(1, 0, Rr); return e
 def lp(x, k): return np.convolve(x, np.ones(k) / k, mode="same")
@@ -82,21 +92,30 @@ def rustle(d=0.5): n = int(d * SR); x = rng.standard_normal(n); x = lp(x - lp(x,
 SND = {"step": step, "coal": coal, "quill": scratch, "paper": rustle}
 for t, k in json.load(open(SP + "film/events.json")) if os.path.exists(SP + "film/events.json") else []:
     if k in SND: put(SND[k](), t)
-for s in shots[1:]:
-    if not s["hard"]: put(whoosh(0.35), s["f0"] / 30 - 0.12)
+# no sound at the joins: Rick's shot changes carry no accent (P157)
 voice = load(SP + "steam/voice/voice_raw.wav"); vo = np.zeros(L); vo[:min(L, len(voice))] = voice[:L]
-music = load("/var/lib/claude-uploads/a86a24fa78c51323.disk/341edd12-Kevin_MacLeod_Funkorama_2.mp3")
-if len(music) < L: music = np.tile(music, L // len(music) + 1)
-music = music[:L] * env(L, 0.8, 2.0)
+# the bed is stereo (the only width in the mix), at full level from the first frame to the last: never a silent pause
+music = load("/var/lib/claude-uploads/a86a24fa78c51323.disk/341edd12-Kevin_MacLeod_Funkorama_2.mp3", 2)
+if music.shape[1] < L: music = np.tile(music, (1, L // music.shape[1] + 1))
+music = music[:, :L] * env(L, 0.03, 0.12)
 rms = lambda x: np.sqrt(np.mean(x[np.abs(x) > 1e-4] ** 2)) if np.any(np.abs(x) > 1e-4) else 1
 vo /= rms(vo); music *= 0.16 / rms(music); sfx *= 0.22 / max(rms(sfx), 1e-6)
 duck = np.convolve((np.abs(vo) > 0.05).astype(float), np.ones(SR // 5) / (SR // 5), mode="same").clip(0, 1)
-mix = vo + music * (1 - 0.45 * duck) + sfx
+# the blast as a stereo-wide burst (P135): two independent noise bursts, about 0.8 s
+wide = np.zeros((2, L)); a = int(66.4 * SR); n = int(0.8 * SR); tt = np.arange(n) / SR
+for ch in (0, 1): wide[ch, a:a + n] = lp(rng.standard_normal(n), 20) * 4 * np.exp(-tt * 4) * env(n, 0.004, 0.25)
+wide *= 0.22 / max(rms(sfx), 1e-6) * 0.9
+mix = (vo + sfx)[None, :] + music * (1 - 0.45 * duck)[None, :] + wide
 mix = mix / np.max(np.abs(mix)) * 0.89
-with wave.open(SP + "film/v2/mix.wav", "wb") as w:
-    w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
+with wave.open(SP + "film/v2/mix_raw.wav", "wb") as w:
+    w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix.T * 32767).astype(np.int16).tobytes())
+# Rick's master: about -14 LUFS with a narrow loudness range (1.6-3.5 LU): compress, then measure and set the level exactly
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", SP + "film/v2/mix_raw.wav", "-af", "acompressor=threshold=0.08:ratio=4:attack=4:release=120:makeup=2", SP + "film/v2/mix_c.wav"], check=True)
+mi = subprocess.run(["ffmpeg", "-hide_banner", "-i", SP + "film/v2/mix_c.wav", "-af", "loudnorm=I=-14:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
+gain = -14 - float(json.loads(mi[mi.rindex("{"):])["input_i"])
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", SP + "film/v2/mix_c.wav", "-af", f"volume={gain:.2f}dB,alimiter=limit=0.85:level=disabled", SP + "film/v2/mix.wav"], check=True)
 V = SP + "film/steamboat_v2_1080.mp4"; V4 = SP + "film/steamboat_v2_4k.mp4"
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", OUT + "f%05d.jpg", "-i", SP + "film/v2/mix.wav", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", OUT + "f%05d.jpg", "-i", SP + "film/v2/mix.wav",
   "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", V], check=True)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V, "-vf", "scale=2160:3840:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
   "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", V4], check=True)

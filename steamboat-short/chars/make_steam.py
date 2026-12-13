@@ -36,8 +36,8 @@ for _k in ("stern", "angry", "rage"):
     if _k not in R.TALK_KINDS: R.TALK_KINDS.append(_k)
 
 SHOVEL_ARMS = [(((0.46, 0.50), (0.05, 0.55)), ((0.58, 0.62), (0.66, 0.88))), (((0.46, 0.45), (0.08, 0.45)), ((0.60, 0.55), (0.72, 0.66))),
-               (((0.44, 0.38), (0.12, 0.34)), ((0.62, 0.40), (0.80, 0.40))), (((0.42, 0.32), (0.18, 0.26)), ((0.62, 0.28), (0.86, 0.18))),
-               (((0.44, 0.40), (0.12, 0.40)), ((0.60, 0.48), (0.76, 0.55))), (((0.46, 0.48), (0.06, 0.52)), ((0.58, 0.60), (0.68, 0.82)))]
+               (((0.46, 0.44), (0.20, 0.46)), ((0.62, 0.46), (0.80, 0.50))), (((0.48, 0.42), (0.34, 0.46)), ((0.66, 0.44), (0.92, 0.50))),
+               (((0.46, 0.44), (0.22, 0.46)), ((0.62, 0.48), (0.84, 0.52))), (((0.46, 0.48), (0.06, 0.52)), ((0.58, 0.60), (0.68, 0.82)))]
 
 
 # ---------------- poses (left arm, right arm) in screen sides; right-facing figures reach with the right arm ----------------
@@ -243,6 +243,14 @@ def drill_svg(hl, hr, s, f):
             u = ((DRILL_PH + 2*k) % 6) / 6; sx = tip[0] - f*(8 + 60*u)*s; sy = tip[1] - (10 + 70*u - 50*u*u)*s; r = (5 + 2*k)*s
             out += f'<path d="M {sx - r:.1f} {sy:.1f} A {r:.1f} {r:.1f} 0 1 1 {sx:.1f} {sy + r:.1f} A {r*0.6:.1f} {r*0.6:.1f} 0 1 0 {sx + r*0.2:.1f} {sy - r*0.3:.1f}" stroke="{INK}" stroke-width="{4*s:.1f}" fill="none" stroke-linecap="round"/>'
             out += f'<path d="M {sx - r:.1f} {sy:.1f} A {r:.1f} {r:.1f} 0 1 1 {sx:.1f} {sy + r:.1f} A {r*0.6:.1f} {r*0.6:.1f} 0 1 0 {sx + r*0.2:.1f} {sy - r*0.3:.1f}" stroke="#d9dde2" stroke-width="{2*s:.1f}" fill="none" stroke-linecap="round"/>'
+        for k in range(6):  # hot sparks spraying off where the bit bites the iron (each phase a new spray)
+            a = math.radians(-150 + 50*k + 23*DRILL_PH) if f > 0 else math.radians(-30 - 50*k - 23*DRILL_PH)
+            L0, L1 = (10 + 6*((k + DRILL_PH) % 3))*s, (34 + 14*((k*2 + DRILL_PH) % 3))*s
+            p0 = (tip[0] + math.cos(a)*L0, tip[1] + math.sin(a)*L0); p1 = (tip[0] + math.cos(a)*L1, tip[1] + math.sin(a)*L1)
+            out += f'<path d="M {p0[0]:.1f} {p0[1]:.1f} L {p1[0]:.1f} {p1[1]:.1f}" stroke="#ff9a1f" stroke-width="{4.5*s:.1f}" stroke-linecap="round"/>'
+            out += f'<path d="M {p0[0]:.1f} {p0[1]:.1f} L {p1[0]:.1f} {p1[1]:.1f}" stroke="#fff1a8" stroke-width="{1.8*s:.1f}" stroke-linecap="round"/>'
+        g = (11 + 4*(DRILL_PH % 2))*s   # a four-point glint on the bit's tip
+        out += f'<path d="M {tip[0]:.1f} {tip[1]-g:.1f} Q {tip[0]:.1f} {tip[1]:.1f} {tip[0]+g:.1f} {tip[1]:.1f} Q {tip[0]:.1f} {tip[1]:.1f} {tip[0]:.1f} {tip[1]+g:.1f} Q {tip[0]:.1f} {tip[1]:.1f} {tip[0]-g:.1f} {tip[1]:.1f} Q {tip[0]:.1f} {tip[1]:.1f} {tip[0]:.1f} {tip[1]-g:.1f} Z" fill="#fffbe0" stroke="#ffb02e" stroke-width="{1.5*s:.1f}"/>'
     out += f'<rect x="{min(chuck[0], chuck[0] - f*26*s) :.1f}" y="{chuck[1]-9*s:.1f}" width="{26*s:.1f}" height="{18*s:.1f}" rx="{4*s:.1f}" fill="{steel}" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
     out += f'<ellipse cx="{x0 - f*10*s:.1f}" cy="{y0:.1f}" rx="{13*s:.1f}" ry="{20*s:.1f}" fill="{wood}" stroke="{INK}" stroke-width="{3.5*s:.1f}"/>'
     if not back: out += grip
@@ -277,11 +285,17 @@ def shovel_svg(hl, hr, s, f):
     if SHOVEL_PH in (3, 4):   # thrown: the lumps fly on off the blade's end, a little dust behind them
         go = 1.0 if SHOVEL_PH == 3 else 2.2
         tx, ty = (c_[0] + d_[0]) / 2, (c_[1] + d_[1]) / 2
-        mx, my = tx + ux*40*s*go, ty + uy*40*s*go - 30*s*go
+        mx, my = tx + ux*34*s*go, ty + uy*34*s*go + 4*s*go      # the coal goes on INTO the fire door, not up in the air
         lumps = [(-22*go, -6*go, 12), (14*go, -20*go, 11), (4*go, 14*go, 10), (30*go, 4*go, 8)]
         for k in range(3):
             dx_, dy_ = mx - (ux*(30 + 22*k))*s, my - (uy*(30 + 22*k))*s + 18*s
             out += f'<ellipse cx="{dx_:.1f}" cy="{dy_:.1f}" rx="{(10 - 2*k)*s:.1f}" ry="{(7 - k)*s:.1f}" fill="#5a5262" opacity="{0.45 - 0.12*k:.2f}"/>'
+        if SHOVEL_PH == 4:   # the fire flares up as the coal lands in it
+            for k, (fx, fy, fr) in enumerate([(0, -6, 30), (-16, 8, 20), (16, 10, 18)]):
+                cx, cy = mx + fx*s, my + fy*s
+                out += f'<path d="M {cx-fr*s:.1f} {cy+fr*0.5*s:.1f} Q {cx-fr*0.7*s:.1f} {cy-fr*0.6*s:.1f} {cx:.1f} {cy-fr*1.5*s:.1f} Q {cx+fr*0.7*s:.1f} {cy-fr*0.6*s:.1f} {cx+fr*s:.1f} {cy+fr*0.5*s:.1f} Z" fill="#ff8a1c" stroke="{INK}" stroke-width="{2.5*s:.1f}" opacity="0.95"/>'
+                out += f'<path d="M {cx-fr*0.5*s:.1f} {cy+fr*0.4*s:.1f} Q {cx:.1f} {cy-fr*0.7*s:.1f} {cx+fr*0.5*s:.1f} {cy+fr*0.4*s:.1f} Z" fill="#ffe27a"/>'
+            lumps = []
     elif SHOVEL_PH == 5: lumps = []
     for k, (ox, oy, r) in enumerate(lumps):
         pts = [(mx + ox*s + r*s*math.cos(t)*(1 + 0.18*math.sin(3*t + k)), my + oy*s + r*s*0.8*math.sin(t)) for t in [i/7*6.283 for i in range(7)]]

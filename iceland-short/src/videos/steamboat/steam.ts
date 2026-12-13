@@ -275,9 +275,10 @@ class Em {
     const H = this.size, tau = t - this.start, s = this.seed, w = this.wind;
     this.posDebris(tau);
     if (tau < 0 || tau > this.life) return;
-    const stL = this.cols ? this.cols[0] : PAL.steamLit, stS = this.cols ? this.cols[1] : PAL.steamShd;
+    // Rick's blast: a blinding white-hot core with an orange rim, rolling up into a rust-brown smoke mushroom (no white steam)
+    const stL = lin("#c27446"), stS = lin("#6b3524"), wL = lin("#fffbe8"), wS = lin("#ffb43c");
     const fade = (1 - sst(this.life * 0.4, this.life, tau)) * sst(0, 0.05, tau), pull = this.o.pull ?? this.P.pull;
-    const flash = 1 - sst(0.55, 1.5, tau);   // a cartoon fireball: the first ~0.6 s burn orange, dying into soot by 1.5 s
+    const flash = 1 - sst(0.9, 2.4, tau);   // the fire burns white-hot for about a second, then dies into brown smoke
     const put = (i: number, x: number, y: number, z: number, size: number, alpha: number, lit: V3, shd: V3, vy: number, glow = 0) => {
       const dr = tau * (0.2 + (0.8 * Math.max(0, y)) / H);
       this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, glow, 6.2832 * hsh(s, i, 12) + 0.04 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
@@ -295,9 +296,9 @@ class Em {
       const x = Math.cos(th) * Math.cos(el) * Wd * rr, z = Math.sin(th) * Math.cos(el) * Wd * rr, y = Math.sin(el) * Hd * rr * 0.92;
       const yr = y / Math.max(Hd, 1e-3), front = Math.sin(th) > -0.2 && Math.cos(th) < 0.55;
       const soot = yr < 0.5 || (front && yr < 0.62) || inner ? 1 : 0;   // one dark band of soot round the lower dome, white steam on top
-      let lit = soot ? PAL.sootLit : stL, shd = soot ? PAL.sootShd : stS;
-      const hot = flash * (inner ? 1 : 1 - 0.25 * yr);
-      if (hot > 0) { lit = mix3(lit, PAL.flashLit, hot); shd = mix3(shd, PAL.flashShd, hot); }
+      let lit = soot ? lin("#7a4a36") : stL, shd = soot ? lin("#3c2320") : stS;
+      const hot = flash * (inner ? 1 : 1 - 0.45 * yr);
+      if (hot > 0) { lit = mix3(lit, hot > 0.55 ? wL : PAL.flashLit, hot); shd = mix3(shd, PAL.flashShd, hot); }
       const sz = Hd * (0.42 + 0.16 * hsh(s, i, 4)) * (1 - 0.2 * yr);
       put(i, x + lean * y, y, z, sz, 1, lit, shd, gv * yr, 0.5 * Math.max(0, hot));
     }
@@ -305,14 +306,14 @@ class Em {
     const fg = 1 - Math.exp(-tau / 0.1);
     for (let i = 0; i < 16; i++) {
       const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = H * 0.2 * fg * hsh(s, k, 2);
-      const lit = mix3(PAL.sootLit, PAL.flashLit, flash), shd = mix3(PAL.sootShd, PAL.flashShd, flash);
-      put(k, Math.cos(th) * rr, H * (0.06 + 0.28 * fg * hsh(s, k, 5)), Math.sin(th) * rr + H * 0.08, H * (0.16 + 0.2 * fg) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.4, 4, tau), lit, shd, 0, 1.0 * flash);
+      const lit = mix3(stL, wL, flash), shd = mix3(stS, wS, flash);
+      put(k, Math.cos(th) * rr, H * (0.06 + 0.28 * fg * hsh(s, k, 5)), Math.sin(th) * rr + H * 0.08, H * (0.2 + 0.26 * fg) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.6, 4, tau), lit, shd, 0, 1.6 * flash);
     }
     // the spray ring: a low, continuous white band of overlapping puffs running out over the water and falling back
     const rg = 1 - Math.exp(-tau / 0.9), Rr = H * (0.12 + 0.55 * rg), ra = 1 - sst(1.8, 5, tau);
     for (let i = 0; i < 40; i++) {
       const k = 200 + i, th = (6.2832 * (i + 0.3 * hsh(s, k, 1))) / 40;
-      put(k, Math.cos(th) * Rr, H * 0.02 * (1 + Math.sin(3.1416 * Math.min(1, tau / 2))), Math.sin(th) * Rr, H * (0.1 + 0.04 * hsh(s, k, 2)) * (0.5 + 0.5 * rg), ra, stL, stS, 0);
+      put(k, Math.cos(th) * Rr, H * 0.02 * (1 + Math.sin(3.1416 * Math.min(1, tau / 2))), Math.sin(th) * Rr, H * (0.05 + 0.02 * hsh(s, k, 2)) * (0.5 + 0.5 * rg), ra * 0.7, lin("#f3e6d2"), lin("#b9a088"), 0);
     }
   }
 
