@@ -402,6 +402,8 @@ def spec(kind, rest_lid=0.0):
     if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55)), g=0.3), _B(0.14, 3.0), _B(0.15, 3.0)
     if kind == "one_brow":   # 08: the NEAR brow up, the far one down flat; the eyes a little wider, looking off the facing side
         return "lid", dict(d=ONE_BROW_D, g=ONE_BROW_G), _B(0.162, -2.0, 0.057, 0.016, 0.029, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
+    if kind == "smirk" and SMIRK_STYLE == "rail":   # the railroad smirk: the near brow only a little up, both close
+        return "lid", dict(d=d0, g=SMIRK_G), _B(0.132, -3.0, 0.057, 0.012, 0.012, 0.215), _B(0.088, -2.0, BROW_T, 0.004)
     if kind == "smirk":      # 10: the raised near brow sits higher and shorter than 08's
         return "lid", dict(d=d0, g=SMIRK_G), _B(0.193, -2.0, 0.057, 0.014, 0.0095, 0.211), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
@@ -633,6 +635,29 @@ def _smirk_svg(cx, cy, E, f):
             f'<path d="M {t0[0]:.2f} {t0[1]:.2f} L {t1[0]:.2f} {t1[1]:.2f}" stroke="{FEAT_COL}" stroke-width="{sw*0.85:.2f}" '
             f'stroke-linecap="round" fill="none"/>')
 
+# the railroad video's smirk (the user's crop): one short tapered stroke, blunt at the near-the-middle end, dipping
+# a little and rising toward the facing side, where it thins to a point; sits a touch toward that side
+SMIRK_STYLE = "burglar"
+def _rail_smirk_svg(cx, cy, E, f):
+    A, C, B = (-0.24, 0.02), (0.04, 0.10), (0.32, -0.13)
+    n = 24; cl = []
+    for i in range(n + 1):
+        t = i/n; u = 1 - t
+        cl.append((u*u*A[0] + 2*u*t*C[0] + t*t*B[0], u*u*A[1] + 2*u*t*C[1] + t*t*B[1]))
+    ox = 0.12*E*f; cy -= 0.03*E
+    left, right = [], []
+    for i, (x, y) in enumerate(cl):
+        t = i/n
+        w = E*(0.056*(1 - t)**0.6 + 0.010 + 0.016*math.sin(math.pi*t))
+        x0, y0 = cl[max(0, i - 1)]; x1, y1 = cl[min(n, i + 1)]
+        dx, dy = (x1 - x0)*f, (y1 - y0); L = math.hypot(dx, dy) or 1
+        nx, ny = -dy/L, dx/L
+        X, Y = cx + ox + f*x*E, cy + y*E
+        left.append((X + nx*w, Y + ny*w)); right.append((X - nx*w, Y - ny*w))
+    a = cl[0]; X0, Y0 = cx + ox + f*a[0]*E, cy + a[1]*E
+    return (f'<path d="{poly(left + right[::-1])}" fill="{FEAT_COL}"/>'
+            f'<circle cx="{X0:.2f}" cy="{Y0:.2f}" r="{0.064*E:.2f}" fill="{FEAT_COL}"/>')
+
 def _teeth_row(xs, top_fn, h_fn, E, gap):
     """a row of teeth: cells between the x edges xs (pairs), each from top_fn(x) down h_fn(x), white, square cut"""
     out = ""
@@ -643,6 +668,38 @@ def _teeth_row(xs, top_fn, h_fn, E, gap):
         for i in range(6, -1, -1):
             x = x0 + (x1 - x0)*i/6; pts.append((x, top_fn(x) + h_fn(x)))
         out += f'<path d="{poly(pts)}" fill="{TEETH}"/>'
+    return out
+
+# a project can switch every toothy grin to the railroad video's drawing: a full row of big upper teeth filling most
+# of the mouth, split by thin plum lines, a dark sliver under them (the user: our small square teeth read as baby teeth)
+TEETH_STYLE = "small"
+def _full_row(cx, E, hw, top, bot, n, frac, tick=0.55):
+    """his railroad grins: white upper teeth fill most of the mouth (a thin dark sliver under them); the teeth are told
+    apart only by short plum ticks hanging from the top edge, never full-height lines"""
+    xs = [-hw + 2*hw*i/40 for i in range(41)]
+    low = lambda x: top(x) + frac*(bot(x) - top(x))
+    band = [(cx + x, top(x)) for x in xs] + [(cx + x, low(x)) for x in xs[::-1]]
+    out = f'<path d="{poly(band)}" fill="{TEETH}"/>'
+    for i in range(1, n):
+        x = hw*(-1 + 2*i/n)*0.94
+        y0, y1 = top(x), top(x) + tick*(low(x) - top(x))
+        out += (f'<path d="M {cx + x:.2f} {y0:.2f} L {cx + x:.2f} {y1:.2f}" stroke="{FEAT_COL}" '
+                f'stroke-width="{0.046*E:.2f}" stroke-linecap="round"/>')
+    return out
+
+def _full_grin(cx, cy, E, w, h, up_k, n, frac, tick=0.55):
+    """the railroad grin: the top edge a smile curve (its ends up_k*h above the middle), the bottom deep and round,
+    filled with a full row of big upper teeth"""
+    hw = w/2*E; up = up_k*h*E
+    yt = lambda x: cy - h/2*E + up*(1 - (x/hw)**2)
+    yb = lambda x: cy - h/2*E + h*E*max(0.0, 1 - (x/hw)**2)**0.55
+    xs = [-hw + 2*hw*i/40 for i in range(41)]
+    outline = [(cx + x, yt(x)) for x in xs] + [(cx + x, yb(x)) for x in xs[::-1]]
+    defs, gid = _open_fill(E)
+    out = defs + f'<path d="{poly(outline)}" fill="url(#{gid})"/>'
+    out += _full_row(cx, E, hw, yt, yb, n, frac, tick)
+    out += (f'<path d="{poly(outline + outline[:1])}" fill="none" stroke="{FEAT_COL}" stroke-width="{0.07*E:.2f}" '
+            f'stroke-linejoin="round"/>')
     return out
 
 def _laugh07_svg(cx, cy, E, f, w=2.0, h=0.68):
@@ -705,7 +762,12 @@ def mouth_svg(kind, x, ye, W, f, es=None):
     cx = x + mdx - f*(MOUTH_DX + dx)*E; cy = ye + mdy + (y + MOUTH_DROP)*E
     if shp == "lens": return _lens_svg(cx, cy, E, f, w, h, *m[4:8])
     if shp == "grid": return _grid_svg(cx, cy, E, w, h)
-    if shp == "smirk": return _smirk_svg(cx, cy, E, f)
+    if shp == "smirk": return _rail_smirk_svg(cx, cy, E, f) if SMIRK_STYLE == "rail" else _smirk_svg(cx, cy, E, f)
+    if TEETH_STYLE == "full" and shp in ("laugh07", "grin", "smile15"):
+        # his boss's grin: a crescent about 0.4 W wide, its top a smile curve, teeth filling ~85 % of it
+        if shp == "smile15": return _full_grin(cx, cy - 0.04*E, E, 1.42, 0.40, 0.42, 5, 0.86, 0.6)
+        if shp == "laugh07": return _full_grin(cx, cy - 0.02*E, E, 1.62, 0.56, 0.30, 5, 0.80, 0.55)
+        return _full_grin(cx, cy - 0.03*E, E, 1.70, 0.56, 0.34, 5, 0.80, 0.55)       # "anyone"'s big grin
     if shp == "laugh07": return _laugh07_svg(cx, cy, E, f, w, h)
     if shp == "grin": return _grin_svg(cx, cy, E, f, w, h)
     if shp == "smile15": return _smile15_svg(cx, cy, E, f, w, h)

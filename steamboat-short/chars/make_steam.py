@@ -28,6 +28,8 @@ MO.MANIFEST = f"{HERE}/sprites.json"
 S = MO.S
 DOWN = MO.DOWN
 # the owner talks while mad: a stern talk set too (his brows down, the same three talk mouths)
+R.TEETH_STYLE = "full"     # the railroad grins: a full row of big teeth
+R.SMIRK_STYLE = "rail"     # and its smirk: one short tapered stroke rising to the side
 for _k in ("stern", "angry", "rage"):
     if _k not in R.TALK_KINDS: R.TALK_KINDS.append(_k)
 
@@ -247,10 +249,9 @@ CAST = [
          hat=HT.grey_hair(), torso_extra=frock("#6a3fa0", -1), eyes=MO.eyes_plain,
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
 ]
-# Rick's railroad legs (his frames: "thrilled", "anyone", "Rail"): thin sticks close at the hip, a soft forward
-# knee, and a foot like a check mark: the heel sits on the ground at a sharp corner and the foot tips up and forward
-# about 35 degrees, a little over a fifth of a head width long
-for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.22, toe_down=-35, heel_r=0.3, hip=0.11, ankle=0.17, knee_bow=7, leg_w=11.0)
+# Rick's railroad legs: thin sticks close at the hip, a soft forward knee, and a short flat foot on the ground
+# (the user: flat and short, about an eighth of a head width, a small round heel)
+for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.13, toe_down=0, heel_r=0.45, hip=0.11, ankle=0.17, knee_bow=7, leg_w=11.0)
 
 if __name__ == "__main__":
     os.makedirs(MO.OUT, exist_ok=True)
