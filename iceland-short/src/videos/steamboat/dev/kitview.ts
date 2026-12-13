@@ -1,5 +1,5 @@
-// Preview harness for the kit-built steamboat set (bundle alone with esbuild; serve it next to tex/, sky/ and cards/).
-// window.setup("world" | "items"), window.card(url, x, z, h), window.kitguy(x, z) (the kit-built engineer, rebuilt
+// Preview harness for the kit-built steamboat set (bundle alone with esbuild; serve it next to tex/, sky/).
+// window.setup("world" | "items"), window.kitguy(x, z) (the kit-built engineer, rebuilt
 // toward each camera), window.skysun(right, up) (puts the painted sun in view), window.cam(x, y, z, lx, ly, lz, fov).
 // No post chain: the kit's look is the renderer's own (neutral tone mapping, crisp sun shadow, ink by inverted hull).
 import * as THREE from "three";
@@ -47,23 +47,12 @@ Wd.setup = async (name: string) => {
   await itemsReady();
   Wd.ready = true;
 };
-/** a card (PNG, soles at 95.5 % of its height) standing on the deck at (x, z), facing the camera, casting its silhouette */
-Wd.card = async (url: string, x: number, z: number, h = 2.1) => {
-  const t = await new THREE.TextureLoader().loadAsync(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const w = (h * t.image.width) / t.image.height;
-  const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2 - h * (1 - 0.955), 0);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
-  m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide });
-  m.castShadow = true; m.renderOrder = 2; m.position.set(x, deckY, z); m.userData.card = true; R.add(m);
-  return true;
-};
 Wd.kitguy = (x: number, z: number) => { guys.push({ x, y: deckY, z }); return true; };
 Wd.skysun = (x: number, y: number) => { SKY = isNaN(x) ? null : [x, y]; };
 const frame = (c: V3, l: V3, fov: number) => {
   cam.position.set(...c); cam.fov = fov; cam.lookAt(...l); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   let ss: THREE.Vector3 | null = null;
   if (SKY) { const f = new THREE.Vector3(), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(f); ss = f.addScaledVector(rt, SKY[0]).addScaledVector(u, SKY[1]).normalize(); }
-  R.traverse((q) => { if (q.userData.card) q.lookAt(cam.position.x, q.position.y, cam.position.z); });
   for (const g of guys) { if (g.g) { R.remove(g.g); } g.g = kitEngineer(R, g.x, g.y, g.z, cam.position, RV.light.sunDir); }
   RV.update(3, cam, ss);
   scene.updateMatrixWorld(true); gl.render(scene, cam);
