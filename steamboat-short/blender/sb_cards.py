@@ -106,3 +106,17 @@ if __name__ == "__main__":
     W = sum(i.width for i in ims); c = Image.new("RGBA", (W, 1500), (120, 170, 210, 255)); x = 0
     for i in ims: c.alpha_composite(i, (x, 0)); x += i.width
     c.convert("RGB").resize((W // 3, 500)).save(S + "owner_purple.jpg")
+
+
+# ------------------------------------------------------------------------------------------- the cast check sheet
+# each character in the pose and reaction he plays most (the real sprites, as the film composes them)
+LINEUP = [("eng", "plug", "one_brow", {}), ("owner", "hips", "suspicious", {}),
+          ("owner", "fist_l", "rage", dict(flush=1.0, puff=3)), ("rival", "cross", "smirk", {}),
+          ("stoker1", "shovel", "big_laugh", {}), ("stoker2", "shovel", "nervous", {}),
+          ("miner", "contract", "smile", {})]
+
+def lineup(path, bg=(214, 168, 120, 255)):
+    ims = [composite(cid, pose, face, **kw).crop((100, 120, 1100, 1500)) for cid, pose, face, kw in LINEUP]
+    step = 560; out = Image.new("RGBA", (step * (len(ims) - 1) + 1000, 1380), bg)
+    for i, im in enumerate(ims): out.alpha_composite(im, (i * step, 0))
+    out = out.convert("RGB"); out.thumbnail((2400, 2400)); out.save(path, quality=92)

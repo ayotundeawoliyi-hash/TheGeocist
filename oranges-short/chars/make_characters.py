@@ -333,7 +333,7 @@ def _character(c, ox, oy):
         dark = mix(pants, INK, 0.65)
         near = side == f
         col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if not near else dark
-        hx = cx + side*torso_w*0.20                      # hips sit wide under the torso
+        hx = cx + side*torso_w*c.get("hip", 0.20)        # hips sit wide under the torso
         h0y = hip_y - 10*s
         ax0 = cx + side*torso_w*c.get("ankle", 0.21)     # Rick's legs: near parallel, a hint of A-stance
         ay0 = oy - (4 if c.get("hook_feet") else 1)*s     # the round stick end stands on the ground line
@@ -367,17 +367,27 @@ def _character(c, ox, oy):
         cosa = math.cos(ta - math.radians(15 if near else 22))      # a walk's toe angle turns the hook with the foot
         foot = (f" Q {ax + f*0.5*s:.1f} {ay + 2*s:.1f} {ax + f*0.62*tl*cosa:.1f} {ay + 3*s - 0.62*tl*(1-cosa):.1f}") if hook else ""
         if c.get("rick_feet"):
-            # Rick's railroad cast (his frames at 2x): the stick leg runs straight down and turns forward through a
-            # round heel into a flat foot about 0.30 head widths long (the far one a little shorter), lying on the
-            # floor; in a walk the foot tilts with the step (toe_a)
+            # Rick's railroad cast (his frames at 2x): thin stick legs that leave the torso close together, spread a
+            # little to the ankles, and turn forward through a round heel into a short flat foot on the floor (about
+            # 0.19 head widths, the far one shorter); in a walk the foot tilts with the step (toe_a)
             lw = c.get("leg_w", 10.5)*s
-            fl = c.get("foot_len", 0.30)*W*(1.0 if near else 0.86)
-            phi = ta - math.radians(15 if near else 22)
-            ay = ay0 + (1 if c.get("hook_feet") else 0)*s - lift*s - 0.5*lw + 1*s
-            rr = 1.1*lw
-            ex, ey = ax + f*fl*math.cos(phi), ay + fl*math.sin(phi)
-            foot = f" Q {ax:.1f} {ay:.1f} {ax + f*rr*math.cos(phi):.1f} {ay + rr*math.sin(phi):.1f} L {ex:.1f} {ey:.1f}"
-            r = rr
+            fl = c.get("foot_len", 0.19)*W*(1.0 if near else 0.84)
+            rr = c.get("heel_r", 1.2)*lw
+            yg = ay0 - 0.5*lw + 1*s                              # the stroke's bottom edge sits on the ground line
+            phi = ta - math.radians(15 if near else 22) + math.radians(c.get("toe_down", 3))
+            ay = yg - rr - lift*s
+            hxf, hyf = ax + f*rr, ay + rr                        # where the heel curve meets the foot
+            ex, ey = hxf + f*(fl - rr)*math.cos(phi), hyf + (fl - rr)*math.sin(phi)
+            # the standing leg is as long as hip -> standing ankle: a standing figure keeps only the knee_bow hint,
+            # a step bends the knee just as much as it needs
+            L = math.hypot(ax0 - hx, (yg - rr) - (rest_hip - 10*s))
+            d = math.hypot(ax - hx, ay - h0y); mx, my = (hx + ax)/2, (h0y + ay)/2
+            ux, uy = (ax - hx)/(d or 1), (ay - h0y)/(d or 1); nx, ny = -uy, ux
+            if nx*f < 0: nx, ny = -nx, -ny
+            bend = max(math.sqrt(max(0.0, L*L - d*d))/2 if d < L else 0.0, c.get("knee_bow", 2.5)*s)
+            kx, ky = mx + nx*bend, my + ny*bend; qx, qy = 2*kx - mx, 2*ky - my
+            foot = f" Q {ax:.1f} {hyf:.1f} {hxf:.1f} {hyf:.1f} L {ex:.1f} {ey:.1f}"
+            r = 0.0
         g.append(stroke(hand_line(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", (1.3 if hook else 0.35)*s, seed + int(hx)), s, c.get("leg_w", 10.5), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))

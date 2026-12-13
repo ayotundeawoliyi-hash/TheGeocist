@@ -247,7 +247,10 @@ CAST = [
          hat=HT.grey_hair(), torso_extra=frock("#6a3fa0", -1), eyes=MO.eyes_plain,
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
 ]
-for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.30)
+# Rick's railroad legs (his frames: "thrilled", "anyone", "Rail"): thin sticks close at the hip, a soft forward
+# knee, and a foot like a check mark: the heel sits on the ground at a sharp corner and the foot tips up and forward
+# about 35 degrees, a little over a fifth of a head width long
+for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.22, toe_down=-35, heel_r=0.3, hip=0.11, ankle=0.17, knee_bow=7, leg_w=11.0)
 
 if __name__ == "__main__":
     os.makedirs(MO.OUT, exist_ok=True)
