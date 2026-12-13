@@ -83,7 +83,8 @@ def cop_face(x, y, W, H, s, f):
 # his shirt base is #1c4ba3 (rim #467ae5, shadow #0d2b67 come from M.cloth_tones); ours was #2f5bd0, half the contrast
 COP = dict(id="cop", rest=(0.30, 0.0), mouth="flat", seed=401, face_dir=1, torso="#1c4ba3", pants="#1c2440",
            build="stocky", scale=O.S, hat=HT.police_cap(), torso_extra=police_shirt("#1c4ba3", 1), gloves=False,
-           eyes=O.eyes_plain, poses=["hips"], faces=["neutral"], talk=False)
+           eyes=O.eyes_plain, poses=["hips"], faces=["neutral"], talk=False,
+           gloss=False)                    # police_shirt draws its own glints
 COP.update(O.LEGS)
 
 if __name__ == "__main__":

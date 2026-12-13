@@ -86,15 +86,15 @@ def pocket(x, y, pw, ph, base, s, flap=True, btn=None, tilt=0.0, item="", welt=F
     d = f"M {x:.1f} {y:.1f} L {x+pw:.1f} {y:.1f} L {x+pw:.1f} {y+ph*0.84:.1f} Q {x+pw/2:.1f} {y+ph*1.06:.1f} {x:.1f} {y+ph*0.84:.1f} Z"
     out += f'<path d="{d}" fill="{body}" {_ol(s, 2.4)}/>'
     top = y + (ph*0.36 if flap else 4*s)
-    out += stitch(f"M {x+4.5*s:.1f} {top:.1f} L {x+4.5*s:.1f} {y+ph*0.80:.1f} Q {x+pw/2:.1f} {y+ph*0.98:.1f} {x+pw-4.5*s:.1f} {y+ph*0.80:.1f} L {x+pw-4.5*s:.1f} {top:.1f}", s, dark)
+    # the inner seam: one thin solid line (round 2: no dashes, they read as dots at sprite size)
+    out += _line(f"M {x+4.5*s:.1f} {top:.1f} L {x+4.5*s:.1f} {y+ph*0.80:.1f} Q {x+pw/2:.1f} {y+ph*0.98:.1f} {x+pw-4.5*s:.1f} {y+ph*0.80:.1f} L {x+pw-4.5*s:.1f} {top:.1f}", s, dark, 1.3, 0.7)
     if flap:
         fh = ph*0.34
         fd = f"M {x-2*s:.1f} {y-2*s:.1f} L {x+pw+2*s:.1f} {y-2*s:.1f} L {x+pw+1*s:.1f} {y+fh*0.72:.1f} Q {x+pw/2:.1f} {y+fh*1.28:.1f} {x-1*s:.1f} {y+fh*0.72:.1f} Z"
         out += f'<path d="{fd}" fill="{dark}" {_ol(s, 2.4)}/>'
-        out += stitch(f"M {x+3*s:.1f} {y+fh*0.55:.1f} Q {x+pw/2:.1f} {y+fh*0.98:.1f} {x+pw-3*s:.1f} {y+fh*0.55:.1f}", s, mix(dark, "#ffffff", 0.25), 1.3)
-        if btn: out += button(x+pw/2, y+fh*0.78, 4.4*s, btn, s)
+        if btn: out += button(x+pw/2, y+fh*0.78, 4.4*s, btn, s, holes=False)
     elif btn:
-        out += button(x+pw/2, y+7*s, 4.0*s, btn, s)
+        out += button(x+pw/2, y+7*s, 4.0*s, btn, s, holes=False)
     return rot(x+pw/2, y+ph/2, tilt, out)
 
 def shirt_v(cx, t, w, h, s, shirt=SHIRT, tie=None, depth=0.36, clip=GOLD, stripes=None):
