@@ -255,20 +255,18 @@ function tornDrum(G: THREE.Group, x: number, r: () => number) {
 function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   const B = new Bag(), r0 = rng(23);
   // heat masks: bellies (u around the lower half, v along the drum, front = top of the canvas), head halves, crown plate
-  const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 30, 190, 190); blob(g, 128, 20, 110, 110, 0.7); }));
-  const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 250, 128, 170, 150); blob(g, 250, 128, 90, 80, 0.6); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
+  const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 30, 92, 200); blob(g, 128, 20, 52, 110, 0.7); }));
+  const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 256, 128, 128, 150); blob(g, 256, 128, 70, 80, 0.6); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
   const mBand = heatMat(HEAT, heatTex(512, 64, (g) => { for (const x of BX) blob(g, ((x + 2.95) / 5.9) * 512, 70, 80, 90); }), "#5d6674", 0.45, 0.2);
   const iron = Q.boiler();
   BX.forEach((x, i) => {
     const torn = wreck && i === 2;
     // the drum: upper half, the hot front of the lower half, the rest of the lower half
     if (!torn) {
-      const up = mesh(new THREE.CylinderGeometry(BR, BR, BL, 40, 1, true, Math.PI / 2, Math.PI), iron); up.rotation.x = Math.PI / 2; up.position.set(x, BY, BF - BL / 2); G.add(up);
-      const hot = mesh(new THREE.CylinderGeometry(BR, BR, LG, 40, 1, true, -Math.PI / 2, Math.PI), mBelly); hot.rotation.x = Math.PI / 2; hot.position.set(x, BY, BF - LG / 2); G.add(hot);
-      const lo = mesh(new THREE.CylinderGeometry(BR, BR, BL - LG, 40, 1, true, -Math.PI / 2, Math.PI), iron); lo.rotation.x = Math.PI / 2; lo.position.set(x, BY, BF - LG - (BL - LG) / 2); G.add(lo);
+      const hot = mesh(new THREE.CylinderGeometry(BR, BR, LG, 48, 1, true, -Math.PI, Math.PI * 2), mBelly); hot.rotation.x = Math.PI / 2; hot.position.set(x, BY, BF - LG / 2); G.add(hot);
+      const lo = mesh(new THREE.CylinderGeometry(BR, BR, BL - LG, 40, 1, true), iron); lo.rotation.x = Math.PI / 2; lo.position.set(x, BY, BF - LG - (BL - LG) / 2); G.add(lo);
       // the front head: a dished plate, the lower half heats; brass ring, a handhole plate with its yoke
-      const hu = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40, 1, false, Math.PI / 2, Math.PI), iron); hu.rotation.x = Math.PI / 2; hu.position.set(x, BY, BF); G.add(hu);
-      const hl = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40, 1, false, -Math.PI / 2, Math.PI), mHead); hl.rotation.x = Math.PI / 2; hl.position.set(x, BY, BF); G.add(hl);
+      const hd = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 48), mHead); hd.rotation.x = Math.PI / 2; hd.position.set(x, BY, BF); G.add(hd);
       B.add(new THREE.TorusGeometry(BR + 0.03, 0.03, 6, 40), Q.brass(), mat4(x, BY, BF + 0.05));
       B.bc(0.26, 0.17, 0.04, Q.ironDk(), x, BY + 0.24, BF + 0.07, undefined, 0, 0, 0, 0.015);
       B.bc(0.38, 0.04, 0.035, Q.brassDk(), x, BY + 0.24, BF + 0.1);
@@ -698,11 +696,11 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   B.flush(G); BP.flush(bdP.i); BS.flush(bdS.i); RF.flush(rfF.i);
   // ---- the wreck: the forward decks fall in, the boat settles, lists to starboard and dips her bow; debris ----
   if (wreck) {
-    bdP.p.rotation.x = 0.09; bdS.p.rotation.set(0.15, 0, -0.06); bdS.p.position.y -= 0.05; rfF.p.rotation.set(0.12, 0, -0.03);
+    bdP.p.rotation.x = 0.09; bdS.p.rotation.set(0.21, 0, -0.1); bdS.p.position.y -= 0.05; rfF.p.rotation.set(0.15, 0, -0.07);
     G.position.y = QUEEN_DECK - 0.12; G.rotation.set(0.018, 0, -0.045); G.updateMatrixWorld(true);
     // the starboard stack, fallen from the breeching across the starboard bow into the river, its crown in the water
-    const A = G.localToWorld(new THREE.Vector3(2.15, 2.55, 4.7)), Bw = new THREE.Vector3(10.2, 0.25, 14.6), d = Bw.clone().sub(A), L = d.length();
-    const FS = new THREE.Group(); FS.position.copy(A); FS.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); FS.rotateY(0.5); root.add(FS);
+    const A = new THREE.Vector3(2.15, 2.6, 4.75), Bw = new THREE.Vector3(-2.05, 0.8, 15.3), d = Bw.clone().sub(A), L = d.length();
+    const FS = new THREE.Group(); FS.position.copy(A); FS.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); FS.rotateY(0.5); G.add(FS);
     const fb = new Bag(); stackGeo(fb, 0, 0, 0, L, STK.r); fb.flush(FS);
     // planks and broken trim on the foredeck
     const DB = new Bag(), dr = rng(31), mats = [Q.deck(), Q.cream(), Q.crimson(), Q.deck(), Q.navy(), Q.cream()];

@@ -57,8 +57,8 @@ export const WREN_MARK = {
   /** the two glowing fire doors (centre between them) */ fireDoors: [BX, 0.45, BZ + 0.12] as V3,
   stacks: [[BX, 2.12, SZ], [-1.0, 2.12, SZ]] as V3[], stackTop: 2.12 + STK,
   boilerDeck: BDT, hurricaneDeck: HDT,
-  /** pilot house floor centre (window sill height is +1.0), the wheel hub inside it */
-  pilotHouse: [0, HDT, PHZ] as V3, pilotWheel: [0, HDT + 1.0, PHZ + 0.55] as V3,
+  /** pilot house: inside floor centre (sill +0.95 above it, ceiling +2.0), the wheel hub, where the pilot stands */
+  pilotHouse: [0, HDT + 0.12, PHZ] as V3, pilotWheel: [0, HDT + 0.86, PHZ + 0.55] as V3, pilotStand: [0, HDT + 0.12, PHZ - 0.05] as V3,
   bell: [2.95, HDT + 0.65, -4.4] as V3,
   whistle: [-0.25, HDT + 2.75, -2.85] as V3,
   /** stern wheel hub; radius */ wheel: [0, WY, WZ] as V3, wheelR: WR,
@@ -66,7 +66,10 @@ export const WREN_MARK = {
   bow: [0, 0, BOW] as V3, stern: STERN,
   /** a good spot for a figure on the boiler deck front porch, and at the bow */
   porch: [2.0, BDT, -3.0] as V3, bowSpot: [0.9, 0, 6.0] as V3,
+  /** the stern-wheel roof top (name boards on its sides and aft face) */ wheelRoof: 3.17,
 };
+/** overall sizes (deck coordinates): hull half beam, stem, stern transom, aft edge of the wheel, the highest point */
+export const WREN_DIM = { halfBeam: HW, deckHalfWidth: DW, bow: BOW, stern: STERN, wheelAft: WZ - WR, roofAft: -19.3, top: 2.12 + STK + 0.6 };
 /** sea foam round the hull (kit Sea capsules, x/z) and the wake (kit Sea wake) for the boat at the origin heading +z */
 export const WREN_FOAM = [{ a: [0, -15.2] as [number, number], b: [0, 6.2] as [number, number], r: 3.75 }, { a: [-2.6, -17.0] as [number, number], b: [2.6, -17.0] as [number, number], r: 1.2 }];
 export const WREN_WAKE = [{ c: [0, -3.2] as [number, number], dir: [0, 1] as [number, number], L: 23.6, B: 7.6, vel: 2.4 }];
@@ -271,7 +274,7 @@ function chair(G: O, x: number, y: number, z: number, ry: number, m: THREE.Mater
 /** a cotton bale: burlap with four iron ties round it (bands); base at y = 0, long along z */
 function bale(G: O, x: number, y: number, z: number, ry = 0) {
   const b = at(G, x, y, z, ry), m = mesh(roundedBox(0.74, 0.62, 1.2, 0.1), M.burlap()); m.position.y = 0.31; b.add(m);
-  for (const k of [-0.42, -0.14, 0.14, 0.42]) box(b, 0.765, 0.645, 0.035, K.ironDk(), 0, -0.012, k);
+  for (const k of [-0.42, -0.14, 0.14, 0.42]) box(b, 0.765, 0.645, 0.035, K.iron(), 0, -0.012, k);
   return b;
 }
 /** a grain sack: a plump pillow with a red stripe and a tied ear; base at y = 0, long along z */
@@ -301,18 +304,19 @@ function bitts(G: O, x: number, z: number, ry = 0) {
 // a flag (the kit cloth's wave, without the photo weave): corners in the local XY plane, painted drawing, wind in update
 // ---------------------------------------------------------------------------------------------------------------
 type Flag = THREE.Mesh & { tick: (t: number) => void };
-function flag(o: { corners: [number, number][]; draw: (g: CanvasRenderingContext2D, W: number, H: number) => void; px: [number, number]; belly?: number; wind?: number; cutout?: boolean }): Flag {
+type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void;
+function flag(o: { corners: [number, number][]; draw: Draw; back?: Draw; px: [number, number]; belly?: number; wind?: number; cutout?: boolean }): Flag {
   const [A, Bc, C, D] = o.corners, nu = 24, nv = 10, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv;
     const x0 = A[0] + (Bc[0] - A[0]) * u, y0 = A[1] + (Bc[1] - A[1]) * u, x1 = D[0] + (C[0] - D[0]) * u, y1 = D[1] + (C[1] - D[1]) * u;
     pos.push(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, 0); uv.push(u, v); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-  const cv = document.createElement("canvas"); cv.width = o.px[0]; cv.height = o.px[1]; o.draw(cv.getContext("2d")!, o.px[0], o.px[1]);
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: o.cutout ? 0.5 : 0 });
+  const tex = (d: Draw, flip: boolean) => { const cv = document.createElement("canvas"); cv.width = o.px[0]; cv.height = o.px[1]; d(cv.getContext("2d")!, o.px[0], o.px[1]);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (flip) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; } return t; };
   const U = { uT: { value: 0 }, uBe: { value: o.belly ?? 0.15 }, uWi: { value: o.wind ?? 0.8 } };
-  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+  const mat = new THREE.MeshStandardMaterial({ map: tex(o.draw, false), roughness: 0.9, side: o.back ? THREE.FrontSide : THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: o.cutout ? 0.5 : 0 });
+  const wave = (sh: THREE.WebGLProgramParametersWithUniforms) => { Object.assign(sh.uniforms, U);
     sh.vertexShader = "uniform float uT, uBe, uWi;\n" + sh.vertexShader
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
         float su = uv.x, sv = uv.y;
@@ -321,8 +325,10 @@ function flag(o: { corners: [number, number][]; draw: (g: CanvasRenderingContext
         float dzu = uWi * 0.12 * (sin(ph) - 9.0 * su * cos(ph));
         objectNormal = normalize(vec3(-dzu * 0.6, 0.0, 1.0));`)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.z += zz; transformed.y -= 0.05 * su * su * (1.0 + 0.3 * sin(uT * 2.1));"); };
-  mat.customProgramCacheKey = () => "wrenflag";
-  const m = new THREE.Mesh(geo, mat) as unknown as Flag; m.castShadow = true; m.receiveShadow = true; m.userData.noMerge = true;
+  mat.onBeforeCompile = wave; mat.customProgramCacheKey = () => "wrenflag";
+  const m = new THREE.Mesh(geo, mat) as unknown as Flag; m.castShadow = true; m.receiveShadow = true; m.userData.noMerge = true; m.userData.noInk = true;
+  if (o.back) { const bm = new THREE.MeshStandardMaterial({ map: tex(o.back, true), roughness: 0.9, side: THREE.BackSide, alphaTest: o.cutout ? 0.5 : 0 }); bm.onBeforeCompile = wave; bm.customProgramCacheKey = () => "wrenflag";
+    const b = new THREE.Mesh(geo, bm); b.castShadow = false; b.receiveShadow = true; b.userData.noInk = true; m.add(b); }
   m.tick = (t) => { U.uT.value = t; };
   return m;
 }
@@ -555,7 +561,8 @@ function hurricaneDeck(B: O, ropes: Ropes) {
 function pilotHouse(B: O, ropes: Ropes) {
   const P = at(B, 0, HDT, PHZ), a = 1.25;
   box(P, 2 * a + 0.3, 0.1, 2 * a + 0.3, K.white(), 0, 0, 0, 0.02);
-  box(P, 2 * a, 0.9, 2 * a, K.siding(), 0, 0.1, 0, 0.02);
+  for (const s of [-1, 1]) { box(P, 2 * a, 0.96, 0.1, K.siding(), 0, 0.1, s * (a - 0.05), 0.01); box(P, 0.1, 0.96, 2 * a, K.siding(), s * (a - 0.05), 0.1, 0, 0.01); }
+  box(P, 2 * a - 0.15, 0.02, 2 * a - 0.15, K.deck(), 0, 0.1, 0);
   for (const s of [-1, 1]) { box(P, 2 * a + 0.14, 0.08, 0.1, K.red(), 0, 0.98, s * (a + 0.02), 0.01); box(P, 0.1, 0.08, 2 * a + 0.14, K.red(), s * (a + 0.02), 0.98, 0, 0.01); }
   // name board on the front, raised panels on the sides
   box(P, 2.42, 0.44, 0.04, K.red(), 0, 0.33, a + 0.01, 0.01);
@@ -584,7 +591,9 @@ function pilotHouse(B: O, ropes: Ropes) {
   rg.rotateY(Math.PI / 4); rg.computeVertexNormals(); const roof = mesh(rg, K.red()); roof.position.y = ey; P.add(roof);
   box(P, 2 * a - 0.1, 0.04, 2 * a - 0.1, K.white(), 0, ey - 0.1, 0);
   // the stovepipe at the back of the roof, a cap on it
-  cyl(P, 0.07, 0.07, 0.95, K.stack(), 0.6, ey, -0.75, 14); lathe(P, [[0.07, 0], [0.16, 0.06], [0.16, 0.1], [0, 0.16]], K.stack(), 16, 0.6, ey + 1.0, -0.75);
+  cyl(P, 0.07, 0.07, 0.95, K.stack(), 0.85, ey, -0.8, 14); lathe(P, [[0.07, 0], [0.16, 0.06], [0.16, 0.1], [0, 0.16]], K.stack(), 16, 0.85, ey + 1.0, -0.8);
+  lathe(P, [[0.16, 0], [0.16, 0.1], [0.12, 0.14], [0.2, 0.3], [0.21, 0.42], [0.16, 0.56], [0.17, 0.6], [0.06, 0.64], [0, 0.65]], K.stack(), 18, 0.85, 0.12, -0.8);
+  cyl(P, 0.05, 0.05, ey - 0.75, K.stack(), 0.85, 0.76, -0.8, 10);
   // the gilded finial and the wren weathervane
   lathe(P, [[0.16, 0], [0.16, 0.06], [0.07, 0.12], [0.06, 0.22], [0.13, 0.32], [0.13, 0.37], [0.05, 0.45], [0.04, 0.5], [0, 0.52]], M.gilt(), 24, 0, ey + 0.56, 0);
   cyl(P, 0.018, 0.018, 0.75, M.gilt(), 0, ey + 1.0, 0, 8);
@@ -596,15 +605,15 @@ function pilotHouse(B: O, ropes: Ropes) {
     const tm = mesh(new THREE.ExtrudeGeometry(tip, { depth: 0.025, bevelEnabled: false }), M.gilt()); tm.position.set(0.3, 0.015, -0.0125); ar.add(tm);
     const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(-0.14, 0.12); fin.lineTo(-0.14, -0.1); fin.lineTo(0, 0); const fm = mesh(new THREE.ExtrudeGeometry(fin, { depth: 0.025, bevelEnabled: false }), M.gilt()); fm.position.set(-0.28, 0.015, -0.0125); ar.add(fm); }
   // inside: the big pilot wheel half sunk in its slot, the lazy bench, two bell pulls
-  const W = at(P, 0, 1.0, 0.55);
+  const W = at(P, 0, 0.86, 0.55);
   const rim = mesh(new THREE.TorusGeometry(0.8, 0.05, 8, 40), M.oak()); W.add(rim);
   const rim2 = mesh(new THREE.TorusGeometry(0.6, 0.022, 6, 36), K.brass()); W.add(rim2);
   const hub = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 20), K.brass()); hub.rotation.x = Math.PI / 2; W.add(hub);
   for (let k = 0; k < 10; k++) { const ang = (k / 10) * Math.PI * 2, c = Math.cos(ang), s = Math.sin(ang);
     const sp = mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.7, 8), M.oak()); sp.position.set(c * 0.45, s * 0.45, 0); sp.rotation.z = ang - Math.PI / 2; W.add(sp);
     const hd = lathe(W, [[0.028, 0], [0.04, 0.05], [0.03, 0.11], [0.036, 0.16], [0.02, 0.2], [0, 0.21]], M.oakDk(), 8); hd.position.set(c * 0.83, s * 0.83, 0); hd.rotation.z = ang - Math.PI / 2; }
-  for (const z of [0.43, 0.67]) box(P, 1.9, 0.2, 0.07, M.oakDk(), 0, 1.0, z, 0.01);
-  box(P, 1.9, 0.12, 0.5, M.oak(), 0, 1.38, -0.92); box(P, 1.9, 0.38, 0.08, M.oak(), 0, 1.0, -0.72);
+  for (const z of [0.43, 0.67]) box(P, 1.9, 0.22, 0.07, M.oakDk(), 0, 0.1, z, 0.01);
+  box(P, 1.4, 0.08, 0.48, M.oak(), -0.3, 0.52, -0.92); box(P, 1.4, 0.4, 0.08, M.oak(), -0.3, 0.12, -0.7); box(P, 1.4, 0.5, 0.06, M.oak(), -0.3, 0.6, -1.12);
   for (const x of [-0.55, 0.62]) { ropes.rope(v3([x, HDT + ey - 0.12, PHZ + 0.15]), v3([x, HDT + 1.62, PHZ + 0.15]), { sag: 0, r: 0.012 }); box(P, 0.12, 0.05, 0.05, M.oakDk(), x, 1.55, 0.15); }
   // side lights: red to port, green to starboard, on boards on the window band corners
   for (const s of [-1, 1]) { box(P, 0.05, 0.36, 0.5, K.white(), s * (a + 0.1), wy + 0.2, a - 0.3, 0.01);
@@ -761,9 +770,11 @@ export function littleWren2(o: { ink?: boolean; fireLight?: boolean; spin?: numb
   const W = sternWheel(B); flatten(W);
   const mv = engineMovers(B);
   // flags: the name pennant on the jackstaff and the house flag at the stern (they stream aft)
-  const pen = flag({ corners: [[0, 0], [2.6, 0.17], [2.6, 0.27], [0, 0.46]], px: [1024, 192], belly: 0.05, wind: 1, draw: (g, w, h) => {
+  const penDraw = (back: boolean): Draw => (g, w, h) => {
     g.fillStyle = "#c8402e"; g.fillRect(0, 0, w, h); g.fillStyle = "#f4efe4"; g.fillRect(0, h * 0.42, w, h * 0.16);
-    g.fillStyle = "#24365e"; g.fillRect(0, 0, w * 0.2, h); g.fillStyle = "#f4efe4"; g.font = `bold ${h * 0.34}px Georgia, serif`; g.textBaseline = "middle"; g.fillText("LITTLE WREN", w * 0.24, h * 0.27); } });
+    g.fillStyle = "#24365e"; g.fillRect(back ? w * 0.8 : 0, 0, w * 0.2, h); g.fillStyle = "#f4efe4"; g.font = `bold ${h * 0.34}px Georgia, serif`; g.textBaseline = "middle";
+    g.textAlign = back ? "right" : "left"; g.fillText("LITTLE WREN", back ? w * 0.76 : w * 0.24, h * 0.27); };
+  const pen = flag({ corners: [[0, 0], [2.6, 0.17], [2.6, 0.27], [0, 0.46]], px: [1024, 192], belly: 0.05, wind: 1, draw: penDraw(false), back: penDraw(true) });
   pen.position.set(0, 4.15, 8.05); pen.rotation.y = Math.PI / 2; B.add(pen);
   const hf = flag({ corners: [[0, 0], [1.5, 0], [1.5, 0.95], [0, 0.95]], px: [512, 324], belly: 0.12, wind: 0.8, cutout: true, draw: (g, w, h) => {
     g.fillStyle = "#c8402e"; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w * 0.74, h / 2); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();

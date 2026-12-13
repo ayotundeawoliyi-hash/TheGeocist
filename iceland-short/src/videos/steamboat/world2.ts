@@ -49,18 +49,18 @@ const fbm = (x: number, z: number, oct = 4, s = 0) => { let a = 0.5, f = 1, t = 
 /** plateau height of the banks above the water (m) */
 export const PL = 1.6;
 /** the race reach: straight between z0 and z1 with these waterlines */
-export const RIVER = { left: -34, right: 40, z0: -430, z1: 470 };
-const CEN = (RIVER.left + RIVER.right) / 2, HALF = (RIVER.right - RIVER.left) / 2, BLUFF_H = 17;
+export const RIVER = { left: -34, right: 40, z0: -400, z1: 470 };
+const CEN = (RIVER.left + RIVER.right) / 2, HALF = (RIVER.right - RIVER.left) / 2, BLUFF_H = 22;
 /** x of the river's centre line at z (bends to +x downstream, to -x upstream) */
 export const riverCentre = (z: number) => {
-  if (z < RIVER.z0) { const s = RIVER.z0 - z, m = Math.min(s, 300); return CEN + (m * m) / 560 + Math.max(0, s - 300) * (600 / 560); }
+  if (z < RIVER.z0) { const s = RIVER.z0 - z, m = Math.min(s, 300); return CEN + (m * m) / 520 + Math.max(0, s - 300) * (600 / 520); }
   if (z > RIVER.z1) { const s = z - RIVER.z1, m = Math.min(s, 320); return CEN - (m * m) / 620 - Math.max(0, s - 320) * (640 / 620); }
   return CEN;
 };
 const halfW = (z: number) => HALF + 9 * smooth(470, 720, Math.abs(z - 20));
 const outside = (z: number) => Math.max(RIVER.z0 - z, z - RIVER.z1, 0);
 const spitK = (s: number, z: number) => (s > 0 ? Math.exp(-(((z + 95) / 24) ** 2)) : 0);
-const barK = (s: number, z: number) => (s > 0 ? smooth(-700, -610, z) * (1 - smooth(-510, -450, z)) : 0);
+const barK = (s: number, z: number) => (s > 0 ? smooth(-660, -580, z) * (1 - smooth(-480, -420, z)) : 0);
 const wob = (z: number, s: number) => (fbm(z / 45, s * 7.3 + 3, 3, 5) - 0.5) * 2 * (0.1 + 2.4 * smooth(0, 140, outside(z)));
 /** the two waterlines [west, east] at z */
 export const shoreAt = (z: number): [number, number] => { const c = riverCentre(z), w = halfW(z);
@@ -68,9 +68,12 @@ export const shoreAt = (z: number): [number, number] => { const c = riverCentre(
 
 const townK = (s: number, d: number, z: number) => (s < 0 ? smooth(150, 192, z) * (1 - smooth(388, 430, z)) * (1 - smooth(125, 190, d)) : 0);
 const farmK = (s: number, d: number, z: number) => (s > 0 ? smooth(-410, -360, z) * (1 - smooth(-140, -100, z)) * (1 - smooth(175, 240, d)) : 0);
-const bluffK = (s: number, z: number) => (s < 0 ? 1 - smooth(-580, -478, z) : 0);
-const beachW = (s: number, z: number) => 2.6 + 8 * spitK(s, z) + 22 * barK(s, z);
+const bluffK = (s: number, z: number) => (s < 0 ? 1 - smooth(-540, -445, z) : 0);
+const beachW = (s: number, z: number) => 2.6 + 8 * spitK(s, z) + 15 * barK(s, z);
 
+/** landmark hills [x, z, radius, height]: a pine hill closing the view upstream, a golden hill behind the town, hills
+ *  behind the bluff and the farm, one across from the town */
+const HILLS: [number, number, number, number][] = [[30, 780, 150, 85], [-120, 700, 120, 45], [-240, 330, 120, 48], [70, -840, 170, 70], [250, -270, 130, 52], [200, 250, 110, 38], [-200, -160, 120, 34]];
 /** height of the land on side s (-1 west, +1 east) at d metres from the waterline (d < 0 under water) */
 function landH(s: number, d: number, x: number, z: number) {
   if (d <= 0) return Math.max(-3.2, d * 0.42);
@@ -79,7 +82,9 @@ function landH(s: number, d: number, x: number, z: number) {
   const e = d - beach - lip;
   if (e > 0) {
     y += (fbm(x / 70, z / 70, 3, 2) - 0.42) * 3.4 * smooth(4, 90, e);
-    y += Math.pow(fbm(x / 300, z / 300, 4, 3), 1.6) * 230 * smooth(70, 460, e);
+    y += fbm(x / 150, z / 150, 3, 4) * 30 * smooth(45, 230, e);
+    y += Math.pow(fbm(x / 300, z / 300, 4, 3), 1.6) * 230 * smooth(200, 620, e);
+    let hb = 0; for (const [hx, hz, hr, hh] of HILLS) hb += hh * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (hr * hr)); y += hb * smooth(8, 70, e);
     const tk = townK(s, d, z); if (tk > 0) y = lerp(y, PL + Math.max(0, d - 52) * 0.07, tk);
     const fk = farmK(s, d, z); if (fk > 0) y = lerp(y, PL + 0.3 + Math.max(0, d - 10) * 0.014 + (fbm(x / 60, z / 60, 2, 9) - 0.5) * 0.9, fk);
   }
@@ -294,7 +299,7 @@ function bluff() {
   const G = new THREE.Group(), cols = ["#b77a4a", "#d9a35e", "#c4673f", "#e6cf9c", "#b5714a", "#d88f52", "#e2bd84"], n = cols.length, lh = BLUFF_H / n;
   const grass = flat("#5fae43", 0.95);
   for (let k = 0; k < n; k++) {
-    const zEnd = -478 - k * 16, pts: THREE.Vector2[] = [], back: THREE.Vector2[] = [], R = rng(31 + k);
+    const zEnd = -445 - k * 14, pts: THREE.Vector2[] = [], back: THREE.Vector2[] = [], R = rng(31 + k);
     for (let z = -1300; z <= zEnd; z += 7) { const l = shoreAt(z)[0], j = (vnoise(z / 7, k * 3.1, 44) - 0.5) * 2.2, inset = 2.2 + k * 0.85 + j + (z > zEnd - 30 ? (z - zEnd + 30) * 0.25 : 0);
       pts.push(new THREE.Vector2(l - inset, z)); back.push(new THREE.Vector2(l - 46, z)); void R; }
     const shape = new THREE.Shape([...pts, ...back.reverse()]);
@@ -310,55 +315,57 @@ function bluff() {
 // trees and plants (instanced, faceted, in z-chunks so they cull)
 // =====================================================================================================================
 type TreeKind = "cotton" | "willow" | "oak" | "pine" | "poplar" | "bush";
-type Inst = { k: TreeKind; x: number; y: number; z: number; s: number; ry: number; c: string; far: boolean };
+type Inst = { k: TreeKind; x: number; y: number; z: number; s: number; ry: number; c: string; lod: number };
 const LEAF: Record<TreeKind, string[]> = {
   cotton: ["#5aa83c", "#6ab446", "#4f9c38", "#78bd4c", "#62ae40"], willow: ["#93c955", "#a2d05c", "#86bf4e"], oak: ["#4f8f38", "#5c9a3c", "#6a9e38", "#55933a"],
   pine: ["#2f7a4c", "#3a8a54", "#2b6e46"], poplar: ["#5fa63e", "#6cb046"], bush: ["#4f9c38", "#6aa83e", "#7cb848", "#5a9a3a"],
 };
 const BARK: Record<TreeKind, string> = { cotton: "#8c7a66", willow: "#7d6c58", oak: "#5e4532", pine: "#8a4e30", poplar: "#9a8f7a", bush: "#5e4532" };
-function treeGeo(k: TreeKind, far: boolean): { leaf: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
-  return once(`tree${k}${far}`, () => {
-    const L: Part[] = [], T: Part[] = [], dt = far ? 0 : 1;
+/** tree geometry by kind and level of detail (0 near: rounder lumps and limbs; 1 mid: faceted lumps; 2 far: fewer lumps).
+ *  Trunks are open tubes (their ends hide in the ground and the crown) */
+function treeGeo(k: TreeKind, lod: number): { leaf: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
+  return once(`tree${k}${lod}`, () => {
+    const L: Part[] = [], T: Part[] = [], dt = lod === 0 ? 1 : 0, ts = lod === 0 ? 7 : 5, tube = (r0: number, r1: number, h: number) => new THREE.CylinderGeometry(r0, r1, h, ts, 1, true);
     if (k === "cotton") {
-      T.push({ g: new THREE.CylinderGeometry(0.3, 0.55, 7, 7), m: M4(0, 3.5) }, { g: new THREE.CylinderGeometry(0.14, 0.24, 3.4, 6), m: M4(0.9, 6.6, 0, 0, 0, -0.65) }, { g: new THREE.CylinderGeometry(0.13, 0.22, 3.2, 6), m: M4(-0.8, 6.8, 0.3, 0.3, 0, 0.6) });
-      const B: [number, number, number, number][] = [[0, 10.4, 0, 3.0], [2.4, 9.0, 0.6, 2.5], [-2.3, 9.2, -0.6, 2.6], [0.5, 8.6, 2.3, 2.3], [-0.6, 8.8, -2.4, 2.3], [1.2, 11.6, -1.0, 2.0]];
-      B.slice(0, far ? 4 : 6).forEach(([x, y, z, r], i) => L.push({ g: lump(r, dt, 11 + i), m: M4(x, y, z, 0, i, 0, 1, 0.86, 1) }));
+      T.push({ g: tube(0.3, 0.55, 7), m: M4(0, 3.5) }); if (lod < 2) T.push({ g: tube(0.14, 0.24, 3.4), m: M4(0.9, 6.6, 0, 0, 0, -0.65) }, { g: tube(0.13, 0.22, 3.2), m: M4(-0.8, 6.8, 0.3, 0.3, 0, 0.6) });
+      const B: [number, number, number, number][] = [[0, 10.2, 0, 3.2], [2.5, 8.9, 0.6, 2.6], [-2.4, 9.1, -0.7, 2.7], [0.3, 8.6, 2.4, 2.4], [-0.5, 8.9, -2.5, 2.3]];
+      B.slice(0, lod === 2 ? 3 : 5).forEach(([x, y, z, r], i) => L.push({ g: lump(r * (lod === 2 ? 1.12 : 1), dt, 11 + i), m: M4(x, y, z, 0, i, 0, 1, 0.86, 1) }));
     } else if (k === "willow") {
-      T.push({ g: new THREE.CylinderGeometry(0.3, 0.46, 4.6, 7), m: M4(0.3, 2.2, 0, 0, 0, -0.14) });
+      T.push({ g: tube(0.3, 0.46, 4.6), m: M4(0.3, 2.2, 0, 0, 0, -0.14) });
       L.push({ g: lump(2.7, dt, 5), m: M4(0.5, 5.0, 0, 0, 0, 0, 1.1, 0.62, 1.1) });
-      const n = far ? 8 : 13; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + 0.3, r = i % 2 ? 2.55 : 1.9, h = 3.2 + (i % 3) * 0.6;
-        L.push({ g: new THREE.ConeGeometry(0.8, h, 5), m: M4(0.5 + Math.cos(a) * r, 4.9 - h / 2, Math.sin(a) * r, Math.PI, a, (Math.cos(a) * 0.12)) }); }
+      const n = lod === 0 ? 13 : lod === 1 ? 10 : 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + 0.3, r = i % 2 ? 2.55 : 1.9, h = 3.2 + (i % 3) * 0.6;
+        L.push({ g: new THREE.ConeGeometry(0.85, h, lod === 0 ? 5 : 4, 1, true), m: M4(0.5 + Math.cos(a) * r, 4.9 - h / 2, Math.sin(a) * r, Math.PI, a, Math.cos(a) * 0.12) }); }
     } else if (k === "oak") {
-      T.push({ g: new THREE.CylinderGeometry(0.38, 0.62, 3.4, 7), m: M4(0, 1.7) }, { g: new THREE.CylinderGeometry(0.2, 0.3, 3.0, 6), m: M4(1.0, 3.6, 0, 0, 0, -0.85) }, { g: new THREE.CylinderGeometry(0.2, 0.3, 3.0, 6), m: M4(-1.0, 3.7, 0.2, 0.2, 0, 0.85) });
-      const B: [number, number, number, number][] = [[0, 5.6, 0, 2.9], [2.6, 5.0, 0.5, 2.3], [-2.7, 5.1, -0.4, 2.4], [0.3, 4.9, 2.4, 2.1], [-0.4, 5.0, -2.3, 2.1]];
-      B.slice(0, far ? 3 : 5).forEach(([x, y, z, r], i) => L.push({ g: lump(r, dt, 21 + i), m: M4(x, y, z, 0, i, 0, 1.15, 0.62, 1.15) }));
+      T.push({ g: tube(0.38, 0.62, 3.4), m: M4(0, 1.7) }); if (lod < 2) T.push({ g: tube(0.2, 0.3, 3.0), m: M4(1.0, 3.6, 0, 0, 0, -0.85) }, { g: tube(0.2, 0.3, 3.0), m: M4(-1.0, 3.7, 0.2, 0.2, 0, 0.85) });
+      const B: [number, number, number, number][] = [[0, 5.6, 0, 3.0], [2.6, 5.0, 0.5, 2.4], [-2.7, 5.1, -0.4, 2.5], [0.3, 4.9, 2.4, 2.2]];
+      B.slice(0, lod === 2 ? 3 : 4).forEach(([x, y, z, r], i) => L.push({ g: lump(r * (lod === 2 ? 1.1 : 1), dt, 21 + i), m: M4(x, y, z, 0, i, 0, 1.15, 0.62, 1.15) }));
     } else if (k === "pine") {
-      T.push({ g: new THREE.CylinderGeometry(0.18, 0.34, 9, 6), m: M4(0, 4.5) });
+      T.push({ g: tube(0.18, 0.34, 9), m: M4(0, 4.5) });
       const tiers: [number, number, number][] = [[3.1, 3.6, 3.6], [2.5, 3.2, 5.8], [1.9, 2.9, 7.8], [1.2, 2.6, 9.6]];
-      tiers.forEach(([r, h, y], i) => L.push({ g: tier(r, h, far ? 6 : 8, 0.18), m: M4(0, y, 0, 0, i * 0.4) }));
+      tiers.slice(lod === 2 ? 1 : 0).forEach(([r, h, y], i) => L.push({ g: tier(r * (lod === 2 ? 1.15 : 1), h, lod === 0 ? 8 : 6, 0.18), m: M4(0, y, 0, 0, i * 0.4) }));
     } else if (k === "poplar") {
-      T.push({ g: new THREE.CylinderGeometry(0.2, 0.32, 3, 6), m: M4(0, 1.5) });
+      T.push({ g: tube(0.2, 0.32, 3), m: M4(0, 1.5) });
       L.push({ g: lump(1.7, dt, 41, 0.1), m: M4(0, 7.4, 0, 0, 0, 0, 1, 3.4, 1) });
     } else {
-      [[0, 0.8, 0, 1.15], [0.9, 0.6, 0.4, 0.85], [-0.8, 0.6, -0.3, 0.9]].slice(0, far ? 2 : 3).forEach(([x, y, z, r], i) => L.push({ g: lump(r, dt, 51 + i), m: M4(x, y, z, 0, i, 0, 1, 0.72, 1) }));
-      T.push({ g: new THREE.CylinderGeometry(0.08, 0.12, 0.6, 5), m: M4(0, 0.3) });
+      [[0, 0.8, 0, 1.15], [0.9, 0.6, 0.4, 0.85], [-0.8, 0.6, -0.3, 0.9]].slice(0, lod === 2 ? 2 : 3).forEach(([x, y, z, r], i) => L.push({ g: lump(r, dt, 51 + i), m: M4(x, y, z, 0, i, 0, 1, 0.72, 1) }));
+      T.push({ g: tube(0.08, 0.12, 0.6), m: M4(0, 0.3) });
     }
     return { leaf: shadeY(mergeParts(L), k === "pine" ? 0.62 : 0.7, k === "pine" ? 1.05 : 1.14), trunk: mergeParts(T) };
   });
 }
-/** builds instanced trees from a list, one InstancedMesh pair (leaves, trunk) per kind, lod and 160 m chunk of z */
+/** builds instanced trees from a list, one InstancedMesh pair (leaves, trunk) per kind, lod, side and 160 m chunk of z */
 function forest(list: Inst[]) {
   const G = new THREE.Group(), buckets = new Map<string, Inst[]>();
-  for (const t of list) { const key = `${t.k}|${t.far ? 1 : 0}|${Math.floor(t.z / 160)}|${t.x < 0 ? "w" : "e"}`; let b = buckets.get(key); if (!b) buckets.set(key, (b = [])); b.push(t); }
+  for (const t of list) { const key = `${t.k}|${t.lod}|${Math.floor(t.z / 160)}|${t.x < 0 ? "w" : "e"}`; let b = buckets.get(key); if (!b) buckets.set(key, (b = [])); b.push(t); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
   for (const [key, arr] of buckets) {
-    const [k, far] = key.split("|") as [TreeKind, string], geo = treeGeo(k, far === "1");
+    const [k, ls] = key.split("|") as [TreeKind, string], lod = +ls, geo = treeGeo(k, lod);
     const leaf = new THREE.InstancedMesh(geo.leaf, facet("#ffffff", 0.92), arr.length), trunk = new THREE.InstancedMesh(geo.trunk, facet(BARK[k], 0.9), arr.length);
     arr.forEach((t, i) => { e.set(0, t.ry, 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(t.x, t.y, t.z), q, new THREE.Vector3(t.s, t.s * (0.92 + 0.16 * ((i * 0.618) % 1)), t.s));
       leaf.setMatrixAt(i, m4); trunk.setMatrixAt(i, m4); leaf.setColorAt(i, c.set(t.c)); });
-    for (const im of [leaf, trunk]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); G.add(im); }
-    inkOutline(leaf, far === "1" ? { width: 0.08, min: 1.2, max: 3 } : { width: 0.06, min: 1.4, max: 4 });
-    inkOutline(trunk, { width: 0.06, min: 1.4, max: 4 });
+    for (const im of [leaf, trunk]) { im.castShadow = lod < 2; im.receiveShadow = true; im.computeBoundingSphere(); G.add(im); }
+    inkOutline(leaf, lod === 0 ? { width: 0.05, min: 1.4, max: 4 } : { width: 0.07, min: 1.1, max: 3 });
+    if (lod === 0) inkOutline(trunk, { width: 0.05, min: 1.4, max: 4 });
   }
   return G;
 }
@@ -814,7 +821,7 @@ function town(ropes: Ropes, wires: Wires) {
   for (const [x, z] of [[face + 2.2, 206.4], [face + 2.5, 236.8], [face + 2.2, 291]]) barrel(T, x, PL + 0.3, z);
   crate(T, face + 2.3, PL + 0.3, 219.0, 0.7, 0.3); crate(T, -44.6, PL, 245.6, 0.8, 0.1); crate(T, -44.0, PL, 246.5, 0.7, 0.6);
   // telegraph poles along the street (east side) into the telegraph office
-  const tp: V3[] = []; for (let z = 370; z >= 180; z -= 24) tp.push([-46.4, PL, z]); telegraphLine(T, tp, wires);
+  const tp: V3[] = [[-46.4, PL, 249], [-46.4, PL, 226], [-46.4, PL, 203], [-46.4, PL, 180]]; telegraphLine(T, tp, wires); wires.add([-46.4, PL + 6.58, 249 - 0.7], [face + 0.3, PL + 4.9, 249.2], 0.3); wires.add([-46.4, PL + 6.58, 249 + 0.7], [face + 0.3, PL + 4.9, 249.8], 0.3);
   // houses behind, the church on the rise
   const H: [number, number, number, Parameters<typeof house>[3]][] = [
     [-80, 200, 0, { w: 7, d: 8, h: 3.4, wall: "#f2ead8", shut: "#2f7a4f", porch: true }], [-82, 226, 0.1, { w: 8, d: 9, h: 5.6, wall: "#e6b85a", shut: "#7a3b2a", seed: 6 }],
@@ -1037,27 +1044,28 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     if (barK(s, z) > 0.3 && d < 26) return false;
     return true;
   };
+  const lodOf = (d: number, z: number) => (d < 42 && z > -620 && z < 640 ? 0 : d < 210 && Math.abs(z) < 950 ? 1 : 2);
   const add = (k: TreeKind, s: number, d: number, z: number, sc: number) => { const x = shoreAt(z)[s < 0 ? 0 : 1] + s * d; if (!free(s, d, x, z)) return;
-    trees.push({ k, x, y: groundY(x, z) - 0.25, z, s: sc, ry: R() * TAU, c: R() < 0.04 && k === "cotton" ? "#d8b040" : pick(LEAF[k]), far: d > 150 || Math.abs(z) > 700 }); };
+    trees.push({ k, x, y: groundY(x, z) - 0.25, z, s: sc, ry: R() * TAU, c: R() < 0.04 && k === "cotton" ? "#d8b040" : pick(LEAF[k]), lod: lodOf(d, z) }); };
   for (const s of [-1, 1]) {
     for (let z = -1350; z < 1350; z += 3.2 + R() * 4) {
       const near = Math.abs(z) < 760, g = fbm(z / 60, s * 9, 2, 61);
       // bank belt: willows close to the water, cottonwoods behind, bushes along the lip
-      if (R() < 0.55) add(R() < 0.45 ? "willow" : "cotton", s, 5.5 + R() * 9, z, 0.8 + R() * 0.45);
+      if (R() < 0.6) add(R() < 0.45 ? "willow" : "cotton", s, 5.5 + R() * 9, z, 0.8 + R() * 0.45);
       if (near && R() < 0.5) add("bush", s, 4.2 + R() * 3, z, 0.7 + R() * 0.6);
-      if (R() < 0.42 + 0.3 * g) add(R() < 0.6 ? "cotton" : R() < 0.5 ? "oak" : "poplar", s, 18 + R() * 40, z, 0.85 + R() * 0.4);
-      if (R() < 0.3) add(R() < 0.7 ? "oak" : "bush", s, 60 + R() * 80, z, 0.9 + R() * 0.4);
+      if (R() < 0.3 + 0.35 * g) add(R() < 0.6 ? "cotton" : R() < 0.5 ? "oak" : "poplar", s, 18 + R() * 26, z, 0.85 + R() * 0.4);
       if (bluffK(s, z) > 0.5 && R() < 0.7) add("pine", s, 15 + R() * 30, z, 0.9 + R() * 0.4);
     }
-    // hill groves (golden hills with oak groves in the folds, pines on the ridges)
-    for (let i = 0; i < 420; i++) { const z = -1300 + R() * 2600, d = 150 + Math.pow(R(), 1.4) * 900, x = shoreAt(z)[s < 0 ? 0 : 1] + s * d, y = groundY(x, z);
-      if (fbm(x / 120, z / 120, 3, 71) < 0.55) continue; const k: TreeKind = y > 70 ? "pine" : R() < 0.75 ? "oak" : "pine";
-      trees.push({ k, x, y: y - 0.4, z, s: 1.1 + R() * 0.5, ry: R() * TAU, c: pick(LEAF[k]), far: true }); }
+    // woods and groves behind the bank: dense where a slow noise says "wood", open meadow elsewhere
+    for (let i = 0; i < 2600; i++) { const z = -1300 + R() * 2600, d = 40 + Math.pow(R(), 1.5) * 1000, x = shoreAt(z)[s < 0 ? 0 : 1] + s * d;
+      const wood_ = fbm(x / 130, z / 130, 3, 71) + (d < 200 ? 0.04 : 0); if (wood_ < 0.56 || !free(s, d, x, z)) continue;
+      const y = groundY(x, z), k: TreeKind = y > 60 ? "pine" : d < 220 ? (R() < 0.55 ? "cotton" : R() < 0.7 ? "oak" : "pine") : R() < 0.7 ? "oak" : "pine";
+      trees.push({ k, x, y: y - 0.4, z, s: 0.95 + R() * 0.5 + (d > 300 ? 0.4 : 0), ry: R() * TAU, c: pick(LEAF[k]), lod: lodOf(d, z) }); }
   }
-  // poplars by the farm and the church, pines on the upstream bend's ridge
-  for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), far: false });
-  for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), far: false });
-  W.add(named(forest(trees), "trees")); console.log("trees", trees.length, trees.filter((t) => t.far).length);
+  // poplars by the farm and the church, a few big trees behind the town
+  for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), lod: 1 });
+  for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), lod: 1 });
+  W.add(named(forest(trees), "trees")); console.log("trees", trees.length, [0, 1, 2].map((l) => trees.filter((t) => t.lod === l).length).join("/"));
 
   // ---------------- the shore: reeds, rocks, tufts, driftwood, herons ----------------
   const reeds: { x: number; y: number; z: number; s: number; ry: number }[] = [], rocks: { x: number; y: number; z: number; s: V3; ry: number; c: string }[] = [], tufts: typeof reeds = [];
@@ -1090,8 +1098,9 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
   const wires = new Wires(), road = named(new THREE.Group(), "road"); W.add(road);
   { const pl: [number, number][] = []; for (let z = 182; z >= -470; z -= 8) { const l = shoreAt(z)[0], x = l - 16 - (z < -400 ? (-400 - z) * 0.35 : 0); pl.push([x, z]); }
     road.add(ribbon(pl, 3.0));
-    const tp: V3[] = []; for (let i = 0; i < pl.length; i += 3) { const [px, pz] = pl[i], x = px + 4.2; tp.push([x, groundY(x, pz), pz]); }
-    telegraphLine(road, tp, wires); }
+    const tp: V3[] = []; for (let i = 3; i < pl.length; i += 3) { const [px, pz] = pl[i], x = px + 4.2; tp.push([x, groundY(x, pz), pz]); }
+    telegraphLine(road, tp, wires);
+    for (const k of [-0.7, 0.7]) wires.add([-46.4, PL + 6.58, 180 + k], [tp[0][0], tp[0][1] + 6.58, tp[0][2] + k], 0.25); }
   bake(road); inkOutline(road, { width: 0.03, min: 1.2, max: 3 });
 
   // ---------------- the town, the farm, the woodyard ----------------

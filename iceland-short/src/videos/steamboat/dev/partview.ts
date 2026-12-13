@@ -20,6 +20,9 @@ export type Ctx = {
   wait: (p: Promise<unknown>) => void;
   /** hide the river water, painted sky and halo (interiors) */
   noRiver: () => void;
+  /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
+   *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
+  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number) => void;
 };
 export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void>>) {
   const scene = new THREE.Scene(), R = new THREE.Group(); scene.add(R);
@@ -38,7 +41,18 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
     RV = mountRiver(scene, gl);
     const f = scenes[name]; if (!f) throw new Error("no scene " + name + "; have " + Object.keys(scenes).join(", "));
     const ctx: Ctx = { scene, R, gl, river: RV, THREE, ink: (r, o) => inkOutline(r, { width: 0.02, min: 3.2, max: 7, ...o }), onFrame: (g) => frames.push(g), wait: (p) => waits.push(p),
-      noRiver: () => { hidden = true; } };
+      noRiver: () => { hidden = true; },
+      card: (url, x, y, z, h = 2.1, sole = 0.955) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+        m.castShadow = true; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
+        waits.push(new THREE.TextureLoader().loadAsync(url).then((t) => {
+          t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = (h * t.image.width) / t.image.height;
+          m.geometry = new THREE.PlaneGeometry(w, h); m.geometry.translate(0, h / 2 - h * (1 - sole), 0);
+          (m.material as THREE.MeshBasicMaterial).map = t; (m.material as THREE.MeshBasicMaterial).needsUpdate = true;
+          m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+        }));
+        frames.push((c) => m.lookAt(c.position.x, m.position.y, c.position.z));
+      } };
     await f(ctx);
     await RV.load("");
     await itemsReady(); await Promise.all(waits);
