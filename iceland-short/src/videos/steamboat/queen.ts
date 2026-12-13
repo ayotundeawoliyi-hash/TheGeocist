@@ -67,11 +67,11 @@ export const QUEEN_MARK = {
 export const QUEEN_FOAM: Foam[] = [
   { a: [0, -15.4], b: [0, 6.4], r: 5.05 },
   { a: [0, 6.4], b: [0, 14.2], r: 3.1 },
-  { a: [-6.35, PB.z - 2.4], b: [-6.35, PB.z + 2.4], r: 1.15 },
-  { a: [6.35, PB.z - 2.4], b: [6.35, PB.z + 2.4], r: 1.15 },
+  { a: [-6.6, PB.z - 8.0], b: [-6.35, PB.z + 2.4], r: 1.25 },
+  { a: [6.6, PB.z - 8.0], b: [6.35, PB.z + 2.4], r: 1.25 },
 ];
 /** the kit sea's wake for a Queen at the origin under way (bow +z); push it into sea.wakes */
-export const QUEEN_WAKE = { c: [0, 0.7] as V2, dir: [0, 1] as V2, L: 34.2, B: 10.4, vel: 2.4 };
+export const QUEEN_WAKE = { c: [0, -0.8] as V2, dir: [0, 1] as V2, L: 30.0, B: 10.4, vel: 2.4 };   // its spindle's bow sits inside the stem: the bow wave (waterFx) is drawn as geometry
 /** foam and wake for a Queen moved to (x, z) (heading +z); vel 0 = stopped (the wreck drifting: use ~0.3) */
 export function queenSea(x = 0, z = 0, vel = 2.4) {
   return {
@@ -634,8 +634,10 @@ function cargo(G: THREE.Group, wreck: boolean, fwdRoof: THREE.Object3D, root: TH
       B.add(new THREE.TorusGeometry(0.15, 0.01, 4, 12, Math.PI), Q.ironDk(), mat4(x, 1.69, z + 0.2)); } }
   // ---- the roof: soot drifted aft from the stacks, vent cowls, a tarpaulined crate, the skylight down the texas ----
   { const soot = canvasTex(256, 256, (c) => { c.clearRect(0, 0, 256, 256);
-      for (const u of [69, 187]) for (let k = 0; k < 5; k++) { const gr = c.createRadialGradient(u, 215 - k * 30, 4, u, 215 - k * 30, 60 + k * 10); gr.addColorStop(0, `rgba(40,30,30,${0.42 - k * 0.06})`); gr.addColorStop(1, "rgba(40,30,30,0)");
-        c.save(); c.translate(u + k * 4, 215 - k * 30); c.scale(0.75, 1.3); c.translate(-u - k * 4, -(215 - k * 30)); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); c.restore(); } });
+      for (const u of [69, 187]) for (let k = 0; k < 5; k++) { const x = u + k * 5, y = 205 - k * 38, gr = c.createRadialGradient(x, y, 2, x, y, 46 + k * 8); gr.addColorStop(0, `rgba(42,30,26,${0.8 - k * 0.12})`); gr.addColorStop(0.5, `rgba(42,30,26,${0.45 - k * 0.07})`); gr.addColorStop(1, "rgba(42,30,26,0)");
+        c.save(); c.translate(x, y); c.scale(0.8, 1.45); c.translate(-x, -y); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); c.restore(); }
+      c.lineCap = "round"; for (const [x, w] of [[60, 9], [78, 6], [178, 8], [196, 6]]) { const gl = c.createLinearGradient(0, 215, 0, 40); gl.addColorStop(0, "rgba(42,30,26,0.55)"); gl.addColorStop(1, "rgba(42,30,26,0)");
+        c.strokeStyle = gl; c.lineWidth = w; c.beginPath(); c.moveTo(x, 215); c.quadraticCurveTo(x + 6, 130, x + 14, 40); c.stroke(); } });
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ map: soot, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
     sp.rotation.x = -Math.PI / 2; sp.position.set(0, HDT + 0.006, 2.6); sp.userData.noInk = true; sp.receiveShadow = true; fwdRoof.add(sp); }
   for (const sx of [-1, 1]) { const x = sx * 4.5, z = -8.2, h = 0.95, R = 0.3;
@@ -673,7 +675,7 @@ function waterFx() {
     const col: number[] = [], cw = new THREE.Color("#ffffff"), cb = new THREE.Color("#8fdbe0"), cc = new THREE.Color();
     for (let i = 0; i <= NU; i++) { const u = i / NU, { p, n } = hullAt(1 - 0.52 * u);
       // biggest just aft of the stem, peeling away from the hull and dying out aft
-      const out = 0.02 + 2.3 * Math.pow(u, 1.25), R = 0.82 * THREE.MathUtils.smoothstep(u, 0, 0.14) * Math.pow(1 - u, 0.9) * (1 + 0.05 * Math.sin(u * 17));
+      const out = 0.02 + 2.3 * Math.pow(u, 1.25), R = 0.76 * THREE.MathUtils.smoothstep(u, 0, 0.14) * Math.pow(1 - u, 0.9) * (1 + 0.05 * Math.sin(u * 17));
       const ox = p.x + n.x * (out + R * 0.35), oz = p.y + n.y * (out + R * 0.35), oy = wy - 0.2 + R * 0.25;
       for (let j = 0; j <= NV; j++) { const th = (j / NV) * Math.PI * 2, lump = 1 + 0.08 * Math.sin(3 * th + u * 19) * Math.min(1, u * 6);
         const s = Math.cos(th) * R * 0.55 * lump + 0.75 * R * Math.max(0, Math.sin(th)) ** 3, y = Math.sin(th) * R * 1.45 * lump;
@@ -694,7 +696,10 @@ function waterFx() {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); CG.push(g); }
   W.add(mesh(mergeGeometries(CG, false)!, waterV(), false));
   // spray: thin crescent sheets thrown up and aft off the wheel, fanned outward
-  const swoosh = (L: number, H: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(L * 0.42, H * 1.3, L, H * 0.05); s.quadraticCurveTo(L * 0.5, H * (1.3 - w), 0.35, -0.03); return s; };
+  // each sheet: a broad fan of water leaving the wheel, rising and thinning to a ragged tip (three tongues), never a droplet
+  const swoosh = (L: number, H: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(L * 0.35, H * 1.2, L, H * 0.75);
+    s.lineTo(L * 0.86, H * 0.62); s.lineTo(L * 0.93, H * 0.5); s.lineTo(L * 0.78, H * 0.44); s.lineTo(L * 0.84, H * 0.3);
+    s.quadraticCurveTo(L * 0.45, H * (1.0 - w), 0.4, -0.03); return s; };
   for (const sx of [-1, 1]) [[2.6, 1.5, 0.85, 0.25, 0.2, 0.0], [3.4, 1.9, 0.8, 0.45, 0.05, 0.25], [2.2, 1.1, 0.9, 0.7, 0.3, 0.5], [3.0, 1.4, 0.85, 0.95, -0.05, 0.15], [1.8, 0.9, 0.95, 0.15, 0.45, -0.1]].forEach(([L, H, w, yaw, pitch, lift], k) => {
     const g = new THREE.ExtrudeGeometry(swoosh(L, H, w), { depth: 0.04, bevelEnabled: false, curveSegments: 14 });
     const o = mesh(g, m, false); o.position.set(sx * (6.6 + 0.25 * k), wy + 0.35 + lift, PB.z - PB.R + 0.7); o.rotation.set(sx * 0.25, Math.PI / 2 - sx * yaw, pitch, "YXZ"); W.add(o); sprays.push(o); });
@@ -714,7 +719,6 @@ function wreckFx(G: THREE.Group, root: THREE.Object3D) {
       c.strokeStyle = `rgba(30,18,12,${0.35 + 0.3 * r()})`; c.lineWidth = 10 + r() * 14; c.beginPath(); c.moveTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60); c.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); c.stroke(); } });
   const sm = new THREE.MeshStandardMaterial({ map: fan, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
   const sc = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5), sm); sc.rotation.x = -Math.PI / 2; sc.position.set(0.9, 0.035, BF + 3.6); sc.userData.noInk = true; sc.receiveShadow = true; G.add(sc);
-  const sw = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), sm); sw.rotation.set(0, 0, Math.PI); sw.position.set(1.2, 2.4, BF + 0.2); sw.userData.noInk = true; G.add(sw);
   // splintered planks on the foredeck, a few leaning, the deck torn up in front of the boiler
   for (let i = 0; i < 14; i++) { const x = -2.0 + r() * 6.2, z = 6.3 + r() * 4.0, Lp = 1.1 + r() * 1.8, lean = r() < 0.4;
     B.add(jagGeo(Lp, 0.2 + r() * 0.08, 0.06, r), [Q.deck(), Q.cream(), Q.crimson(), Q.deck(), Q.navy(), Q.soot()][i % 6], mat4(x, 0.06 + (lean ? 0.32 : r() * 0.06), z, lean ? 0.38 : (r() - 0.5) * 0.1, r() * Math.PI, (r() - 0.5) * 0.25)); }

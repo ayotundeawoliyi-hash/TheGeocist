@@ -319,7 +319,10 @@ def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GO
     for side in (-1, 1):
         # the coat front below the roll point covers the waistcoat outside its edge
         ed = [(edge(v, side), V(v)) for v in [roll + k*(1.12 - roll)/12 for k in range(13)]]
-        cov = ed + [(X(side*0.75), V(1.12)), (X(side*0.75), V(roll))]
+        # the coat panel runs up to the shoulders inside the lapel's inner edge (the lapel covers that edge), so its
+        # shading never meets the torso's own in a hard line at the roll point
+        cov = [(X(side*0.14), V(-0.25)), (X(side*0.135), V(-0.04)), (X(side*0.11), V(roll))] + ed + \
+              [(X(side*0.75), V(1.12)), (X(side*0.75), V(-0.25))]
         from make_characters import cloth_tones
         rim, mid, shd = cloth_tones(base)
         cg = uid("cg")
@@ -358,12 +361,12 @@ def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GO
         hm = cr([(X(side*0.47), V(0.885)), (X(side*0.41), V(0.955)), (edge(1.0, side) + side*4*s, V(0.99))], 8)
         out += topline(hm, s, lt, 1.5, 0.55)
     if frock:
-        sd = mix(base, INK, 0.45)
+        sd = mix(base, INK, 0.68)
         for side in (-1, 1):
             # the waist seam from the front edge round to the side, a soft flare stroke down each skirt, the vent
             sm = cr([(edge(0.80, side) + side*2*s, V(0.80)), (X(side*0.40), V(0.815)), (X(side*0.62), V(0.80))], 8)
-            out += line(sm, s, sd, 2.4, 0.9)
-            out += topline(offset(sm, -4*s), s, lt, 1.4, 0.5)
+            out += line(sm, s, sd, 3.0, 1.0)
+            out += topline([(x, y + 4.5*s) for x, y in sm], s, lt, 1.6, 0.75)
             out += line(cr([(X(side*0.40), V(0.83)), (X(side*0.43), V(0.93)), (X(side*0.48), V(1.04))], 6), s, sd, 2.0, 0.55)
         out += line(cr([(X(-f*0.50), V(0.83)), (X(-f*0.52), V(0.95)), (X(-f*0.55), V(1.06))], 6), s, sd, 2.2, 0.75)
     return out
@@ -495,9 +498,9 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
         fe = cr([(X(n*0.05), V(0.19)), (X(n*0.06), V(0.50)), (X(n*0.075), V(1.06))], 8)
         out += line(fe, s, INK, 2.2, 0.9)
         out += topline(offset(fe, n*4.4*s), s, thread, 1.5, 0.7)
-        for k in range(4):
-            v = 0.28 + 0.155*k
-            out += button(X(n*0.06) - n*11*s, V(v), 6.6*s, btn, s)
+        for k in range(3):                   # three big brass buttons (never a long column of small dots)
+            v = 0.30 + 0.19*k
+            out += button(X(n*0.06) - n*11*s, V(v), 7.2*s, btn, s)
         # breast pocket with a flap on the far side, hip flaps
         px0 = X(fa*0.30) - 0.10*w
         out += flap_pocket(px0, V(0.33), 0.20*w, 0.13*h, base, s, thread, btn)
@@ -524,21 +527,6 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
             out += shape(col, mix(base, "#ffffff", 0.4), s, 2.3)
             out += line(offset(lo, side*3.8*s), s, INK, 4.4, 1.0)
             out += line(offset(lo, side*3.8*s), s, braid, 2.6, 1.0)
-        # navy shoulder boards out on the shoulder line (on the torso's edge where the arm joins), sloping down
-        # with the shoulder: flat dark-blue boards with gold edging and two gold stripes, a gold button inboard
-        for side in (-1, 1):
-            a, b = (X(side*0.30), V(0.125)), (X(side*0.50), V(0.185))
-            L = math.hypot(b[0] - a[0], b[1] - a[1]); ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-            mx, my = (a[0] + b[0])/2, (a[1] + b[1])/2
-            body = (f'<rect x="{mx - L/2:.1f}" y="{my - 8*s:.1f}" width="{L:.1f}" height="{16*s:.1f}" rx="{7*s:.1f}" fill="{board}" '
-                    f'stroke="{INK}" stroke-width="{2.2*s:.1f}"/>'
-                    f'<rect x="{mx - L/2 + 3*s:.1f}" y="{my - 5*s:.1f}" width="{L - 6*s:.1f}" height="{10*s:.1f}" rx="{4.5*s:.1f}" '
-                    f'fill="none" stroke="{braid}" stroke-width="{1.6*s:.1f}"/>')
-            for k in range(2):
-                bx = mx + L/2 - 11*s - k*7*s
-                body += f'<rect x="{bx - 2*s:.1f}" y="{my - 5*s:.1f}" width="{4*s:.1f}" height="{10*s:.1f}" fill="{braid}" stroke="{INK}" stroke-width="{0.9*s:.1f}"/>'
-            body += f'<circle cx="{mx - L/2 + 7*s:.1f}" cy="{my:.1f}" r="{4.2*s:.1f}" fill="{braid}" stroke="{INK}" stroke-width="{1.6*s:.1f}"/>'
-            out += rot(mx, my, ang, body)
         out += hem_stitch(X, V, s, thread, 0.47, n*0.07)
         return out
     return draw
@@ -569,15 +557,17 @@ def stoker_shirt(base, f, braces, pants, belt="#3b2a22", soot="#2e2630", buttons
         out += line([(X(f*0.03), V(0.80)), (X(f*0.03), V(1.02))], s, mix(pants, INK, 0.5), 2.0, 0.7)
         for side in (-1, 1):
             out += line(cr([(X(side*0.16), V(0.80)), (X(side*0.22), V(0.88)), (X(side*0.38), V(0.92))], 6), s, mix(pants, INK, 0.5), 2.2, 0.75)
-        if rag:      # the rag tucked in the back-side front pocket: square top above the pocket line, rounded end
-            rx = X(-f*0.30); rt = V(0.80); rw = 0.11*w
+        if rag:      # the rag tucked in the back-side front pocket: a square cloth, its top edge showing above the
+            rx = X(-f*0.235); rt = V(0.835); rw = 0.15*w      # pocket's opening, the hanging part with a rounded end
             rc = "#9c3a2c"
-            cloth = [(rx - rw/2, rt - 0.035*h), (rx + rw/2, rt - 0.040*h), (rx + rw/2 + 1*s, rt + 0.10*h),
-                     (rx + rw*0.30, rt + 0.155*h), (rx - rw*0.05, rt + 0.165*h), (rx - rw*0.40, rt + 0.140*h), (rx - rw/2 - 1*s, rt + 0.08*h)]
-            out += shape(cr(cloth + cloth[:1], 4)[:-1], rc, s, 2.2)
-            out += line([(rx - rw*0.05, rt - 0.03*h), (rx + rw*0.05, rt + 0.12*h)], s, mix(rc, INK, 0.40), 2.0, 0.85)   # one fold
-            out += line([(rx - rw/2 + 2*s, rt - 0.028*h), (rx + rw/2 - 2*s, rt - 0.032*h)], s, mix(rc, "#ffffff", 0.35), 1.8, 0.8)
-            out += line(cr([(X(-f*0.16), V(0.80)), (X(-f*0.22), V(0.88)), (X(-f*0.38), V(0.92))], 6), s, mix(pants, INK, 0.5), 2.2, 0.75)
+            cloth = [(rx - rw/2, rt), (rx + rw/2, rt - 0.006*h), (rx + rw/2 + 1.5*s, rt + 0.10*h),
+                     (rx + rw*0.30, rt + 0.145*h), (rx - rw*0.10, rt + 0.150*h), (rx - rw*0.42, rt + 0.125*h), (rx - rw/2 - 1*s, rt + 0.06*h)]
+            out += shape(cloth[:2] + cr(cloth[1:] + cloth[:1], 5)[1:-1], rc, s, 2.2)
+            out += line([(rx + rw*0.05, rt + 0.01*h), (rx - rw*0.02, rt + 0.13*h)], s, mix(rc, INK, 0.40), 2.2, 0.85)   # one fold
+            out += line([(rx - rw/2 + 3*s, rt + 3*s), (rx + rw/2 - 3*s, rt + 3*s - 0.006*h)], s, mix(rc, "#ffffff", 0.30), 2.0, 0.8)
+            # the pocket's slanted opening across the cloth (the cloth is tucked in under it)
+            pk = cr([(X(-f*0.12), V(0.845)), (X(-f*0.22), V(0.875)), (X(-f*0.40), V(0.89))], 6)
+            out += line(pk, s, mix(pants, INK, 0.30), 6.0, 1.0) + line(pk, s, INK, 2.2, 0.9)
         # bloused shirt over the belt: two or three long soft folds
         for u0, u1, v0 in ((-0.24, -0.14, 0.60), (0.06, 0.16, 0.62), (0.26, 0.33, 0.58)):
             out += line(cr([(X(u0), V(v0)), (X((u0 + u1)/2 + 0.02), V((v0 + 0.725)/2)), (X(u1), V(0.725))], 6), s, ln, 2.2, 0.45)
@@ -602,7 +592,7 @@ def stoker_shirt(base, f, braces, pants, belt="#3b2a22", soot="#2e2630", buttons
             px = X(f*0.02)
             out += line([(px, V(0.16)), (px, V(0.72))], s, mix(base, INK, 0.45), 2.0, 0.8)
             out += line([(px + f*7*s, V(0.17)), (px + f*7*s, V(0.72))], s, mix(base, INK, 0.30), 1.5, 0.55)
-            for v in (0.30, 0.46, 0.62):
+            for v in (0.27, 0.60):          # two buttons only (never a column of small dots)
                 out += button(px + f*3.5*s, V(v), 4.2*s, buttons, s, 1.6, shine=False)
             qx0, qx1 = sorted((X(f*0.07), X(f*0.25)))
             out += flap_pocket(qx0, V(0.36), qx1 - qx0, 0.15*h, base, s, mix(base, "#ffffff", 0.35), buttons)
@@ -654,28 +644,37 @@ def eng_hair(color="#7a4a2c"):
         gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.5, color), (1, color)), 0.64, 0.34, 0.10, 0.10)
         det = _band(line_, W, s, band, up=0.030, w=0.040, op=0.55)
         det += _band(burn + [U(0.392, 0.228)], W, s, band, up=0.0, w=0.030, op=0.45)
-        det += _lines([cr([U(0.05, 0.590), U(0.17, 0.640), U(0.29, 0.656), U(0.37, 0.630)])], s, 8.0, hi, 0.80)   # the light band
         det += _lines([cr([U(0.33, 0.600), U(0.15, 0.580), U(-0.03, 0.530), U(-0.23, 0.466)]),
                        cr([U(0.39, 0.545), U(0.20, 0.535), U(0.00, 0.488), U(-0.27, 0.410)]),
                        cr([U(0.36, 0.470), U(0.18, 0.468), U(-0.02, 0.440), U(-0.31, 0.350)]),
                        cr([U(-0.38, 0.330), U(-0.43, 0.230)])], s, 3.0, comb, 0.85)
         det += _lines([cr([U(0.418, 0.505), U(0.392, 0.530), U(0.378, 0.570)])], s, 3.2, comb, 0.9)     # the curl
         det += _lines([cr([U(0.452, 0.195), U(0.458, 0.105)])], s, 2.6, comb, 0.8)                    # sideburn strand
+        det += _lines([cr([U(0.20, 0.612), U(0.33, 0.628), U(0.405, 0.592), U(0.402, 0.535)])], s, 3.0, comb, 0.9)   # strand into the tip
+        hl = mix(color, "#e0b48a", 0.62)                                                                    # the light band on top
+        det += _lines([cr([U(-0.04, 0.555), U(0.08, 0.605), U(0.20, 0.640), U(0.30, 0.648), U(0.37, 0.630)])], s, 10.0, hl, 0.95)
+        det += _lines([cr([U(0.10, 0.615), U(0.21, 0.643), U(0.30, 0.650)])], s, 3.2, mix(hl, "#ffffff", 0.45), 0.8)
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
-def owner_hair(color="#3a2730"):
-    """the owner: dark hair pomaded into a full side-parted sweep (0.06-0.08 W proud over the crown), parted high on the
-    back side; the fringe keeps its temple corner and two blocky notches; darker comb lines follow the sweep, one band
-    of shine along the top, a dark part line, short comb lines behind the part"""
-    comb, shine, crown = mix(color, INK, 0.55), mix(color, "#d9c2d0", 0.42), mix(color, "#8a6a7a", 0.35)
+def _along(O, a0, a1, d, n=40):
+    """a curve running along the hair at depth d(a) head widths outside the head outline (d < 0: inside it)"""
+    return [O(a0 + (a1 - a0)*i/n, d(a0 + (a1 - a0)*i/n)) for i in range(n + 1)]
+
+def owner_hair(color="#3a2730", skin="#fefbf6"):
+    """the owner: dark hair pomaded into a full side-parted sweep: 0.11 W proud over the crown just past the part,
+    parted on the back side with a clear skin-coloured part line; the hair rises from the part and sweeps over the
+    top toward the face; comb lines a little LIGHTER than the hair follow the sweep, one broad light shine band on
+    the visible top (above the head's outline), the fringe keeps its temple corner and two blocky notches"""
+    comb, shine, crown = mix(color, "#b89aa8", 0.30), mix(color, "#e8d6df", 0.65), mix(color, "#8a6a7a", 0.35)
+    dark = mix(color, INK, 0.55)
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _fr(cx, hcy, W, f, hp)
         ab, af = -76.0, 64.0
         def prof(a):
             k = 0.3 + 0.7*_lin(a, ab, ab + 16)*_lin(-a, -af, -af + 12)
-            return 0.006 + (0.046 + 0.030*math.exp(-((a - 12)/30.0)**2))*k
-        outer = _arc(O, ab, af, prof, 150)
+            return 0.006 + (0.040 + 0.070*math.exp(-((a - 2)/34.0)**2) + 0.010*_ramp(-a, 10, 40))*k
+        outer = _arc(O, ab, af, prof, 160)
         corner = [U(0.368, 0.222), U(0.322, 0.318)]
         sweep = [U(0.262, 0.366), U(0.205, 0.382), U(0.192, 0.368), U(0.112, 0.394), U(0.022, 0.410),
                  U(0.008, 0.398), U(-0.080, 0.416), U(-0.150, 0.412)]
@@ -683,29 +682,38 @@ def owner_hair(color="#3a2730"):
         inner = _tuck(corner + sweep + back, cx, hcy, W, f, r)
         gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, color), (1, color)), 0.62, 0.36, 0.05, 0.10)
         det = _band(sweep + corner[::-1], W, s, mix(color, INK, 0.5), up=0.022, w=0.032, op=0.6)
-        det += _lines([cr([U(-0.10, 0.585), U(0.08, 0.592), U(0.24, 0.552), U(0.35, 0.470)])], s, 8.0, shine, 0.75)   # the shine
-        det += _lines([cr([U(-0.17, 0.53), U(0.02, 0.538), U(0.21, 0.495), U(0.36, 0.37)]),
-                       cr([U(-0.20, 0.475), U(-0.01, 0.48), U(0.18, 0.445), U(0.33, 0.315)]),
-                       cr([U(-0.28, 0.43), U(-0.34, 0.35), U(-0.40, 0.22)]),
-                       cr([U(-0.24, 0.50), U(-0.31, 0.43), U(-0.36, 0.33)])], s, 3.0, comb, 0.85)
-        det += _lines([cr([U(0.06, 0.615), U(0.18, 0.60), U(0.28, 0.56)])], s, 2.6, comb, 0.7)
-        det += _lines([cr([U(-0.182, 0.58), U(-0.186, 0.51), U(-0.190, 0.452)])], s, 3.8, mix(color, INK, 0.7))  # the part
+        ap = -25.0                                            # the part's angle
+        # comb lines sweeping from the part over the top toward the face (lighter than the hair)
+        det += _lines([_along(O, ap + 4, af - 8, lambda a: prof(a)*0.80),
+                       _along(O, ap + 2, af - 2, lambda a: prof(a)*0.30),
+                       _along(O, ap + 6, af - 12, lambda a: -0.035),
+                       cr([U(-0.13, 0.46), U(0.02, 0.455), U(0.16, 0.44), U(0.28, 0.38)])], s, 2.8, comb, 0.9)
+        # behind the part: short lines combed down and back
+        det += _lines([cr([O(ap - 8, prof(ap - 8)*0.6), O(ap - 26, prof(ap - 26)*0.2), O(ap - 40, -0.03)]),
+                       cr([O(ap - 6, -0.02), O(ap - 22, -0.05), O(ap - 32, -0.08)])], s, 2.6, comb, 0.8)
+        # the shine: one broad light band on the visible top, a brighter core
+        sh = _along(O, ap + 6, 42, lambda a: prof(a)*0.52, 30)
+        det += _lines([sh], s, 10.0, shine, 0.9) + _lines([sh[6:-8]], s, 3.2, mix(shine, "#ffffff", 0.5), 0.8)
+        # the part: a skin-coloured gap line from the hairline up to near the top, a dark edge on the sweep side
+        pt = cr([U(-0.172, 0.405), O(ap - 2, -0.008), O(ap - 10, prof(ap - 10)*0.45), O(ap - 20, prof(ap - 20)*0.80)], 10)
+        det += _lines([pt], s, 6.0, dark, 0.85) + _lines([pt[:-6]], s, 2.8, mix(skin, color, 0.30), 0.95)
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 def rival_hair(color="#2a2430"):
-    """the captain: black hair slicked straight back, glossy: a smooth high hairline with a small widow's peak, 0.06 W
-    proud over the crown; comb grooves run from the hairline back over the top, one broad bluish shine band across the
-    crown with a bright core, a darker band inside the hairline"""
-    comb, shine, core = mix(color, "#000000", 0.45), mix(color, "#8f9bc8", 0.42), mix(color, "#dfe6ff", 0.62)
+    """the captain: black hair slicked straight back, glossy: 0.08-0.10 W proud with a slight forward rise over the
+    front, a smooth high hairline with a small widow's peak; comb grooves sweep from the hairline back over the top,
+    ONE clean broad blue-grey shine band across the visible crown with a near-white core, a darker band inside the
+    hairline"""
+    comb, shine, core = mix(color, "#000000", 0.45), "#8f9bc8", "#e9edff"
     crown = mix(color, "#6a7090", 0.30)
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _fr(cx, hcy, W, f, hp)
         ab, af = -80.0, 66.0
         def prof(a):
             k = 0.3 + 0.7*_lin(a, ab, ab + 16)*_lin(-a, -af, -af + 12)
-            return 0.006 + (0.050 + 0.012*math.cos(math.radians(a)))*k
-        outer = _arc(O, ab, af, prof, 150)
+            return 0.006 + (0.074 + 0.022*math.exp(-((a - 34)/22.0)**2))*k
+        outer = _arc(O, ab, af, prof, 160)
         hl = cr([U(0.372, 0.226), U(0.335, 0.300), U(0.275, 0.362), U(0.180, 0.396), U(0.085, 0.408), U(0.030, 0.386),
                  U(-0.025, 0.410), U(-0.120, 0.418), U(-0.210, 0.400), U(-0.280, 0.368), U(-0.320, 0.330)], 5)
         inner = _tuck(hl, cx, hcy, W, f, r) + _strip(O, -46, ab, lambda a: 0.036 + 0.040*(1 - _lin(a, -60, ab)))
@@ -715,110 +723,126 @@ def rival_hair(color="#2a2430"):
         for (u0, v0), (u1, v1) in (((0.30, 0.37), (0.02, 0.585)), ((0.17, 0.42), (-0.10, 0.575)), ((0.05, 0.425), (-0.20, 0.545)),
                                    ((-0.08, 0.435), (-0.30, 0.49)), ((-0.20, 0.42), (-0.38, 0.40))):
             grooves.append(cr([U(u0, v0), U((u0 + u1)/2 + 0.03, (v0 + v1)/2 + 0.035), U(u1, v1)], 8))
+        grooves.append(_along(O, -60, af - 6, lambda a: prof(a)*0.82))
         det += _lines(grooves, s, 3.0, comb, 0.9)
-        band_ = cr([U(-0.24, 0.52), U(-0.06, 0.575), U(0.12, 0.565), U(0.27, 0.505)])
-        det += _lines([band_], s, 10.0, shine, 0.65) + _lines([band_[6:-6]], s, 3.2, core, 0.75)
+        band_ = _along(O, -42, 44, lambda a: prof(a)*0.50, 40)
+        det += _lines([band_], s, 11.0, shine, 0.85) + _lines([band_[8:-10]], s, 3.4, core, 0.9)
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 def stoker_spiky(color="#c4622d"):
-    """stoker 1: the ginger cap of thin pointed strands, fuller: the cap 0.05 W proud, longer needles fanning round
-    the crown, a darker band inside the cut hairline, darker strand lines on the cap and up each needle, one band of
-    light along the lit top and a light stroke up the lit side of each needle"""
-    band, strand, hi = mix(color, INK, 0.38), mix(color, INK, 0.48), mix(color, "#ffd9a8", 0.45)
+    """stoker 1: messy ginger hair: a solid mass 0.07 W proud over the crown with six big irregular tufts of different
+    sizes, all on the top and swept toward the face (each rises slowly from the back and drops steeply at its front,
+    so its tip leans forward), none at ear level; two or three darker strand lines in the mass and up the biggest
+    tufts, one lighter orange highlight stroke across the top, a darker band inside the hairline"""
+    band, strand, hi = mix(color, INK, 0.38), mix(color, INK, 0.50), mix(color, "#ffd9a8", 0.55)
     crown = mix(color, "#ffb27a", 0.30)
-    spikes = ((-70, 0.085, -0.012), (-50, 0.125, -0.018), (-28, 0.145, -0.014), (-6, 0.150, 0.004), (16, 0.140, 0.016),
-              (36, 0.118, 0.018), (54, 0.085, 0.012))
+    tufts = ((-56, 16, 0.045), (-40, 25, 0.125), (-14, 19, 0.080), (6, 25, 0.140), (31, 14, 0.050))
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _fr(cx, hcy, W, f, hp)
         ab, af = -76.0, 66.0
-        prof = lambda a: 0.006 + 0.050*(0.3 + 0.7*_lin(a, ab, ab + 12)*_lin(-a, -af, -af + 10))
-        outer = _arc(O, ab, af, prof, 140)
-        paths = [_needle(O(a, 0.0), O(a - 5.0, prof(a) + L), f*b*W, 0.048*W) for a, L, b in spikes]
-        teeth = [U(0.395, 0.215), U(0.340, 0.300), U(0.300, 0.360), U(0.255, 0.384), U(0.222, 0.366), U(0.175, 0.398),
-                 U(0.110, 0.410), U(0.072, 0.386), U(0.022, 0.418), U(-0.060, 0.422), U(-0.100, 0.396),
-                 U(-0.150, 0.418), U(-0.215, 0.400), U(-0.262, 0.372), U(-0.305, 0.345)]
-        inner = _tuck(teeth, cx, hcy, W, f, r) + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
-        under, over = _grown(paths, color, s, keep=(outer + inner, hp))
-        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, color), (1, color)), 0.58, 0.34)
-        det = _band(teeth, W, s, band, up=0.020, w=0.032, op=0.6)
-        det += _lines([cr([U(-0.22, 0.47), U(-0.02, 0.515), U(0.18, 0.50), U(0.32, 0.43)])], s, 7.0, hi, 0.7)
-        det += _lines([cr([U(-0.16, 0.44), U(0.00, 0.47), U(0.20, 0.445)]), cr([U(-0.30, 0.40), U(-0.36, 0.30)]),
-                       cr([U(0.30, 0.39), U(0.36, 0.30)])], s, 2.8, strand, 0.8)
-        cut = _lines([cr([O(a - 0.5, 0.0), O(a - 2.5, prof(a) + 0.40*L), O(a - 4.5, prof(a) + 0.62*L)]) for a, L, _ in spikes[1:-1]],
-                     s, 2.6, strand, 0.75)
-        lit = _lines([cr([O(a + 2.0, prof(a) + 0.15*L), O(a - 1.0, prof(a) + 0.45*L)]) for a, L, _ in spikes[1:-1]], s, 2.6, hi, 0.8)
-        return under + _hair2(s, f, outer, inner, defs, gid, det) + over + cut + lit
+        def mass(a): return 0.006 + 0.064*(0.3 + 0.7*_lin(a, ab, ab + 14)*_lin(-a, -af, -af + 14))
+        def tuft(a):
+            best = 0.0
+            for a0, w, hgt in tufts:
+                q = (a - a0)/w
+                if 0 <= q <= 1: v = hgt*q**1.5
+                elif 1 < q <= 1.32: v = hgt*(1 - (q - 1)/0.32)**1.3
+                else: v = 0.0
+                best = max(best, v)
+            return best
+        prof = lambda a: mass(a) + tuft(a)
+        outer = _arc(O, ab, af, prof, 420)
+        hairline = [U(0.395, 0.215), U(0.345, 0.300), U(0.300, 0.352), U(0.262, 0.372), U(0.232, 0.350),
+                    U(0.190, 0.392), U(0.110, 0.408), U(0.040, 0.414), U(0.000, 0.392), U(-0.040, 0.418),
+                    U(-0.120, 0.422), U(-0.200, 0.404), U(-0.262, 0.372), U(-0.305, 0.345)]
+        inner = _tuck(hairline, cx, hcy, W, f, r) + _strip(O, -44, ab, lambda a: 0.034 + 0.032*(1 - _lin(a, -62, ab)))
+        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, color), (1, color)), 0.60, 0.34)
+        det = _band(hairline, W, s, band, up=0.020, w=0.032, op=0.6)
+        st = []
+        for a0, w, hgt in (tufts[1], tufts[3], tufts[2]):     # up the three biggest tufts
+            st.append(cr([O(a0 + 0.15*w, -0.02), O(a0 + 0.55*w, mass(a0) + 0.25*hgt), O(a0 + 0.92*w, mass(a0) + 0.62*hgt)]))
+        st.append(_along(O, -40, 40, lambda a: -0.035, 20))
+        det += _lines(st, s, 2.8, strand, 0.85)
+        det += _lines([cr([O(-36, mass(-36)*0.5), O(-22, mass(-22) + 0.035), O(-16, mass(-16) + 0.06)]),
+                       cr([O(10, mass(10)*0.5), O(20, mass(20) + 0.04), O(26, mass(26) + 0.07)])], s, 6.0, hi, 0.85)
+        return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 def stoker_bowl(color="#3e2c24"):
-    """stoker 2: the dark brown bowl cut, rounder and fuller (0.09 W proud on top), a fringe cut in short choppy points,
-    the sides tapering to points at ear height; darker strand lines fanning from the crown, one lighter band of light
-    on the lit top, a darker band inside the fringe"""
-    band, strand, hi = mix(color, INK, 0.45), mix(color, INK, 0.55), mix(color, "#c9946a", 0.55)
+    """stoker 2: the dark brown bowl cut, round and full (0.13 W proud on top), the fringe cut in four big irregular
+    locks, the sides tapering to points at ear height; strands combed forward and down toward the fringe, one lighter
+    brown highlight arc across the crown, a darker band inside the fringe"""
+    band, strand, hi = mix(color, INK, 0.45), mix(color, INK, 0.55), mix(color, "#c9946a", 0.60)
     crown = mix(color, "#9a7050", 0.35)
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _fr(cx, hcy, W, f, hp)
         ab, af = -79.0, 79.0
         def prof(a):
             k = 0.35 + 0.65*_lin(abs(a), 79, 62)
-            return 0.006 + (0.040 + 0.058*math.cos(math.radians(a))**2)*k
-        outer = _arc(O, ab, af, prof, 140)
-        teeth = []
-        cuts = (0.270, 0.215, 0.160, 0.100, 0.040, -0.020, -0.080, -0.140, -0.195, -0.250)
-        arch = lambda u: 0.426 - 0.80*u*u
-        for i, u in enumerate(cuts):
-            teeth.append(U(u, arch(u) - (0.004 if i % 2 else 0.0)))
-            if i < len(cuts) - 1:
-                m = (u + cuts[i + 1])/2 + 0.006
-                teeth.append(U(m, arch(m) - (0.024, 0.019, 0.026, 0.021)[i % 4]))
-        side = lambda k, u0: cr([U(u0, arch(u0)), U(k*0.300, 0.310), U(k*0.340, 0.230), U(k*0.392, 0.125)], 6)
-        teeth = _tuck(teeth, cx, hcy, W, f, r)
-        inner = side(1, cuts[0])[::-1][:-1] + teeth + side(-1, cuts[-1])[1:]
+            return 0.006 + (0.050 + 0.074*math.cos(math.radians(a))**2)*k
+        outer = _arc(O, ab, af, prof, 160)
+        # four locks: (u, v) with the lock tips hanging a little lower, uneven widths
+        fr = [U(0.270, 0.352), U(0.236, 0.372), U(0.205, 0.402), U(0.150, 0.380), U(0.098, 0.372), U(0.060, 0.408),
+              U(0.000, 0.392), U(-0.060, 0.380), U(-0.110, 0.415), U(-0.165, 0.395), U(-0.215, 0.375), U(-0.250, 0.388)]
+        side = lambda k, p0: cr([p0, U(k*0.300, 0.310), U(k*0.340, 0.230), U(k*0.392, 0.125)], 6)
+        fr = _tuck(fr, cx, hcy, W, f, r)
+        inner = side(1, U(0.270, 0.352))[::-1][:-1] + fr + side(-1, U(-0.250, 0.388))[1:]
         gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, color), (1, color)), 0.62, 0.36)
-        det = _band(teeth[1:-1], W, s, band, up=0.028, w=0.034, op=0.6)
-        det += _lines([cr([U(-0.26, 0.50), U(-0.08, 0.565), U(0.12, 0.565), U(0.28, 0.505)])], s, 9.0, hi, 0.55)
-        crp = U(0.0, 0.60)
-        fan = [cr([crp, U(u*0.55, 0.53), U(u, 0.452)]) for u in (-0.22, -0.08, 0.06, 0.20)]
-        fan += [cr([U(k*0.20, 0.565), U(k*0.39, 0.45), U(k*0.44, 0.22)]) for k in (-1, 1)]
-        det += _lines(fan, s, 2.8, strand, 0.85)
+        det = _band(fr[1:-1], W, s, band, up=0.028, w=0.034, op=0.6)
+        st = []
+        for (u0, v0), (u1, v1) in (((-0.34, 0.50), (-0.13, 0.405)), ((-0.20, 0.585), (0.00, 0.40)),
+                                   ((-0.04, 0.615), (0.13, 0.385)), ((0.12, 0.60), (0.25, 0.375))):
+            st.append(cr([U(u0, v0), U((u0 + u1)/2 + 0.04, (v0 + v1)/2 + 0.05), U(u1, v1)], 8))
+        det += _lines(st, s, 2.8, strand, 0.85)
+        det += _lines([_along(O, -40, -4, lambda a: prof(a)*0.55, 20)], s, 8.0, hi, 0.75)
+        det += _lines([_along(O, 6, 24, lambda a: prof(a)*0.55, 10)], s, 6.0, hi, 0.55)
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 def miner_hair(base="#b9b6bf", crown="#dcd9e0", band="#8d8996", strand="#77737f", hi="#f1f0f4"):
-    """the miner: wild grey hair: the neighbour's receding side-parted cut made fuller (0.06 W proud), with curved
-    tufts flaring out over both ears and a few wisps lifting off the crown, all swept back; darker strand lines along
-    the sweep and up the tufts, one bright band of light on the crown, a darker band inside the hairline"""
-    tufts = ((-98, 0.080, -0.7), (-80, 0.095, -0.5), (82, 0.080, 0.5))
+    """the miner: wild grey hair: a receding side-parted cut made fuller (0.06-0.07 W proud), with soft rounded curls
+    swept back over both ears (two or three per side, each a rounded hook curling backward, all within 0.07 W of the
+    head) instead of points; darker strand lines along the sweep, a curl stroke in each curl, one bright band of light
+    on the crown, a darker band inside the hairline"""
+    curls_b = ((-92, 8, 0.022), (-80, 9, 0.030), (-68, 7, 0.020))     # (centre angle, half width, height)
+    curls_f = ((86, 8, 0.026), (74, 8, 0.020))
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _fr(cx, hcy, W, f, hp)
-        ab, af = -100.0, 92.0
-        def prof(a):
-            end = _ramp(a, ab, ab + 24)*_ramp(-a, -af, -af + 24)
+        ab, af = -104.0, 96.0
+        def base_p(a):
+            end = _ramp(a, ab, ab + 20)*_ramp(-a, -af, -af + 20)
             quiff = 0.034*math.exp(-((a - 18)/24.0)**2)
             return 0.010 + (0.036 + quiff)*end
-        outer = _arc(O, ab, af, prof, 170)
-        side_f = [O(af, -0.004), U(0.440, -0.040), U(0.410, 0.030), U(0.398, 0.000), U(0.372, 0.080), U(0.356, 0.170),
-                  U(0.340, 0.240)]
+        def curl(a):
+            best = 0.0
+            for c0, hw, hgt in curls_b + curls_f:
+                q = (a - c0)/hw
+                if -1 <= q <= 1:
+                    sk = q - 0.45*(1 if c0 < 0 else -1)*(1 - q*q)   # each curl leans toward the back
+                    best = max(best, hgt*max(0.0, 1 - sk*sk)**0.6)
+            return best
+        prof = lambda a: base_p(a) + curl(a)
+        outer = _arc(O, ab, af, prof, 260)
+        side_f = [O(af, -0.004), U(0.430, -0.060), U(0.404, 0.010), U(0.380, 0.080), U(0.362, 0.170), U(0.340, 0.240)]
         line_ = [U(0.312, 0.300), U(0.270, 0.360), U(0.215, 0.388), U(0.130, 0.384), U(0.060, 0.392), U(0.010, 0.376),
                  U(-0.050, 0.398), U(-0.120, 0.418), U(-0.200, 0.414), U(-0.260, 0.378), U(-0.305, 0.320)]
-        side_b = [U(-0.338, 0.240), U(-0.362, 0.160), U(-0.385, 0.070), U(-0.402, 0.010), U(-0.418, 0.040), U(-0.446, -0.040)]
+        side_b = [U(-0.338, 0.240), U(-0.362, 0.160), U(-0.385, 0.070), U(-0.405, 0.000), U(-0.436, -0.060)]
         inner = _tuck(side_f + line_ + side_b, cx, hcy, W, f, r, d=0.03, vmin=0.22)
-        paths = []
-        for a, L, sw in tufts:
-            tip = O(a - 22*sw, prof(a) + L)
-            paths.append(_needle(O(a, prof(a) - 0.02), tip, -f*0.22*L*W*(1 if a < 0 else -1), 0.050*W))
-        under_t, over_t = _grown(paths, base, s, keep=(outer + inner, hp))
         gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, base), (1, base)), 0.58, 0.30)
         det = _band(line_, W, s, band, up=0.016, w=0.030, op=0.85)
         det += _band(side_f[2:], W, s, band, up=0.0, w=0.028, op=0.55) + _band(side_b[:-1], W, s, band, up=0.0, w=0.028, op=0.55)
         det += _lines([cr([U(0.26, 0.47), U(0.10, 0.515), U(-0.10, 0.52), U(-0.30, 0.455)]),
                        cr([U(0.30, 0.41), U(0.16, 0.455), U(-0.02, 0.465), U(-0.24, 0.435), U(-0.38, 0.34)]),
                        cr([U(0.05, 0.55), U(-0.12, 0.55), U(-0.30, 0.49)])], s, 3.0, strand, 0.85)
-        det += _lines([cr([U(0.38, 0.22), U(0.41, 0.13), U(0.43, 0.05)]), cr([U(-0.38, 0.22), U(-0.41, 0.13), U(-0.43, 0.05)])], s, 3.0, strand, 0.7)
+        cl = []
+        for c0, hw, hgt in curls_b + curls_f:                 # a hooked curl stroke inside each curl
+            bk = -1 if c0 < 0 else 1
+            cl.append(cr([O(c0 + bk*0.5*hw, base_p(c0) - 0.012), O(c0 - bk*0.1*hw, base_p(c0) + 0.55*hgt),
+                          O(c0 - bk*0.6*hw, base_p(c0) + 0.50*hgt), O(c0 - bk*0.55*hw, base_p(c0) + 0.22*hgt)], 6))
+        det += _lines(cl, s, 2.6, strand, 0.8)
         det += _lines([cr([U(0.20, 0.555), U(0.32, 0.525), U(0.40, 0.46)])], s, 6.0, hi, 0.85)
-        tl = _lines([cr([O(a, prof(a) + 0.01), O(a - 12*sw, prof(a) + 0.55*L)]) for a, L, sw in tufts], s, 2.4, strand, 0.75)
-        return under_t + _hair2(s, f, outer, inner, defs, gid, det) + over_t + tl
+        return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 # ---------------------------------------------------------------- outside the torso: cuffs, sleeves, stripes, rag
@@ -974,6 +998,26 @@ def trouser_stripes(c, pose, cx, oy, body, col=GOLD):
         body = body[:j] + stp + body[j:]
     return body
 
+def shoulder_boards(c, pose, cx, oy, board="#1d2a5c", braid=GOLD):
+    """the captain's shoulder boards lying ON the shoulders where the arms join (drawn outside the torso, before the
+    head so the head covers their inner ends): flat navy boards sloping down with the shoulder, gold edging, two gold
+    stripes at the outer end, a small gold button inboard"""
+    arms, s, f, g = _arms(c, pose, cx, oy)
+    out = ""
+    for side, sh, m1, el, m2, hd in arms:
+        L = 0.17*g["W"]; ang = side*16.0
+        mx, my = sh[0] - side*(L/2 - 6*s), sh[1] - 9*s
+        body = (f'<rect x="{mx - L/2:.1f}" y="{my - 8*s:.1f}" width="{L:.1f}" height="{16*s:.1f}" rx="{6*s:.1f}" fill="{board}" '
+                f'stroke="{INK}" stroke-width="{2.3*s:.1f}"/>'
+                f'<rect x="{mx - L/2 + 3*s:.1f}" y="{my - 5*s:.1f}" width="{L - 6*s:.1f}" height="{10*s:.1f}" rx="{4*s:.1f}" '
+                f'fill="none" stroke="{braid}" stroke-width="{1.7*s:.1f}"/>')
+        for k in range(2):
+            bx = mx + side*(L/2 - 10*s - k*8*s)
+            body += f'<rect x="{bx - 2.4*s:.1f}" y="{my - 5*s:.1f}" width="{4.8*s:.1f}" height="{10*s:.1f}" fill="{braid}" stroke="{INK}" stroke-width="{1.0*s:.1f}"/>'
+        body += f'<circle cx="{mx - side*(L/2 - 8*s):.1f}" cy="{my:.1f}" r="{4.0*s:.1f}" fill="{braid}" stroke="{INK}" stroke-width="{1.6*s:.1f}"/>'
+        out += rot(mx, my, ang, body)
+    return out
+
 def dress(c, pose, cx, oy, body):
     """add what lies outside the torso: c["sleeves"] = ("wrist", sleeve, cuff, trim, rings) or ("rolled", sleeve);
     c["stripe"] = a trouser stripe colour. Each arm's cuff or sleeve goes in right after that arm's own hand (so the
@@ -988,6 +1032,10 @@ def dress(c, pose, cx, oy, body):
             else:
                 k = body.find('<defs><radialGradient id="hg')
                 body = body[:k] + svg + body[k:] if k >= 0 else body + svg
+    if c.get("boards"):
+        k = body.find('<defs><radialGradient id="hg')
+        sb = shoulder_boards(c, pose, cx, oy)
+        body = body[:k] + sb + body[k:] if k >= 0 else body + sb
     if c.get("stripe"):
         body = trouser_stripes(c, pose, cx, oy, body, c["stripe"])
     return body

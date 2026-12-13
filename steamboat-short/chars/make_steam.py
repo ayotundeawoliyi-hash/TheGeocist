@@ -167,7 +167,7 @@ def miner_goatee(x, y, W, H, s, f, face_fn=None):
     gx = x + f*W*0.005
     sy = hgt/(40.0*s)                                   # the drawing below is 40 s tall
     ctrl = [(-21, -1), (-8, 2), (8, 2), (21, -1), (19, 12), (12, 24), (6, 33), (5, 40), (-2, 38), (-7, 28), (-16, 15)]
-    pts = catmull([(gx + f*u*s*0.92, gtop + v*s*sy) for u, v in ctrl], 8)
+    pts = catmull([(gx + f*u*s*1.05, gtop + v*s*sy) for u, v in ctrl], 8)
     if f < 0: pts = pts[::-1]
     out = face_svg + f'<path d="{poly(pts)}" fill="#a29dae"/>'
     cid = f"gt{int(gx)}{int(gtop)}"
@@ -290,11 +290,11 @@ CAST = [
     # the owner gone purple with rage (Rick's boss on "You're wrecking my railroad": the whole head violet, brows down,
     # the mouth flapping, white steam puffs popping off his head (the puffs are added by sb_plan.py))
     dict(id="ownerp", rest=(0.25, 0.0), mouth="flat", look="rage", acc=dark_moustache, mouth_drop=0.30, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
-         skin="#8f47c6", hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
+         skin="#8f47c6", hat=SD.owner_hair("#3a2730", skin="#8f47c6"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="fist_l", poses=["rest", "point_l", "fist_l", "hips"], faces=["rage", "angry", "stern", "neutral"], talk=True),
     dict(id="rival", rest=(0.2, 0.0), mouth="smirk", look="smug", seed=513, face_dir=-1, torso="#eceae4", pants="#1d2a5c", build="regular", scale=S,
          hat=SD.rival_hair("#2a2430"), torso_extra=SD.captain_jacket("#eceae4", -1), eyes=MO.eyes_plain,
-         sleeves=("wrist", "#f1efe9", "#ffffff", SD.GOLD, 2),
+         sleeves=("wrist", "#f1efe9", "#ffffff", SD.GOLD, 2), boards=True,
          show="cross", poses=BASIC + ["point_l"] + MO.WALK, faces=FACES, talk=False),
     dict(id="stoker1", rest=(0.0, 0.0), mouth="flat", look="content", seed=514, face_dir=1, torso="#d8cfbd", pants="#3b3038", build="stocky", scale=S,
          hat=SD.stoker_spiky("#c4622d"), torso_extra=SD.stoker_shirt("#d8cfbd", 1, "#5a3a26", "#3b3038", seed=0, style="henley"), eyes=MO.eyes_plain,
