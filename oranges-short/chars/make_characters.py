@@ -329,8 +329,14 @@ def _character(c, ox, oy):
         ta = math.radians(lp["toe_a"] if lp and "toe_a" in lp else (15 if near else 22))
         tl = toe_len*(1.0 if near else 0.86)*s
         tx, ty = ax + f*tl*math.cos(ta), ay + tl*math.sin(ta)
-        foot = "" if (c.get("slippers") or c.get("shoes")) else f" L {tx:.1f} {ty:.1f}"     # a slipper/shoe replaces the tick
-        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f}{foot}", s, c.get("leg_w", 9), col))
+        # his foot: no shoe, the stick leg just bends forward into a short foot with a smooth heel curve (no corner)
+        # his foot (no shoe): the stick leg's last stretch curves forward and touches the ground a little in front of
+        # the leg line, like a soft hook - no flat foot, no corner. The leg stops 0.5 toe-lengths above the ground.
+        hook = not (c.get("slippers") or c.get("shoes"))
+        r = 0.50*tl if hook else 0.0
+        cosa = math.cos(ta - math.radians(15 if near else 22))      # a walk's toe angle turns the hook with the foot
+        foot = (f" Q {ax + f*0.5*s:.1f} {ay + 2*s:.1f} {ax + f*0.62*tl*cosa:.1f} {ay + 3*s - 0.62*tl*(1-cosa):.1f}") if hook else ""
+        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", s, c.get("leg_w", 9), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
         elif c.get("shoes"):

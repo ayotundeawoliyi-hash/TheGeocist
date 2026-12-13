@@ -389,22 +389,22 @@ def warmer_svg(x, y, s):
 GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24", "#b0582a"
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
-    dict(id="farmer", shoes=dict(col="#7a4a2a", sole="#3a2418"), rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
+    dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
          hat=HT.farmer_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
          show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
     dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
-         hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), shoes=dict(col="#4a78c8", sole="#c9d6ee"), gloves=False, eyes=eyes_plain,
+         hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="neigh", shoes=dict(col="#3e302b", sole="#1f1714"), rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
+    dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
          hat=HT.grey_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
          show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
-    dict(id="fr1", shoes=dict(col="#eeeae2", sole="#b9b2a6", laces=True), rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
+    dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
          hat=HT.honey_bowl(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr2", shoes=dict(col="#8a5a32", sole="#3a2418"), rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
+    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
          hat=HT.ginger_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr3", shoes=dict(col="#2f3f6e", sole="#e9e5dc", laces=True), rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
+    dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
          hat=HT.dad_hair(), torso_extra=C.hood_jacket("#7b4fc2", "#e3a83b", -1), behind=C.hood_behind("#7b4fc2"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]
