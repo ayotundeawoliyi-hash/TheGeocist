@@ -143,7 +143,7 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
                 x, y, z = [w[2][j] + (w[3][j] - w[2][j]) * q for j in range(3)]
                 cyc = WALK[cid]; pose = cyc[(f // 4) % len(cyc)]
                 if f % 8 == 0 and f < f1: EV.append((round(t, 3), "step"))
-                 y += 0.035 * abs(math.sin(math.pi * f / 8))
+                y += 0.035 * abs(math.sin(math.pi * f / 8))
             else:
                 y += 0.012 * math.sin(2 * math.pi * t / 1.7 + k * 1.3)          # idle breathing bob
                 if c.get("laugh"): y += 0.035 * abs(math.sin(math.pi * f / 5))      # bouncing with laughter

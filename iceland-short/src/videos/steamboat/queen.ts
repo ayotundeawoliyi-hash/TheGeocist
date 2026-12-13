@@ -176,9 +176,9 @@ const Q = {
       float top = smoothstep(2.3, 3.05, p.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.008, 0.006, 0.005), clamp(max(tongue * 0.9, top * 0.72), 0.0, 1.0));`)),
   /** the stokers' iron floor: brownish iron, black with coal dust toward the fires */
-  floor: () => once("qfloor", () => qpatch(paintedMetal("#4c4852", { rough: 0.72, metal: 0.12 }), "qfloor", `
-      float n = 1.0 - smoothstep(${f3(BF + 0.1)}, ${f3(BF + 1.4)}, p.z);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.011, 0.011), n * 0.65);`)),
+  floor: () => once("qfloor", () => qpatch(paintedMetal("#8a7666", { rough: 0.72, metal: 0.1 }), "qfloor", `
+      float n = 1.0 - smoothstep(${f3(BF + 0.1)}, ${f3(BF + 0.9)}, p.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.03), n * 0.55);`)),
   soot: () => once("soot", () => flatPaint("#2c2a2e", 0.9)),
   doorBlack: () => once("doorBlack", () => flatPaint("#141418", 0.9)),
   win: () => once("win", () => new THREE.MeshStandardMaterial({ map: winTex(false), roughness: 0.2, metalness: 0.1 })),

@@ -24,6 +24,16 @@ export type Ctx = {
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
   card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean }) => void;
 };
+let BLOB: THREE.Texture | null = null;
+/** a soft round contact-shadow texture (dark centre, feathered edge), shared by every card */
+function blobTex() {
+  if (BLOB) return BLOB;
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.45, "rgba(255,255,255,0.75)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  BLOB = new THREE.CanvasTexture(c); return BLOB;
+}
 export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void>>) {
   const scene = new THREE.Scene(), R = new THREE.Group(); scene.add(R);
   const W = innerWidth, H = innerHeight;
@@ -45,6 +55,9 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
       card: (url, x, y, z, h = 2.1, sole = 0.955, anim) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
         m.castShadow = true; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
+        // a soft contact shadow on the floor under the soles, so every figure stands ON the ground (never floats)
+        const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * h, 0.3 * h), new THREE.MeshBasicMaterial({ map: blobTex(), color: "#1a0e14", transparent: true, opacity: 0.62, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.012, 0.02 * h); blob.renderOrder = 1; m.add(blob);
         if (anim) { const texs: THREE.Texture[] = [];
           anim.urls.forEach((u, i) => waits.push(new THREE.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; texs[i] = t; })));
           frames.push((_c, tt) => { const t = texs[anim.pick(tt)]; const mt = m.material as THREE.MeshBasicMaterial; if (t && mt.map !== t) { mt.map = t; mt.needsUpdate = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide }); }
