@@ -77,8 +77,10 @@ const HILLS: [number, number, number, number][] = [[30, 780, 150, 85], [-120, 70
 /** height of the land on side s (-1 west, +1 east) at d metres from the waterline (d < 0 under water) */
 function landH(s: number, d: number, x: number, z: number) {
   if (d <= 0) return Math.max(-3.2, d * 0.42);
-  const sp = Math.max(spitK(s, z), barK(s, z)), beach = beachW(s, z), top = 0.72 * (1 - 0.55 * sp) * (0.8 + 0.4 * fbm(z / 30, s * 3, 2, 91)), lip = 0.9 + 1.3 * fbm(z / 22, s * 5, 2, 93);
-  let y = d < beach ? top * Math.pow(d / beach, 1.25) : lerp(top, PL, smooth(0, 1, (d - beach) / lip));
+  const sp = Math.max(spitK(s, z), barK(s, z)), beach = beachW(s, z), top = (0.74 - 0.12 * sp) * (0.86 + 0.3 * fbm(z / 30, s * 3, 2, 91)), lip = 0.9 + 1.3 * fbm(z / 22, s * 5, 2, 93);
+  // the sand climbs clear of the swell (~0.4 m) within the first 1.6 m, then rises gently to the top of the beach
+  const t0 = Math.min(0.46, top * 0.8);
+  let y = d < beach ? t0 * smooth(0, 1, d / 1.6) + (top - t0) * Math.pow(d / beach, 1.25) : lerp(top, PL, smooth(0, 1, (d - beach) / lip));
   const e = d - beach - lip;
   if (e > 0) {
     y += (fbm(x / 70, z / 70, 3, 2) - 0.42) * 3.4 * smooth(4, 90, e);
@@ -251,7 +253,7 @@ function ribbon(pl: [number, number][], hw: number) {
 // the land
 // =====================================================================================================================
 const D_COLS = [-12, -6, -3, -1.4, -0.5, 0, 0.35, 0.7, 1.1, 1.6, 2.1, 2.6, 3.0, 3.4, 3.8, 4.3, 5, 6, 7.5, 9.5, 11, 12.5, 14.5, 17.5, 21.5, 26.5, 33, 41, 51, 63, 78, 96, 118, 145, 178, 218, 266, 324, 394, 478, 580, 700, 840, 1000, 1200, 1450];
-function zRows() { const out: number[] = []; let z = -1500; while (z < 1500) { out.push(z); const a = Math.abs(z - 20); z += a < 560 ? 2.5 : a < 900 ? 6 : 20; } out.push(1500); return out; }
+function zRows() { const out: number[] = []; let z = -1500; while (z < 1500) { out.push(z); z += z > -700 && z < 580 ? 2.5 : z > -1000 && z < 920 ? 6 : 20; } out.push(1500); return out; }
 const C = {
   deep: col("#5a4632"), wet: col("#8e6c46"), lap: col("#efe2c2"), sand: col("#e3bd80"), sand2: col("#d6a86a"), earth: col("#a8603a"), earth2: col("#8a4b2e"),
   grass: col("#5fae43"), grassL: col("#8ac653"), grassD: col("#438f36"), gold: col("#dcb24e"), gold2: col("#e7c869"), olive: col("#9aa645"), forest: col("#3d7c45"), ridge: col("#5f8a70"),
@@ -1203,7 +1205,7 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     landing: [W_.x1 + 4.2, 0, 272], wharfEdge: [W_.x1, W_.y, 272], wharfDeck: [-30, W_.y, 272],
     bankDoor: TOWN.bankDoor, bankSteps: [-58.8, PL, 272], bankFront: [-30, 6, 272], street: [-52, PL, 260], hotel: [TOWN.face, PL, 229], freightShed: [-38.2, PL, 231],
     church: [-101, groundY(-101, 282), 282], farm: [96, groundY(96, -238), -238], barnDoor: [91, groundY(91, -232), -232], windmill: [84, groundY(84, -208), -208],
-    woodyard: [41.5, 1.35, 8], flatboat: [37.6, 0.6, -152], sandSpit: [36, 0.3, -95], bluff: [60, PL + BLUFF_H, -640], sandbar: [58, 0.3, -560], heron: [-35, 0, 12],
+    woodyard: [41.5, 1.35, 8], flatboat: [37.6, 0.6, -152], sandSpit: [36, groundY(36, -95), -95], bluff: [60, PL + BLUFF_H, -640], sandbar: [58, groundY(58, -560), -560], heron: [-35, 0, 12],
   };
   return { group: W, shoreX: [RIVER.left, RIVER.right], marks, update };
 }
