@@ -2,15 +2,18 @@
 // has several readable layers of real parts (fittings, straps, handles, labels, tools, wear) and a few small companion
 // items, so it holds up in a medium close-up. World metres, y up, every builder returns a Group with its base at y = 0.
 // No rows or clusters of small dots, holes, rivets or rings anywhere (the user's rule): seams, straps, bands and planks
-// carry the detail instead. Coins are solid gold discs with a stamped face; heaps of coins and coal are smooth / faceted
-// mounds with a few big pieces on top, never piles of little separate shapes.
+// carry the detail instead. Coins are plain solid gold discs (a lighter rim bevel, at most a faint embossed mark, never a
+// dark centre); a heap of coins is a lumpy gold core with tilted, edge-on and stacked coins and nuggets on it, so only a
+// few full faces show. Coal is rounded toon-shaded lumps (blue-slate, never black). Wear (soot, rust streaks, chipped
+// paint, scuffs, stains) is painted on with transparent overlays, never with geometry dots. The wood here has no nails
+// and no knots (plank ends are marked with a butt-joint line).
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, cyl, mesh, rng, canvasTex } from "../barings/real";
 import { K, wood } from "./kitpaint";
 import { flatPaint, paintedMetal } from "./kit/painted_wood";
 import { roundedBox } from "./kit/materials";
-import { img, lathe, decal, ingot } from "./items";
+import { img, lathe, decal } from "./items";
 
 const g = () => new THREE.Group();
 type V3 = [number, number, number];
@@ -28,7 +31,7 @@ const memo = new Map<string, unknown>();
 const once = <T>(k: string, f: () => T): T => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k) as T; };
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 const M = {
-  lagging: () => wood({ base: "#3f8a5c", metres: 0.8, width: 0.1, len: 0, nails: false, grain: 0.35, edge: 0.2, seamWidth: 0.01, vertical: true, box: false, seed: 21 }),
+  lagging: () => wood({ base: "#3f8a5c", metres: 0.8, width: 0.1, len: 0, nails: false, knots: 0, grain: 0.35, edge: 0.2, seamWidth: 0.01, vertical: true, box: false, seed: 21 }),
   velvet: () => once("velvet", () => flatPaint("#b3202f", 0.92)),
   leather: () => once("leather", () => flatPaint("#2f6a48", 0.7)),
   hide: () => once("hide", () => flatPaint("#a8693a", 0.8)),
@@ -52,8 +55,15 @@ const M = {
   wax: () => once("wax", () => flatPaint("#c4202a", 0.35)),
   enamel: () => once("enamel", () => flatPaint("#f1ead8", 0.4)),
   ink: () => once("inkD", () => std({ color: "#1d2a44", roughness: 0.08 })),
-  hickory: () => K.pine("#c58c52"),
+  hickory: () => pine("#c58c52"),
+  ash: () => pine("#d6ab72"),
 };
+/** crate / bunker pine like K.pine, without nail dots or knots */
+export const pine = (base = "#d2a466") => wood({ base, metres: 0.8, width: 0.16, len: 0, grain: 1.2, edge: 0.18, seamWidth: 0.008, nails: false, knots: 0, seed: 13 });
+/** oak like K.oak, without knots */
+export const oak = (base = "#8a5530") => wood({ base, metres: 1, width: 0.12, len: 0.9, grain: 1, edge: 0.16, seamWidth: 0.008, nails: false, knots: 0, seed: 11 });
+/** the deck planking like K.deck, without nail dots or knots: the plank ends are a thin dark butt-joint line */
+export const deckWood = () => wood({ base: "#dcb27a", metres: 1.8, width: 0.2, len: 2.6, grain: 1, variation: 0.08, edge: 0.18, knots: 0, nails: false, vertical: true });
 /** cylinder with UVs in metres (for painted wood wrapped round it) */
 function cylUV(r: number, h: number, seg = 48, open = false) {
   const geo = new THREE.CylinderGeometry(r, r, h, seg, 1, open), uv = geo.attributes.uv;
@@ -86,9 +96,10 @@ const WORN = () => once("wornT", () => canvasTex(256, 256, (c) => {
 function moundGeo(rx: number, rz: number, h: number, o: { seed?: number; rings?: number; segs?: number; wob?: number; pow?: number; jit?: number; bump?: number; freq?: number } = {}) {
   const r = rng(o.seed ?? 1), rings = o.rings ?? 10, segs = o.segs ?? 40, wob = o.wob ?? 0.1, pw = o.pow ?? 0.7, jit = o.jit ?? 0, bp = o.bump ?? 0, fq = o.freq ?? 50;
   const ph = [r() * 6, r() * 6, r() * 6, r() * 6, r() * 6];
-  const H = (u: number, a: number) => { const x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), f = Math.max(0, 1 - u * u);
-    return h * Math.pow(f, pw) * (1 + wob * (Math.sin(a * 2 + ph[0]) * 0.6 + Math.sin(a * 3 + ph[1]) * u * 0.6 + Math.sin(u * 5 + ph[2]) * 0.4))
-      + bp * Math.min(1, f * 3) * (Math.sin(x * fq + ph[3]) * Math.sin(z * fq * 0.93 + ph[4]) + 0.5 * Math.sin((x * 0.8 - z * 0.6) * fq * 1.7)); };
+  const H0 = (u: number, a: number) => { const f = Math.max(0, 1 - u * u); return h * Math.pow(f, pw) * (1 + wob * (Math.sin(a * 2 + ph[0]) * 0.6 + Math.sin(a * 3 + ph[1]) * u * 0.6 + Math.sin(u * 5 + ph[2]) * 0.4)); };
+  const B = (u: number, a: number) => { const x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), f = Math.max(0, 1 - u * u);
+    return bp * Math.min(1, f * 3) * (Math.sin(x * fq + ph[3]) * Math.sin(z * fq * 0.93 + ph[4]) + 0.5 * Math.sin((x * 0.8 - z * 0.6) * fq * 1.7)); };
+  const H = (u: number, a: number) => H0(u, a) + B(u, a);
   const pos: number[] = [0, H(0, 0), 0], uv: number[] = [0.5, 0.5], idx: number[] = [];
   for (let i = 1; i <= rings; i++) for (let j = 0; j < segs; j++) {
     const u = i / rings, a = (j / segs) * Math.PI * 2, e = i < rings ? 1 : 0, jx = 1 + e * jit * 0.35 * (r() - 0.5), jy = 1 + e * jit * (r() - 0.5);
@@ -101,7 +112,9 @@ function moundGeo(rx: number, rz: number, h: number, o: { seed?: number; rings?:
   geo.computeVertexNormals();
   /** height at local (x, z) */
   const at = (x: number, z: number) => { const ux = x / rx, uz = z / rz; return H(Math.min(1, Math.hypot(ux, uz)), Math.atan2(uz, ux)); };
-  return { geo, at };
+  /** the bump (lump) term alone at local (x, z): > 0 on the lumps, < 0 in the hollows */
+  const bumpAt = (x: number, z: number) => { const ux = x / rx, uz = z / rz; return B(Math.min(1, Math.hypot(ux, uz)), Math.atan2(uz, ux)); };
+  return { geo, at, bumpAt };
 }
 /** faceted coal colouring: non-indexed, flat, each facet near-black or (on some, mostly upward ones) a glossy blue-grey */
 function facetCoal(geo: THREE.BufferGeometry, seed: number, glint = 0.42) {
@@ -209,7 +222,7 @@ export function leadLadle() {
   const mol = mesh(new THREE.CircleGeometry(0.06, 32), M.molten()); mol.rotation.x = -Math.PI / 2; mol.position.y = 0.04; G.add(mol);
   const H = g(); H.position.set(-0.066, 0.04, 0); H.rotation.z = Math.PI / 2 + 0.22; G.add(H);
   cyl(H, 0.007, 0.008, 0.36, K.ironDk(), 0, 0, 0, 8);
-  lathe(H, [[0.009, 0], [0.016, 0.02], [0.016, 0.13], [0.012, 0.15], [0, 0.152]], K.oak("#6e4224"), 14, 0, 0.3, 0);
+  lathe(H, [[0.009, 0], [0.016, 0.02], [0.016, 0.13], [0.012, 0.15], [0, 0.152]], oak("#6e4224"), 14, 0, 0.3, 0);
   return G;
 }
 /** a pig of soft lead (a stamped bar), base y = 0 */
@@ -315,7 +328,7 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
     lathe(G, [[0.04, 0], [0.05, 0.03], [0.05, 0.05], [0.062, 0.06], [0.062, 0.28], [0.07, 0.3], [0.07, 0.33], [0.035, 0.37], [0.012, 0.42], [0, 0.43]], K.brass(), 28, wx, Y + R + 0.43, wz);
     box(G, 0.16, 0.02, 0.02, K.brassDk(), wx + 0.06, Y + R + 0.47, wz, 0.006);
     cyl(G, 0.006, 0.006, 0.9, K.ironDk(), wx + 0.14, Y + R - 0.42, wz, 6);
-    const kn = mesh(new THREE.SphereGeometry(0.03, 12, 10), K.oak("#7a4a28")); kn.position.set(wx + 0.14, Y + R - 0.44, wz); G.add(kn); }
+    const kn = mesh(new THREE.SphereGeometry(0.03, 12, 10), oak("#7a4a28")); kn.position.set(wx + 0.14, Y + R - 0.44, wz); G.add(kn); }
   // main steam pipe from the dome aft and down through the deck, with flanges and a big stop valve wheel
   { const m = K.ironDk(), pts: V3[] = [[0, Y + R + 0.3, dz - 0.3], [0, Y + R + 0.42, dz - 0.6], [-0.3, Y + R + 0.42, dz - 1.4], [-0.68, Y + R + 0.2, dz - 2.0], [-0.82, Y - 0.3, dz - 2.4], [-0.82, 0.02, dz - 2.6]];
     tube(G, pts, 0.055, m, 80);
@@ -403,8 +416,8 @@ export function stack(G: THREE.Object3D, x: number, y: number, z: number, h: num
 export function waterBucket() {
   const G = g(), H = 0.3, r0 = 0.135, r1 = 0.165;
   const og = latheUV(new THREE.LatheGeometry([new THREE.Vector2(r0, 0), new THREE.Vector2(r1, H)], 28), (r0 + r1) / 2, H, 0.6);
-  G.add(mesh(og, wood({ base: "#5d8fb8", metres: 0.6, box: false, width: 0.07, len: 0, nails: false, grain: 1.2, edge: 0.2, seamWidth: 0.009, variation: 0.1, seed: 31 })));
-  lathe(G, [[0, 0.03], [r0 - 0.012, 0.03], [r1 - 0.014, H], [r1, H]].reverse() as P2, K.oak("#7a5230"), 28);
+  G.add(mesh(og, wood({ base: "#5d8fb8", metres: 0.6, box: false, width: 0.07, len: 0, nails: false, knots: 0, grain: 1.2, edge: 0.2, seamWidth: 0.009, variation: 0.1, seed: 31 })));
+  lathe(G, [[0, 0.03], [r0 - 0.012, 0.03], [r1 - 0.014, H], [r1, H]].reverse() as P2, oak("#7a5230"), 28);
   for (const u of [0.18, 0.78]) { const y = u * H, rr = r0 + (r1 - r0) * u + 0.006; const hp = mesh(new THREE.CylinderGeometry(rr + 0.002, rr - 0.002, 0.035, 28, 1, true), K.ironDk()); hp.position.y = y; G.add(hp); }
   const wt = mesh(new THREE.CircleGeometry(r1 - 0.02, 28), M.water()); wt.rotation.x = -Math.PI / 2; wt.position.y = H - 0.06; G.add(wt);
   for (const sx of [-1, 1]) box(G, 0.03, 0.05, 0.012, K.ironDk(), sx * (r1 + 0.004), H - 0.06, 0, 0.004).rotation.y = Math.PI / 2;
@@ -456,26 +469,25 @@ export function rag(w = 0.22, len = 0.5, rr = 0.03, shift = 0.12) {
 // THE MINER'S GOLD
 // ======================================================================================================
 export const COIN_R = 0.03, COIN_T = 0.0065;
-/** the coin face: a $20 gold piece, reverse: shield, legend round the top, TWENTY D. below, a raised edge */
-const coinFace = () => once("coinT", () => canvasTex(256, 256, (c) => {
-  const gr = c.createRadialGradient(100, 92, 8, 128, 128, 132); gr.addColorStop(0, "#ffe48a"); gr.addColorStop(0.6, "#f9c443"); gr.addColorStop(1, "#e7a82c");
+/** the coin face: plain solid gold (#E8B030) with a lighter bevelled rim (#F6CF5A) and a very faint embossed eagle-wing
+ *  mark (a few % lighter / darker than the face, never a dark centre) */
+const coinFace = () => once("coinT2", () => canvasTex(256, 256, (c) => {
+  c.fillStyle = "#e8b030"; c.fillRect(0, 0, 256, 256);
+  const gr = c.createLinearGradient(40, 30, 220, 230); gr.addColorStop(0, "rgba(255,226,130,0.22)"); gr.addColorStop(0.55, "rgba(255,226,130,0)"); gr.addColorStop(1, "rgba(200,144,30,0.12)");
   c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
-  c.strokeStyle = "#ffe592"; c.lineWidth = 20; c.beginPath(); c.arc(128, 128, 118, 0, 7); c.stroke();
-  c.strokeStyle = "rgba(168,104,14,0.35)"; c.lineWidth = 4; c.beginPath(); c.arc(128, 128, 106, 0, 7); c.stroke();
-  const emb = (draw: () => void, base = "#eeb534") => {
-    c.save(); c.translate(2.5, 3); c.fillStyle = "rgba(160,96,12,0.55)"; draw(); c.restore();
-    c.save(); c.translate(-1.5, -1.5); c.fillStyle = "rgba(255,247,206,0.95)"; draw(); c.restore(); c.fillStyle = base; draw(); };
-  const shield = () => { c.beginPath(); c.moveTo(92, 78); c.lineTo(164, 78); c.lineTo(164, 126); c.quadraticCurveTo(164, 160, 128, 178); c.quadraticCurveTo(92, 160, 92, 126); c.closePath(); c.fill(); };
-  emb(shield);
-  c.fillStyle = "rgba(190,118,20,0.3)"; for (const x of [106, 120, 134, 148]) c.fillRect(x, 104, 4, 50); c.fillRect(94, 94, 68, 5);
-  c.textAlign = "center"; c.textBaseline = "middle";
-  const arc = (t: string, r: number, a0: number, a1: number) => { for (let i = 0; i < t.length; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / t.length; c.save(); c.translate(128 + r * Math.cos(a), 128 + r * Math.sin(a)); c.rotate(a + Math.PI / 2); c.fillText(t[i], 0, 0); c.restore(); } };
-  c.font = "bold 19px Georgia, serif"; emb(() => arc("UNITED STATES OF AMERICA", 88, Math.PI * 1.08, Math.PI * 1.92));
-  c.font = "bold 24px Georgia, serif"; emb(() => c.fillText("TWENTY D.", 128, 206));
+  c.strokeStyle = "#f6cf5a"; c.lineWidth = 22; c.beginPath(); c.arc(128, 128, 116, 0, 7); c.stroke();
+  c.strokeStyle = "rgba(214,156,36,0.5)"; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.stroke();
+  // the faint emboss: two broad wing strokes (lighter above, a hair darker below), no enclosed shapes
+  c.lineCap = "round"; c.lineWidth = 16;
+  for (const [dy, col] of [[3, "rgba(212,152,34,0.35)"], [0, "rgba(246,204,92,0.55)"]] as [number, string][]) {
+    c.strokeStyle = col; c.beginPath(); c.moveTo(70, 120 + dy); c.quadraticCurveTo(100, 92 + dy, 128, 128 + dy); c.quadraticCurveTo(156, 92 + dy, 186, 120 + dy); c.stroke(); }
 }));
-const coinMats = () => once("coinM", () => { const face = std({ map: coinFace(), roughness: 0.3, metalness: 0.42, emissive: new THREE.Color("#6a3c00"), emissiveIntensity: 0.22 }); return [M.goldDk(), face, face]; });
+const coinMats = () => once("coinM2", () => {
+  const face = std({ map: coinFace(), roughness: 0.55, metalness: 0.18, emissive: new THREE.Color("#3a2200"), emissiveIntensity: 0.12 });
+  const edge = std({ color: "#d79c26", roughness: 0.5, metalness: 0.2, emissive: new THREE.Color("#3a2200"), emissiveIntensity: 0.12 });
+  return [edge, face, face]; });
 let COIN_G: THREE.CylinderGeometry | null = null;
-/** a solid gold coin (a $20 piece) centred at (x, y, z): a gold disc with a raised edge and a stamped face */
+/** a solid gold coin (a $20 piece) centred at (x, y, z): a plain gold disc with a lighter rim, no dark mark */
 export function coin(p: THREE.Object3D, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
   COIN_G ??= new THREE.CylinderGeometry(COIN_R, COIN_R, COIN_T, 28);
   const c = g(); c.position.set(x, y, z); c.rotation.set(rx, ry, rz); p.add(c);
@@ -485,22 +497,40 @@ export function coin(p: THREE.Object3D, x: number, y: number, z: number, rx = 0,
 export function coinStack(p: THREE.Object3D, x: number, z: number, n: number, seed = 1, y = 0) {
   const r = rng(seed); for (let i = 0; i < n; i++) coin(p, x + (r() - 0.5) * 0.005, y + COIN_T / 2 + i * COIN_T, z + (r() - 0.5) * 0.005, (r() - 0.5) * 0.04, r() * 6, (r() - 0.5) * 0.04);
 }
-/** a heap of coins: one smooth gold mound (rx x rz, height h, rim at y = 0 of the group) with n coins lying on it at
- *  the slope's angle and a few sliding down the sides */
+/** gold ramp: violet-brown shadow, mid gold, warm highlight */
+const GOLD_RAMP = [new THREE.Color("#7a4e3a"), new THREE.Color("#c48a2a"), new THREE.Color("#e0a428"), new THREE.Color("#f2c246"), new THREE.Color("#ffd866")];
+const ramp = (cols: THREE.Color[], t: number, out: THREE.Color) => { const u = Math.min(0.999, Math.max(0, t)) * (cols.length - 1), i = Math.floor(u); return out.copy(cols[i]).lerp(cols[i + 1], u - i); };
+const HEAPM = () => once("heapM2", () => std({ vertexColors: true, roughness: 0.6, metalness: 0.15, emissive: new THREE.Color("#2a1600"), emissiveIntensity: 0.25 }));
+/** a heap of coins: a low gold core with coin-scale lumps (painted with the gold ramp: deep violet-brown in the hollows,
+ *  warm highlight on the tops), covered with coins lying tilted, edge-on and in short slumped stacks, a few small nuggets.
+ *  Coins sit at steep angles so only a few full faces show. rx x rz, height h, rim at y = 0; n is a minimum coin count. */
 export function coinHeap(rx = 0.25, rz = 0.2, h = 0.14, seed = 3, n = 12) {
-  const G = g(), r = rng(seed + 7), m = moundGeo(rx, rz, h, { seed, rings: 14, segs: 48, wob: 0.12, pow: 0.75, bump: Math.min(0.007, h * 0.06), freq: 55 });
-  const mt = once("heapM", () => std({ map: once("heapT", () => canvasTex(256, 256, (c) => {
-    const gr = c.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, "#ffd65c"); gr.addColorStop(1, "#eeac30"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
-    for (const [x, y, rr, col] of [[90, 80, 60, "rgba(255,236,150,0.45)"], [176, 150, 70, "rgba(214,140,30,0.35)"], [70, 180, 50, "rgba(214,140,30,0.3)"], [160, 64, 40, "rgba(255,236,150,0.35)"]] as [number, number, number, string][]) {
-      const q = c.createRadialGradient(x, y, 2, x, y, rr); q.addColorStop(0, col); q.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = q; c.fillRect(0, 0, 256, 256); } })), roughness: 0.46, metalness: 0.32, emissive: new THREE.Color("#6a3c00"), emissiveIntensity: 0.3 }));
-  G.add(mesh(m.geo, mt));
-  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
-  for (let i = 0; i < n; i++) {
-    const u = Math.sqrt(r()) * 0.9, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), e = 0.01;
-    nrm.set(-(m.at(x + e, z) - m.at(x - e, z)) / (2 * e), 1, -(m.at(x, z + e) - m.at(x, z - e)) / (2 * e)).normalize();
-    const c = coin(G, x, m.at(x, z) + COIN_T * 0.2, z);
-    q.setFromUnitVectors(up, nrm); q2.setFromAxisAngle(up, r() * 6.28); c.quaternion.copy(q).multiply(q2); c.rotateX((r() - 0.5) * 0.5);
+  const G = g(), r = rng(seed + 7), fq = 95, bp = Math.min(0.011, h * 0.09);
+  const m = moundGeo(rx * 0.94, rz * 0.94, h * 0.82, { seed, rings: 22, segs: 72, wob: 0.12, pow: 0.75, bump: bp, freq: fq });
+  { const P = m.geo.attributes.position, N = m.geo.attributes.normal, col = new Float32Array(P.count * 3), c = new THREE.Color(), L = new THREE.Vector3(-0.35, 0.85, 0.4).normalize(), nv = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), z = P.getZ(i);
+      nv.fromBufferAttribute(N, i); const lit = nv.dot(L), hol = Math.max(-1, Math.min(1, m.bumpAt(x, z) / (bp * 1.5 || 1)));
+      ramp(GOLD_RAMP, 0.42 + 0.32 * lit + 0.22 * hol + (r() - 0.5) * 0.12, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    m.geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
+  G.add(mesh(m.geo, HEAPM()));
+  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const slope = (x: number, z: number) => { const e = 0.01; return nrm.set(-(m.at(x + e, z) - m.at(x - e, z)) / (2 * e), 1, -(m.at(x, z + e) - m.at(x, z - e)) / (2 * e)).normalize(); };
+  const count = Math.max(n, Math.min(80, Math.round((Math.PI * rx * rz) / (Math.PI * COIN_R * COIN_R) * 1.25)));
+  for (let i = 0; i < count; i++) {
+    const u = Math.pow(r(), 0.6) * 0.97, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a);
+    slope(x, z); const tilt = 0.55 + r() * 0.95;   // steep: most coins stand half up, on edge, poking out of the heap
+    const c = coin(G, x, m.at(x, z) + COIN_R * Math.sin(tilt) * 0.35, z);
+    q.setFromUnitVectors(up, nrm); ax.set(Math.cos(r() * 6.28), 0, Math.sin(r() * 6.28)); q2.setFromAxisAngle(ax, tilt); c.quaternion.copy(q).multiply(q2);
   }
+  // short slumped stacks leaning on the slope (edges, not faces), and a few nuggets
+  const ns = Math.max(1, Math.round(count / 18));
+  for (let k = 0; k < ns; k++) {
+    const u = 0.25 + r() * 0.5, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), S = g(); slope(x, z);
+    S.position.set(x, m.at(x, z) - 0.004, z); S.quaternion.setFromUnitVectors(up, nrm); S.rotateX((r() - 0.5) * 0.9); S.rotateZ((r() - 0.5) * 0.9); G.add(S);
+    const nn = 4 + Math.floor(r() * 4); for (let i = 0; i < nn; i++) coin(S, (r() - 0.5) * 0.006 + i * 0.0025, COIN_T / 2 + i * COIN_T, (r() - 0.5) * 0.006, (r() - 0.5) * 0.08, r() * 6, (r() - 0.5) * 0.08);
+  }
+  for (let k = 0; k < Math.max(1, Math.round(count / 14)); k++) { const u = Math.sqrt(r()) * 0.8, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a); nugget(G, x, m.at(x, z) - 0.008, z, COIN_R * (0.5 + r() * 0.4), seed * 13 + k); }
   return G;
 }
 /** a smooth gold nugget: a lumpy ball (deterministic bumps) */
@@ -567,9 +597,9 @@ export function pick() {
  *  three thin rods each, nuggets in one pan and a brass weight in the other */
 export function scale() {
   const G = g();
-  box(G, 0.5, 0.08, 0.24, K.oak("#6e4224"), 0, 0, 0, 0.012);
-  box(G, 0.46, 0.012, 0.2, K.oak("#8a5530"), 0, 0.08, 0, 0.004);
-  box(G, 0.22, 0.045, 0.01, K.oak("#5e3a20"), 0, 0.018, 0.12, 0.004);
+  box(G, 0.5, 0.08, 0.24, oak("#6e4224"), 0, 0, 0, 0.012);
+  box(G, 0.46, 0.012, 0.2, oak("#8a5530"), 0, 0.08, 0, 0.004);
+  box(G, 0.22, 0.045, 0.01, oak("#5e3a20"), 0, 0.018, 0.12, 0.004);
   const kn = mesh(new THREE.SphereGeometry(0.012, 10, 8), K.brass()); kn.position.set(0, 0.04, 0.128); G.add(kn);
   lathe(G, [[0.06, 0.09], [0.06, 0.11], [0.024, 0.14], [0.018, 0.55], [0.03, 0.57], [0.03, 0.6], [0, 0.62]], K.brass(), 20);
   // the arc index at the top of the pillar, the pointer hanging from the beam
@@ -584,20 +614,53 @@ export function scale() {
     else lathe(beam, [[0, 0], [0.026, 0], [0.026, 0.03], [0.012, 0.036], [0.012, 0.05], [0.018, 0.055], [0, 0.06]], K.brass(), 16, px, -0.28, 0); }
   return G;
 }
+/** a low-contrast embossed bar stamp: GOLDEN FLEECE / FINE GOLD in a frame, a hair darker than the gold with a light
+ *  lower-right edge (reads as pressed into the metal, never as a print) */
+const BARSTAMP = () => once("barStamp", () => canvasTex(512, 192, (c) => {
+  c.textAlign = "center"; c.textBaseline = "middle";
+  const draw = (col: string, dx: number, dy: number) => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.strokeRect(20 + dx, 16 + dy, 472, 160);
+    c.font = "bold 66px Georgia, serif"; c.fillText("GOLDEN FLEECE", 256 + dx, 72 + dy); c.font = "bold 44px Georgia, serif"; c.fillText("FINE GOLD", 256 + dx, 134 + dy); };
+  draw("rgba(255,236,150,0.75)", 3, 3); draw("rgba(186,128,26,0.55)", 0, 0); }));
+const BARM = () => once("barM", () => [0, 1, 2].map((i) => std({ color: ["#eeb432", "#f2bc3a", "#e6aa2c"][i], roughness: 0.42, metalness: 0.3, emissive: new THREE.Color("#4a2800"), emissiveIntensity: 0.2 })));
+const BAREDGE = () => once("barEdge", () => new THREE.MeshBasicMaterial({ color: "#ffe07a" }));
+/** a gold bar (frustum, base y = 0), sized by s (about 0.3 x 0.13 x 0.075 at 1) with a warm highlight line along its top
+ *  edges; stamp adds the embossed mark on top */
+export function ingot2(p: THREE.Object3D, x: number, y: number, z: number, ry = 0, s = 1, stamp = false, tone = 0) {
+  const w0 = 0.3 * s, d0 = 0.13 * s, w1 = 0.25 * s, d1 = 0.095 * s, h = 0.075 * s, o = g(); o.position.set(x, y, z); o.rotation.y = ry; p.add(o);
+  const v = [[-w0 / 2, 0, -d0 / 2], [w0 / 2, 0, -d0 / 2], [w0 / 2, 0, d0 / 2], [-w0 / 2, 0, d0 / 2], [-w1 / 2, h, -d1 / 2], [w1 / 2, h, -d1 / 2], [w1 / 2, h, d1 / 2], [-w1 / 2, h, d1 / 2]];
+  const f = [[0, 1, 2, 3], [7, 6, 5, 4], [3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4]], pos: number[] = [];
+  for (const q of f) for (const i of [q[0], q[1], q[2], q[0], q[2], q[3]]) pos.push(...v[i]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  o.add(mesh(geo, BARM()[tone % 3]));
+  const E = g(); E.userData.noInk = true; o.add(E);
+  for (const [a, b] of [[4, 5], [5, 6], [6, 7], [7, 4], [2, 6], [3, 7]]) {
+    const A = new THREE.Vector3(...(v[a] as V3)), Bv = new THREE.Vector3(...(v[b] as V3)), l = A.distanceTo(Bv), e = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, l), BAREDGE());
+    e.position.copy(A).add(Bv).multiplyScalar(0.5); e.position.y += 0.0006; e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), Bv.clone().sub(A).normalize()); E.add(e); }
+  if (stamp) decal(o, BARSTAMP(), w1 * 0.86, d1 * 0.8, 0, h + 0.0015, 0, 0, -Math.PI / 2, { rough: 0.45, metal: 0.25 });
+  return o;
+}
 /** the miner's pile: two stacks of ingots on a pallet, a heap of coins with two coin stacks, three sacks and an open
  *  one, a pan of nuggets, the scale, the open strongbox, a pick and a poke */
 export function gold2() {
   const G = g();
   // pallet of planks under the ingots
-  for (let i = 0; i < 6; i++) box(G, 0.16, 0.035, 0.9, K.pine("#c89a5e"), -0.83 + i * 0.17, 0.06, 0.42, 0.006);
-  for (const z of [0.05, 0.42, 0.79]) box(G, 1.0, 0.06, 0.08, K.oak("#7a4a28"), -0.4, 0, z, 0.008);
-  // ingots: two stacks, each 4-3-2-1 rows, long side along z
-  for (const [z0, rows] of [[0.24, [4, 3, 2, 1]], [0.6, [4, 3, 2]]] as [number, number[]][])
-    rows.forEach((n, row) => { for (let i = 0; i < n; i++) ingot(G, -0.4 + (i - (n - 1) / 2) * 0.134, 0.095 + row * 0.075, z0, Math.PI / 2); });
-  // coins: a heap, two stacks and a few strays
+  for (let i = 0; i < 6; i++) box(G, 0.16, 0.035, 0.9, pine("#c89a5e"), -0.83 + i * 0.17, 0.06, 0.42, 0.006);
+  for (const z of [0.05, 0.42, 0.79]) box(G, 1.0, 0.06, 0.08, oak("#7a4a28"), -0.4, 0, z, 0.008);
+  // ingots: two stacks of rows, long side along z, each bar a little different in size, offset and turn; only the top
+  // and front bars carry the (embossed) stamp
+  { const r = rng(17);
+    for (const [z0, rows] of [[0.24, [4, 3, 2, 1]], [0.6, [4, 3, 2]]] as [number, number[]][])
+      rows.forEach((n, row) => { for (let i = 0; i < n; i++) { const s = 0.92 + r() * 0.16, top = row === rows.length - 1 || (z0 > 0.5 && i === n - 1);
+        ingot2(G, -0.4 + (i - (n - 1) / 2) * 0.134 + (r() - 0.5) * 0.014 + (row % 2) * 0.01, 0.095 + row * 0.072, z0 + (r() - 0.5) * 0.03, Math.PI / 2 + (r() - 0.5) * (r() < 0.3 ? 0.22 : 0.06), s, top, i + row); } });
+    // two loose bars: one leaning against the stack, one on the deck
+    const lb = ingot2(G, -0.02, 0.0, 0.52, Math.PI / 2 + 0.1, 1.0, true, 1); lb.rotation.z = 0.62; lb.position.set(-0.08, 0.03, 0.5);
+    ingot2(G, -0.25, 0.0, 0.98, 0.5, 0.96, true, 2); }
+  // coins: a heap with two bars leaning out of it, two stacks (edges), and a short trail spilling over the deck
   const hp = coinHeap(0.24, 0.2, 0.15, 3, 18); hp.position.set(0.37, 0, 0.78); G.add(hp);
+  { const b1 = ingot2(hp, 0.08, 0.04, -0.02, 0.4, 0.9, true, 0); b1.rotation.set(0.0, 0.4, -0.55, "YXZ");
+    const b2 = ingot2(hp, -0.1, 0.02, 0.06, 2.2, 0.85, false, 1); b2.rotation.set(0.5, 2.2, 0.0, "YXZ"); }
   coinStack(G, 0.62, 0.74, 9, 2); coinStack(G, 0.68, 0.84, 13, 5);
-  for (const [x, z, a] of [[0.12, 1.02, 0.3], [0.5, 1.04, 1.8], [0.62, 0.98, 2.5]]) coin(G, x, COIN_T / 2, z, 0.04, a, 0.02);
+  for (const [x, z, rx, a] of [[0.36, 1.02, 0.5, 0.3], [0.27, 1.12, 0.05, 1.8], [0.2, 1.24, 1.45, 2.5]]) coin(G, x, rx > 1 ? COIN_R : COIN_T / 2 + Math.sin(rx) * COIN_R * 0.9, z, rx, a, 0.02);
   coin(G, 0.56, 0.026, 0.62, 1.25, 0.3, 0);
   // sacks
   sack2(G, 0.55, 0.06, 1, 0.3); sack2(G, 0.88, -0.14, 0.9, -0.5); dustSack(G, 0.86, 0.36, 0.9, 0.9);
@@ -606,7 +669,7 @@ export function gold2() {
   { const pan = g(); pan.position.set(-0.1, 0, 1.08); G.add(pan);
     lathe(pan, [[0, 0], [0.16, 0], [0.24, 0.07], [0.25, 0.075], [0.235, 0.075], [0.155, 0.012], [0, 0.012]], K.ironDk(), 40);
     for (let i = 0; i < 5; i++) nugget(pan, Math.cos(i * 1.3) * 0.075, 0.012, Math.sin(i * 1.3) * 0.065, 0.032 + (i % 3) * 0.01, 10 + i); }
-  const sc = scale(); sc.position.set(1.15, 0, 0.7); sc.rotation.y = -0.45; G.add(sc);
+  const sc = scale(); sc.position.set(1.32, 0, 0.62); sc.rotation.y = -0.2; G.add(sc);
   const B = strongbox2(); B.position.set(-0.55, 0, -0.5); B.rotation.y = 0.25; G.add(B);
   const pk = pick(); pk.position.set(0.1, 0.03, -0.42); pk.rotation.set(Math.PI / 2 - 0.04, 1.1, 0, "YXZ"); G.add(pk);
   return G;
@@ -617,11 +680,11 @@ export function gold2() {
  *  oak inside with the mine's paper label, iron straps round its curve, the hasp at its front edge; heaped above the
  *  rim with a mound of coins and two bars, a few coins spilled. o.open: lid angle in radians (0 shut) */
 export function strongbox2(o: { open?: number } = {}) {
-  const B = g(), oak = K.oak("#8a5530"), oakDk = K.oak("#6a4022"), iron = K.ironDk(), w = 0.66, d = 0.44, h = 0.34, t = 0.035;
+  const B = g(), oakM = oak("#8a5530"), oakDk = oak("#6a4022"), iron = K.ironDk(), w = 0.66, d = 0.44, h = 0.34, t = 0.035;
   // body
-  box(B, w, 0.04, d, oak, 0, 0, 0, 0.008);
-  for (const sz of [-1, 1]) box(B, w, h, t, oak, 0, 0, sz * (d / 2 - t / 2), 0.008);
-  for (const sx of [-1, 1]) box(B, t, h, d - 0.004, oak, sx * (w / 2 - t / 2), 0, 0, 0.008);
+  box(B, w, 0.04, d, oakM, 0, 0, 0, 0.008);
+  for (const sz of [-1, 1]) box(B, w, h, t, oakM, 0, 0, sz * (d / 2 - t / 2), 0.008);
+  for (const sx of [-1, 1]) box(B, t, h, d - 0.004, oakM, sx * (w / 2 - t / 2), 0, 0, 0.008);
   box(B, w + 0.03, 0.05, d + 0.03, oakDk, 0, 0, 0, 0.012);
   // velvet lining showing at the rim
   for (const sz of [-1, 1]) box(B, w - 2 * t, 0.07, 0.008, M.velvet(), 0, h - 0.075, sz * (d / 2 - t - 0.004), 0.002);
@@ -638,12 +701,12 @@ export function strongbox2(o: { open?: number } = {}) {
   { const st = mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 14, Math.PI), K.brassDk()); st.position.set(0, h - 0.07, d / 2 + 0.02); st.rotation.x = -Math.PI / 2; B.add(st);
     const pl = g(); pl.position.set(0, h - 0.08, d / 2 + 0.03); pl.rotation.set(0.25, 0, 0.12); B.add(pl);
     box(pl, 0.08, 0.075, 0.032, K.brass(), 0, -0.13, 0, 0.012);
-    const kh = mesh(new THREE.CircleGeometry(0.008, 12), flatPaint("#1b1410", 0.9)); kh.position.set(0, -0.1, 0.0165); pl.add(kh);
+    box(pl, 0.005, 0.02, 0.003, flatPaint("#5a3c1a", 0.9), 0, -0.11, 0.0165, 0.001);   // the keyhole: one short slot
     const S = g(); S.position.set(-0.024, -0.06, 0); S.rotation.y = 1.1; pl.add(S);
     tube(S, [[0, -0.03, 0], [0, 0.02, 0], [0.006, 0.042, 0], [0.024, 0.052, 0], [0.042, 0.042, 0], [0.048, 0.02, 0], [0.048, 0.004, 0]], 0.007, M.steel(), 28); }
   // the gold: a mound of coins, two bars and a few loose coins on top, strays on the floor
   const hp = coinHeap((w - 2 * t) / 2 + 0.01, (d - 2 * t) / 2 + 0.01, 0.13, 9, 16); hp.position.y = h - 0.06; B.add(hp);
-  ingot(B, 0.08, h + 0.03, 0.02, 0.4); ingot(B, -0.12, h + 0.01, -0.06, -0.3);
+  { const b1 = ingot2(B, 0.08, h + 0.03, 0.02, 0.4, 1, true, 0); b1.rotation.set(0, 0.4, -0.35, "YXZ"); ingot2(B, -0.12, h + 0.01, -0.06, -0.3, 0.95, false, 2); }
   for (const [x, z, a] of [[0.24, d / 2 + 0.12, 0.4], [0.38, d / 2 + 0.06, 2], [0.12, d / 2 + 0.2, 1]]) coin(B, x, COIN_T / 2, z, 0.03, a, 0.02);
   coin(B, 0.27, 0.05, d / 2 + 0.025, -1.2, 0.2, 0);
   // the lid: a curved shell (extruded arch) hinged at the back top edge, thrown back
@@ -652,11 +715,13 @@ export function strongbox2(o: { open?: number } = {}) {
     s.moveTo(d / 2 + ro * Math.cos(ao), 0); s.absarc(d / 2, cy, ro, ao, Math.PI - ao, false); s.lineTo(d / 2 - ri * Math.cos(ai), 0); s.absarc(d / 2, cy, ri, Math.PI - ai, ai, true); s.lineTo(d / 2 + ro * Math.cos(ao), 0); return s; };
   const toX = (geo: THREE.BufferGeometry, len: number, x0: number) => geo.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, x0 + len / 2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
   const Ld = new THREE.Group(); Ld.position.set(0, h, -d / 2); Ld.rotation.x = -(o.open ?? 1.82); B.add(Ld);
-  Ld.add(mesh(toX(new THREE.ExtrudeGeometry(arcShape(Rr, Rr - lt), { depth: w, bevelEnabled: false, curveSegments: 20 }), w, 0), oak));
+  Ld.add(mesh(toX(new THREE.ExtrudeGeometry(arcShape(Rr, Rr - lt), { depth: w, bevelEnabled: false, curveSegments: 20 }), w, 0), oakM));
   for (const x of [-0.17, 0.17, -w / 2 + 0.03, w / 2 - 0.03]) Ld.add(mesh(toX(new THREE.ExtrudeGeometry(arcShape(Rr + 0.007, Rr - lt - 0.005), { depth: 0.05, bevelEnabled: false, curveSegments: 20 }), 0.05, x), iron));
   // the label pasted inside the lid (a curved patch facing into the lid)
-  const lab = once("boxLab", () => canvasTex(512, 256, (c) => { c.fillStyle = "#efe0b8"; c.fillRect(0, 0, 512, 256); c.strokeStyle = "#7a1f28"; c.lineWidth = 10; c.strokeRect(14, 14, 484, 228); c.lineWidth = 3; c.strokeRect(30, 30, 452, 196);
-    c.fillStyle = "#3a2414"; c.textAlign = "center"; c.font = "bold 58px Georgia, serif"; c.fillText("GOLDEN FLEECE", 256, 104); c.font = "bold 34px Georgia, serif"; c.fillText("MINE", 256, 146); c.font = "italic 30px Georgia, serif"; c.fillText("S. P. Whitmore, Prop'r", 256, 196); }));
+  const lab = once("boxLab2", () => canvasTex(512, 256, (c) => { c.fillStyle = "#efe0b8"; c.fillRect(0, 0, 512, 256); c.strokeStyle = "#7a1f28"; c.lineWidth = 10; c.strokeRect(14, 14, 484, 228); c.lineWidth = 3; c.strokeRect(30, 30, 452, 196);
+    c.fillStyle = "#3a2414"; c.textAlign = "center";
+    const fit = (t: string, font: string, y: number, maxW = 380) => { c.font = font; const k = Math.min(1, maxW / c.measureText(t).width); c.save(); c.translate(256, y); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); };
+    fit("GOLDEN FLEECE", "bold 54px Georgia, serif", 100); fit("BANK", "bold 40px Georgia, serif", 150); fit("S. P. Whitmore, Pres't", "italic 28px Georgia, serif", 198, 340); }));
   { const ri = Rr - lt - 0.002, lg = new THREE.PlaneGeometry(0.3, 0.15, 1, 12), P = lg.attributes.position;
     for (let i = 0; i < P.count; i++) { const a = P.getY(i) / ri; P.setXYZ(i, P.getX(i), cy + ri * Math.cos(a), d / 2 + ri * Math.sin(a)); }
     lg.computeVertexNormals(); const lo = new THREE.Mesh(lg, std({ map: lab, roughness: 0.85 })); Ld.add(lo); }
@@ -672,7 +737,7 @@ export function strongbox2(o: { open?: number } = {}) {
 /** a coal bunker: plank walls on corner posts with a cap rail, a low front board, a faceted coal heap that rises above
  *  the walls and spills over the front, a few big lumps on the deck */
 export function coalBunker(seed = 7) {
-  const G = g(), r = rng(seed), W = 1.3, D = 1.0, H = 0.5, pl = K.pine("#a87444"), post = K.oak("#6e4224");
+  const G = g(), r = rng(seed), W = 1.3, D = 1.0, H = 0.5, pl = pine("#a87444"), post = oak("#6e4224");
   box(G, W, H, 0.05, pl, 0, 0, -D / 2, 0.01); for (const sx of [-1, 1]) box(G, 0.05, H, D, pl, sx * W / 2, 0, 0, 0.01);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(G, 0.09, H + 0.08, 0.09, post, sx * W / 2, 0, sz * D / 2, 0.014);
   box(G, W + 0.08, 0.05, 0.1, post, 0, H, -D / 2, 0.01); for (const sx of [-1, 1]) box(G, 0.1, 0.05, D + 0.02, post, sx * W / 2, H, 0, 0.01);
@@ -713,8 +778,8 @@ export function crate2(s = 0.7) {
   const G = g(); crateT ??= STENCIL([["GEOCIST", 84], ["HEATING CO.", 54], ["BOILER PARTS", 40]]);
   crateL ??= canvasTex(256, 192, (c) => { c.fillStyle = "#f1e6c8"; c.fillRect(0, 0, 256, 192); c.strokeStyle = "#7a1f28"; c.lineWidth = 6; c.strokeRect(8, 8, 240, 176); c.fillStyle = "#2c2418"; c.textAlign = "center";
     c.font = "bold 26px Georgia, serif"; c.fillText("FROM ST. LOUIS", 128, 52); c.font = "italic 22px Georgia, serif"; c.fillText("per steamer", 128, 86); c.font = "bold 28px Georgia, serif"; c.fillText("COPPER", 128, 128); c.fillText("LANDING", 128, 162); });
-  box(G, s, s, s, K.pine(), 0, 0, 0, 0.012);
-  const bat = K.oak("#8a5f36");
+  box(G, s, s, s, pine(), 0, 0, 0, 0.012);
+  const bat = oak("#8a5f36");
   for (const z of [-1, 1]) { decal(G, crateT, s * 0.8, s * 0.8, 0, s / 2, z * (s / 2 + 0.016), z > 0 ? 0 : Math.PI);
     for (const y of [0, s - 0.07]) box(G, s + 0.02, 0.07, 0.028, bat, 0, y, z * s / 2, 0.008);
     for (const x of [-1, 1]) box(G, 0.07, s - 0.14, 0.028, bat, x * (s / 2 - 0.035), 0.07, z * s / 2, 0.008); }
@@ -731,12 +796,12 @@ export function barrel2(col = "#c08440") {
   for (let i = 0; i <= 16; i++) { const y = (i / 16) * H; prof.push(new THREE.Vector2(rad(y), y)); }
   const geo = new THREE.LatheGeometry(prof, 40), uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * 0.32) / 0.9, (uv.getY(i) * H) / 0.9);
-  G.add(mesh(geo, wood({ base: col, metres: 0.9, box: false, width: 0.1, len: 0, nails: false, grain: 1.5, edge: 0.2, seamWidth: 0.011, variation: 0.11 })));
+  G.add(mesh(geo, wood({ base: col, metres: 0.9, box: false, width: 0.1, len: 0, nails: false, knots: 0, grain: 1.5, edge: 0.2, seamWidth: 0.011, variation: 0.11 })));
   for (const u of [0.07, 0.24, 0.76, 0.93]) { const y = u * H; const hp = mesh(new THREE.CylinderGeometry(rad(y + 0.03) + 0.008, rad(y - 0.03) + 0.008, 0.06, 40, 1, true), K.ironDk()); hp.position.y = y; G.add(hp); }
-  lathe(G, [[rad(H) - 0.018, H - 0.045], [rad(H) - 0.018, H - 0.002], [rad(H), H]].reverse() as P2, K.oak("#8a5a2c"), 40);
-  const lid = mesh(new THREE.CylinderGeometry(rad(H) - 0.02, rad(H) - 0.02, 0.02, 28), K.oak("#b87c3c")); lid.position.y = H - 0.035; G.add(lid);
-  box(G, 0.4, 0.008, 0.04, K.oak("#8a5a2c"), 0, H - 0.026, 0.06, 0.003);
-  const bung = mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.03, 12), K.oak("#5a3a22")); bung.rotation.x = Math.PI / 2; bung.position.set(0, H * 0.5, rad(H / 2) + 0.005); G.add(bung);
+  lathe(G, [[rad(H) - 0.018, H - 0.045], [rad(H) - 0.018, H - 0.002], [rad(H), H]].reverse() as P2, oak("#8a5a2c"), 40);
+  const lid = mesh(new THREE.CylinderGeometry(rad(H) - 0.02, rad(H) - 0.02, 0.02, 28), oak("#b87c3c")); lid.position.y = H - 0.035; G.add(lid);
+  box(G, 0.4, 0.008, 0.04, oak("#8a5a2c"), 0, H - 0.026, 0.06, 0.003);
+  const bung = mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.03, 12), oak("#5a3a22")); bung.rotation.x = Math.PI / 2; bung.position.set(0, H * 0.5, rad(H / 2) + 0.005); G.add(bung);
   const lb = new THREE.Mesh(new THREE.CylinderGeometry(rad(H / 2) + 0.003, rad(H / 2) + 0.003, 0.22, 32, 1, true, -0.7, 1.4), std({ map: barrelT, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
   lb.position.y = H * 0.62; G.add(lb);
   return G;
@@ -750,7 +815,7 @@ export function barrel2(col = "#c08440") {
 export function ledger(p: THREE.Object3D, x: number, y: number, z: number, ry = 0, w = 0.46, d = 0.32) {
   const L = g(); L.position.set(x, y, z); L.rotation.y = ry; p.add(L);
   for (const sx of [-1, 1]) { box(L, w / 2 + 0.012, 0.008, d + 0.02, M.ribbon(), sx * (w / 4 + 0.004), 0, 0, 0.003);
-    for (const sz of [-1, 1]) { const cn = box(L, 0.05, 0.009, 0.05, K.oak("#4a2a18"), sx * (w / 2 - 0.012), 0, sz * (d / 2 - 0.012), 0.003); cn.rotation.y = Math.PI / 4; }
+    for (const sz of [-1, 1]) { const cn = box(L, 0.05, 0.009, 0.05, oak("#4a2a18"), sx * (w / 2 - 0.012), 0, sz * (d / 2 - 0.012), 0.003); cn.rotation.y = Math.PI / 4; }
     box(L, w / 2 - 0.01, 0.014, d - 0.01, M.paper(), sx * (w / 4 + 0.002), 0.008, 0, 0.005); }
   const tx = once("ledgerT", () => canvasTex(1024, 704, (c) => {
     c.fillStyle = "#f6eed8"; c.fillRect(0, 0, 1024, 704);
@@ -788,17 +853,17 @@ export function spittoon() {
  *  and a quill in a pen tray, a seal and a stick of red wax, a money pouch with a coin stack, a hand bell, an oil lamp
  *  with a glowing chimney, a top hat; a spindle-back chair behind and a brass spittoon beside it */
 export function desk2(light = true) {
-  const G = g(), oak = K.oak("#7e4e2c"), oakDk = K.oak("#5e3a20"), oakLt = K.oak("#9a643a");
+  const G = g(), oakM = oak("#7e4e2c"), oakDk = oak("#5e3a20"), oakLt = oak("#9a643a");
   for (const sx of [-1, 1]) { const px = sx * 0.52;
-    box(G, 0.46, 0.7, 0.72, oak, px, 0.02, 0, 0.012); box(G, 0.5, 0.04, 0.76, oakDk, px, 0, 0, 0.012);
+    box(G, 0.46, 0.7, 0.72, oakM, px, 0.02, 0, 0.012); box(G, 0.5, 0.04, 0.76, oakDk, px, 0, 0, 0.012);
     for (let i = 0; i < 3; i++) { const y = 0.08 + i * 0.21; box(G, 0.4, 0.18, 0.02, oakLt, px, y, -0.365, 0.008);
       const pull = mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 14, Math.PI), K.brass()); pull.rotation.set(0, Math.PI, Math.PI); pull.position.set(px, y + 0.09, -0.385); G.add(pull);
       box(G, 0.08, 0.035, 0.008, K.brass(), px, y + 0.09, -0.378, 0.003); }
     // panelled front towards the visitor: a raised panel in a frame
     box(G, 0.36, 0.5, 0.018, oakDk, px, 0.12, 0.365, 0.006); box(G, 0.3, 0.44, 0.022, oakLt, px, 0.15, 0.368, 0.01); }
   box(G, 0.6, 0.12, 0.02, oakDk, 0, 0.6, -0.36, 0.006);
-  box(G, 0.6, 0.66, 0.02, oak, 0, 0.06, 0.34, 0.006); box(G, 0.48, 0.5, 0.02, oakLt, 0, 0.12, 0.35, 0.008);
-  box(G, 1.64, 0.05, 0.88, oak, 0, 0.72, 0, 0.015);
+  box(G, 0.6, 0.66, 0.02, oakM, 0, 0.06, 0.34, 0.006); box(G, 0.48, 0.5, 0.02, oakLt, 0, 0.12, 0.35, 0.008);
+  box(G, 1.64, 0.05, 0.88, oakM, 0, 0.72, 0, 0.015);
   box(G, 1.66, 0.02, 0.9, oakDk, 0, 0.7, 0, 0.008);
   box(G, 1.4, 0.006, 0.68, M.leather(), 0, 0.77, 0, 0);
   { const bd = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.31, 4, 1).rotateZ(Math.PI / 4).scale(2.2, 1.05, 1).rotateX(-Math.PI / 2), flatPaint("#d8a648", 0.5)); bd.position.y = 0.777; G.add(bd); }
@@ -839,11 +904,11 @@ export function desk2(light = true) {
   const hat = topHat(); hat.position.set(0.62, T, -0.2); hat.rotation.y = 0.3; G.add(hat);
   // the chair behind
   const C = g(); C.position.set(0, 0, -0.78); G.add(C);
-  box(C, 0.5, 0.05, 0.46, oak, 0, 0.45, 0, 0.012);
+  box(C, 0.5, 0.05, 0.46, oakM, 0, 0.45, 0, 0.012);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(C, 0.022, 0.018, 0.45, oakDk, sx * 0.21, 0, sz * 0.19, 10);
   for (const sx of [-1, 1]) cyl(C, 0.022, 0.02, 0.55, oakDk, sx * 0.21, 0.5, -0.2, 10);
-  for (let i = 0; i < 5; i++) cyl(C, 0.01, 0.01, 0.42, oak, -0.14 + i * 0.07, 0.52, -0.2, 6);
-  box(C, 0.5, 0.08, 0.05, oak, 0, 0.98, -0.2, 0.015);
+  for (let i = 0; i < 5; i++) cyl(C, 0.01, 0.01, 0.42, oakM, -0.14 + i * 0.07, 0.52, -0.2, 6);
+  box(C, 0.5, 0.08, 0.05, oakM, 0, 0.98, -0.2, 0.015);
   const sp = spittoon(); sp.position.set(1.0, 0, 0.2); G.add(sp);
   return G;
 }
@@ -852,8 +917,8 @@ export function desk2(light = true) {
  *  grip and latch, a brass bezel each side */
 export function telegraph2() {
   const G = g();
-  box(G, 0.64, 0.06, 0.64, K.oak("#5e3a20"), 0, 0, 0, 0.015);
-  box(G, 0.56, 0.05, 0.56, K.oak("#7a4a28"), 0, 0.06, 0, 0.012);
+  box(G, 0.64, 0.06, 0.64, oak("#5e3a20"), 0, 0, 0, 0.015);
+  box(G, 0.56, 0.05, 0.56, oak("#7a4a28"), 0, 0.06, 0, 0.012);
   lathe(G, [[0.21, 0.11], [0.21, 0.14], [0.17, 0.16], [0.1, 0.22], [0.075, 0.32], [0.068, 0.85], [0.09, 0.9], [0.11, 0.95], [0, 0.96]], K.brass(), 40);
   for (const y of [0.4, 0.62]) { const band = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 28), K.brassDk()); band.position.y = y; G.add(band); }
   const hd = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 56), K.brass()); hd.rotation.x = Math.PI / 2; hd.position.set(0, 1.22, 0); G.add(hd);
@@ -869,7 +934,7 @@ export function telegraph2() {
   const lev = new THREE.Group(); lev.position.set(0.3, 1.22, 0); lev.rotation.z = -0.5; G.add(lev);
   box(lev, 0.045, 0.4, 0.032, K.brassDk(), 0, 0, 0, 0.012);
   box(lev, 0.03, 0.08, 0.04, K.brass(), 0.02, 0.3, 0, 0.008);
-  const grip = mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.13, 14), K.oak("#2a1b14")); grip.position.y = 0.44; lev.add(grip);
+  const grip = mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.13, 14), oak("#2a1b14")); grip.position.y = 0.44; lev.add(grip);
   const hub2 = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 20), K.brass()); hub2.rotation.z = Math.PI / 2; hub2.position.set(0.28, 1.22, 0); G.add(hub2);
   return G;
 }

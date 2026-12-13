@@ -111,10 +111,10 @@ const once = <T>(k: string, f: () => T): T => { if (!memo.has(k)) memo.set(k, f(
 const col = (h: string) => new THREE.Color(h);
 const flat = (c: string, r = 0.8) => once("f" + c + r, () => flatPaint(c, r));
 const facet = (c = "#ffffff", r = 0.9) => once("fac" + c + r, () => new THREE.MeshStandardMaterial({ color: c, vertexColors: true, flatShading: true, roughness: r }));
-const clap = (base: string, seed = 9) => wood({ base, metres: 1.5, width: 0.17, len: 0, nails: false, grain: 0.15, edge: 0.13, seed });
-const boards = (base: string, seed = 3) => wood({ base, metres: 1.6, width: 0.3, len: 0, nails: false, grain: 0.6, edge: 0.12, vertical: true, seed });
+const clap = (base: string, seed = 9) => wood({ base, metres: 1.5, width: 0.17, len: 0, nails: false, knots: 0, grain: 0.15, edge: 0.13, seed });
+const boards = (base: string, seed = 3) => wood({ base, metres: 1.6, width: 0.3, len: 0, nails: false, knots: 0, grain: 0.6, edge: 0.12, vertical: true, seed });
 const shingle = (base: string) => wood({ base, metres: 1.2, width: 0.2, len: 0.42, nails: false, grain: 0.25, edge: 0.16, seamWidth: 0.02, knots: 0, seed: 17 });
-const planks = (base = "#bf9563") => wood({ base, metres: 2.4, width: 0.26, len: 3.2, nails: false, grain: 0.8, edge: 0.15, knots: 1, seed: 23 });
+const planks = (base = "#bf9563") => wood({ base, metres: 2.4, width: 0.26, len: 3.2, nails: false, grain: 0.8, edge: 0.15, knots: 0, seed: 23 });
 const stone = (base: string, seed = 12, metres = 5) => once("st" + base + seed, () => paintedStone({ base, metres, cracks: 5, seed }));
 const iron = () => once("ironW", () => paintedMetal("#2c323c", { rough: 0.5, metal: 0.15 }));
 
@@ -426,7 +426,7 @@ function bake(root: THREE.Object3D) {
 const barrelGeo = () => once("barrelG", () => { const pr: THREE.Vector2[] = []; for (let i = 0; i <= 8; i++) { const y = (i / 8) * 0.86; pr.push(new THREE.Vector2(0.28 + 0.05 * Math.sin((Math.PI * y) / 0.86), y)); } pr.push(new THREE.Vector2(0.24, 0.86), new THREE.Vector2(0, 0.86)); pr.unshift(new THREE.Vector2(0, 0)); return new THREE.LatheGeometry(pr, 12); });
 function barrel(p: O3, x: number, y: number, z: number, c = "#b9793e", side = false) {
   const G = new THREE.Group(); G.position.set(x, y, z); if (side) { G.rotation.z = Math.PI / 2; G.position.y += 0.32; } p.add(G);
-  G.add(mesh(barrelGeo(), wood({ base: c, metres: 0.9, width: 0.1, len: 0, nails: false, grain: 1.2, edge: 0.2, vertical: true, seed: 3 })));
+  G.add(mesh(barrelGeo(), wood({ base: c, metres: 0.9, width: 0.1, len: 0, nails: false, knots: 0, grain: 1.2, edge: 0.2, vertical: true, seed: 3 })));
   for (const u of [0.12, 0.74]) { const h = mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.07, 12, 1, true), iron()); h.position.y = u; G.add(h); }
   return G;
 }
@@ -666,7 +666,7 @@ function wharf(T: O3, ropes: Ropes) {
   box(G, 0.34, 0.42, W.z1 - W.z0 + 0.3, dk, W.x1 + 0.08, y - 0.5, (W.z0 + W.z1) / 2);
   for (const z of [W.z0, W.z1]) box(G, W.x1 - W.x0, 0.42, 0.3, dk, (W.x0 + W.x1) / 2, y - 0.5, z);
   for (let z = W.z0; z <= W.z1 + 0.01; z += 3.25) { cyl(G, 0.2, 0.22, y + 1.8, pile, W.x1 + 0.25, -1.8, z, 8); if (z < W.z1 - 1) { beam(G, [W.x1 + 0.12, -0.3, z], [W.x1 + 0.12, y - 0.5, z + 3.25], 0.12, pile); beam(G, [W.x1 + 0.12, y - 0.5, z], [W.x1 + 0.12, -0.3, z + 3.25], 0.12, pile); } }
-  for (let z = W.z0 + 1.6; z < W.z1; z += 6.5) for (const x of [-27.5, -31, -34.5]) cyl(G, 0.18, 0.2, y + 1.8, pile, x, -1.8, z, 7);
+  for (let z = W.z0 + 1.6; z < W.z1; z += 6.5) for (const x of [-27.5, -31, -34.5]) cyl(G, 0.18, 0.2, y + 1.5, pile, x, -1.8, z, 7); // tops stop under the deck
   for (let z = W.z0 + 4.9; z < W.z1; z += 6.5) box(G, 0.26, y + 0.35, 0.3, dk, W.x1 + 0.45, -0.6, z);
   // bollards
   for (let z = W.z0 + 2.5; z < W.z1; z += 9.5) lathe(G, [[0.24, 0], [0.24, 0.08], [0.15, 0.14], [0.13, 0.42], [0.22, 0.5], [0.24, 0.58], [0, 0.6]], iron(), 10, W.x1 - 0.5, y, z);
@@ -706,7 +706,7 @@ function rowboat(c = "#2f7a4f") {
   const shape = new THREE.Shape(); const N = 24;
   for (let i = 0; i <= N; i++) { const t = i / N; shape.lineTo((B / 2) * prof(t), -L / 2 + L * t); } for (let i = N; i >= 0; i--) { const t = i / N; shape.lineTo((-B / 2) * prof(t), -L / 2 + L * t); }
   const g = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false, curveSegments: 4 }); g.rotateX(Math.PI / 2); g.translate(0, 0.45, 0);
-  const hull = mesh(g, [flat("#c9a46a", 0.8), wood({ base: c, metres: 1, width: 0.14, len: 0, nails: false, grain: 0.2, edge: 0.2, seed: 2 })]); G.add(hull);
+  const hull = mesh(g, [flat("#c9a46a", 0.8), wood({ base: c, metres: 1, width: 0.14, len: 0, nails: false, knots: 0, grain: 0.2, edge: 0.2, seed: 2 })]); G.add(hull);
   const rim = new THREE.Shape(); for (let i = 0; i <= N; i++) { const t = i / N; rim.lineTo((B / 2 + 0.04) * prof(t), -L / 2 + L * t); } for (let i = N; i >= 0; i--) { const t = i / N; rim.lineTo((-B / 2 - 0.04) * prof(t), -L / 2 + L * t); }
   const hole = new THREE.Path(); for (let i = 0; i <= N; i++) { const t = i / N; hole.lineTo((B / 2 - 0.08) * prof(t) * 0.97, -L / 2 + 0.12 + (L - 0.24) * t); } for (let i = N; i >= 0; i--) { const t = i / N; hole.lineTo((-B / 2 + 0.08) * prof(t) * 0.97, -L / 2 + 0.12 + (L - 0.24) * t); } rim.holes.push(hole);
   const rg = new THREE.ExtrudeGeometry(rim, { depth: 0.07, bevelEnabled: false }); rg.rotateX(Math.PI / 2); rg.translate(0, 0.5, 0); G.add(mesh(rg, K.white()));
@@ -780,7 +780,7 @@ function fenceLine(T: O3, a: [number, number], b: [number, number], m: THREE.Mat
 /** the freight wagon parked on Front Street: blue bed with plank sides, red wheels and running gear, tongue down */
 function wagon(T: O3, x: number, z: number, ry: number) {
   const G = new THREE.Group(); G.position.set(x, PL + 0.02, z); G.rotation.y = ry; T.add(G);
-  const blue = wood({ base: "#2f5f9c", metres: 1.2, width: 0.22, len: 0, nails: false, grain: 0.3, edge: 0.18, seed: 6 }), red = flat("#c0392b", 0.6);
+  const blue = wood({ base: "#2f5f9c", metres: 1.2, width: 0.22, len: 0, nails: false, knots: 0, grain: 0.3, edge: 0.18, seed: 6 }), red = flat("#c0392b", 0.6);
   box(G, 1.5, 0.12, 4.0, planks("#b48a5a"), 0, 1.0, 0); for (const s of [-1, 1]) box(G, 0.08, 0.7, 4.0, blue, s * 0.76, 1.0, 0); for (const s of [-1, 1]) box(G, 1.6, 0.7, 0.08, blue, 0, 1.0, s * 2.0);
   for (const s of [-1, 1]) { box(G, 0.12, 0.12, 4.0, red, s * 0.5, 0.82, 0); }
   for (const [zz, r] of [[1.35, 0.52], [-1.35, 0.72]] as [number, number][]) { box(G, 1.9, 0.12, 0.12, red, 0, r - 0.06, zz); for (const s of [-1, 1]) wheel(G, s * 0.98, r, zz, r, red, 12); }
@@ -957,7 +957,7 @@ function woodyard(F: O3, ropes: Ropes) {
   // a plank landing stage on piles out to the channel
   const dk = planks("#b48a5a"), pile = K.board("#6e5236");
   box(G, 6.0, 0.2, 9.0, dk, 38.5, 1.15, 8);
-  for (const z of [4, 8, 12]) for (const x of [36, 39, 41.4]) cyl(G, 0.16, 0.18, 3.2, pile, x, -1.9, z, 7);
+  for (const z of [4, 8, 12]) for (const x of [36, 39, 41.4]) cyl(G, 0.16, 0.18, 2.95, pile, x, -1.9, z, 7);
   box(G, 0.26, 0.3, 9.2, K.oak("#5e4027"), 35.5, 0.95, 8);
   // cordwood ranks along the bank (long faces to the river, so the boats see stacked logs)
   for (const [x, z, len] of [[46.0, -6, 6], [46.0, 1.5, 6], [47.6, 13, 7], [49.0, 22, 6], [49.6, -2.5, 5]] as V3[]) cordRank(G, x, groundY(x, z), z, len, 1.7, 0);
@@ -984,7 +984,7 @@ function flatboat() {
   box(G, B + 0.16, 0.16, L - 2.2, K.oak("#5e4027"), 0, 0.45, 0);
   const cab = boards("#a87850", 41); box(G, B - 0.6, 1.9, 8.4, cab, 0, 0.72, -0.8);
   const rg = new THREE.CylinderGeometry(2.6, 2.6, 8.8, 14, 1, false, -0.85, 1.7); rg.rotateX(-Math.PI / 2);
-  const rf = mesh(rg, wood({ base: "#a8503a", metres: 1.4, width: 0.3, len: 0, nails: false, grain: 0.3, edge: 0.15, seed: 42 })); rf.position.set(0, 0.72 + 1.9 - 2.6 * Math.cos(0.85) + 0.04, -0.8); G.add(rf);
+  const rf = mesh(rg, wood({ base: "#a8503a", metres: 1.4, width: 0.3, len: 0, nails: false, knots: 0, grain: 0.3, edge: 0.15, seed: 42 })); rf.position.set(0, 0.72 + 1.9 - 2.6 * Math.cos(0.85) + 0.04, -0.8); G.add(rf);
   box(G, 0.1, 1.6, 0.9, K.red(), 0, 0.72, 3.42 - 0.02); box(G, 0.9, 1.6, 0.1, K.red(), 0, 0.72, 3.42);
   winX(G, B / 2 - 0.3, 1.5, -2.5, 0.7, 0.6, flat("#e9d9b8"), null);
   cyl(G, 0.09, 0.09, 1.4, iron(), 1.0, 2.9, -3.6, 8);
@@ -1009,7 +1009,7 @@ function keelboat() {
   const G = new THREE.Group(), L = 17, B = 3.2, N = 28, prof = (t: number) => Math.pow(Math.sin(Math.PI * t), 0.55);
   const sh = new THREE.Shape(); for (let i = 0; i <= N; i++) { const t = i / N; sh.lineTo((B / 2) * prof(t), -L / 2 + L * t); } for (let i = N; i >= 0; i--) { const t = i / N; sh.lineTo((-B / 2) * prof(t), -L / 2 + L * t); }
   const g = new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false, curveSegments: 4 }); g.rotateX(Math.PI / 2); g.translate(0, 0.75, 0);
-  G.add(mesh(g, [planks("#c29a66"), wood({ base: "#2f5f7a", metres: 1.2, width: 0.2, len: 0, nails: false, grain: 0.3, edge: 0.18, seed: 44 })]));
+  G.add(mesh(g, [planks("#c29a66"), wood({ base: "#2f5f7a", metres: 1.2, width: 0.2, len: 0, nails: false, knots: 0, grain: 0.3, edge: 0.18, seed: 44 })]));
   const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false, curveSegments: 4 }); sg.rotateX(Math.PI / 2); sg.scale(1.03, 1, 1.01); sg.translate(0, 0.78, 0); G.add(mesh(sg, K.white()));
   const cb = boards("#c9a476", 45); box(G, B - 1.1, 1.5, 9.5, cb, 0, 0.75, -0.8);
   const rf = new THREE.CylinderGeometry(4, 4, 9.9, 12, 1, false, -0.27, 0.54); rf.rotateX(-Math.PI / 2); const r = mesh(rf, flat("#7a3a2a", 0.8)); r.position.set(0, 0.75 + 1.5 - 4 * Math.cos(0.27) + 0.04, -0.8); G.add(r);
@@ -1105,7 +1105,7 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     for (let i = 0; i < 7; i++) { const x = cx + (R() - 0.5) * 26, z = cz + (R() - 0.5) * 26, [l, r] = shoreAt(z), s = x < (l + r) / 2 ? -1 : 1, d = s < 0 ? l - x : x - r; if (d < 30 || !free(s, d, x, z)) continue;
       const k: TreeKind = hh > 60 || R() < 0.3 ? "pine" : R() < 0.7 ? "oak" : "cotton"; trees.push({ k, x, y: groundY(x, z) - 0.4, z, s: 1.0 + R() * 0.5, ry: R() * TAU, c: pick(LEAF[k]), lod: lodOf(d, z) }); } }
   // poplars by the farm and the church, a few big trees behind the town
-  for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), lod: 1 });
+  for (const [x, z] of [[68, -250], [73, -254], [78, -257.5], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), lod: 1 });
   for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), lod: 1 });
   W.add(named(forest(trees), "trees"));
 

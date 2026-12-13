@@ -69,6 +69,8 @@ export type EmitterOpts = {
   floor?: number;
   /** [lit, shadow] paint in place of the kind's own (smoke: its fresh colours; it still greys with age) */
   colors?: [string, string];
+  /** velocity stretch of the cards (s; the kind's own when left out) */
+  stretch?: number;
 };
 export type Emitter = {
   group: THREE.Group; kind: Kind; opts: EmitterOpts;
@@ -82,9 +84,9 @@ export type Emitter = {
 /** emitter points on the old littleWren() of river.ts, in its group's frame (that group stands at y = DECK_Y) */
 export const WREN = {
   /** the boiler's own stack: the mouth inside the flared crown */
-  stack: [0.5, 9.98, -2.65] as V3,
+  stack: [0.5, 9.88, -2.65] as V3,
   /** the twin stack beside it */
-  twin: [-1.0, 9.98, -2.65] as V3,
+  twin: [-1.0, 9.88, -2.65] as V3,
   /** the brass whistle on the boiler top */
   whistle: [0.8, 2.84, 0.2] as V3,
   /** the safety valve on the steam dome */
@@ -115,9 +117,10 @@ const perp = (d: V3): [V3, V3] => { const r: V3 = Math.abs(d[1]) < 0.9 ? [0, 1, 
 export const burstFire = (t: number, start = 0) => 1 - sst(start + 0.25, start + 1.8, t);
 
 const PAL = {
-  steamLit: lin("#fffaf0"), steamShd: lin("#9cb1d3"),
-  chuffLit: lin("#f8f4ee"), chuffShd: lin("#98a7c3"),
-  smokeLit0: lin("#86725f"), smokeShd0: lin("#2a2430"), smokeLit1: lin("#cdc5ba"), smokeShd1: lin("#76788f"),
+  steamLit: lin("#fff8ec"), steamShd: lin("#a9aacb"),
+  chuffLit: lin("#fbf5ea"), chuffShd: lin("#a4a6c6"),
+  smokeLit0: lin("#9e8c7e"), smokeShd0: lin("#4e4658"), smokeLit1: lin("#d8d0c6"), smokeShd1: lin("#8c8aa8"),
+  sootLit: lin("#6e5e66"), sootShd: lin("#3a2e3c"), flashLit: lin("#ffe27a"), flashShd: lin("#ff7a2a"),
   capLit: lin("#fff4e2"), capShd: lin("#8a9abd"), stemLit: lin("#ddd6cd"), stemShd: lin("#6e7591"), baseLit: lin("#cfc6bb"), baseShd: lin("#6d6b7c"),
 };
 
@@ -128,7 +131,7 @@ type KP = { rate: number; life: number; size: number; speed: number; spread: num
   s0: number; s1: number; ts: number; sl: number; tin: number; fo: number; thin: number; stretch: number; wob: number; sway: number; expand: number; te: number; pull: number; opacity: number };
 const KINDS: Record<Kind, KP> = {
   smoke: { rate: 14, life: 7.5, size: 0.85, speed: 2.0, spread: 0.2, wind: [0.3, 0, -1.7], rise: 1.2, tj: 0.45, tr: 2.8, rl: 0.12, tw: 0.9,
-    s0: 0.75, s1: 2.6, ts: 1.6, sl: 0.3, tin: 0.04, fo: 0.45, thin: 0.35, stretch: 0.07, wob: 0.12, sway: 0.35, expand: 0.15, te: 1.5, pull: 0.35, opacity: 0.96 },
+    s0: 0.75, s1: 2.2, ts: 2.6, sl: 0.32, tin: 0.04, fo: 0.45, thin: 0.35, stretch: 0.07, wob: 0.12, sway: 0.35, expand: 0.06, te: 1.5, pull: 0.35, opacity: 0.96 },
   steam: { rate: 34, life: 1.6, size: 0.3, speed: 7, spread: 0.08, wind: [0.3, 0, -1.7], rise: 0.9, tj: 0.13, tr: 1.6, rl: 0.2, tw: 0.5,
     s0: 0.7, s1: 3.6, ts: 0.45, sl: 0.5, tin: 0.012, fo: 0.6, thin: 0.1, stretch: 0.05, wob: 0.1, sway: 0.12, expand: 0.3, te: 0.6, pull: 0.45, opacity: 1 },
   chuff: { rate: 3, life: 2.6, size: 0.6, speed: 3.2, spread: 0.12, wind: [0.3, 0, -1.7], rise: 0.8, tj: 0.22, tr: 2.0, rl: 0.15, tw: 0.6,
@@ -219,7 +222,10 @@ class Em {
     if (a < 0 || a >= L || h(11) >= this.str(te)) return;
     const si = this.at.length > 1 ? Math.min(this.at.length - 1, Math.floor(h(2) * this.at.length)) : 0;
     const D = this.dirs[si % this.dirs.length], [U, W] = this.perps[si % this.perps.length];
-    const ang = this.spread * Math.sqrt(h(3)), ph = 6.2832 * h(4), ca = Math.cos(ang), sa = Math.sin(ang), cp = Math.cos(ph), sp = Math.sin(ph);
+    // a valve or whistle opening: for its first 0.3 s a fast, narrow, stretched jet, then the normal bloom
+    const jet = kind === "steam" && isFinite(this.start) ? 1 - sst(this.start + 0.22, this.start + 0.34, te) : 0;
+    speedMul *= 1 + 0.7 * jet;
+    const ang = this.spread * (1 - 0.6 * jet) * Math.sqrt(h(3)), ph = 6.2832 * h(4), ca = Math.cos(ang), sa = Math.sin(ang), cp = Math.cos(ph), sp = Math.sin(ph);
     const d: V3 = [D[0] * ca + (U[0] * cp + W[0] * sp) * sa, D[1] * ca + (U[1] * cp + W[1] * sp) * sa, D[2] * ca + (U[2] * cp + W[2] * sp) * sa];
     const v0 = this.speed * speedMul * (0.75 + 0.5 * h(5));
     const jE = v0 * ex(a, P.tj), jV = v0 * Math.exp(-a / P.tj);
@@ -229,18 +235,22 @@ class Em {
     const sw = P.sway * (Math.sin(0.83 * te + 6.28 * hsh(s, 0, 22)) + 0.6 * Math.sin(2.1 * te + 6.28 * hsh(s, 0, 23))), swE = (sw * a) / (1 + 0.25 * a);
     const eb = 6.2832 * h(6), es = P.expand * (0.4 + 0.6 * h(7)), eE = es * ex(a, P.te), eV = es * Math.exp(-a / P.te);
     const e: V3 = [U[0] * Math.cos(eb) + W[0] * Math.sin(eb), U[1] * Math.cos(eb) + W[1] * Math.sin(eb), U[2] * Math.cos(eb) + W[2] * Math.sin(eb)];
-    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a);
+    const u0 = a / L;
+    // old puffs fade by shrinking as much as by alpha (ragged, wispy ends rather than see-through ghosts)
+    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a) * (1 - 0.45 * sst(P.fo, 1, u0)) * (1 - 0.35 * jet * Math.exp(-a / 0.2));
     const wb = P.wob * size, wo1 = wb * Math.sin(1.7 * a + 6.28 * h(9)), wo2 = 0.6 * wb * Math.sin(1.3 * a + 6.28 * h(10));
-    const ox = d[0] * jE + w[0] * wE + sd[0] * (swE + wo1) + e[0] * eE;
+    // heat shimmer: a small quick kink sideways right at the mouth of a jet
+    const kink = jet * 0.12 * size * Math.sin(26 * a + 6.28 * h(16)) * sst(0, 0.04, a) * Math.exp(-a / 0.2);
+    const ox = d[0] * jE + w[0] * wE + sd[0] * (swE + wo1 + kink) + e[0] * eE;
     const oy = d[1] * jE + rE + w[1] * wE + sd[1] * (swE + wo1) + e[1] * eE + wo2;
     const oz = d[2] * jE + w[2] * wE + sd[2] * (swE + wo1) + e[2] * eE;
     const vx = d[0] * jV + w[0] * wV + e[0] * eV, vy = d[1] * jV + rV + w[1] * wV + e[1] * eV, vz = d[2] * jV + w[2] * wV + e[2] * eV;
     const u = a / L;
-    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst(P.fo * L, L, a)) * (1 - P.thin * u);
+    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.25 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
     const rot = 6.2832 * h(12) + (h(13) - 0.5) * 0.8 * a;
     let fy = oy, fvy = vy;
     if (this.o.floor !== undefined) {   // ride over the floor: the puff's lowest lobe stays above it
-      const y0 = (this.local ? this.at[si][1] : this.atW[si][1]) + oy, lo = this.o.floor + 0.42 * size;
+      const y0 = (this.local ? this.at[si][1] : this.atW[si][1]) + oy, lo = this.o.floor + 0.55 * size;
       if (y0 < lo) { fy = lo - (y0 - oy); fvy = Math.max(0, vy); }
     }
     let lit: V3, shd: V3, glow = 0;
@@ -252,7 +262,9 @@ class Em {
     else if (kind === "chuff") { lit = PAL.chuffLit; shd = PAL.chuffShd; }
     else { lit = PAL.steamLit; shd = PAL.steamShd; }
     if (kind === "burst") glow = (this.o.glow ?? 1) * burstFire(t, this.start) * Math.exp(-a / 0.16) * 0.6;
-    this.out(si, ox, fy, oz, size, vx * P.stretch, fvy * P.stretch, vz * P.stretch, glow, rot, alpha, h(15), this.o.pull ?? P.pull, lit, shd);
+    let st = this.o.stretch ?? P.stretch;
+    if (jet > 0) { const vl = Math.hypot(vx, fvy, vz) || 1; st = Math.max(st, (0.8 * size * jet * Math.exp(-a / 0.25)) / vl); }
+    this.out(si, ox, fy, oz, size, vx * st, fvy * st, vz * st, glow, rot, alpha, h(15), this.o.pull ?? P.pull, lit, shd);
   }
 
   /** the far explosion: a rising head that opens into a rolling ring cap over a narrowing stem, a dark skirt at the foot */
@@ -318,11 +330,11 @@ const VERT = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 attribute vec4 iA; attribute vec4 iB; attribute vec4 iV; attribute vec3 iLit; attribute vec3 iShd;
-uniform vec3 uSun;
+uniform vec3 uSun; uniform float uInkPass;
 varying vec2 vP; varying vec2 vAx; varying vec3 vSun; varying vec3 vLit; varying vec3 vShd; varying float vAlpha; varying float vGlow;
 varying vec3 vL0; varying vec3 vL1; varying vec3 vL2; varying vec3 vL3;
 float hh(float s, float c) { return fract(sin(s * 12.9898 + c * 78.233) * 43758.5453); }
-vec3 sat(float s, float a, float c) { float d = 0.16 + 0.07 * hh(s, c), r = 0.15 + 0.08 * hh(s, c + 1.0); return vec3(d * cos(a), d * sin(a) - 0.02, min(r, 0.47 - d)); }
+vec3 sat(float s, float a, float c, float sp) { float d = (0.16 + 0.07 * hh(s, c)) * sp, r = 0.15 + 0.08 * hh(s, c + 1.0); return vec3(d * cos(a), d * sin(a) - 0.02, min(r, 0.47 - d)); }
 void main() {
   vec4 mvPosition = viewMatrix * vec4(iA.xyz, 1.0);
   float d = max(-mvPosition.z, 1e-3);
@@ -334,21 +346,27 @@ void main() {
   vec2 ax = vec2(cos(iB.x), sin(iB.x));
   if (sl > 1e-4) { vec2 vd = sv / sl; if (dot(vd, ax) < 0.0) vd = -vd; ax = normalize(mix(ax, vd, smoothstep(0.03, 0.4, sl / size)) + vec2(1e-5, 0.0)); }
   vec2 ay = vec2(-ax.y, ax.x);
-  mvPosition.xy += ax * position.x * (size + sl) + ay * position.y * size;
+  // four silhouettes picked by the seed (round, oval, three-lobe, wispy tail), each stretched 0.75..1.3 on its own axis
+  float s = iB.z * 157.0, a0 = hh(s, 1.0) * 6.2832, ty = floor(hh(s, 11.0) * 4.0);
+  float asp = ty == 1.0 ? 1.25 + 0.1 * hh(s, 9.0) : 0.8 + 0.3 * hh(s, 9.0);
+  float infl = uInkPass > 0.5 ? 1.18 : 1.0;
+  mvPosition.xy += (ax * position.x * (size * asp + sl) + ay * position.y * size / sqrt(asp)) * infl;
   gl_Position = projectionMatrix * mvPosition;
-  vP = position.xy; vAx = ax; vLit = iLit; vShd = iShd; vAlpha = iB.y; vGlow = iV.w;
+  vP = position.xy * infl; vAx = ax; vLit = iLit; vShd = iShd; vAlpha = iB.y; vGlow = iV.w;
   vSun = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
-  float s = iB.z * 157.0, a0 = hh(s, 1.0) * 6.2832;
-  vL0 = vec3(-0.04 * cos(a0), -0.04 * sin(a0) - 0.03, 0.3);
-  vL1 = sat(s, a0, 2.0);
-  vL2 = sat(s, a0 + 2.0944 + (hh(s, 4.0) - 0.5) * 0.8, 5.0);
-  vL3 = sat(s, a0 + 4.1888 + (hh(s, 7.0) - 0.5) * 0.8, 8.0);
+  float sp = ty == 0.0 ? 0.55 : ty == 2.0 ? 1.3 : 1.0;
+  vL0 = vec3(-0.04 * cos(a0), -0.04 * sin(a0) - 0.03, ty == 0.0 ? 0.36 : 0.3);
+  vL1 = sat(s, a0, 2.0, sp);
+  vL2 = sat(s, a0 + 2.0944 + (hh(s, 4.0) - 0.5) * 0.8, 5.0, sp);
+  vL3 = sat(s, a0 + 4.1888 + (hh(s, 7.0) - 0.5) * 0.8, 8.0, sp);
+  if (ty == 3.0) vL3 = vec3(0.3 * cos(a0 + 3.1416), 0.3 * sin(a0 + 3.1416), 0.11);
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
-uniform vec3 uFire; uniform float uSoft; uniform float uEdge; uniform float uExpo;
+uniform vec3 uFire; uniform float uSoft; uniform float uEdge; uniform float uExpo; uniform float uInkPass; uniform float uInkPx; uniform vec3 uInk;
+uniform vec3 uSky; uniform vec3 uWarm;
 varying vec2 vP; varying vec2 vAx; varying vec3 vSun; varying vec3 vLit; varying vec3 vShd; varying float vAlpha; varying float vGlow;
 varying vec3 vL0; varying vec3 vL1; varying vec3 vL2; varying vec3 vL3;
 const float KS = 9.0;
@@ -359,33 +377,55 @@ void lobe(vec3 L, inout vec3 ns, inout float ws) {
 void main() {
   vec3 ns = vec3(0.0); float ws = 0.0;
   lobe(vL0, ns, ws); lobe(vL1, ns, ws); lobe(vL2, ns, ws); lobe(vL3, ns, ws);
-  float hs = log(ws) / KS, a = smoothstep(0.0, uSoft, hs) * vAlpha;
-  if (a < 0.004) discard;
-  vec3 n = normalize(ns);
-  vec3 nv = vec3(vAx.x * n.x - vAx.y * n.y, vAx.y * n.x + vAx.x * n.y, n.z);
-  float l = 0.8 * dot(nv, vSun) + 0.38 * nv.y - 0.04;
-  vec3 mid = mix(vShd, vLit, 0.6);
-  vec3 c = mix(vShd, mid, smoothstep(-0.35, 0.05, l));
-  c = mix(c, vLit, smoothstep(0.3, 0.6, l));
-  float rim = 1.0 - smoothstep(0.08, 0.6, n.z);
-  c = mix(c, vShd * 0.82, rim * uEdge);
-  c = mix(c, uFire, vGlow * (0.4 + 0.4 * clamp(0.5 - 0.5 * nv.y, 0.0, 1.0)));
-  gl_FragColor = vec4(c * uExpo, a);
+  float hs = log(ws) / KS, fw = max(fwidth(hs), 1e-4);
+  if (uInkPass > 0.5) {
+    // the ink pass: the puff's silhouette grown by uInkPx pixels, drawn under every fill, so only the outer edge of the
+    // whole cloud shows it (an inverted hull for cards); soft blue-grey, never darker than needed
+    float ia = smoothstep(-uInkPx * fw - fw, -uInkPx * fw, hs) * pow(vAlpha, 1.6);
+    if (ia < 0.01) discard;
+    vec3 ink = min(uInk, vShd * 0.6);
+    gl_FragColor = vec4(ink * uExpo, ia * 0.9);
+  } else {
+    float a = smoothstep(0.0, max(uSoft, 1.5 * fw), hs) * vAlpha;
+    if (a < 0.004) discard;
+    vec3 n = normalize(ns);
+    vec3 nv = vec3(vAx.x * n.x - vAx.y * n.y, vAx.y * n.x + vAx.x * n.y, n.z);
+    float l = 0.8 * dot(nv, vSun) + 0.38 * nv.y - 0.04;
+    // three-tone toon ramp: violet shadow, a cool mid, the warm lit tone
+    vec3 mid = mix(vShd, vLit, 0.62) * vec3(0.98, 0.98, 1.03);
+    vec3 c = mix(vShd, mid, smoothstep(-0.3, -0.12, l));
+    c = mix(c, vLit, smoothstep(0.28, 0.42, l));
+    float lum = dot(vLit, vec3(0.3, 0.55, 0.15));
+    // sky bounce on the underside, a warm sunset rim on the top edge
+    c = mix(c, uSky * (0.45 + 0.55 * lum), 0.22 * clamp(-nv.y * 1.5, 0.0, 1.0));
+    float rim = 1.0 - smoothstep(0.08, 0.6, n.z);
+    float top = smoothstep(0.3, 0.75, nv.y) * smoothstep(0.15, 0.8, 1.0 - n.z);
+    c = mix(c, uWarm * max(lum, 0.6), 0.4 * top);
+    c = mix(c, vShd * 0.9, rim * uEdge * (1.0 - top));
+    c = mix(c, uFire, vGlow * (0.4 + 0.4 * clamp(0.5 - 0.5 * nv.y, 0.0, 1.0)));
+    gl_FragColor = vec4(c * uExpo, a);
+  }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
-let MAT: THREE.ShaderMaterial | null = null;
-/** the shared puff material (uniforms: uSoft edge softness, uEdge darker rim 0..1, uExpo brightness) */
-export const puffMaterial = () => MAT ?? (MAT = new THREE.ShaderMaterial({
+let MAT: THREE.ShaderMaterial | null = null, INKM: THREE.ShaderMaterial | null = null;
+const _res = new THREE.Vector2();
+const mkMat = (ink: boolean) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, fog: true,
-  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uSun: { value: SUN }, uFire: { value: new THREE.Color("#ff9a3c") }, uSoft: { value: 0.26 }, uEdge: { value: 0.32 }, uExpo: { value: 1.08 } },
-}));
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uSun: { value: SUN }, uFire: { value: new THREE.Color("#ff9a3c") }, uSoft: { value: 0.05 }, uEdge: { value: 0.22 }, uExpo: { value: 1.04 },
+    uInkPass: { value: ink ? 1 : 0 }, uInkPx: { value: 1.4 }, uInk: { value: new THREE.Color("#5a6688") }, uSky: { value: new THREE.Color("#8fb6e8") }, uWarm: { value: new THREE.Color("#ffd2a0") } },
+});
+/** the shared puff material (uniforms: uSoft edge softness, uEdge darker rim 0..1, uExpo brightness, uSky bounce, uWarm top rim) */
+export const puffMaterial = () => MAT ?? (MAT = mkMat(false));
+/** the ink pass under the puffs (uniforms: uInk colour, uInkPx line width in px of a 960-high frame) */
+export const puffInkMaterial = () => INKM ?? (INKM = mkMat(true));
 
 class Layer {
   readonly geo = new THREE.InstancedBufferGeometry();
   readonly mesh: THREE.Mesh;
+  readonly ink: THREE.Mesh;
   private cap = 0;
   private A!: THREE.InstancedBufferAttribute; private B!: THREE.InstancedBufferAttribute; private V!: THREE.InstancedBufferAttribute;
   private Lt!: THREE.InstancedBufferAttribute; private Sh!: THREE.InstancedBufferAttribute;
@@ -396,6 +436,11 @@ class Layer {
     this.mesh = new THREE.Mesh(this.geo, puffMaterial());
     this.mesh.name = "steam puffs"; this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.userData.noInk = true;
     this.mesh.castShadow = false; this.mesh.receiveShadow = false;
+    this.ink = new THREE.Mesh(this.geo, puffInkMaterial());
+    this.ink.name = "steam ink"; this.ink.frustumCulled = false; this.ink.renderOrder = 9; this.ink.userData.noInk = true;
+    const base = (puffInkMaterial().uniforms.uInkPx.value as number);
+    this.ink.onBeforeRender = (r) => { r.getDrawingBufferSize(_res); puffInkMaterial().uniforms.uInkPx.value = base * Math.max(0.5, _res.y / 960); };
+    this.mesh.add(this.ink);
   }
   private grow(n: number) {
     let c = this.cap || 512; while (c < n) c *= 2; if (c === this.cap) return; this.cap = c;

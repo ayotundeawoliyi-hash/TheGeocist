@@ -6,12 +6,12 @@ import { preview, type Ctx } from "../partview";
 import { K } from "../../kitpaint";
 import { box } from "../../../barings/real";
 import {
-  boiler2, gold2, desk2, telegraph2, crate2, coalBunker, barrel2, shovel2, strongbox2, plug2, plugPlate, leadLadle, leadPig, sack2, coinHeap, pouch, coin, COIN_T,
+  boiler2, gold2, desk2, telegraph2, crate2, coalBunker, barrel2, shovel2, strongbox2, plug2, plugPlate, leadLadle, leadPig, sack2, coinHeap, pouch, coin, COIN_T, deckWood, oak,
 } from "../../props2";
 
 const pier = (ctx: Ctx, x0: number, x1: number) => {
   const F = new THREE.Group(); F.position.y = 0.6; ctx.R.add(F);
-  box(F, x1 - x0, 0.3, 9, K.deck(), (x0 + x1) / 2, -0.3, 0.5, 0.02);
+  box(F, x1 - x0, 0.3, 9, deckWood(), (x0 + x1) / 2, -0.3, 0.5, 0.02);
   return F;
 };
 const put = (F: THREE.Object3D, o: THREE.Object3D, x: number, z: number, ry = 0, y = 0) => { o.position.set(x, y, z); o.rotation.y = ry; F.add(o); return o; };
@@ -59,8 +59,8 @@ preview({
   plug: (ctx) => {
     const F = pier(ctx, -4, 4);
     // a workbench: oak top on two trestles
-    box(F, 1.4, 0.06, 0.7, K.oak("#8a5530"), 0, 0.74, 0, 0.012);
-    for (const sx of [-1, 1]) { box(F, 0.08, 0.74, 0.6, K.oak("#6e4224"), sx * 0.55, 0, 0, 0.012); }
+    box(F, 1.4, 0.06, 0.7, oak("#8a5530"), 0, 0.74, 0, 0.012);
+    for (const sx of [-1, 1]) { box(F, 0.08, 0.74, 0.6, oak("#6e4224"), sx * 0.55, 0, 0, 0.012); }
     const Bn = new THREE.Group(); Bn.position.y = 0.8; F.add(Bn);
     put(Bn, plug2(1), -0.12, 0.12, 0.2);
     put(Bn, plug2(1, { cut: true }), 0.0, 0.14, 0);
