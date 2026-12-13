@@ -696,11 +696,9 @@ function waterFx() {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); CG.push(g); }
   W.add(mesh(mergeGeometries(CG, false)!, waterV(), false));
   // spray: thin crescent sheets thrown up and aft off the wheel, fanned outward
-  // each sheet: a broad fan of water leaving the wheel, rising and thinning to a ragged tip (three tongues), never a droplet
-  const swoosh = (L: number, H: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(L * 0.35, H * 1.2, L, H * 0.75);
-    s.lineTo(L * 0.86, H * 0.62); s.lineTo(L * 0.93, H * 0.5); s.lineTo(L * 0.78, H * 0.44); s.lineTo(L * 0.84, H * 0.3);
-    s.quadraticCurveTo(L * 0.45, H * (1.0 - w), 0.4, -0.03); return s; };
-  for (const sx of [-1, 1]) [[2.6, 1.5, 0.85, 0.25, 0.2, 0.0], [3.4, 1.9, 0.8, 0.45, 0.05, 0.25], [2.2, 1.1, 0.9, 0.7, 0.3, 0.5], [3.0, 1.4, 0.85, 0.95, -0.05, 0.15], [1.8, 0.9, 0.95, 0.15, 0.45, -0.1]].forEach(([L, H, w, yaw, pitch, lift], k) => {
+  // each sheet: a curved tapering arc of water flung up and falling aft (a crescent ribbon, never droplets)
+  const swoosh = (L: number, H: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(L * 0.42, H * 1.3, L, H * 0.05); s.quadraticCurveTo(L * 0.5, H * (1.3 - w), 0.3, -0.03); return s; };
+  for (const sx of [-1, 1]) [[2.6, 1.5, 0.6, 0.2, 0.2, 0.0], [3.4, 1.9, 0.55, 0.42, 0.05, 0.25], [2.2, 1.1, 0.65, 0.65, 0.3, 0.45], [3.0, 1.4, 0.6, 0.9, -0.05, 0.15], [1.8, 0.9, 0.7, 0.1, 0.45, -0.1], [2.8, 1.7, 0.5, 0.55, 0.15, 0.6]].forEach(([L, H, w, yaw, pitch, lift], k) => {
     const g = new THREE.ExtrudeGeometry(swoosh(L, H, w), { depth: 0.04, bevelEnabled: false, curveSegments: 14 });
     const o = mesh(g, m, false); o.position.set(sx * (6.6 + 0.25 * k), wy + 0.35 + lift, PB.z - PB.R + 0.7); o.rotation.set(sx * 0.25, Math.PI / 2 - sx * yaw, pitch, "YXZ"); W.add(o); sprays.push(o); });
   const update = (t: number) => { lobes.forEach((o, i) => { o.scale.y = 1 + 0.05 * Math.sin(t * 3.1 + i * 1.7); });
