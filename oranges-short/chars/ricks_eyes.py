@@ -121,7 +121,7 @@ def eyes(x, y, W, f, state="open", lid=0.0, brows=None, odd_brow=None):
         if b: out += _brow(cx, y - BROW_UP*We, We, side, *b)
     return out
 
-# ---------------- mouths ----------------
+# ---------------- the first library's mouth parts (no longer used by face(); kept for old callers) ----------------
 def _wedge(x, y, W, hw, thick, lift_l, lift_r, frown=False):
     """their mouth: a FILLED dark crescent, thick in the middle, tapering to round ends. lift_* raise each end
     (a smirk lifts one); frown flips it"""
@@ -372,6 +372,7 @@ RINGS = {"stunned": dict(near=1.118, far=0.985, ratio=0.98, pk=0.28, px=0.26, py
          "nervous": dict(near=1.049, far=0.960, ratio=0.80, pk=0.265, px=0.0, py=0.0, side=0.0312, top=0.0302)}      # 16
 RINGS["wow"] = RINGS["scream"] = RINGS["stunned"]
 
+ONE_BROW_D, ONE_BROW_G, SMIRK_G = 0.125, -0.6, -0.6
 def ring_opts(kind):
     return dict(RINGS[kind])
 
@@ -385,28 +386,30 @@ def spec(kind, rest_lid=0.0):
     STERN = dict(T=0.055, arch=0.012)
     if kind == "neutral":     return "lid", dict(d=d0), N, F
     if kind == "unimpressed":                                        # 11: short brows (near 0.203, far 0.173 W)
-        return "lid", dict(d=depth_of(max(L, 0.43)), g=0.3), _B(0.137, 3.5, dx=0.021, L=0.1906), _B(0.145, 7.0, dx=0.005, L=0.185)
+        return "lid", dict(d=depth_of(max(L, 0.43)), g=0.0), _B(0.137, 3.5, dx=0.021, L=0.1906), _B(0.145, 7.0, dx=0.0145, L=0.185)
     if kind == "bored":       return "lid", dict(d=depth_of(max(L, 0.55)), g=0.3), _B(0.14, 3.0), _B(0.15, 3.0)
-    if kind in ("smirk", "one_brow"):        # 08, 10: the NEAR brow up (a little toward the nose), the far one down flat
-        return "lid", dict(d=d0, g=0.85), _B(0.17, -2.0, 0.057, 0.014, 0.045, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
+    if kind == "one_brow":   # 08: the NEAR brow up, the far one down flat; the eyes a little wider, looking off the facing side
+        return "lid", dict(d=ONE_BROW_D, g=ONE_BROW_G), _B(0.162, -2.0, 0.057, 0.016, 0.029, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
+    if kind == "smirk":      # 10: the raised near brow sits higher and shorter than 08's
+        return "lid", dict(d=d0, g=SMIRK_G), _B(0.193, -2.0, 0.057, 0.014, 0.0315, 0.211), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
     if kind == "oh":          return "full", dict(), _B(0.15, 6.0), _B(0.17, 6.0)
     if kind in ("stunned", "wow"):                                   # 02: both brows slid toward the facing side (3/4)
-        return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015, 0.04, 0.2113), _B(0.159, 7.2, 0.052, 0.016, -0.006, 0.2096)
+        return "ring", ring_opts(kind), _B(0.141, 6.1, 0.050, 0.015, 0.017, 0.2113), _B(0.159, 7.2, 0.052, 0.016, 0.017, 0.2096)
     if kind == "scream":      return "ring", ring_opts(kind), _B(0.14, 22.0, 0.052, 0.012), _B(0.155, 22.0, 0.052, 0.012)
     if kind == "look_up":     return "ring", ring_opts(kind), _B(0.153, -4.2, 0.049, dx=0.013, L=0.2141), _B(0.17, -2.0, 0.049)  # 04
     if kind == "alarmed":                                            # 06: pinpoint pupils, low V brows
-        return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010, 0.033, 0.2121), _B(0.112, -13.7, 0.048, 0.010, 0.016, 0.2078)
+        return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010, 0.017, 0.2121), _B(0.112, -13.7, 0.048, 0.010, 0.016, 0.2078)
     if kind == "nervous":     return "ring", ring_opts(kind), _B(0.14, 19.5), _B(0.155, 19.5)                         # 16
     if kind in ("angry", "stern"):                                   # 01, 03: half-lid, brows down 12 deg to the nose
-        return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, dx=0.002, L=0.2129, **STERN), _B(0.186, -12.4, dx=0.037, L=0.2147, **STERN)
+        return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, dx=0.018, L=0.2129, **STERN), _B(0.186, -12.4, dx=0.015, L=0.2147, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
     if kind == "determined":  return "lid", dict(d=0.125, g=0.25), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)       # 13
     if kind == "worried":                                            # 14: the near brow higher, 34 / 29 deg
         return "worried", dict(), _B(0.196, 33.8, 0.059, 0.015, 0.001, 0.215), _B(0.155, 28.7, 0.059, 0.015, 0.017, 0.230)
     if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052, dx=0.021, L=0.2197), _B(0.225, -6.1, 0.052, dx=0.016, L=0.2171)  # 05
     if kind in ("eyes_shut", "smug"):                                # 12, 15
-        return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.045, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.0, 0.2375)
+        return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.018, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.027, 0.2375)
     if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"): return "happy", dict(), _B(0.175, 4.0), _B(0.195, 4.0)
     if kind == "lol":         return "lol", dict(), _B(0.153, 0.0), _B(0.17, 0.0)
     if kind == "smile":       return "lid", dict(d=depth_of(L*0.6)), _B(0.175, 7.0), _B(0.205, 7.0)
@@ -433,11 +436,12 @@ def face_eyes(x, y, W, f, kind, rest_lid=0.0, ceil=None, blink=None):
     The near eye is drawn NEAR_K, the far one FAR_K (3/4 view); everything in his feature plum."""
     et, o, nb, fb = spec(kind, rest_lid)
     out, tops = "", {}
+    es = es_of(kind)
     if et == "ring":
         rs, tops = ring_pair(x, y, W, f, **o)
         if blink is None: out += rs
     for side in (-1, 1):
-        cx = x + side*ES/2*W
+        cx = x + side*es/2*W
         k = FAR_K if side == f else NEAR_K
         Wk = W*k
         if et == "ring":
@@ -457,44 +461,250 @@ def face_eyes(x, y, W, f, kind, rest_lid=0.0, ceil=None, blink=None):
 
 # reactions with their own blink frames (held long; the brows and mouth stay through the blink)
 BLINK_KINDS = ["neutral", "unimpressed", "one_brow", "stern", "worried", "smirk", "angry", "suspicious", "smile", "oh", "bored"]
-# reactions a talker can hold through a line (talk_<kind>_<0|1|2>: these eyes and brows, the talk mouths unchanged)
+# reactions a talker can hold through a line (talk_<kind>_<state>: these eyes and brows with his talk mouths)
 TALK_KINDS = ["one_brow", "unimpressed", "worried", "wow", "eyes_shut"]
-# the new reactions borrow these reactions' mouths (no new mouth drawings)
-MOUTH_OF = {"slit": "bored", "alarmed": "oh", "worried": "unimpressed"}
 CHIN_UP = 0.065                                                     # smug: the face slides up 0.065 W (the chef's chin-up)
+
+# ---------------- his mouths, measured (wf3; study3/mouths) ----------------
+# Every mouth is drawn in eye spacings (ES) from the centre of the eye marks (as his were measured: a lid eye's mark
+# centre is the oval's column and the middle of lid + oval; a ring's is its centre; a closed line's its middle), and
+# sits 0.03 ES toward the NEAR eye (his 02-16: 0.023-0.044). Shapes, his numbers (w, h, y = box centre below the eye
+# marks, a = share of the height above the corner line, ends = thickness at 85 % of the half width / max, rot = degrees
+# the far end is turned down, dx = extra shift toward the near eye):
+#   neutral / stern  cop pill        1.07 x 0.20 at 0.69, a 0.40, ends 0.66
+#   unimpressed      11 tiny lens    0.41 x 0.20 at 0.77, a 0.50, ends 0.57, a slight arch
+#   slit / bored     05 long pill    1.29 x 0.22 at 0.87, a 0.45, ends 0.68
+#   look_up          04 long pill    1.35 x 0.25 at 0.83, a 0.40, ends 0.63
+#   angry            03 tiny almond  0.37 x 0.20 at 0.86, far end 13 deg down, 0.12 toward the near eye, ends 0.45
+#   one_brow         chef f423       1.11 x 0.17 at 0.68, far end 3 deg down, pointed (08 hides it: moustache)
+#   wow / stunned    02 closed bowl  0.44 x 0.19 at 0.90, flat top (a 0.17), round bottom
+#   worried          dad (14 hides)  0.40 x 0.14 at 0.70, flat top (a 0.10)
+#   eyes_shut / smug 12 almond       0.56 x 0.23 at 1.02 (very low), far end 9 deg down
+#   alarmed          06 open almond  0.87 x 0.43 at 0.87, a 0.39, pointed corners, maroon inside
+#   determined       13 open D       0.88 x 0.70 at 0.87, a 0.38, maroon inside
+#   nervous          16 gritted grid 0.76 x 0.59 at 0.83, rounded box, 4 teeth x 2 rows
+#   smirk            burglar         0.95 x 0.38 at 0.62, a thin hooked stroke (10 hides it: moustache)
+#   laugh            07              2.0 wide (eyes 0.205 W apart), lens with a thick upper lip, one row of 4 teeth in
+#                                    the middle, the lip lines crossing past the corners
+#   big_laugh / lol  09              2.2 x 0.66 grin: smile-curved top, 4 upper teeth under a thin top band
+#   content / smile  15              1.34 x 0.31 at 0.97: flat top, round bottom, a short strip of 3 small teeth
+# Closed mouths are the eyes' plum (his cop: mouth #423543, eyes #3e323e). Open ones (h >= 0.26) are maroon inside with
+# a plum rim 0.03 ES (his chef: fill #3f0e13, eyes #1b0e0c); no tongue. Teeth are the face's white.
+OPEN_IN, OPEN_MID = "#5a2a35", "#4a2a36"
+TEETH = "#fbf8f3"
+MOUTH_DX = 0.03
+#            shape    w     h     y     a     ends  rot   sag    dx
+MOUTHS = {
+    "neutral":     ("lens", 1.07, 0.20, 0.69, 0.40, 0.66, 0.0, 0.0, 0.0),
+    "stern":       ("lens", 1.07, 0.20, 0.69, 0.40, 0.66, 0.0, 0.0, 0.0),
+    "unimpressed": ("lens", 0.41, 0.20, 0.77, 0.50, 0.57, 0.0, -0.03, 0.0),
+    "slit":        ("lens", 1.29, 0.22, 0.87, 0.45, 0.68, 0.0, 0.0, 0.0),
+    "bored":       ("lens", 1.29, 0.22, 0.87, 0.45, 0.68, 0.0, 0.0, 0.0),
+    "look_up":     ("lens", 1.35, 0.25, 0.83, 0.40, 0.63, 0.0, 0.0, 0.0),
+    "angry":       ("lens", 0.37, 0.20, 0.86, 0.50, 0.45, 21.0, 0.0, 0.12),
+    "one_brow":    ("lens", 1.11, 0.17, 0.68, 0.47, 0.49, 4.0, 0.0, 0.0),
+    "suspicious":  ("lens", 0.41, 0.20, 0.77, 0.50, 0.57, 6.0, 0.0, -0.10),   # 11's lens, slid to the facing side
+    "wow":         ("lens", 0.44, 0.19, 0.90, 0.17, 0.49, 0.0, 0.0, 0.0),
+    "stunned":     ("lens", 0.44, 0.19, 0.90, 0.17, 0.49, 0.0, 0.0, 0.0),
+    "worried":     ("lens", 0.40, 0.14, 0.70, 0.10, 0.46, 0.0, 0.0, 0.0),
+    "eyes_shut":   ("lens", 0.56, 0.23, 1.02, 0.50, 0.45, 12.0, 0.0, 0.0),
+    "smug":        ("lens", 0.56, 0.23, 1.02, 0.50, 0.45, 12.0, 0.0, 0.0),
+    "alarmed":     ("lens", 0.87, 0.43, 0.87, 0.39, 0.46, 0.0, 0.0, 0.0),
+    "oh":          ("lens", 0.58, 0.40, 0.84, 0.39, 0.47, 0.0, 0.0, 0.0),    # 06's almond, rounder and smaller
+    "determined":  ("lens", 0.88, 0.70, 0.87, 0.38, 0.45, 0.0, 0.0, 0.0),
+    "scream":      ("lens", 0.95, 0.85, 0.95, 0.38, 0.45, 0.0, 0.0, 0.0),    # 13's D, taller
+    "yell":        ("lens", 1.05, 0.62, 0.86, 0.36, 0.45, 0.0, 0.0, 0.0),
+    "nervous":     ("grid", 0.76, 0.59, 0.83),
+    "smirk":       ("smirk", 0.95, 0.38, 0.62),
+    "laugh":       ("laugh07", 2.0, 0.68, 0.78),
+    "giggle":      ("grin", 1.75, 0.55, 0.86),
+    "big_laugh":   ("grin", 2.2, 0.66, 0.88),
+    "lol":         ("grin", 2.2, 0.66, 0.88),
+    "content":     ("smile15", 1.34, 0.31, 0.97),
+    "blissful":    ("smile15", 1.34, 0.31, 0.97),
+    "smile":       ("smile15", 1.34, 0.31, 0.97),
+    "happy":       ("smile15", 1.34, 0.31, 0.97),
+    "grin":        ("smile15", 1.34, 0.31, 0.97),
+}
+# his laughing faces draw the closed eyes closer together (07: 0.203 W, 09: 0.22 W apart against 0.272 at rest)
+ES_OF = {"laugh": 0.205, "big_laugh": 0.215, "lol": 0.215, "giggle": 0.22}
+def es_of(kind): return ES_OF.get(kind, ES)
+
+# his talking, the chef's quoted line measured every frame (study3/mouths/talk_his.png): four open drawings, the same
+# for every talker; T0 is the held expression's own closed mouth. (shape w h a ends rot, top = where its top edge sits
+# against the closed mouth's top: they open mostly downward)
+#   1 T1 slightly open almond  1.23 x 0.30, top -0.05
+#   2 T2 half open almond      1.26 x 0.46, top -0.10
+#   3 T3 wide open round D     1.09 x 0.69, top -0.19
+#   4 To narrow 'o'            0.97 x 0.39, top -0.07
+TALK = {1: (1.23, 0.30, 0.40, 0.59, 3.0, -0.05), 2: (1.26, 0.46, 0.42, 0.52, 3.0, -0.10),
+        3: (1.09, 0.69, 0.39, 0.45, 3.0, -0.19), 4: (0.97, 0.39, 0.39, 0.50, 4.0, -0.07)}
+TALK_STATES = (0, 1, 2, 3, 4)
+
+def _mark(kind, W, f):
+    """(dx, dy) in head widths from the eye anchor (face x, eye line) to the middle of the two eye marks, measured like
+    his (the near / far sizes average out)"""
+    base = _split(kind)[0]
+    et, o, _, _ = spec(base)
+    if et == "lid":
+        return f*o.get("g", 1.0)*GAZE_K*LID_LEN*W, (OVAL_RY - (o["d"] + LID_T)/2)*W
+    if et == "ring": return 0.0, RING_DY*W
+    if et == "shut": return 0.0, SHUT_Y*W
+    if et in ("worried", "full"): return f*0.004*W, -0.005*W
+    if et == "slit": return 0.0, (OVAL_RY - 0.005 - 0.0275)*W
+    return 0.0, 0.0
+
+def _lens_pts(cx, cy, E, f, w, h, a, ends, rot=0.0, sag=0.0, n=40):
+    """his closed / open mouth outline: a lens w x h (ES = E px), a share of the height over the corner line, edge
+    profile (4t(1-t))^p with p from `ends`; bbox centred on (cx, cy); the far end turned down rot degrees"""
+    p = math.log(ends)/math.log(1 - 0.85**2); hw = w/2*E
+    top = [(-hw + 2*hw*i/n, -a*h*E*(4*(i/n)*(1 - i/n))**p) for i in range(n + 1)]
+    bot = [(-hw + 2*hw*i/n, (1 - a)*h*E*(4*(i/n)*(1 - i/n))**p) for i in range(n, -1, -1)]
+    pts = top + bot[1:-1]
+    ys = [q[1] for q in pts]; off = -(min(ys) + max(ys))/2
+    th = math.radians(rot)*f; c, s = math.cos(th), math.sin(th)
+    out = []
+    for x, y in pts:
+        y = y + off + sag*E*(1 - (x/hw)**2)
+        out.append((cx + x*c - y*s, cy + x*s + y*c))
+    return out
+
+def _open_fill(E):
+    gid = f"rmo{next(_ids)}"
+    return (f'<defs><radialGradient id="{gid}" cx="50%" cy="58%" r="55%"><stop offset="0" stop-color="{OPEN_IN}"/>'
+            f'<stop offset="0.75" stop-color="{OPEN_MID}"/><stop offset="1" stop-color="{FEAT_COL}"/></radialGradient></defs>', gid)
+
+def _lens_svg(cx, cy, E, f, w, h, a, ends, rot=0.0, sag=0.0):
+    d = poly(_lens_pts(cx, cy, E, f, w, h, a, ends, rot, sag))
+    if h < 0.26:
+        return f'<path d="{d}" fill="{FEAT_COL}"/>'
+    defs, gid = _open_fill(E)
+    return (defs + f'<path d="{d}" fill="url(#{gid})" stroke="{FEAT_COL}" stroke-width="{0.03*E:.2f}" '
+            f'stroke-linejoin="round"/>')
+
+GRID_RIM, GRID_LINE = 0.095, 0.068      # 16 at its own resolution: the cells are 0.32 light on average (ours 0.32)
+def _grid_svg(cx, cy, E, w=0.76, h=0.59):
+    """16: gritted teeth, a rounded box with a thick plum rim, white inside, one bite line and three tooth lines"""
+    X, Y, Wd, Hd = cx - w/2*E, cy - h/2*E, w*E, h*E; t = GRID_RIM*E; lt = GRID_LINE*E
+    s = (f'<rect x="{X+t/2:.2f}" y="{Y+t/2:.2f}" width="{Wd-t:.2f}" height="{Hd-t:.2f}" rx="{0.17*E:.2f}" fill="{TEETH}" '
+         f'stroke="{FEAT_COL}" stroke-width="{t:.2f}"/>')
+    s += f'<path d="M {X+t*0.6:.2f} {cy:.2f} L {X+Wd-t*0.6:.2f} {cy:.2f}" stroke="{FEAT_COL}" stroke-width="{lt:.2f}"/>'
+    for q in (-0.25, 0.0, 0.25):
+        xx = cx + q*(w - GRID_RIM)*E
+        s += f'<path d="M {xx:.2f} {Y+t*0.6:.2f} L {xx:.2f} {Y+Hd-t*0.6:.2f}" stroke="{FEAT_COL}" stroke-width="{lt:.2f}"/>'
+    return s
+
+def _smirk_svg(cx, cy, E, f):
+    """the burglar's smirk: a thin plum stroke (0.10 ES), a small curl at the near end, a shallow U, and a short
+    detached tick rising at the far end"""
+    P = lambda u, v: (cx + f*u*E, cy + v*E)
+    a, b, c, d = P(-0.47, -0.07), P(-0.40, -0.17), P(-0.30, -0.10), P(-0.25, 0.0)
+    e1, e2, e3 = P(-0.08, 0.20), P(0.16, 0.19), P(0.29, 0.03)
+    t0, t1 = P(0.34, 0.0), P(0.47, -0.17)
+    sw = 0.10*E
+    return (f'<path d="M {a[0]:.2f} {a[1]:.2f} Q {b[0]:.2f} {b[1]:.2f} {c[0]:.2f} {c[1]:.2f} Q {d[0]:.2f} {d[1]:.2f} {d[0]:.2f} {d[1]:.2f} '
+            f'C {e1[0]:.2f} {e1[1]:.2f} {e2[0]:.2f} {e2[1]:.2f} {e3[0]:.2f} {e3[1]:.2f}" stroke="{FEAT_COL}" stroke-width="{sw:.2f}" '
+            f'stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+            f'<path d="M {t0[0]:.2f} {t0[1]:.2f} L {t1[0]:.2f} {t1[1]:.2f}" stroke="{FEAT_COL}" stroke-width="{sw*0.85:.2f}" '
+            f'stroke-linecap="round" fill="none"/>')
+
+def _teeth_row(xs, top_fn, h_fn, E, gap):
+    """a row of teeth: cells between the x edges xs (pairs), each from top_fn(x) down h_fn(x), white, square cut"""
+    out = ""
+    for x0, x1 in xs:
+        pts = []
+        for i in range(7):
+            x = x0 + (x1 - x0)*i/6; pts.append((x, top_fn(x)))
+        for i in range(6, -1, -1):
+            x = x0 + (x1 - x0)*i/6; pts.append((x, top_fn(x) + h_fn(x)))
+        out += f'<path d="{poly(pts)}" fill="{TEETH}"/>'
+    return out
+
+def _laugh07_svg(cx, cy, E, f, w=2.0, h=0.68):
+    """07: a wide lens, the upper lip a thick plum band, one row of four teeth across the middle, a plum band under
+    them; the upper lip's line runs on past each corner as a short tick (his crossing lip lines)"""
+    hw = w/2*E
+    top = lambda x: cy - 0.40*h*E*max(0.0, 1 - (x/hw)**2)**0.62     # the lens edges about the corner line
+    bot = lambda x: cy + 0.60*h*E*max(0.0, 1 - (x/hw)**2)**0.62
+    n = 40; xs = [-hw + 2*hw*i/n for i in range(n + 1)]
+    outline = [(cx + x, top(x)) for x in xs] + [(cx + x, bot(x)) for x in xs[::-1]]
+    defs, gid = _open_fill(E)
+    out = defs + (f'<path d="{poly(outline)}" fill="url(#{gid})" stroke="{FEAT_COL}" stroke-width="{0.06*E:.2f}" '
+                  f'stroke-linejoin="round"/>')
+    # the teeth: four cells, centres -0.6 -0.2 0.2 0.6 ES, 0.30 wide (outer 0.26), 0.08 apart, their tops 0.30 h under
+    # the lens top in the middle, 0.18 ES tall
+    cells = [(-0.75, -0.47), (-0.36, -0.06), (0.04, 0.36), (0.45, 0.73)]
+    yt = lambda x: cy - 0.40*h*E + 0.45*h*E + 0.10*E*(x/hw)**2*(-1)
+    hh = lambda x: 0.19*E*(1 - 0.25*(x/hw)**2)
+    out += _teeth_row([(cx + a*E, cx + b*E) for a, b in cells], lambda x: yt(x - cx), lambda x: hh(x - cx), E, 0.08)
+    # the crossing ticks at the corners (near end down, far end down-out)
+    sw = 0.06*E
+    for sgn, (u0, v0, u1, v1) in ((-1, (-0.70, 0.10, -0.76, 0.36)), (1, (0.78, -0.10, 1.08, 0.20))):
+        out += (f'<path d="M {cx+f*u0*E:.2f} {cy+v0*E:.2f} L {cx+f*u1*E:.2f} {cy+v1*E:.2f}" stroke="{FEAT_COL}" '
+                f'stroke-width="{sw:.2f}" stroke-linecap="round"/>')
+    return out
+
+def _grin_svg(cx, cy, E, f, w=2.2, h=0.66):
+    """09: a wide grin, the top edge a smile curve (ends 0.15 ES above its middle), the bottom deep and round; four
+    upper teeth hanging under a thin plum top band, dark below them"""
+    hw = w/2*E; up = 0.16*h/0.66*E
+    yt = lambda x: cy - h/2*E + up*(1 - (x/hw)**2)                     # top edge (box top = the corners)
+    yb = lambda x: cy - h/2*E + h*E*max(0.0, 1 - (x/hw)**2)**0.55
+    n = 40; xs = [-hw + 2*hw*i/n for i in range(n + 1)]
+    outline = [(cx + x, yt(x)) for x in xs] + [(cx + x, yb(x)) for x in xs[::-1]]
+    defs, gid = _open_fill(E)
+    out = defs + (f'<path d="{poly(outline)}" fill="url(#{gid})" stroke="{FEAT_COL}" stroke-width="{0.06*E:.2f}" '
+                  f'stroke-linejoin="round"/>')
+    k = w/2.2
+    cells = [(-0.70*k, -0.39*k), (-0.31*k, 0.0), (0.08*k, 0.39*k), (0.47*k, 0.78*k)]
+    out += _teeth_row([(cx + a*E, cx + b*E) for a, b in cells], lambda x: yt(x - cx) + 0.075*E,
+                      lambda x: 0.20*E*(h/0.66)*(1 - 0.35*((x - cx)/hw)**2), E, 0.08)
+    return out
+
+def _smile15_svg(cx, cy, E, f, w=1.34, h=0.31):
+    """15: a flat-topped half moon, plum, with a short strip of three small teeth across its middle"""
+    out = f'<path d="{poly(_lens_pts(cx, cy, E, f, w, h, 0.03, 0.50))}" fill="{FEAT_COL}"/>'
+    t0 = cy - h/2*E + 0.105*E
+    cells = [(-0.165, -0.065), (-0.045, 0.045), (0.065, 0.165)]
+    out += _teeth_row([(cx + a*E, cx + b*E) for a, b in cells], lambda x: t0, lambda x: 0.07*E, E, 0.02)
+    return out
+
+def mouth_svg(kind, x, ye, W, f, es=None):
+    """the mouth of a reaction, his drawing for it, placed from this face's eye marks (x, ye = the face point's x and
+    the eye line)"""
+    es = es or es_of(kind); E = es*W
+    m = MOUTHS.get(kind) or MOUTHS["neutral"]
+    mdx, mdy = _mark(kind, W, f)
+    shp, w, h, y = m[:4]
+    dx = m[8] if len(m) > 8 else 0.0
+    cx = x + mdx - f*(MOUTH_DX + dx)*E; cy = ye + mdy + y*E
+    if shp == "lens": return _lens_svg(cx, cy, E, f, w, h, *m[4:8])
+    if shp == "grid": return _grid_svg(cx, cy, E, w, h)
+    if shp == "smirk": return _smirk_svg(cx, cy, E, f)
+    if shp == "laugh07": return _laugh07_svg(cx, cy, E, f, w, h)
+    if shp == "grin": return _grin_svg(cx, cy, E, f, w, h)
+    if shp == "smile15": return _smile15_svg(cx, cy, E, f, w, h)
+    return ""
+
+def talk_mouth_svg(kind, state, x, ye, W, f, rest="flat"):
+    """talk drawing `state` (0 = the expression's own closed mouth, 1-4 his T1, T2, T3, To) for a talker holding
+    `kind`; the open drawings hang from the closed mouth's top edge (his open mostly downward)"""
+    if state == 0:
+        if kind == "neutral" and rest == "smirk": return mouth_svg("smirk", x, ye, W, f)
+        return mouth_svg(kind, x, ye, W, f)
+    es = es_of(kind); E = es*W
+    m = MOUTHS.get(kind) or MOUTHS["neutral"]
+    mdx, mdy = _mark(kind, W, f)
+    rtop = m[3] - m[2]/2 if m[0] == "lens" else 0.59
+    rtop = min(0.72, max(0.55, rtop))
+    w, h, a, ends, rot, dtop = TALK[state]
+    cx = x + mdx - f*MOUTH_DX*E; cy = ye + mdy + (rtop + dtop + h/2)*E
+    return _lens_svg(cx, cy, E, f, w, h, a, ends, rot)
 
 # ---------------- the reactions (the names the generator's library uses) ----------------
 def rest_mouth(kind, x, y, W, f):
-    """the resting mouth: deadpan by default (their adults rarely smile at rest)"""
-    if kind == "smirk": return _smirk(x, y, W, f)
-    if kind == "frown": return _frown(x, y, W, 0.05)
-    return _line(x, y, W, 0.055)
-
-def face_mouth(kind, mouth, mx, my, Wm, W, f):
-    """the mouth of each reaction: EXACTLY the drawings of the first library (the user: keep the mouths)"""
-    kind = MOUTH_OF.get(kind, kind)
-    if kind == "unimpressed": return _frown(mx, my, Wm, 0.042)
-    if kind == "bored":       return _line(mx, my, Wm, 0.06)
-    if kind == "smirk":       return _smirk(mx, my, Wm, f)
-    if kind == "suspicious":  return _line(mx + f*0.02*W, my, Wm, 0.03)
-    if kind == "oh":          return _o(mx, my + 0.01*W, Wm)
-    if kind == "stunned":     return _o(mx, my + 0.012*W, Wm, 0.018, 0.03)
-    if kind == "wow":         return _open(mx, my - 0.01*W, Wm, 0.05, 0.07)
-    if kind == "scream":      return _tall(mx, my - 0.02*W, Wm, 0.045, 0.1)
-    if kind == "yell":        return _open(mx, my - 0.015*W, Wm, 0.08, 0.08)
-    if kind == "nervous":     return _grit(mx, my, Wm)
-    if kind == "content":     return _smile(mx, my, Wm, f)
-    if kind == "giggle":      return _open(mx, my - 0.005*W, Wm, 0.05, 0.04)
-    if kind == "laugh":       return _open(mx, my - 0.012*W, Wm, 0.085, 0.075)
-    if kind == "big_laugh":   return _open(mx, my - 0.02*W, Wm, 0.11, 0.10)
-    if kind == "blissful":    return _open(mx, my - 0.005*W, Wm, 0.055, 0.05)
-    if kind == "lol":         return _open(mx, my - 0.015*W, Wm, 0.08, 0.08)
-    if kind == "angry":       return _frown(mx, my, Wm, 0.05)
-    if kind == "neutral":     return _line(mx, my, Wm, 0.045)
-    if kind == "smile":       return _wedge(mx, my, Wm, 0.07, 0.018, 0.014, 0.014)
-    if kind == "happy":       return _open(mx, my - 0.008*W, Wm, 0.075, 0.05)
-    if kind == "grin":        return _wedge(mx, my, Wm, 0.11, 0.034, 0.036, 0.036)
-    return rest_mouth(mouth, mx, my, Wm, f)                         # blink, one_brow, stern, eyes_shut, look_up ...
+    """the character's resting mouth (blink / blink_half and talk_0 of a smirker): his pill, or the smirk"""
+    return mouth_svg("smirk" if kind == "smirk" else "neutral", x, y, W, f)
 
 def _split(kind):
     """'blink_half_stern' -> ('stern', 'half'); 'blink_neutral' -> ('neutral', 'shut'); 'blink' -> ('neutral', 'shut')
@@ -507,24 +717,26 @@ def _split(kind):
 
 def face(kind, rest_lid=0.0, rest_tilt=0.0, mouth="flat", ceil=None):
     """a reaction as a face function. rest_lid / rest_tilt / mouth = the character's own resting lids, brows, mouth;
-    ceil = the room under the hat (face_eyes). Kinds: the first library's names (same mouths), his new ones (one_brow,
-    stern, slit, alarmed, look_up, worried, eyes_shut, determined, smug) and blink_<kind> / blink_half_<kind>."""
+    ceil = the room under the hat (face_eyes). Kinds: the first library's names, his (one_brow, stern, slit, alarmed,
+    look_up, worried, eyes_shut, determined, smug) and blink_<kind> / blink_half_<kind> (the held face's brows and
+    mouth, his blinks never touch the mouth)."""
     base, blink, rest = _split(kind)
     def fn(x, y, W, H, s, f):
-        my = y + H*MOUTH_Y; mx = x + f*0.01*W; y = y + H*EYE_Y
-        Wm = W*MOUTH
+        ye = y + H*EYE_Y
         c = ceil
         if base == "smug":                                          # the chin goes up: the whole face slides up
-            dy = CHIN_UP*W; my -= dy; y -= dy
+            ye -= CHIN_UP*W
             if c is not None: c = (c[0] - CHIN_UP, c[1] - CHIN_UP)
-        out = face_eyes(x, y, W, f, base, rest_lid, c, blink)
-        return out + (rest_mouth(mouth, mx, my, Wm, f) if rest else face_mouth(base, mouth, mx, my, Wm, W, f))
+        out = face_eyes(x, ye, W, f, base, rest_lid, c, blink)
+        if rest: return out + rest_mouth(mouth, x, ye, W, f)
+        return out + mouth_svg(base, x, ye, W, f)
     return fn
 
 def expr_eyes(kind, rest_lid=0.0, rest_tilt=0.0, ceil=None):
     """a reaction's eyes and brows alone, for talk_face(): a talker keeps his expression through the line"""
     def fn(x, y, W, H, s, f):
         return face_eyes(x, y + H*EYE_Y, W, f, kind, rest_lid, ceil)
+    fn.kind = kind
     return fn
 
 def talk_eyes(rest_lid=0.0, rest_tilt=0.0, ceil=None):
@@ -557,13 +769,11 @@ def sunglasses(x, y, W, H, s, f):
     return out
 
 def talk_face(eyes_fn, state, mouth="flat"):
-    """lip-flap frames with the character's own eyes: 0 closed (their resting mouth), 1 half open, 2 open"""
+    """a talk frame with the talker's held eyes and brows (expr_eyes / talk_eyes): state 0 = that expression's own
+    closed mouth, 1-4 = his four open drawings T1, T2, T3, To (TALK)"""
+    kind = getattr(eyes_fn, "kind", "neutral")
     def fn(x, y, W, H, s, f):
-        my = y + H*MOUTH_Y; mx = x + f*0.01*W; Wm = W*MOUTH
-        out = eyes_fn(x, y, W, H, s, f)
-        if state == 0: return out + rest_mouth(mouth, mx, my, Wm, f)
-        if state == 1: return out + f'<ellipse cx="{mx:.1f}" cy="{my+0.012*W:.1f}" rx="{0.045*Wm:.1f}" ry="{0.026*Wm:.1f}" fill="{DARK}"/>'
-        return out + _open(mx, my - 0.012*W, Wm, 0.065, 0.065)
+        return eyes_fn(x, y, W, H, s, f) + talk_mouth_svg(kind, state, x, y + H*EYE_Y, W, f, mouth)
     return fn
 
 # ---------------- hair (no bald heads: the user's rule; older men get grey hair) ----------------

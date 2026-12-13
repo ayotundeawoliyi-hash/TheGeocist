@@ -491,3 +491,112 @@ def plain_tee(col, f, camera=True):
             out += f'<circle cx="{bx+f*bw*0.08:.1f}" cy="{by+2*s:.1f}" r="{bh*0.18:.1f}" fill="#141018"/>'
         return out
     return draw
+
+# ---------------- his garment details (round 2, measured on the cop, the bowler man, the white suit, the burglar) ----------
+# His inner lines are thin (0.010-0.015 W) and drawn in the garment's own dark shade, never black: pocket outlines,
+# flaps, plackets, seams. Every lead has something at the neck (collar, lapels, roll-neck), a front edge or placket,
+# flap pockets, often a belt or a layer; texture is fine lines only (no dots, no small round clusters).
+def shade_line(base):
+    """the garment's line colour: its shadow tone (make_characters.cloth_tones) a touch darker"""
+    from make_characters import cloth_tones
+    return mix(cloth_tones(base)[2], "#000000", 0.12)
+
+def his_pocket(x, y, pw, ph, base, s, flap=True, btn=None, lw=2.6):
+    """his chest pocket (the cop's): a rectangle drawn only with the garment's dark line, a flap strip a touch LIGHTER
+    than the cloth across its top with a line under it; an optional small button in the flap"""
+    ln = shade_line(base); W = 200*s
+    out = ""
+    fl = ph*0.26 if flap else 0
+    if flap: out += f'<rect x="{x:.1f}" y="{y:.1f}" width="{pw:.1f}" height="{fl:.1f}" fill="#ffffff" opacity="0.13"/>'
+    out += (f'<rect x="{x:.1f}" y="{y:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="{0.01*W:.1f}" fill="none" stroke="{ln}" '
+            f'stroke-width="{lw*s:.1f}" stroke-linejoin="round"/>')
+    if flap: out += f'<path d="M {x:.1f} {y + fl:.1f} L {x + pw:.1f} {y + fl:.1f}" stroke="{ln}" stroke-width="{lw*s:.1f}"/>'
+    if btn: out += f'<circle cx="{x + pw/2:.1f}" cy="{y + fl*0.62:.1f}" r="{0.016*W:.1f}" fill="{btn}" stroke="{ln}" stroke-width="{1.4*s:.1f}"/>'
+    return out
+
+def his_button(x, y, r, col, base, s):
+    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{col}" stroke="{shade_line(base)}" stroke-width="{1.6*s:.1f}"/>'
+
+def hood_jacket(jacket="#7b4fc2", jumper="#e3a83b", f=1):
+    """fr3 (the purple guy, round 2): an open purple hooded zip jacket over a mustard roll-neck jumper, the layering
+    of his burglar (a vest over a shirt). Spec (study3 bodies), u across the torso 0-1, v down from the chin to the
+    hem 0-1: the jumper a centre strip u .40-.60 at the top widening to .36-.64 at the hem; a roll-neck band v 0-.10,
+    0.55 of the torso wide, with 5 short rib lines; the jacket's two front edges slightly curved, 0.012 W, each with a
+    light zip tape just inside; two drawstring cords from the collar to v .35 ending in small rectangles (no beads);
+    two slanted hand-warmer pocket welts at v .62-.75; a ribbed hem band v .90-1.0 with 8 rib lines. Flat colours,
+    lines only: no text, logos, dots. The hood itself is drawn behind the head (hood_behind)."""
+    from make_characters import cloth_tones
+    lit, mid, shd = cloth_tones(jacket)
+    edge, tape = "#3b2366", "#cfc6e0"
+    j_sh = "#b98226"
+    def draw(cx, t, w, h, s):
+        W = 200*s
+        chin = t + 0.120*W; hem = t + 1.02*h
+        V = lambda v: chin + v*(hem - chin)
+        X = lambda u: cx + (u - 0.5)*w*1.04
+        out = ""
+        # the jumper strip between the open fronts (its own two tones: a darker side away from the light)
+        jl, jr = [(X(0.40 - 0.04*v), V(v)) for v in (0, 0.5, 1.05)], [(X(0.60 + 0.04*v), V(v)) for v in (1.05, 0.5, 0)]
+        strip = [(X(0.40), V(-0.12))] + jl + jr + [(X(0.60), V(-0.12))]
+        out += f'<path d="{poly(strip)}" fill="{jumper}"/>'
+        half = [(X(0.50), V(-0.12)), (X(0.50), V(1.05))] + ([(X(0.64 + 0.01), V(1.05)), (X(0.60), V(-0.12))] if f > 0 else
+                                                            [(X(0.36 - 0.01), V(1.05)), (X(0.40), V(-0.12))])
+        out += f'<path d="{poly(half)}" fill="{j_sh}" opacity="0.45"/>'
+        # the roll-neck: a rounded band under the chin with short rib lines
+        rw = 0.55*w; ry0, ry1 = V(-0.06), V(0.10)
+        out += (f'<rect x="{cx - rw/2:.1f}" y="{ry0:.1f}" width="{rw:.1f}" height="{ry1 - ry0:.1f}" rx="{0.03*W:.1f}" '
+                f'fill="{jumper}" stroke="{j_sh}" stroke-width="{2.4*s:.1f}"/>')
+        for k in range(5):
+            x = cx - rw*0.36 + k*rw*0.18
+            out += f'<path d="M {x:.1f} {ry0 + 0.03*W:.1f} L {x:.1f} {ry1 - 0.012*W:.1f}" stroke="{j_sh}" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>'
+        # the jacket's open front edges with the zip tape just inside, curving out a little toward the hem
+        for side, u0, u1 in ((-1, 0.40, 0.36), (1, 0.60, 0.64)):
+            a, b, c = (X(u0), V(0.05)), (X(u0 - side*0.015), V(0.55)), (X(u1), V(1.05))
+            out += f'<path d="M {a[0]:.1f} {a[1]:.1f} Q {b[0]:.1f} {b[1]:.1f} {c[0]:.1f} {c[1]:.1f}" stroke="{edge}" stroke-width="{0.012*W:.1f}" fill="none"/>'
+            ti = -side*0.012*W
+            out += (f'<path d="M {a[0] + ti:.1f} {a[1]:.1f} Q {b[0] + ti:.1f} {b[1]:.1f} {c[0] + ti:.1f} {c[1]:.1f}" stroke="{tape}" '
+                    f'stroke-width="{0.008*W:.1f}" fill="none" opacity="0.9"/>')
+        # the drawstring cords from the collar, ending in small rectangles (aglets)
+        for side in (-1, 1):
+            x0 = X(0.5 + side*0.135)
+            out += (f'<path d="M {x0:.1f} {V(0.04):.1f} Q {x0 + side*0.01*W:.1f} {V(0.20):.1f} {x0 - side*0.004*W:.1f} {V(0.33):.1f}" '
+                    f'stroke="#efe8d8" stroke-width="{0.014*W:.1f}" fill="none" stroke-linecap="round"/>')
+            out += (f'<rect x="{x0 - side*0.004*W - 0.011*W:.1f}" y="{V(0.33):.1f}" width="{0.022*W:.1f}" height="{0.045*W:.1f}" '
+                    f'rx="{0.004*W:.1f}" fill="#d9cfbd" stroke="{edge}" stroke-width="{1.2*s:.1f}"/>')
+        # the hand-warmer pocket welts, slanted, near each side
+        for side in (-1, 1):
+            xa, xb = X(0.5 + side*0.20), X(0.5 + side*0.34)
+            out += (f'<path d="M {xa:.1f} {V(0.62):.1f} L {xb:.1f} {V(0.75):.1f}" stroke="{edge}" stroke-width="{0.013*W:.1f}" '
+                    f'stroke-linecap="round"/>')
+            out += (f'<path d="M {xa + side*0.006*W:.1f} {V(0.62) - 0.012*W:.1f} L {xb + side*0.006*W:.1f} {V(0.75) - 0.012*W:.1f}" '
+                    f'stroke="{lit}" stroke-width="{0.006*W:.1f}" stroke-linecap="round" opacity="0.7"/>')
+        # the ribbed hem band
+        hb0 = V(0.90)
+        out += f'<rect x="{cx - w:.1f}" y="{hb0:.1f}" width="{2*w:.1f}" height="{hem - hb0 + 0.05*W:.1f}" fill="{shd}"/>'
+        out += f'<path d="M {cx - w:.1f} {hb0:.1f} L {cx + w:.1f} {hb0:.1f}" stroke="{edge}" stroke-width="{0.010*W:.1f}"/>'
+        for k in range(8):
+            x = cx - w*0.42 + k*w*0.12
+            out += f'<path d="M {x:.1f} {hb0 + 0.02*W:.1f} L {x:.1f} {hem - 0.005*W:.1f}" stroke="{edge}" stroke-width="{0.010*W:.1f}" opacity="0.8"/>'
+        return out
+    return draw
+
+def hood_behind(jacket="#7b4fc2"):
+    """the jacket's hood lying behind the neck: a rolled crescent showing 0.06 W above each shoulder beside the chin
+    (drawn after the torso and before the head)"""
+    from make_characters import cloth_tones, ink_ring
+    lit, mid, shd = cloth_tones(jacket)
+    def draw(cx, hcy, W, H, s, f):
+        y0 = hcy + 0.44*W                                          # about the shoulder line under the jaw
+        pts = []
+        for i in range(25):                                        # outer edge: a wide shallow arch
+            t = math.pi*i/24
+            pts.append((cx - math.cos(t)*0.40*W, y0 - math.sin(t)*0.20*W))
+        for i in range(25):                                        # inner edge (the neck opening)
+            t = math.pi*(24 - i)/24
+            pts.append((cx - math.cos(t)*0.27*W, y0 + 0.03*W - math.sin(t)*0.10*W))
+        d = poly(pts)
+        out = f'<path d="{d}" fill="{shd}"/>' + ink_ring(pts, 5.0*s, 0.4)
+        lin = [(cx - math.cos(math.pi*i/24)*0.32*W, y0 + 0.01*W - math.sin(math.pi*i/24)*0.14*W) for i in range(25)]
+        out += f'<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in lin) + f'" stroke="#5a3a99" stroke-width="{0.03*W:.1f}" fill="none" opacity="0.8"/>'
+        return out
+    return draw

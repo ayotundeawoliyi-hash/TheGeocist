@@ -219,11 +219,11 @@ def up_normal(nt, x=0, y=0):
 PAL = dict(
     grass_dark="#5f9e2a", grass_mid="#84bf38", grass_light="#a2d24a", grass_warm="#b2c444", grass_dry="#c8b878",
     grass_lush="#4f9126",
-    earth_a="#b88c5c", earth_b="#d0a874", lane_a="#c49c6c", lane_b="#dcbc8c", track="#b08a60",
+    earth_a="#b88c5c", earth_b="#d0a874", lane_a="#c49c6c", lane_b="#dcbc8c", track="#94704a",
     blade_base="#3f7c1c", blade_mid="#7cb834", blade_tip="#c2e05e",
 )
 T_GRASS = (0.2, 0.42, 0.9)       # night tint of grass (blue with a hint of teal, hue ~210, darker than the lane)
-T_EARTH = (0.68, 0.64, 1.0)      # bare earth / lane at night (soft violet blue-grey, lighter than the grass)
+T_EARTH = (0.76, 0.64, 1.0)      # bare earth / lane at night (soft violet blue-grey, lighter than the grass)
 T_HILL = (0.36, 0.52, 1.0)
 
 
@@ -285,9 +285,14 @@ def mat_ground():
     lz.inputs["Scale"].default_value = 0.12
     lz.inputs["Detail"].default_value = 0.0
     L(nt, obc, lz.inputs["Vector"])
+    lz2 = N(nt, "ShaderNodeTexNoise", -1700, 950)
+    lz2.inputs["Scale"].default_value = 0.55
+    lz2.inputs["Detail"].default_value = 0.0
+    L(nt, obc, lz2.inputs["Vector"])
     lv = mth(nt, 'MULTIPLY_ADD', maprange(nt, lz.outputs["Fac"], 0.35, 0.65, x=-1500, y=700), 0.5, mth(nt, 'MULTIPLY', broad, 0.5, x=-1500, y=500), x=-1350, y=550)
+    lv = mth(nt, 'MULTIPLY_ADD', maprange(nt, lz2.outputs["Fac"], 0.3, 0.7, -0.5, 0.5, x=-1500, y=900), 0.3, lv, x=-1250, y=650)
     lanec = mix(nt, maprange(nt, lv, 0.15, 0.85, x=-1200, y=450), C("lane_a"), C("lane_b"), x=-1050, y=450)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.7, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.85, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
     col = mix(nt, soil, grass, earth, x=-600, y=0)
     col = mix(nt, lane, col, lanec, x=-450, y=100)
     # night: grass to blue (a hint of teal), earth and lane to a lighter soft violet blue-grey
@@ -444,7 +449,7 @@ def build_grass(root, M):
     zones = ((-44, 44, -8.4, -5.6, 7.0),       # the north verge (between the lane and the first trees)
              (-44, 44, -5.6, 4.0, 2.6),        # the aisles near the lane
              (-44, 44, 4.0, 17.0, 1.2),        # the aisles further in (fading out)
-             (-44, 44, -11.2, -8.4, 0.8),      # the lane's grassy hump
+             (-44, 44, -10.4, -8.6, 6.0),      # the lane's grassy hump
              (-44, 44, -13.8, -11.2, 8.0),     # the south verge
              (-44, 44, -24.0, -13.8, 3.2),     # the field across the lane
              (FENCE_X - 0.55, FENCE_X + 0.55, 17.0, 40.5, 4.0))   # the fence's grass strip further in
@@ -460,7 +465,7 @@ def build_grass(root, M):
             soil_edge = max(0.0, 1 - abs(soil - 0.45) / 0.35)
             p = grass * (0.38 + 0.62 * verge) * far + 0.55 * soil_edge * far
             if in_lane:
-                p = (1 - lane) * (1 - track) * 0.35
+                p = (1 - lane) * (1 - track) * 0.95
             if d_edge < 0.7 and lane < 0.85:
                 p = max(p, 0.7 * (1 - lane))          # tufts hanging over the lane's ragged edges
             if abs(X) > 40:
@@ -484,7 +489,7 @@ def build_grass(root, M):
             if dt < 0.9 or fence:
                 H = U(0.22, 0.42)
             if in_lane:
-                H = U(0.07, 0.13)
+                H = U(0.12, 0.26)
             if Y < la - 1.2:
                 H = U(0.2, 0.5)
             if soil > 0.35:
@@ -782,7 +787,7 @@ def build_fence(root):
             c = b1 + l1 * (hz + 0.15) + Vector((0.07, 0, 0))
             sag = 0.035 + r.uniform(0, 0.025)
             pts = [a.lerp(c, t) - Vector((0, 0, sag * 4 * t * (1 - t))) for t in (0, 0.25, 0.5, 0.75, 1)]
-            tube(wv, wf, pts, [0.005] * 5, seg=4)
+            tube(wv, wf, pts, [0.008] * 5, seg=4)
     me = bpy.data.meshes.new("GroveFenceWire")
     me.from_pydata(wv, [], wf)
     me.update()

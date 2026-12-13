@@ -656,17 +656,20 @@ def police_cap(color="#2f5bd0", band="#10162c", peak="#0e1525", star="#f4c430"):
         return out
     return draw
 
+
 # ---------------------------------------------------------------- hair, round 2 (the user: "hairs better")
 # His haired men at the same head width W (study3 bodies: the dad in oar.jpg, the bowl-cut and black-bob men, the
-# realtor): the hair is a solid shape in the head's own ink that HUGS the skull (0.04-0.06 W proud, a bob up to 0.12);
-# lighter at the crown, darker toward the hairline with a dark band (0.03-0.05 W) along it; 2-3 thin darker strand
-# lines from the crown or the parting; the fringe edge uneven and SWEPT to one side, its locks ending in points; the
-# sides drop to ear or jaw level. What read as hats in round 1: a smooth dome with a straight lower edge running
+# realtor): the hair is a solid shape in the head's own ink that HUGS the skull (0.04-0.06 W proud, a bob or a full
+# cut up to 0.12); lighter at the crown, darker toward the hairline with a dark band (0.03-0.05 W) along it; 2-3 thin
+# darker strand lines from the crown or the parting; the fringe edge uneven and SWEPT to one side, its locks ending in
+# points; the sides drop to ear or jaw level. What read as hats in round 1: a smooth dome with a straight lower edge
 # parallel to the brows (neigh: a beanie), a straight notched fringe over boxy side panels (fr1: a helmet), an even
 # zigzag (fr2: a crown), hair as dark as the outline (the farmer: a thicker outline).
-# Our brows sit high (their tops at v 0.30-0.34 W over the head centre for |u| < 0.25, the scream 0.36, the worried
-# 0.42): over that band every hairline keeps v >= ~0.36 (make_oranges.fit_face lowers the brows of any face that
-# would come within 0.02 W); outside it (|u| > 0.27) the hair is free to come down the temples to the ears.
+# Our brows sit high (tops at v 0.30-0.34 W over the head centre for |u| < 0.25; the scream 0.36, the worried 0.42)
+# and the skull's outline is only 0.41-0.48 W up there, so over the brows every hairline keeps 0.03-0.05 W clear of
+# the brow tops (make_oranges.fit_face lowers the brows of a face that would come within 0.02 W: only the worried);
+# outside them (|u| > 0.27) the hair comes down the temples to the ears. The hair's body therefore stands proud of
+# the skull (0.06-0.11 W) rather than coming low over the forehead.
 
 def _grad(cx, hcy, W, f, stops, v0=0.56, v1=0.20, u0=0.0, u1=0.0):
     """a linear gradient in user space from (u0, v0) to (u1, v1) in the facing frame: stops [(offset, colour)]"""
@@ -688,106 +691,110 @@ def _hair2(s, f, outer, inner, fill_defs, fill_ref, details):
     hair = f'<path d="{poly(ink_in)}" fill="url(#{fill_ref})"/>' + _clip(ink_in, details, "hr")
     return fill_defs + f'<path d="{poly(ink_out)}" fill="{INK}"/>' + _clip(shape, hair, "hk")
 
-def _swept(pts, W):
-    """pts along a hairline -> the same polyline (for bands and strands)"""
-    return pts
+def _locks(U, pts):
+    """a hairline through (u, v, tip) points: tip > 0 makes that point a pointed lock hanging tip W lower, with sharp
+    corners (no smoothing across it); the stretches between are smooth"""
+    out = []
+    for u, v, tip in pts:
+        out.append(U(u, v - tip))
+    return out
 
-def farmer_hair(base="#4a3226", crown="#5c4030", band="#32221a", strand="#2e1e16", hi="#7a5a48"):
-    """the farmer (the same man in his pyjamas): dark brown, NOT ink-black, parted high on the back side; the mass
-    stands 0.06-0.09 W over the crown and sweeps from the part across the forehead to the facing side, where the
-    fringe ends in a pointed lock dipping down at the temple beside the brow; squared sideburns down to 0.45 of the
-    head's height; the back covers the head down to the ear line. A dark band along the hairline, two strand lines
-    following the sweep, a dark part line and one broad lighter arc on the lit top."""
+def farmer_hair(base="#4a3226", crown="#634634", band="#32221a", strand="#2e1e16", hi="#7f5e4a"):
+    """the farmer (the same man in his pyjamas): dark brown, NOT ink-black, parted high on the back side. A full mass
+    0.08-0.11 W over the crown sweeps from the part across the forehead toward the facing side; its fringe edge falls
+    in a long diagonal from the part to the facing temple in three pointed locks, the last one hanging down at the
+    temple beside the brow end; squared sideburns down to 0.45 of the head's height; the back covers the head down to
+    the ear line. A dark band along the fringe, two strand lines following the sweep, a dark part line, one broad
+    lighter arc along the lit top."""
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -94.0, 83.0
+        ab, af = -94.0, 82.0
         def prof(a):
-            end = _ramp(a, ab, ab + 30)*_ramp(-a, -af, -af + 26)
-            swell = 0.060*math.exp(-((a - 6)/46.0)**2) + 0.018*math.exp(-((a + 40)/26.0)**2)
-            return 0.010 + (0.012 + swell)*end
+            end = _ramp(a, ab, ab + 34)*_ramp(-a, -af, -af + 30)
+            swell = 0.080*math.exp(-((a - 2)/48.0)**2)
+            return 0.010 + (0.016 + swell)*end
         outer = _arc(O, ab, af, prof, 170)
-        # the hairline, facing frame, from the front end (bottom of the sideburn) back to the back end
-        sideburn = [O(af, -0.004), U(0.405, 0.045), U(0.375, 0.060), U(0.360, 0.130)]
-        lock = [U(0.352, 0.205), U(0.318, 0.168), U(0.304, 0.226), U(0.292, 0.300)]    # the pointed temple lock
-        fringe = _cr([U(0.270, 0.338), U(0.215, 0.362), U(0.150, 0.376), U(0.090, 0.372), U(0.040, 0.392),
-                      U(-0.040, 0.402), U(-0.120, 0.412), U(-0.190, 0.420)], 6)
-        back = [U(-0.245, 0.402), U(-0.290, 0.362), U(-0.318, 0.300), U(-0.345, 0.215)] + \
-            _strip(O, -46, ab, lambda a: 0.080 - 0.030*_lin(a, -60, ab))
-        inner = _tuck(sideburn + lock + fringe + back, cx, hcy, W, f, r, d=0.03, vmin=0.22)
-        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.45, base), (1, mix(base, band, 0.35))), 0.60, 0.25, -0.05, 0.10)
-        det = _band(fringe + lock[::-1], W, s, band, up=0.022, w=0.036, op=0.85)
-        det += _band(back[:4], W, s, band, up=0.0, w=0.040, op=0.7)
-        det += _lines([_cr([U(0.0, 0.505), U(0.16, 0.495), U(0.30, 0.43), U(0.40, 0.30)])], s, 8.0, hi, 0.95)   # light arc
-        det += _lines([_cr([U(-0.15, 0.50), U(0.02, 0.475), U(0.18, 0.43), U(0.30, 0.355)]),
-                       _cr([U(-0.10, 0.45), U(0.06, 0.435), U(0.20, 0.395), U(0.315, 0.30)])], s, 3.6, strand, 0.9)
-        det += _lines([_cr([U(-0.205, 0.54), U(-0.20, 0.49), U(-0.195, 0.435)])], s, 4.0, strand)          # the part
+        side = [O(af, -0.004), U(0.408, 0.050), U(0.372, 0.062), U(0.360, 0.140), U(0.352, 0.210)]   # squared sideburn
+        fringe = [U(0.345, 0.232), U(0.322, 0.200),                                    # the temple lock's tip
+                  U(0.296, 0.268), U(0.272, 0.322), U(0.240, 0.348), U(0.206, 0.340),   # a second, shorter lock
+                  U(0.180, 0.366), U(0.120, 0.380), U(0.060, 0.388), U(0.030, 0.378),   # a third
+                  U(0.000, 0.398), U(-0.080, 0.410), U(-0.150, 0.420), U(-0.200, 0.428)]
+        back = [U(-0.250, 0.405), U(-0.300, 0.350), U(-0.330, 0.285), U(-0.352, 0.215)] + \
+            _strip(O, -47, ab, lambda a: 0.090 - 0.040*_lin(a, -62, ab))
+        inner = _tuck(side + fringe + back, cx, hcy, W, f, r, d=0.03, vmin=0.22)
+        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.40, base), (1, mix(base, band, 0.4))), 0.60, 0.30, -0.05, 0.10)
+        det = _band(fringe[2:], W, s, band, up=0.020, w=0.034, op=0.85)
+        det += _band(side[1:] + fringe[:2], W, s, band, up=0.0, w=0.034, op=0.6)
+        det += _lines([_cr([U(-0.06, 0.545), U(0.12, 0.54), U(0.28, 0.48), U(0.38, 0.38)])], s, 9.0, hi, 0.9)   # the light arc
+        det += _lines([_cr([U(-0.17, 0.50), U(0.00, 0.485), U(0.16, 0.445), U(0.27, 0.38)]),
+                       _cr([U(-0.12, 0.455), U(0.04, 0.445), U(0.17, 0.410), U(0.30, 0.30)])], s, 3.2, strand, 0.75)
+        det += _lines([_cr([U(-0.215, 0.575), U(-0.208, 0.52), U(-0.20, 0.46)])], s, 3.6, strand, 0.9)          # the part
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
 def grey_hair(base="#b9b6bf", crown="#d6d3da", band="#8d8996", strand="#7a7684"):
-    """the neighbour: an older man's grey side-parted cut that hugs the skull (<= 0.04 W proud): a receding hairline
-    with bare forehead (high in the middle, higher still at the temples, NOT a straight edge parallel to the brows),
-    one swept quiff lock curling forward from the part, fuller grey sides over the ears down to the ear line ending
-    in a couple of soft points; lighter on the crown, a darker underside band along the hairline, three strands
-    combed from the front back over the crown"""
+    """the neighbour: an older man's grey side-parted cut, close to the skull (0.02-0.05 W proud), combed back: a
+    slightly receding hairline with a small widow's peak (NOT a straight edge parallel to the brows), one swept quiff
+    lock lifting at the front over the parting, neat grey sides tight to the head down past the ears, ending in soft
+    points; lighter on the crown, a darker underside band along the hairline, three strands combed from the front
+    back over the crown, short comb lines on the sides"""
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -97.0, 92.0
+        ab, af = -98.0, 90.0
         def prof(a):
-            end = _ramp(a, ab, ab + 16)*_ramp(-a, -af, -af + 14)
-            side = 0.022*math.exp(-((abs(a) - 72)/16.0)**2)                  # fuller over the ears
-            quiff = 0.030*math.exp(-((a - 14)/16.0)**2)                       # the quiff's lift at the front-top
-            return 0.008 + (0.016 + side + quiff)*end
+            end = _ramp(a, ab, ab + 24)*_ramp(-a, -af, -af + 24)
+            quiff = 0.032*math.exp(-((a - 18)/22.0)**2)                       # the quiff's lift at the front-top
+            return 0.008 + (0.018 + quiff)*end
         outer = _arc(O, ab, af, prof, 170)
-        # facing side: the side tuft over the ear with two soft points, then up the temple (receding) to the front
-        side_f = [O(af, -0.004), U(0.430, -0.035), U(0.405, 0.020), U(0.392, -0.010), U(0.365, 0.060), U(0.350, 0.150),
-                  U(0.335, 0.235)]
-        recede = _cr([U(0.318, 0.300), U(0.290, 0.392), U(0.240, 0.430), U(0.180, 0.418), U(0.110, 0.410)], 5)
-        quiff = [U(0.040, 0.420), U(-0.020, 0.404), U(-0.060, 0.372), U(-0.070, 0.396), U(-0.100, 0.426),
-                 U(-0.150, 0.438)]                                                    # the lock curls forward and down
-        recede_b = _cr([U(-0.200, 0.440), U(-0.255, 0.428), U(-0.300, 0.380), U(-0.330, 0.300)], 5)
-        side_b = [U(-0.355, 0.215), U(-0.372, 0.130), U(-0.392, 0.060), U(-0.405, 0.000), U(-0.418, 0.035),
-                  U(-0.440, -0.030)] + _strip(O, -100, ab, lambda a: 0.02)
-        inner = _tuck(side_f + recede + quiff + recede_b + side_b, cx, hcy, W, f, r, d=0.03, vmin=0.22)
-        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, base), (1, base)), 0.55, 0.28, 0.0, 0.0)
-        det = _band(recede + quiff + recede_b, W, s, band, up=0.018, w=0.030, op=0.75)
-        det += _band(side_f[2:], W, s, band, up=0.0, w=0.030, op=0.55) + _band(side_b[:5], W, s, band, up=0.0, w=0.030, op=0.55)
-        det += _lines([_cr([U(0.20, 0.45), U(0.08, 0.49), U(-0.10, 0.50), U(-0.30, 0.44)]),
-                       _cr([U(0.27, 0.42), U(0.16, 0.465), U(-0.02, 0.475), U(-0.24, 0.44), U(-0.38, 0.33)]),
-                       _cr([U(-0.05, 0.43), U(-0.14, 0.465), U(-0.30, 0.40)])], s, 3.4, strand, 0.9)
-        det += _lines([_cr([U(0.33, 0.20), U(0.37, 0.12), U(0.40, 0.04)]),
-                       _cr([U(-0.36, 0.20), U(-0.39, 0.12), U(-0.42, 0.03)])], s, 3.0, strand, 0.75)
+        side_f = [O(af, -0.004), U(0.440, -0.040), U(0.410, 0.030), U(0.398, 0.000), U(0.372, 0.080), U(0.356, 0.170),
+                  U(0.340, 0.240)]
+        line = [U(0.312, 0.300), U(0.270, 0.360), U(0.215, 0.388),                     # the temple, receding a little
+                U(0.130, 0.384), U(0.060, 0.392), U(0.010, 0.376),                     # the widow's peak
+                U(-0.050, 0.398), U(-0.120, 0.418), U(-0.200, 0.414), U(-0.260, 0.378), U(-0.305, 0.320)]
+        side_b = [U(-0.338, 0.240), U(-0.362, 0.160), U(-0.385, 0.070), U(-0.402, 0.010), U(-0.418, 0.040),
+                  U(-0.446, -0.040)]
+        inner = _tuck(side_f + line + side_b, cx, hcy, W, f, r, d=0.03, vmin=0.22)
+        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.55, base), (1, base)), 0.55, 0.30)
+        det = _band(line, W, s, band, up=0.016, w=0.028, op=0.85)
+        det += _band(side_f[2:], W, s, band, up=0.0, w=0.028, op=0.55) + _band(side_b[:-1], W, s, band, up=0.0, w=0.028, op=0.55)
+        det += _lines([_cr([U(0.26, 0.46), U(0.10, 0.50), U(-0.10, 0.505), U(-0.30, 0.44)]),
+                       _cr([U(0.30, 0.40), U(0.16, 0.445), U(-0.02, 0.455), U(-0.24, 0.425), U(-0.38, 0.33)]),
+                       _cr([U(0.05, 0.53), U(-0.12, 0.535), U(-0.30, 0.47)])], s, 3.0, strand, 0.85)
+        det += _lines([_cr([U(0.38, 0.22), U(0.41, 0.13), U(0.43, 0.05)]),
+                       _cr([U(-0.38, 0.22), U(-0.41, 0.13), U(-0.43, 0.05)])], s, 3.0, strand, 0.7)
+        det += _lines([_cr([U(0.24, 0.53), U(0.34, 0.50), U(0.40, 0.44)])], s, 5.0, "#ecebef", 0.8)   # sheen on the quiff
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
-def honey_bowl(base="#d39a3c", crown="#e7b75a", streak="#f0cd72", band="#9c6e22", strand="#a87424"):
-    """a friend: his bowl cut, honey blond: a soft dome 0.06 W over the skull with a parting at the crown; the
-    fringe a soft asymmetric curve that follows the brows, lower on the facing side, cut in four shallow points
-    (0.03-0.05 W); the sides fall past the temples and taper to points at ear level (no boxy panels); lighter streaks
-    at the crown, a darker underside band (0.04 W) along the fringe, three strands fanning from the parting"""
+def honey_bowl(base="#d39a3c", crown="#e4b257", streak="#f0cd72", band="#9c6e22", strand="#a87424"):
+    """a friend: his bowl cut, honey blond: a round full dome 0.07 W over the skull parted at the crown; the fringe
+    a soft asymmetric curve following the brows, lower on the facing side, cut in four shallow points (0.03-0.045 W);
+    the sides fall past the temples and TAPER to points at ear level (no boxy panels, no flat cut); lighter streaks at
+    the crown, a darker underside band (0.04 W) along the fringe, three strands fanning from the parting"""
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -95.0, 93.0
+        ab, af = -100.0, 98.0
         def prof(a):
-            end = _ramp(a, ab, ab + 22)*_ramp(-a, -af, -af + 22)
-            return 0.010 + (0.020 + 0.042*math.cos(math.radians(min(abs(a), 90)))**1.5)*end
+            end = _ramp(a, ab, ab + 40)*_ramp(-a, -af, -af + 40)
+            return 0.006 + (0.024 + 0.050*math.cos(math.radians(min(abs(a), 90)))**1.2)*end
         outer = _arc(O, ab, af, prof, 170)
-        side_f = [O(af, -0.004), U(0.432, -0.030), U(0.400, 0.060), U(0.372, 0.150), U(0.340, 0.240)]
-        fringe = [U(0.300, 0.300), U(0.262, 0.336), U(0.236, 0.310),                              # point 1 (temple)
-                  U(0.200, 0.352), U(0.150, 0.370), U(0.118, 0.358),                              # point 2
-                  U(0.080, 0.382), U(0.020, 0.394), U(-0.012, 0.380),                             # point 3
-                  U(-0.050, 0.400), U(-0.120, 0.414), U(-0.160, 0.404),                           # point 4
-                  U(-0.200, 0.418), U(-0.255, 0.400)]
-        side_b = [U(-0.300, 0.330), U(-0.340, 0.240), U(-0.378, 0.140), U(-0.404, 0.050), U(-0.436, -0.040)]
+        # the facing side tapers from the outline to a point at ear level
+        side_f = [O(af, -0.006), U(0.418, 0.030), U(0.385, 0.120), U(0.352, 0.210)]
+        fringe = [U(0.318, 0.282), U(0.300, 0.252), U(0.282, 0.318),                  # point 1 (at the temple)
+                  U(0.240, 0.350), U(0.205, 0.336), U(0.180, 0.366),                  # point 2
+                  U(0.110, 0.384), U(0.070, 0.370), U(0.040, 0.392),                  # point 3
+                  U(-0.060, 0.408), U(-0.100, 0.394), U(-0.130, 0.418),               # point 4
+                  U(-0.210, 0.420), U(-0.262, 0.390)]
+        side_b = [U(-0.300, 0.330), U(-0.338, 0.240), U(-0.372, 0.140), U(-0.404, 0.040)]
         inner = _tuck(side_f + fringe + side_b, cx, hcy, W, f, r, d=0.03, vmin=0.22)
-        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.5, base), (1, base)), 0.56, 0.30, -0.05, 0.05)
+        gid, defs = _grad(cx, hcy, W, f, ((0, crown), (0.5, base), (1, base)), 0.58, 0.32, -0.05, 0.05)
         det = _band(fringe, W, s, band, up=0.022, w=0.040, op=0.8)
-        det += _band(side_f[1:], W, s, band, up=0.0, w=0.034, op=0.55) + _band(side_b[:-1], W, s, band, up=0.0, w=0.034, op=0.55)
-        det += _lines([_cr([U(-0.10, 0.535), U(0.06, 0.525), U(0.20, 0.49)]),
-                       _cr([U(-0.16, 0.50), U(-0.30, 0.44)])], s, 6.0, streak, 0.9)          # light streaks at the crown
-        part = U(-0.06, 0.555)
-        det += _lines([_cr([part, U(0.06, 0.50), U(0.17, 0.40)]), _cr([part, U(-0.02, 0.48), U(0.04, 0.41)]),
-                       _cr([part, U(-0.22, 0.47), U(-0.30, 0.36)])], s, 3.4, strand, 0.9)
+        det += _band(side_f[1:], W, s, band, up=0.0, w=0.034, op=0.5) + _band(side_b, W, s, band, up=0.0, w=0.034, op=0.5)
+        det += _lines([_cr([U(-0.10, 0.545), U(0.06, 0.540), U(0.22, 0.50)]),
+                       _cr([U(-0.18, 0.51), U(-0.32, 0.44)])], s, 6.0, streak, 0.9)            # light streaks at the crown
+        part = U(-0.06, 0.565)
+        det += _lines([_cr([part, U(0.08, 0.50), U(0.20, 0.40)]), _cr([part, U(-0.02, 0.49), U(0.02, 0.42)]),
+                       _cr([part, U(-0.22, 0.48), U(-0.30, 0.37)])], s, 3.2, strand, 0.85)
         return _hair2(s, f, outer, inner, defs, gid, det)
     return draw
 
@@ -795,22 +802,22 @@ def ginger_hair(base="#c45a28", under="#8a3a1a", hi="#e98a4a"):
     """a friend: a short ginger cap (no even zigzag) with six irregular curved tufts 0.05-0.15 W long, ALL swept
     the same way toward the back like the dad's messy hair; a ragged fringe of three locks swept the same way; a
     darker underside band, light strand highlights along the tufts"""
-    tufts = ((-58, 0.060, 0.70), (-36, 0.105, 0.80), (-14, 0.150, 0.85), (8, 0.135, 0.80), (30, 0.110, 0.75),
-             (50, 0.070, 0.70))                       # (angle on the head, length W, sweep toward the back)
+    tufts = ((-60, 0.055, 0.60), (-38, 0.095, 0.75), (-16, 0.140, 0.85), (6, 0.125, 0.80), (27, 0.100, 0.70),
+             (47, 0.065, 0.60))                       # (angle on the head, length W, sweep toward the back)
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -86.0, 76.0
-        prof = lambda a: 0.008 + 0.030*_ramp(a, ab, ab + 18)*_ramp(-a, -af, -af + 14)
+        ab, af = -88.0, 78.0
+        prof = lambda a: 0.008 + 0.032*_ramp(a, ab, ab + 20)*_ramp(-a, -af, -af + 16)
         outer = _arc(O, ab, af, prof, 170)
         paths = []
         for a, L, sw in tufts:
-            base_pt = O(a, prof(a) - 0.01)
-            tip = O(a - 34*sw, prof(a) + L)                # swept back
-            paths.append(_needle(base_pt, tip, -f*0.30*L*W, 0.055*W))
-        side_f = [O(af, -0.004), U(0.420, 0.060), U(0.380, 0.150), U(0.352, 0.225)]
-        fringe = [U(0.330, 0.270), U(0.300, 0.336), U(0.262, 0.300), U(0.236, 0.352), U(0.170, 0.372),     # lock 1
-                  U(0.120, 0.350), U(0.090, 0.386), U(0.020, 0.396), U(-0.030, 0.372), U(-0.050, 0.404),    # locks 2, 3
-                  U(-0.130, 0.418), U(-0.210, 0.418), U(-0.270, 0.380)]
+            base_pt = O(a, prof(a) - 0.012)
+            tip = O(a - 30*sw, prof(a) + L)                # swept back
+            paths.append(_needle(base_pt, tip, -f*0.25*L*W, 0.050*W))
+        side_f = [O(af, -0.004), U(0.420, 0.070), U(0.382, 0.150), U(0.355, 0.225)]
+        fringe = [U(0.330, 0.270), U(0.296, 0.318), U(0.262, 0.290), U(0.236, 0.350), U(0.170, 0.370),   # lock 1
+                  U(0.122, 0.350), U(0.090, 0.384), U(0.020, 0.394), U(-0.026, 0.374), U(-0.048, 0.404),  # locks 2, 3
+                  U(-0.130, 0.418), U(-0.210, 0.416), U(-0.270, 0.380)]
         side_b = [U(-0.315, 0.300), U(-0.350, 0.210)] + _strip(O, -46, ab, lambda a: 0.07 - 0.03*_lin(a, -60, ab))
         inner = _tuck(side_f + fringe + side_b, cx, hcy, W, f, r, d=0.03, vmin=0.22)
         gid, defs = _grad(cx, hcy, W, f, ((0, mix(base, hi, 0.35)), (0.55, base), (1, base)), 0.58, 0.30)
@@ -818,41 +825,39 @@ def ginger_hair(base="#c45a28", under="#8a3a1a", hi="#e98a4a"):
         det = _band(fringe, W, s, under, up=0.020, w=0.036, op=0.8)
         det += _band(side_b[:2], W, s, under, up=0.0, w=0.034, op=0.6)
         det += _lines([_cr([U(0.24, 0.43), U(0.10, 0.48), U(-0.06, 0.49)]), _cr([U(0.10, 0.42), U(-0.06, 0.445), U(-0.20, 0.44)])],
-                      s, 3.6, hi, 0.85)
-        hl = _lines([_cr([O(a, prof(a) + 0.02), O(a - 18*sw, prof(a) + 0.55*L)]) for a, L, sw in tufts[1:5]], s, 3.0, hi, 0.8)
+                      s, 3.4, hi, 0.85)
+        hl = _lines([_cr([O(a, prof(a) + 0.015), O(a - 16*sw, prof(a) + 0.5*L)]) for a, L, sw in tufts[1:5]], s, 3.0, hi, 0.8)
         return under_t + _hair2(s, f, outer, inner, defs, gid, det) + over_t + hl
     return draw
 
 def dad_hair(base="#7a5232", streak="#c8925a", band="#4e321e"):
-    """fr3: closest to his dad (oar.jpg): a short brown cap with the side sweep, the hairline dropping to brow level
-    at the temple on the parting side, the sweep's tip poking 0.04 W past the head there; 2-3 light tan streaks at
-    the crown, a darker band along the hairline, his two thin cowlick tufts (0.10 W) at the crown"""
+    """fr3: closest to his dad (oar.jpg): a short brown cap 0.04-0.06 W proud with the side sweep: from the part on
+    the back side the fringe sweeps over the forehead in small pointed locks and drops to brow level at the facing
+    temple in one longer lock that hugs the head (it pokes only a hair past the outline, pointing DOWN); the back
+    comes down behind the ear line; 2-3 light tan streaks at the crown, a darker band along the hairline, his two
+    thin cowlick tufts (0.10 W) at the crown"""
     def draw(cx, hcy, W, H, s, f, hp):
         r, O, U = _hair_frame(cx, hcy, W, f, hp)
-        ab, af = -70.0, 84.0
+        ab, af = -86.0, 70.0
         def prof(a):
-            end = _ramp(a, ab, ab + 14)
-            return 0.008 + (0.018 + 0.030*math.exp(-((a - 10)/40.0)**2))*end*_ramp(-a, -af, -af + 20)
+            end = _ramp(a, ab, ab + 26)*_ramp(-a, -af, -af + 22)
+            return 0.008 + (0.018 + 0.036*math.exp(-((a - 8)/42.0)**2))*end
         outer = _arc(O, ab, af, prof, 160)
-        # the sweep runs from the back across to the facing side, ending in a tip that pokes past the outline at
-        # the facing temple; under it the hairline drops to brow level beside the brow end
-        tip = O(66, 0.040)
-        outer = [p for p in outer if math.atan2(f*(p[0] - cx), hcy - p[1]) < math.radians(60)]
-        outer += [O(62, 0.030), tip]
-        inner_pts = [U(0.372, 0.170), U(0.330, 0.245), U(0.300, 0.300),                    # down at the temple
-                     U(0.262, 0.336), U(0.200, 0.360), U(0.168, 0.348), U(0.120, 0.378),     # pointed locks
-                     U(0.040, 0.396), U(0.000, 0.384), U(-0.050, 0.408), U(-0.140, 0.418),
-                     U(-0.220, 0.404), U(-0.280, 0.372), U(-0.325, 0.320)] + _strip(O, -50, ab, lambda a: 0.040 + 0.02*_lin(a, -56, ab))
-        inner = _tuck(inner_pts, cx, hcy, W, f, r, d=0.03, vmin=0.22)
+        lock = [O(af, 0.012), U(0.430, 0.150), U(0.404, 0.118), U(0.378, 0.190)]      # the long temple lock, tip down
+        fringe = [U(0.330, 0.268), U(0.296, 0.326), U(0.262, 0.304), U(0.236, 0.352),  # small pointed locks
+                  U(0.180, 0.366), U(0.150, 0.346), U(0.112, 0.380), U(0.040, 0.394), U(0.004, 0.378),
+                  U(-0.030, 0.404), U(-0.120, 0.418), U(-0.200, 0.414), U(-0.260, 0.384)]
+        back = [U(-0.300, 0.330), U(-0.334, 0.260)] + _strip(O, -46, ab, lambda a: 0.055 - 0.015*_lin(a, -60, ab))
+        inner = _tuck(lock + fringe + back, cx, hcy, W, f, r, d=0.03, vmin=0.22)
         gid, defs = _grad(cx, hcy, W, f, ((0, mix(base, streak, 0.25)), (0.5, base), (1, base)), 0.56, 0.30)
-        det = _band(inner_pts[1:14], W, s, band, up=0.020, w=0.036, op=0.8)
-        det += _lines([_cr([U(-0.18, 0.49), U(0.00, 0.50), U(0.16, 0.47), U(0.30, 0.40)]),
-                       _cr([U(-0.22, 0.45), U(-0.02, 0.465), U(0.14, 0.44)]),
-                       _cr([U(-0.08, 0.515), U(0.08, 0.51)])], s, 5.0, streak, 0.85)      # light tan streaks
+        det = _band(fringe, W, s, band, up=0.020, w=0.036, op=0.8) + _band(lock[1:], W, s, band, up=0.0, w=0.03, op=0.5)
+        det += _lines([_cr([U(-0.18, 0.505), U(0.00, 0.515), U(0.16, 0.485), U(0.30, 0.41)]),
+                       _cr([U(-0.22, 0.46), U(-0.02, 0.475), U(0.14, 0.45)]),
+                       _cr([U(-0.08, 0.530), U(0.08, 0.525)])], s, 5.0, streak, 0.85)      # light tan streaks
         out = ""
-        for bx, h, lean in ((-0.02, 0.32, 0.11), (0.09, 0.25, 0.08)):                      # his two cowlick tufts
-            top = min(y for x, y in hp); R_ = hcy - top
-            x0 = cx + f*bx*W; y0 = top + 0.12*R_
+        top = min(y for x, y in hp); R_ = hcy - top
+        for bx, h, lean in ((-0.02, 0.34, 0.11), (0.09, 0.27, 0.08)):                      # his two cowlick tufts
+            x0 = cx + f*bx*W; y0 = top + 0.10*R_
             tx, ty = x0 - f*lean*W, top - h*R_
             bw = 0.06*W
             d = (f"M {x0 - bw:.1f} {y0:.1f} Q {x0 - f*0.02*W:.1f} {top - 0.10*R_:.1f} {tx:.1f} {ty:.1f} "
