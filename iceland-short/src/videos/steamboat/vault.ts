@@ -128,10 +128,10 @@ function roomEnv(tint: [number, number, number], cool: number) {
       if (lat > 0) { const k = lat / (Math.PI / 2); r = 0.5 - 0.3 * k; gg = 0.3 - 0.18 * k; b = 0.13 - 0.07 * k; }
       else { const k = -lat / (Math.PI / 2); r = 0.22 - 0.16 * k; gg = 0.1 - 0.07 * k; b = 0.05 - 0.035 * k; }
       const band = Math.exp(-(((lat - 0.12) / 0.13) ** 2)) * Math.max(0, Math.sin(lon * 3 + 0.6));
-      r += 1.2 * band; gg += 0.8 * band; b += 0.38 * band;
+      r += 1.2 * band; gg += 0.95 * band; b += 0.55 * band;
       const dl0 = Math.atan2(Math.sin(lon - 2.4), Math.cos(lon - 2.4)), door = Math.exp(-((dl0 / 0.4) ** 2 + ((lat - 0.1) / 0.35) ** 2));
       r += 0.3 * cool * door; gg += 0.5 * cool * door; b += 0.95 * cool * door;
-      for (const [lo, la, s] of lamps) { const dl = Math.atan2(Math.sin(lon - lo), Math.cos(lon - lo)); const q = Math.exp(-((dl * Math.cos(la)) ** 2 + (lat - la) ** 2) / 0.005); r += 26 * s * q; gg += 19 * s * q; b += 10 * s * q; }
+      for (const [lo, la, s] of lamps) { const dl = Math.atan2(Math.sin(lon - lo), Math.cos(lon - lo)); const q = Math.exp(-((dl * Math.cos(la)) ** 2 + (lat - la) ** 2) / 0.005); r += 26 * s * q; gg += 22 * s * q; b += 15 * s * q; }
       const i = (y * W + x) * 4; d[i] = r * tint[0]; d[i + 1] = gg * tint[1]; d[i + 2] = b * tint[2]; d[i + 3] = 1;
     }
     const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType);
@@ -144,9 +144,9 @@ const coolEnv = () => roomEnv([0.8, 0.95, 1.25], 2.2);
 
 /** the vault's paint box */
 const M = {
-  gold: () => once("gold", () => new THREE.MeshStandardMaterial({ color: "#ffbf1f", metalness: 0.92, roughness: 0.2, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#8c4a00"), emissiveIntensity: 0.16 })),
-  goldHeap: () => once("goldHeap", () => new THREE.MeshStandardMaterial({ color: "#e89a14", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#6a3000"), emissiveIntensity: 0.2 })),
-  goldBar: () => once("goldBar", () => new THREE.MeshStandardMaterial({ color: "#ffbd22", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#8c4a00"), emissiveIntensity: 0.14 })),
+  gold: () => once("gold", () => new THREE.MeshStandardMaterial({ color: "#ffd84a", metalness: 0.92, roughness: 0.2, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.16 })),
+  goldHeap: () => once("goldHeap", () => new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 })),
+  goldBar: () => once("goldBar", () => new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 })),
   brass: () => once("brass", () => new THREE.MeshStandardMaterial({ color: "#d09a3e", metalness: 0.75, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.85 })),
   brassDk: () => once("brassDk", () => new THREE.MeshStandardMaterial({ color: "#9c6c2a", metalness: 0.65, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.7 })),
   steel: () => once("steel", () => new THREE.MeshStandardMaterial({ color: "#a9bad0", metalness: 0.82, roughness: 0.26, envMap: coolEnv(), envMapIntensity: 1.0 })),
@@ -181,7 +181,7 @@ const rrect = (q: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 /** the stamp on top of every bar: a border and "GOLDEN FLEECE / FINE GOLD" (top face = upper 72 % of the canvas) */
 const barTex = () => once("barTex", () => texOf(cvs(512, 256, (q) => {
   q.fillStyle = "#ffffff"; q.fillRect(0, 0, 512, 256);
-  const sg = q.createLinearGradient(0, 213, 0, 241); sg.addColorStop(0, "#ffffff"); sg.addColorStop(0.45, "#fff0c8"); sg.addColorStop(1, "#c98e4a"); q.fillStyle = sg; q.fillRect(0, 196, 512, 60);
+  const sg = q.createLinearGradient(0, 213, 0, 241); sg.addColorStop(0, "#ffffff"); sg.addColorStop(0.45, "#fff0c8"); sg.addColorStop(1, "#c9a252"); q.fillStyle = sg; q.fillRect(0, 196, 512, 60);
   q.strokeStyle = "rgba(255,255,255,0.9)"; q.lineWidth = 3; q.beginPath(); q.moveTo(0, 215); q.lineTo(512, 215); q.stroke();
   const ink = "#b9761c"; q.strokeStyle = ink; q.lineWidth = 8; rrect(q, 26, 20, 460, 140, 18); q.stroke();
   q.fillStyle = ink; q.textAlign = "center"; q.textBaseline = "middle";
@@ -528,25 +528,26 @@ function sconce(p: THREE.Object3D, x: number, y: number, z: number, ry: number, 
   box(S, 0.06, 0.012, 0.012, M.brassDk(), 0.03, 0.055, 0.22, 0.004);
   lathe(S, [[0.035, 0], [0.04, 0.02], [0.03, 0.04], [0.045, 0.05], [0, 0.05]].map(([r, h]) => [r, h]) as [number, number][], M.brass(), 20, 0, 0.17, 0.32);
   lathe(S, [[0.035, 0], [0.06, 0.03], [0.095, 0.1], [0.105, 0.15], [0.095, 0.17], [0.085, 0.165], [0.0, 0.12]], M.shade(), 28, 0, 0.215, 0.32);
-  if (light > 0) { const L = new THREE.PointLight("#ffb661", light, 9, 1.6); L.position.set(x, y + 0.33, z); L.position.add(new THREE.Vector3(0, 0, 0.42).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)); p.add(L); lights.push(L); }
+  if (light > 0) { const L = new THREE.PointLight("#ffd08e", light, 9, 1.8); L.position.set(x, y + 0.33, z); L.position.add(new THREE.Vector3(0, 0, 0.62).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)); p.add(L); lights.push(L); }
   return S;
 }
 /** a three-arm gasolier hanging from the crown of the vault */
-function gasolier(p: THREE.Object3D, x: number, z: number, lights: THREE.PointLight[]) {
-  const G = g(); G.position.set(x, 0, z); p.add(G); const top = HS + RISE;
-  cyl(G, 0.018, 0.018, top - 3.05, M.brass(), 0, 3.05, 0, 10);
+function gasolier(p: THREE.Object3D, x: number, z: number, lights: THREE.PointLight[], o: { top?: number; y0?: number; light?: number; spot?: boolean } = {}) {
+  const G = g(); G.position.set(x, 0, z); p.add(G); const top = o.top ?? HS + RISE, Y = (o.y0 ?? 2.86) - 2.86;
+  cyl(G, 0.018, 0.018, top - 3.05 - Y, M.brass(), 0, 3.05 + Y, 0, 10);
   lathe(G, [[0, 0], [0.09, 0], [0.09, 0.02], [0.03, 0.06], [0.03, 0.08], [0.0, 0.08]], M.brass(), 24, 0, top - 0.08, 0);
-  lathe(G, [[0, 0], [0.04, 0.0], [0.1, 0.05], [0.11, 0.1], [0.06, 0.16], [0.03, 0.2], [0.03, 0.24], [0, 0.24]], M.brass(), 28, 0, 2.86, 0);
-  lathe(G, [[0, 0], [0.03, 0.03], [0.02, 0.07], [0, 0.08]], M.brassDk(), 16, 0, 2.8, 0);
+  lathe(G, [[0, 0], [0.04, 0.0], [0.1, 0.05], [0.11, 0.1], [0.06, 0.16], [0.03, 0.2], [0.03, 0.24], [0, 0.24]], M.brass(), 28, 0, 2.86 + Y, 0);
+  lathe(G, [[0, 0], [0.03, 0.03], [0.02, 0.07], [0, 0.08]], M.brassDk(), 16, 0, 2.8 + Y, 0);
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5, c = Math.cos(a), s = Math.sin(a);
-    tube(G, [[c * 0.08, 2.95, s * 0.08], [c * 0.3, 2.9, s * 0.3], [c * 0.48, 2.98, s * 0.48], [c * 0.52, 3.1, s * 0.52]], 0.016, M.brass(), 24);
-    lathe(G, [[0.03, 0], [0.045, 0.03], [0.035, 0.05], [0, 0.05]], M.brass(), 16, c * 0.52, 3.08, s * 0.52);
-    lathe(G, [[0.03, 0], [0.06, 0.03], [0.1, 0.11], [0.11, 0.16], [0.1, 0.18], [0.09, 0.175], [0, 0.12]], M.shade(), 24, c * 0.52, 3.12, s * 0.52); }
-  const L = new THREE.PointLight("#ffbe70", 4, 14, 1.5); L.position.set(x, 3.0, z); p.add(L); lights.push(L);
-  // the treasure light: a warm spot from the gasolier down onto the gold, with a crisp shadow
-  const Sp = new THREE.SpotLight("#ffd48a", 20, 12, 0.95, 0.7, 1.4); Sp.position.set(x + 0.3, 3.35, z + 1.2); Sp.target.position.set(x - 0.2, 0, z - 1.4);
-  Sp.castShadow = true; Sp.shadow.mapSize.set(2048, 2048); Sp.shadow.bias = -0.0004; Sp.shadow.normalBias = 0.02; Sp.shadow.radius = 2; Sp.shadow.camera.near = 0.3; Sp.shadow.camera.far = 10;
-  p.add(Sp, Sp.target); lights.push(Sp as unknown as THREE.PointLight);
+    tube(G, [[c * 0.08, 2.95 + Y, s * 0.08], [c * 0.3, 2.9 + Y, s * 0.3], [c * 0.48, 2.98 + Y, s * 0.48], [c * 0.52, 3.1 + Y, s * 0.52]], 0.016, M.brass(), 24);
+    lathe(G, [[0.03, 0], [0.045, 0.03], [0.035, 0.05], [0, 0.05]], M.brass(), 16, c * 0.52, 3.08 + Y, s * 0.52);
+    lathe(G, [[0.03, 0], [0.06, 0.03], [0.1, 0.11], [0.11, 0.16], [0.1, 0.18], [0.09, 0.175], [0, 0.12]], M.shade(), 24, c * 0.52, 3.12 + Y, s * 0.52); }
+  const L = new THREE.PointLight("#ffd494", o.light ?? 4, 14, 1.5); L.position.set(x, 3.0 + Y, z); p.add(L); lights.push(L);
+  if (o.spot !== false) {
+    // the treasure light: a warm spot from the gasolier down onto the gold, with a crisp shadow
+    const Sp = new THREE.SpotLight("#ffe4b0", 20, 12, 0.95, 0.7, 1.4); Sp.position.set(x + 0.3, 3.35, z + 1.2); Sp.target.position.set(x - 0.2, 0, z - 1.4);
+    Sp.castShadow = true; Sp.shadow.mapSize.set(2048, 2048); Sp.shadow.bias = -0.0004; Sp.shadow.normalBias = 0.02; Sp.shadow.radius = 2; Sp.shadow.camera.near = 0.3; Sp.shadow.camera.far = 10;
+    p.add(Sp, Sp.target); lights.push(Sp as unknown as THREE.PointLight); }
   return G;
 }
 /** a brass oil lamp with a glass chimney and a flame */
@@ -634,6 +635,25 @@ function velvetRope(p: THREE.Object3D, a: V3, b: V3, sag = 0.2) {
   const pts: V3[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); }
   tube(p, pts, 0.028, M.velvet(), 32);
   for (const e of [a, b]) cyl(p, 0.035, 0.035, 0.06, M.brass(), e[0], e[1] - 0.03, e[2], 12);
+}
+
+/** a bank teller counter along x, customers on the +z side: an oak counter with sunk panels, a marble top, a brass
+ *  grille of upright rods with arched wicket windows (a little shelf at each), a cornice and lettered signs */
+function tellerCage(L: number, wickets: [number, string][]) {
+  const T = g(), x0 = -L / 2;
+  box(T, L, 1.05, 0.7, M.oak(), 0, 0, 0, 0.015);
+  const np = Math.max(2, Math.round(L / 1.3)); for (let i = 0; i < np; i++) box(T, L / np - 0.16, 0.7, 0.02, M.oakDk(), x0 + (i + 0.5) * (L / np), 0.18, 0.36, 0.008);
+  box(T, L + 0.1, 0.06, 0.86, M.trim(), 0, 1.05, 0, 0.015);
+  box(T, L, 0.08, 0.06, M.brass(), 0, 1.11, 0.25, 0.01); box(T, L, 0.08, 0.06, M.brass(), 0, 2.3, 0.25, 0.01);
+  box(T, L + 0.1, 0.2, 0.1, M.oakDk(), 0, 2.38, 0.25, 0.015);
+  for (let x = x0 + 0.1; x < L / 2; x += 0.15) { if (wickets.some(([w]) => Math.abs(x - w) < 0.36)) continue; cyl(T, 0.011, 0.011, 1.19, M.brass(), x, 1.11, 0.25, 8); }
+  for (const [w, label] of wickets) {
+    const ar = mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 32, Math.PI), M.brass()); ar.position.set(w, 1.75, 0.25); T.add(ar);
+    for (const s of [-1, 1]) cyl(T, 0.022, 0.022, 0.64, M.brass(), w + s * 0.36, 1.11, 0.25, 10);
+    box(T, 0.6, 0.02, 0.2, M.oakDk(), w, 1.11, 0.42, 0.005);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.2, 0.09 * label.length + 0.2), 0.16), new THREE.MeshStandardMaterial({ map: signTex([[label, 1]], 1024, 180, "#1f3157", "#ffcf4d", { border: "#ffcf4d" }), roughness: 0.5 }));
+    sg.position.set(w, 2.48, 0.31); T.add(sg); }
+  return T;
 }
 
 // ======================================================================================================
@@ -724,7 +744,7 @@ export function goldenFleeceVault() {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(3.14, 0.52), new THREE.MeshStandardMaterial({ map: signTex([["GOLDEN FLEECE BANK", 1]], 2048, 340, "#1f3157", "#ffcf4d", { border: "#ffcf4d", shadow: "#0a1428" }), roughness: 0.45, emissive: new THREE.Color("#3a2a10"), emissiveIntensity: 0.0 }));
     s.position.set(0, 3.31, 0.122); shell.add(s);
     const rh = ramHead(false); rh.scale.setScalar(0.62); rh.position.set(0, 3.98, 0.2); shell.add(rh); }
-  { const L = new THREE.PointLight("#ffc27a", 3.5, 9, 1.6); L.position.set(0, 2.6, 1.2); shell.add(L); lights.push(L); }
+  { const L = new THREE.PointLight("#ffd69e", 3.5, 9, 1.6); L.position.set(0, 2.6, 1.2); shell.add(L); lights.push(L); }
 
   // ---------------- the lobby: walls, wainscot, ceiling, the teller cage, the velvet rope aisle ----------------
   for (const sx of [-1, 1]) {
@@ -747,24 +767,15 @@ export function goldenFleeceVault() {
     box(C, 0.5, 1.3, 0.16, M.oakDk(), 0, 0, -0.08, 0.03); lathe(faceZ(C, 0, 1.05, -0.02, true), [[0, 0], [0.26, 0], [0.26, 0.06], [0.22, 0.09], [0, 0.09]], M.oakDk(), 40);
     const f = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), new THREE.MeshStandardMaterial({ map: dialTex("clock"), roughness: 0.4 })); f.rotation.y = Math.PI; f.position.set(0, 1.05, -0.115); C.add(f);
     cyl(C, 0.012, 0.012, 0.5, M.brass(), 0, 0.3, -0.12, 8); lathe(faceZ(C, 0, 0.32, -0.12, true), [[0, 0], [0.08, 0], [0.08, 0.02], [0, 0.025]], M.brass(), 24); }
-  // the teller cage along the left of the lobby: oak counter, marble top, brass grille with arched wickets, signs
-  { const T = g(); T.position.set(-LX + 1.1, 0, 0); shell.add(T);
-    const z0 = 1.4, z1 = 7.8, Lz = z1 - z0, zc = (z0 + z1) / 2;
-    box(T, 0.7, 1.05, Lz, M.oak(), 0, 0, zc, 0.015);
-    for (let i = 0; i < 4; i++) box(T, 0.02, 0.7, Lz / 4 - 0.16, M.oakDk(), 0.36, 0.18, z0 + (i + 0.5) * (Lz / 4), 0.008);
-    box(T, 0.86, 0.06, Lz + 0.1, M.trim(), 0, 1.05, zc, 0.015);
-    box(T, 0.06, 0.08, Lz, M.brass(), 0.25, 1.11, zc, 0.01); box(T, 0.06, 0.08, Lz, M.brass(), 0.25, 2.3, zc, 0.01);
-    box(T, 0.1, 0.2, Lz + 0.1, M.oakDk(), 0.25, 2.38, zc, 0.015);
-    const wick = [2.6, 5.4];
-    for (let z = z0 + 0.1; z < z1; z += 0.15) { if (wick.some((w) => Math.abs(z - w) < 0.36)) continue; cyl(T, 0.011, 0.011, 1.19, M.brass(), 0.25, 1.11, z, 8); }
-    wick.forEach((w, k) => { const ar = mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 32, Math.PI), M.brass()); ar.rotation.y = Math.PI / 2; ar.position.set(0.25, 1.75, w); T.add(ar);
-      for (const s of [-1, 1]) cyl(T, 0.022, 0.022, 0.64, M.brass(), 0.25, 1.11, w + s * 0.36, 10);
-      box(T, 0.04, 0.02, 0.6, M.oakDk(), 0.32, 1.11, w, 0.005);
-      const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.16), new THREE.MeshStandardMaterial({ map: signTex([[k ? "RECEIVING TELLER" : "PAYING TELLER", 1]], 1024, 180, "#1f3157", "#ffcf4d", { border: "#ffcf4d" }), roughness: 0.5 }));
-      sg.rotation.y = Math.PI / 2; sg.position.set(0.31, 2.48, w); T.add(sg); });
+  // the teller counters: one across the far end of the lobby (seen through the door from inside the vault), one along the left
+  { const T1 = tellerCage(9.0, [[-1.45, "PAYING TELLER"], [1.45, "RECEIVING TELLER"]]); T1.position.set(0, 0, LZ - 1.35); T1.rotation.y = Math.PI; shell.add(T1);
+    const T2 = tellerCage(4.6, [[0.2, "EXCHANGE"]]); T2.position.set(-LX + 1.1, 0, 4.1); T2.rotation.y = Math.PI / 2; shell.add(T2);
     // brass spittoon by the counter (an 1870s bank had one)
-    lathe(T, [[0, 0], [0.16, 0], [0.18, 0.04], [0.17, 0.13], [0.11, 0.18], [0.09, 0.2], [0.14, 0.25], [0.13, 0.26], [0.08, 0.215], [0, 0.2]], M.brass(), 32, 0.62, 0, 3.9);
-  }
+    lathe(shell, [[0, 0], [0.16, 0], [0.18, 0.04], [0.17, 0.13], [0.11, 0.18], [0.09, 0.2], [0.14, 0.25], [0.13, 0.26], [0.08, 0.215], [0, 0.2]], M.brass(), 32, -LX + 1.75, 0, 2.2);
+    gasolier(shell, 0, 4.6, lights, { top: LH, y0: 3.9, light: 4.5, spot: false }); }
+  // a painted scuff on the lobby floor where the door's foot swings
+  { const sc = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.78, 40, 1, -3.3, 1.78), new THREE.MeshBasicMaterial({ color: "#4a2412", transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    sc.rotation.x = -Math.PI / 2; sc.position.set(PX, 0.003, PZ); shell.add(sc); }
   // velvet-rope aisle from the lobby to the vault door
   { const zs = [1.2, 2.55, 3.9];
     for (const sx of [-1, 1]) { zs.forEach((z) => stanchion(shell, sx * 0.95, z)); for (let i = 0; i < zs.length - 1; i++) velvetRope(shell, [sx * 0.95, 0.89, zs[i]], [sx * 0.95, 0.89, zs[i + 1]], 0.2); } }
@@ -785,6 +796,14 @@ export function goldenFleeceVault() {
   { const r1 = shelfUnit(G, -PIL[1] + PIL[0] - 0.42, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 4); r1.position.set(-A + 0.36, 0, (PIL[0] + PIL[1]) / 2); r1.rotation.y = Math.PI / 2; V.add(r1);
     const r2 = shelfUnit(G, 1.72, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 6); r2.position.set(-A + 0.36, 0, PIL[1] - 0.16 - 0.86); r2.rotation.y = Math.PI / 2; V.add(r2); }
   { const rh = ramHead(true); rh.position.set(0, 3.16, ZB + 0.22); V.add(rh); }
+  // a brass rail along the top of the back shelves and an oak rolling ladder hooked on it
+  { const zr = ZB + 0.38 + 0.26 + 0.08, yr = 2.22, Lg = g(); V.add(Lg);
+    const rl = mesh(new THREE.CylinderGeometry(0.02, 0.02, 2 * A - 1.0, 12), M.brass()); rl.rotation.z = Math.PI / 2; rl.position.set(0, yr, zr); Lg.add(rl);
+    for (const xx of [-2.45, 0, 2.45]) box(Lg, 0.04, 0.04, 0.1, M.brass(), xx, yr - 0.02, zr - 0.05, 0.01);
+    const foot: V3 = [2.2, 0, zr + 0.72], len = Math.hypot(yr, 0.72), La = g(); La.position.set(...foot); La.rotation.x = -Math.atan2(0.72, yr); Lg.add(La);
+    for (const sx of [-1, 1]) box(La, 0.05, len, 0.075, M.oak(), sx * 0.22, 0, 0, 0.012);
+    for (let i = 1; i <= 7; i++) box(La, 0.44, 0.035, 0.06, M.oakDk(), 0, i * (len / 8), 0, 0.008);
+    for (const sx of [-1, 1]) box(La, 0.04, 0.1, 0.12, M.brass(), sx * 0.22, len - 0.06, -0.05, 0.01); }
   sconce(V, -A + 0.14, 2.1, PIL[1] + 0.0, Math.PI / 2, 0, lights);
   sconce(V, A - 0.14, 2.1, PIL[1], -Math.PI / 2, 4.5, lights);
   sconce(V, -A + 0.14, 2.1, PIL[0], Math.PI / 2, 4, lights);
@@ -828,7 +847,9 @@ export function goldenFleeceVault() {
     for (const [x, z, s] of top) { const S = sack2(H, x, z, s, 0.6); S.position.y = 0.62; S.rotation.z = 0.1; }
     // two lying on their side at the foot of the heap, spilling a little dust
     { const S = sack2(H, -1.45, -1.35, 1.1, 0); S.rotation.set(0, -0.6, Math.PI / 2 - 0.15, "YXZ"); S.position.y = 0.23; }
-    { const geo = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2); const d = mesh(geo, M.goldHeap()); d.scale.set(0.22, 0.045, 0.16); d.position.set(-1.05, 0, -1.1); H.add(d); }
+    { const geo = new THREE.ConeGeometry(1, 1, 20, 3), P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) + 0.5, a = Math.atan2(P.getZ(i), P.getX(i)), k = (1 - 0.35 * y) * (1 + 0.08 * Math.sin(a * 3)); P.setXYZ(i, P.getX(i) * k, y, P.getZ(i) * k); }
+      geo.computeVertexNormals(); const d = mesh(geo, M.goldHeap()); d.scale.set(0.2, 0.12, 0.16); d.position.set(-1.12, 0, -1.12); H.add(d);
+      nug(H, -0.98, 0, -0.95, 0.03, 81); nug(H, -1.3, 0, -0.98, 0.025, 82); }
     for (const [x, z, s, ry] of [[2.75, -4.25, 1.1, 0.4], [2.3, -4.45, 1.0, 2.1], [2.8, -2.75, 1.05, 4]] as [number, number, number, number][]) sack2(H, x, z, s, ry); }
 
   // ---------------- the ledger desk and the specimen case ----------------
@@ -875,7 +896,7 @@ export function goldenFleeceVault() {
  *  through the lobby), a blue-violet sky fill for blue shadows, a dark background. Returns a per-frame function
  *  (the river's load() resets the environment after setup, so it re-applies the interior values every frame). */
 export function vaultLighting(scene: THREE.Scene, river: River, o: { key?: number; fill?: number } = {}) {
-  const L = river.light; L.move(new THREE.Vector3(0.42, 0.82, 0.4)); L.sun.intensity = o.key ?? 0.5; L.sun.color.set("#ffd29c");
+  const L = river.light; L.move(new THREE.Vector3(0.42, 0.82, 0.4)); L.sun.intensity = o.key ?? 0.5; L.sun.color.set("#ffe2b8");
   L.sky.color.set("#7088d0"); L.sky.groundColor.set("#6a3a22"); L.sky.intensity = o.fill ?? 0.5;
   const bg = new THREE.Color("#1c110a");
   return () => { scene.environmentIntensity = 0.22; scene.background = bg; scene.fog = null; };

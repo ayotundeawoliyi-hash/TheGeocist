@@ -781,7 +781,7 @@ function wagon(T: O3, x: number, z: number, ry: number) {
   return G;
 }
 
-function town(ropes: Ropes) {
+function town(ropes: Ropes, wires: Wires) {
   const T = new THREE.Group(), face = TOWN.face;
   // the street, the levee and the bulkhead along the water
   const st = new THREE.Mesh(new THREE.PlaneGeometry(-38.0 - face, 196), dirtMat()); st.rotation.x = -Math.PI / 2; st.position.set((face + -38.0) / 2, PL + 0.025, 274); st.receiveShadow = true; T.add(st);
@@ -814,7 +814,7 @@ function town(ropes: Ropes) {
   for (const [x, z] of [[face + 2.2, 206.4], [face + 2.5, 236.8], [face + 2.2, 291]]) barrel(T, x, PL + 0.3, z);
   crate(T, face + 2.3, PL + 0.3, 219.0, 0.7, 0.3); crate(T, -44.6, PL, 245.6, 0.8, 0.1); crate(T, -44.0, PL, 246.5, 0.7, 0.6);
   // telegraph poles along the street (east side) into the telegraph office
-  const tp: V3[] = []; for (let z = 370; z >= 180; z -= 24) tp.push([-46.4, PL, z]); telegraphLine(T, tp, ropes);
+  const tp: V3[] = []; for (let z = 370; z >= 180; z -= 24) tp.push([-46.4, PL, z]); telegraphLine(T, tp, wires);
   // houses behind, the church on the rise
   const H: [number, number, number, Parameters<typeof house>[3]][] = [
     [-80, 200, 0, { w: 7, d: 8, h: 3.4, wall: "#f2ead8", shut: "#2f7a4f", porch: true }], [-82, 226, 0.1, { w: 8, d: 9, h: 5.6, wall: "#e6b85a", shut: "#7a3b2a", seed: 6 }],
@@ -1022,12 +1022,13 @@ export type World2 = {
 };
 export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; birds?: boolean } = {}): World2 {
   const W = new THREE.Group(), R = rng(o.seed ?? 7), ropes = new Ropes(); W.name = "riverWorld2";
-  W.add(terrain()); W.add(bluff());
+  const named = <T extends THREE.Object3D>(o: T, n: string) => { o.name = n; return o; };
+  W.add(named(terrain(), "terrain")); W.add(named(bluff(), "bluff"));
 
   // ---------------- trees: riparian belts, woods, hill groves, pines on the high ground ----------------
   const trees: Inst[] = [], pick = <T>(a: T[]) => a[Math.floor(R() * a.length)];
   const free = (s: number, d: number, x: number, z: number) => {
-    if (s < 0 && z > 168 && z < 392 && d < 150) return (d > 88 && R() < 0.25) || (d > 115 && R() < 0.6);          // the town: a few behind it
+    if (s < 0 && z > 168 && z < 392 && d < 150) return d > 106 && R() < 0.5;                                          // the town: a few behind it
     if (s < 0 && z > -440 && z < 175 && Math.abs(d - 16) < 4.5) return false;                                        // the river road
     if (s > 0 && z > -350 && z < -150 && d > 8 && d < 100) return false;                                             // the farm
     if (s > 0 && z > -16 && z < 34 && d < 26) return false;                                                           // the woodyard
@@ -1055,8 +1056,8 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
   }
   // poplars by the farm and the church, pines on the upstream bend's ridge
   for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), far: false });
-  for (const [x, z] of [[-112, 268], [-114, 296], [-92, 262], [-140, 270], [-138, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), far: false });
-  W.add(forest(trees));
+  for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), far: false });
+  W.add(named(forest(trees), "trees")); console.log("trees", trees.length, trees.filter((t) => t.far).length);
 
   // ---------------- the shore: reeds, rocks, tufts, driftwood, herons ----------------
   const reeds: { x: number; y: number; z: number; s: number; ry: number }[] = [], rocks: { x: number; y: number; z: number; s: V3; ry: number; c: string }[] = [], tufts: typeof reeds = [];
@@ -1070,10 +1071,10 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
       for (let i = 0; i < 3; i++) { const zz = z + R() * 10, d = 2.9 + R() * 2.6, x = shoreAt(zz)[s < 0 ? 0 : 1] + s * d; tufts.push({ x, y: groundY(x, zz) - 0.05, z: zz, s: 0.8 + R() * 0.8, ry: R() * TAU }); }
     }
   }
-  W.add(instanced(reedGeo(), facet("#ffffff", 0.85), reeds, 120));
-  W.add(instanced(rockGeo(), facet("#ffffff", 0.9), rocks, 200, { width: 0.04, min: 1.4, max: 4 }));
-  W.add(instanced(tuftGeo(), facet("#ffffff", 0.9), tufts, 200));
-  const DW = new THREE.Group(); W.add(DW);
+  W.add(named(instanced(reedGeo(), facet("#ffffff", 0.85), reeds, 120), "reeds"));
+  W.add(named(instanced(rockGeo(), facet("#ffffff", 0.9), rocks, 200, { width: 0.04, min: 1.4, max: 4 }), "rocks"));
+  W.add(named(instanced(tuftGeo(), facet("#ffffff", 0.9), tufts, 200), "tufts"));
+  const DW = named(new THREE.Group(), "driftwood"); W.add(DW);
   const drift = flat("#c2ae92", 0.9);
   for (const [zz, s, d, L, ry] of [[-22, -1, 0.6, 6.5, 0.4], [44, -1, -0.4, 5, -0.3], [118, -1, 1.2, 7, 0.2], [-180, -1, 0.3, 6, -0.5], [-300, -1, 0.8, 5.5, 0.6], [-88, 1, 1.5, 7.5, -0.35], [-104, 1, 4.0, 5, 0.5], [-250, 1, 0.2, 6, 0.3], [150, 1, 0.5, 6, -0.4], [330, 1, 0.9, 5.5, 0.25], [-560, 1, 9, 8, 0.6], [-610, 1, 14, 6, -0.2]] as number[][]) {
     const x = shoreAt(zz)[s < 0 ? 0 : 1] + s * d, y = Math.max(-0.1, groundY(x, zz)) + 0.12;
@@ -1082,43 +1083,42 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     pole(G, [0, 0.05, L * 0.2], [0.9, 0.5, L * 0.35], 0.08, drift); pole(G, [0, 0, -L * 0.25], [-0.7, 0.35, -L * 0.42], 0.07, drift);
     const rt = new THREE.Group(); rt.position.set(0, 0, -L / 2); G.add(rt); for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.3; pole(rt, [0, 0, 0], [Math.cos(a) * 0.7, Math.sin(a) * 0.6, -0.4], 0.05, drift); }
   }
-  heron(DW, -35.0, -0.05, 12, 0.6); heron(DW, 38.6, 0.15, -97, -2.6); heron(DW, 50, 0.2, -560, 1.2);
+  heron(DW, -33.3, -0.28, 12, 2.4); heron(DW, -33.6, -0.25, 17, 0.9); heron(DW, 35.2, groundY(35.2, -95) - 0.02, -95, -2.0); heron(DW, 52, groundY(52, -560), -560, 1.2);
   bake(DW); inkOutline(DW, { width: 0.03, min: 1.6, max: 5 });
 
   // ---------------- the river road with telegraph poles (west bank, from the town downstream) ----------------
-  const road = new THREE.Group(); W.add(road);
-  { const pts: THREE.Vector3[] = [], pos: number[] = [], idx: number[] = [], rw = 3.0;
-    for (let z = 182; z >= -470; z -= 4) { const l = shoreAt(z)[0], x = l - 16 - (z < -400 ? (-400 - z) * 0.35 : 0); pts.push(new THREE.Vector3(x, 0, z)); }
-    pts.forEach((p, i) => { for (const s of [-1, 0, 1]) { const x = p.x + s * rw, y = groundY(x, p.z) + 0.07 - (s === 0 ? 0.0 : 0.02); pos.push(x, y, p.z); }
-      if (i) { const a = (i - 1) * 3, b = i * 3; idx.push(a, a + 1, b, b, a + 1, b + 1, a + 1, a + 2, b + 1, b + 1, a + 2, b + 2); } });
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-    const rm = new THREE.Mesh(g, dirtMat()); rm.receiveShadow = true; rm.userData.noInk = true; road.add(rm);
-    const tp: V3[] = []; for (let i = 0; i < pts.length; i += 7) { const p = pts[i]; const x = p.x + rw + 1.2; tp.push([x, groundY(x, p.z), p.z]); }
-    telegraphLine(road, tp, ropes); }
+  const wires = new Wires(), road = named(new THREE.Group(), "road"); W.add(road);
+  { const pl: [number, number][] = []; for (let z = 182; z >= -470; z -= 8) { const l = shoreAt(z)[0], x = l - 16 - (z < -400 ? (-400 - z) * 0.35 : 0); pl.push([x, z]); }
+    road.add(ribbon(pl, 3.0));
+    const tp: V3[] = []; for (let i = 0; i < pl.length; i += 3) { const [px, pz] = pl[i], x = px + 4.2; tp.push([x, groundY(x, pz), pz]); }
+    telegraphLine(road, tp, wires); }
+  bake(road); inkOutline(road, { width: 0.03, min: 1.2, max: 3 });
 
   // ---------------- the town, the farm, the woodyard ----------------
   let wheel: THREE.Group | null = null;
-  const sets = new THREE.Group(); W.add(sets);
-  if (o.town !== false) { const T = town(ropes); sets.add(T); }
-  if (o.farm !== false) { const F = new THREE.Group(); sets.add(F); wheel = farm(F).wheel; woodyard(F, ropes); W.add(cornfield()); }
-  bake(road);
-  // the windmill's wheel stays live (it turns): lift it out before baking
-  let wheelHost: THREE.Group | null = null;
-  if (wheel) { wheel.updateMatrixWorld(true); wheelHost = new THREE.Group(); wheel.getWorldPosition(wheelHost.position); wheel.getWorldQuaternion(wheelHost.quaternion); wheel.parent!.remove(wheel); wheel.position.set(0, 0, 0); wheel.quaternion.identity(); wheelHost.add(wheel); W.add(wheelHost); inkOutline(wheelHost, { width: 0.03, min: 1.4, max: 4 }); }
-  bake(sets); inkOutline(sets, { width: 0.035, min: 1.6, max: 5 }); inkOutline(road, { width: 0.03, min: 1.2, max: 3 });
+  if (o.town !== false) { const T = named(town(ropes, wires), "town"); W.add(T); bake(T); inkOutline(T, { width: 0.035, min: 1.6, max: 5 }); }
+  if (o.farm !== false) {
+    const F = named(new THREE.Group(), "farm"); W.add(F); const wh = farm(F).wheel!; wheel = wh; woodyard(F, ropes); W.add(named(cornfield(), "corn"));
+    // the windmill's wheel stays live (it turns): lift it out before baking
+    wh.updateMatrixWorld(true); const host = new THREE.Group(); wh.getWorldPosition(host.position); wh.getWorldQuaternion(host.quaternion);
+    wh.parent!.remove(wh); wh.position.set(0, 0, 0); wh.quaternion.identity(); host.add(wh); W.add(host); inkOutline(host, { width: 0.03, min: 1.4, max: 4 });
+    bake(F); inkOutline(F, { width: 0.035, min: 1.6, max: 5 });
+  }
+  W.add(wires.mesh());
 
   // ---------------- on the water ----------------
-  const water = new THREE.Group(); W.add(water);
+  const water = named(new THREE.Group(), "water"); W.add(water);
   const fb = flatboat(); fb.position.set(37.6, 0, -152); fb.rotation.y = 0.04; water.add(fb);
   ropes.rope([37.6, 1.0, -145.5], [43.5, groundY(43.5, -141) + 0.6, -141], { sag: 0.35, r: 0.03 }); ropes.rope([37.6, 1.0, -158.5], [43.5, groundY(43.5, -163) + 0.6, -163], { sag: 0.35, r: 0.03 });
-  for (const z of [-141, -163]) cyl(water, 0.1, 0.12, 1.0, K.oak("#6a4a30"), 43.5, groundY(43.5, z) - 0.3, z, 6);
-  const rb = rowboat(); rb.position.set(-22.0, -0.18, 290.5); rb.rotation.y = 0.08; water.add(rb);
-  ropes.rope([-22.0, 0.42, 292.5], [TOWN.wharf.x1 - 0.5, TOWN.wharf.y + 0.5, 291.5 - 2.5 + 2.5], { sag: 0.5, r: 0.025 });
+  const stakes = new THREE.Group(); W.add(stakes); for (const z of [-141, -163]) cyl(stakes, 0.1, 0.12, 1.0, K.oak("#6a4a30"), 43.5, groundY(43.5, z) - 0.3, z, 6);
+  const rb = rowboat(); rb.position.set(-21.6, -0.18, 241.5); rb.rotation.y = 0.12; water.add(rb);
+  ropes.rope([-21.4, 0.42, 243.5], [TOWN.wharf.x1 + 0.3, 0.2, 246.4], { sag: 0.25, r: 0.025 });
   const rb2 = rowboat("#b8402e"); rb2.position.set(36.2, -0.15, 15.5); rb2.rotation.y = -0.2; water.add(rb2);
-  for (const [z, s] of [[-300, -1], [-40, -1], [140, -1], [-380, 1], [130, 1], [420, 1]] as number[][]) daymark(water, shoreAt(z)[s < 0 ? 0 : 1] - s * 2.4, z, s < 0);
-  inkOutline(fb, { width: 0.03, min: 1.6, max: 5 }); inkOutline(rb, { width: 0.02, min: 1.6, max: 5 }); inkOutline(rb2, { width: 0.02, min: 1.6, max: 5 });
-  const dms = water.children.slice(3); for (const d of dms) inkOutline(d, { width: 0.03, min: 1.6, max: 5 });
+  ropes.rope([36.0, 0.42, 17.5], [36.6, 1.3, 12.0], { sag: 0.3, r: 0.025 });
+  const marksG = new THREE.Group(); W.add(marksG);
+  for (const [z, s] of [[-300, -1], [-40, -1], [140, -1], [-380, 1], [130, 1], [420, 1]] as number[][]) daymark(marksG, shoreAt(z)[s < 0 ? 0 : 1] - s * 2.4, z, s < 0);
+  bake(marksG); bake(stakes);
+  for (const g of [fb, marksG, stakes]) inkOutline(g, { width: 0.03, min: 1.6, max: 5 }); for (const g of [rb, rb2]) inkOutline(g, { width: 0.02, min: 1.6, max: 5 });
 
   W.add(ropes.mesh(ropeMat("#3a3330", { contrast: 0.15 }), false));
 

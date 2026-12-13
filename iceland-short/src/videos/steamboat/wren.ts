@@ -96,8 +96,8 @@ const M = {
   honey: () => K.pine("#d9a868"),
   boot: () => once("boot", () => flatPaint("#2f4a3c", 0.6)),
   gilt: () => once("gilt", () => new THREE.MeshStandardMaterial({ color: "#f3c24a", roughness: 0.3, metalness: 0.5, emissive: new THREE.Color("#5a3400"), emissiveIntensity: 0.25 })),
-  lampRed: () => once("lampR", () => new THREE.MeshStandardMaterial({ color: "#ff5a40", emissive: new THREE.Color("#ff3a20"), emissiveIntensity: 1.2, roughness: 0.3 })),
-  lampGreen: () => once("lampG", () => new THREE.MeshStandardMaterial({ color: "#5ee08a", emissive: new THREE.Color("#22c060"), emissiveIntensity: 1.1, roughness: 0.3 })),
+  lampRed: () => once("lampR", () => new THREE.MeshStandardMaterial({ color: "#e8452e", emissive: new THREE.Color("#ff3a20"), emissiveIntensity: 0.35, roughness: 0.25 })),
+  lampGreen: () => once("lampG", () => new THREE.MeshStandardMaterial({ color: "#2fbf64", emissive: new THREE.Color("#22c060"), emissiveIntensity: 0.3, roughness: 0.25 })),
   lampWarm: () => once("lampW", () => new THREE.MeshStandardMaterial({ color: "#ffe0a0", emissive: new THREE.Color("#ffb040"), emissiveIntensity: 1.3, roughness: 0.3 })),
   skiff: () => once("skiff", () => flatPaint("#2f7a4f", 0.6)),
   bucket: () => once("bucket", () => flatPaint("#d23a2a", 0.5)),
@@ -608,8 +608,10 @@ function pilotHouse(B: O, ropes: Ropes) {
   for (const x of [-0.55, 0.62]) { ropes.rope(v3([x, HDT + ey - 0.12, PHZ + 0.15]), v3([x, HDT + 1.62, PHZ + 0.15]), { sag: 0, r: 0.012 }); box(P, 0.12, 0.05, 0.05, M.oakDk(), x, 1.55, 0.15); }
   // side lights: red to port, green to starboard, on boards on the window band corners
   for (const s of [-1, 1]) { box(P, 0.05, 0.36, 0.5, K.white(), s * (a + 0.1), wy + 0.2, a - 0.3, 0.01);
-    const L = mesh(roundedBox(0.2, 0.28, 0.2, 0.03), s < 0 ? M.lampRed() : M.lampGreen()); L.position.set(s * (a + 0.24), wy + 0.38, a - 0.25); P.add(L);
-    box(P, 0.26, 0.05, 0.26, K.brass(), s * (a + 0.24), wy + 0.52, a - 0.25, 0.01); box(P, 0.26, 0.04, 0.26, K.brass(), s * (a + 0.24), wy + 0.22, a - 0.25, 0.01); }
+    const lx = s * (a + 0.23), lz = a - 0.22;
+    lathe(P, [[0.11, 0], [0.11, 0.05], [0.085, 0.07], [0.085, 0.26], [0.1, 0.27], [0.1, 0.3], [0, 0.3]], K.ironDk(), 16, lx, wy + 0.19, lz);
+    const L = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.17, 16, 1, false, s > 0 ? -0.35 : -Math.PI / 2 - 0.35, Math.PI / 2 + 0.7), s < 0 ? M.lampRed() : M.lampGreen()); L.position.set(lx, wy + 0.355, lz); P.add(L);
+    lathe(P, [[0.14, 0], [0.12, 0.05], [0.06, 0.11], [0.02, 0.16], [0, 0.17]], K.ironDk(), 12, lx, wy + 0.48, lz); }
 }
 
 /** the bell: a turned-post frame with a red beam and gilt balls, the brass bell on a yoke, a crank lever and its pull */

@@ -46,21 +46,21 @@ export const ENGINEER_C: CastMember = {
       { t: "seam", pts: [[0.95, 0.02], [1.0, 0.42]], stitch: THREAD }, { t: "seam", pts: [[-0.95, 0.02], [-1.0, 0.42]], stitch: THREAD },
       { t: "panel", s0: 0.36, s1: 0.9, a: 0.5, color: DENIM, stitch: THREAD },
       ...braces(0.42, 0.86, 0.1, DENIM, THREAD),
-      { t: "pocket", ang: 0.14, s: 0.8, w: 0.24, h: 0.2, color: DENIM_D, stitch: THREAD },
+      { t: "pocket", ang: -0.16, s: 0.78, w: 0.24, h: 0.2, color: DENIM_D, stitch: THREAD },
       { t: "pocket", ang: -0.62, s: 0.32, w: 0.2, h: 0.16, color: DENIM_D, stitch: THREAD, tilt: 0.12 },
       { t: "smudge", ang: -0.2, s: 0.55, r: 0.07, color: "#1E2440", alpha: 0.32, rot: 0.5 },
-      { t: "tie", kind: "neckerchief", color: "#E2372B", s: 1.0, w: 0.42, len: 0.28 },
+      { t: "tie", kind: "neckerchief", color: "#E2372B", s: 1.0, w: 0.5, len: 0.34 },
     ],
     pieces: [
-      { t: "knot", color: "#E2372B", s: 0.99, size: 0.95 },
+      { t: "knot", color: "#E2372B", s: 0.995, size: 0.72 },
       { t: "button", color: GOLD, s: 0.86, ang: 0.42, r: 0.045 }, { t: "button", color: GOLD, s: 0.86, ang: -0.42, r: 0.045 },
-      { t: "pencil", s: 0.77, ang: 0.2, tilt: -0.22, len: 0.19 },
+      { t: "pencil", s: 0.75, ang: -0.1, tilt: 0.2, len: 0.2 },
     ],
     sleeves: { color: SHIRT_Y, len: 0.4, cuff: "#FBE8A8" },
-    hair: { color: "#8A5530", style: "quiff", theta: 0.74, temple: 1.3, quiff: 0.2, seed: 5 },
+    hair: { color: "#8E5631", dark: "#5A321C", light: "#E0A86A", style: "quiff", theta: 0.9, temple: 1.36, quiff: 0.17, sideburns: 1.72, seed: 5 },
   },
-  face: { eyes: "moon", lid: 0.45, mouth: "teeth", mouthScale: 1.0, brows: { ang: -0.06, height: 0.02 }, eyesY: 0.03, smudge: { side: -1 } },
-  arms: { R: [0.44, 0.44, 0.02], L: [-0.2, 0.82, 0.36], poleR: [1, 0.2, -0.1], poleL: [-1, -0.4, 0.2] },
+  face: { eyes: "toon", lid: 0.16, low: 0.22, mouth: "teeth", mouthScale: 1.0, brows: { ang: -0.04, height: 0.01 }, eyesY: -0.01, smudge: { side: -1 } },
+  arms: { R: [0.44, 0.44, 0.02], L: [-0.56, 0.78, 0.22], poleR: [1, 0.2, -0.1], poleL: [-1, -0.6, -0.2] },
 };
 
 // ---------- THE OWNER: older, a big mustache, burgundy frock coat with tails, mustard vest, gold watch chain, bow tie ----------
@@ -74,20 +74,18 @@ export const OWNER_C: CastMember = {
       { t: "vest", color: MUSTARD, s0: 0.34, s1: 1.12, a: 0.26, sV: 0.84, points: 0.07, buttons: "#6A3518", n: 3, pockets: true, stitch: "#B57612" },
       { t: "folds", color: "rgba(140,70,0,0.3)", w: 0.012, strokes: [[0.25, 0.5, 0.15, 0.06, 0.02], [-0.25, 0.5, -0.15, 0.06, -0.02]] },
       { t: "coat", color: BURG, s0: 0.3, s1: 1.12, sV: 0.32, aV: 0.16, a1: 0.5, cut: 0.02, lapel: { w: 0.2, color: BURG_D, notch: true }, shade: "rgba(40,0,20,0.25)" },
-      { t: "buttons", ang: 0.62, s0: 0.46, s1: 0.46, n: 1, r: 0.04, color: GOLD }, { t: "buttons", ang: -0.62, s0: 0.46, s1: 0.46, n: 1, r: 0.04, color: GOLD },
       { t: "folds", color: "rgba(30,0,20,0.3)", w: 0.016, strokes: [[1.0, 0.55, 0.2, 0.1, 0.03], [-1.0, 0.55, -0.2, 0.1, -0.03], [1.25, 0.85, -0.2, 0.08, -0.02], [-1.25, 0.85, 0.2, 0.08, 0.02]] },
     ],
     pieces: [
-      { t: "collar", kind: "wing", color: "#FBF7EE", s: 1.02, size: 1.0, spread: 0.3 },
-      { t: "bowtie", color: "#2A2230", s: 1.0, size: 0.85 },
-      { t: "chain", a0: 0.035, s0: 0.66, a1: 0.42, s1: 0.48, sag: 0.06, color: "#F6C33A" },
-      { t: "button", color: "#F6C33A", s: 0.47, ang: 0.42, r: 0.03 },
+      { t: "collar", kind: "wing", color: "#FBF7EE", s: 1.02, size: 1.15, spread: 0.3 },
+      { t: "bowtie", color: "#2A2230", s: 1.0, size: 0.9 },
+      { t: "chain", a0: 0.04, s0: 0.6, a1: 0.44, s1: 0.52, sag: 0.09, color: "#F6C33A" },
     ],
     sleeves: { color: BURG, len: 0.9, r: 0.072, cuff: BURG_D, cuffW: 0.1 },
     coatTail: { color: BURG, lining: BURG_D, length: 0.7, open: 1.25, flare: 0.18 },
-    hair: { color: "#77737E", dark: "#45414C", light: "#D7D4DD", style: "slick", theta: 0.8, temple: 1.35, part: 0.55, sideburns: 1.95, seed: 8 },
+    hair: { color: "#7D7985", dark: "#47434F", light: "#E2DFE8", style: "slick", theta: 0.88, temple: 1.36, part: 0.55, seed: 8 },
   },
-  face: { eyes: "moon", lid: 0.62, mouth: "smirk", mouthScale: 1.1, mouthTilt: -0.08, brows: { ang: -0.1, height: 0.03, kind: "arch" }, eyesY: 0.03, stache: { kind: "handlebar", color: "#4F4A57", size: 1.18 } },
+  face: { eyes: "toon", lid: 0.4, lidAng: 0.04, mouth: "smirk", mouthScale: 1.0, mouthTilt: -0.06, mouthY: 0.04, brows: { ang: -0.08, height: 0.02, kind: "arch", w: 1.1 }, eyesY: -0.025, stache: { kind: "handlebar", color: "#4B4652", size: 1.12 } },
   arms: { R: [0.3, 0.6, 0.36], L: [-0.46, 0.42, 0.0], poleR: [1, -0.4, 0.1], poleL: [-1, 0.2, -0.1] },
 };
 
@@ -100,7 +98,7 @@ export const MINER_C: CastMember = {
     clothes: [
       { t: "plaid", base: "#D9342B", a: "#2C1F3A", b: "#F5C64E", size: 0.26 },
       { t: "band", s0: 0.0, s1: 0.32, color: "#355EA8", stitch: THREAD },
-      { t: "vest", color: SUEDE, s0: 0.38, s1: 1.14, a: 0.42, sV: 0.42, points: 0.0, trim: FLEECE, trimW: 0.08, stitch: "#7A4520" },
+      { t: "vest", color: SUEDE, s0: 0.38, s1: 1.14, a: 0.42, sV: 0.42, points: 0.0, trim: FLEECE, trimW: 0.05, stitch: "#7A4520" },
       { t: "pocket", ang: 0.66, s: 0.7, w: 0.2, h: 0.16, color: "#A0632A", stitch: "#6A3A18" },
       { t: "pocket", ang: -0.66, s: 0.7, w: 0.2, h: 0.16, color: "#A0632A", stitch: "#6A3A18" },
       { t: "belt", s0: 0.3, s1: 0.41, color: "#5B3520", stitch: "#D7A867" },
@@ -111,11 +109,11 @@ export const MINER_C: CastMember = {
       { t: "flap", s: 0.72, ang: 0.66, w: 0.22, h: 0.09, color: "#A0632A", button: "#5B3520" }, { t: "flap", s: 0.72, ang: -0.66, w: 0.22, h: 0.09, color: "#A0632A", button: "#5B3520" },
       { t: "nugget", s: 0.95, ang: 0.62, r: 0.055 },
     ],
-    furCollar: { color: FLEECE, kind: "scallop", s: 1.0, gap: 0.42, n: 9, thick: 0.115, down: 0.42 },
+    furCollar: { color: FLEECE, kind: "scallop", s: 1.0, gap: 0.44, n: 11, thick: 0.1, down: 0.5 },
     sleeves: { color: "#D9342B", len: 0.46, r: 0.078, cuff: "#E8584D" },
-    hair: { color: "#BDBAC6", dark: "#86828F", light: "#F7F6FA", style: "wild", theta: 0.72, temple: 1.3, lift: 1.0, seed: 4 },
+    hair: { color: "#BDBAC6", dark: "#86828F", light: "#F7F6FA", style: "wild", theta: 0.82, temple: 1.3, lift: 1.0, seed: 4 },
   },
-  face: { eyes: "moon", lid: 0.5, mouth: "laugh", mouthScale: 1.05, mouthOpen: 0.7, brows: { ang: 0.05, height: 0.04, kind: "bushy" }, eyesY: 0.03, stache: { kind: "walrus", color: "#A9A6B3", dark: "rgba(60,55,75,0.6)", size: 1.1 } },
+  face: { eyes: "toon", lid: 0.2, low: 0.32, mouth: "laugh", mouthScale: 1.05, mouthOpen: 0.7, mouthY: 0.04, brows: { ang: 0.04, height: 0.03, kind: "bushy" }, eyesY: -0.025, stache: { kind: "walrus", color: "#A9A6B3", dark: "rgba(60,55,75,0.6)", size: 1.05 } },
   arms: { R: [0.15, 0.4, 0.44], L: [-0.15, 0.4, 0.44], poleR: [1, -0.3, 0.2], poleL: [-1, -0.3, 0.2] },
 };
 
@@ -139,9 +137,9 @@ export const STOKER1_C: CastMember = {
     ],
     pieces: [{ t: "button", color: BRASS, s: 0.37, ang: 0.36, r: 0.036 }, { t: "button", color: BRASS, s: 0.37, ang: -0.36, r: 0.036 }],
     sleeves: { color: "#EDE5D6", len: 0.38, r: 0.068, cuff: "#F7F1E6" },
-    hair: { color: "#3E2E2A", dark: "#231A1A", light: "#8C766C", style: "crop", theta: 0.78, temple: 1.32, seed: 9 },
+    hair: { color: "#43322C", dark: "#231A1A", light: "#9A8276", style: "crop", theta: 0.9, temple: 1.36, sideburns: 1.7, seed: 9 },
   },
-  face: { eyes: "moon", lid: 0.5, mouth: "smirk", mouthScale: 1.1, brows: { ang: -0.14, height: 0.0, w: 1.1 }, eyesY: 0.03, smudge: { side: 1, amt: 1.1 } },
+  face: { eyes: "toon", lid: 0.36, lidAng: 0.1, mouth: "smirk", mouthScale: 1.1, brows: { ang: -0.14, height: 0.0, w: 1.1 }, eyesY: -0.01, smudge: { side: 1, amt: 1.1 } },
   arms: { R: [0.42, 0.45, -0.02], L: [-0.42, 0.45, -0.02], poleR: [1, 0.25, -0.1], poleL: [-1, 0.25, -0.1] },
 };
 export const STOKER2_C: CastMember = {
@@ -157,9 +155,9 @@ export const STOKER2_C: CastMember = {
     ],
     pieces: [{ t: "button", color: BRASS, s: 0.35, ang: 0.4, r: 0.038 }, { t: "button", color: BRASS, s: 0.35, ang: -0.4, r: 0.038 }],
     sleeves: { color: "#C9473B", len: 0.4, r: 0.08, cuff: "#DE6A5D" },
-    hair: { color: "#DB7A2E", dark: "#9C4A16", light: "#FFD08A", style: "tousled", theta: 0.72, temple: 1.28, sideburns: 1.92, seed: 6 },
+    hair: { color: "#DB7A2E", dark: "#9C4A16", light: "#FFD08A", style: "tousled", theta: 0.84, temple: 1.3, sideburns: 1.9, seed: 6 },
   },
-  face: { eyes: "moon", lid: 0.4, mouth: "smile", mouthScale: 1.0, brows: { ang: 0.02, height: 0.03, w: 1.15 }, eyesY: 0.03, stache: { kind: "brush", color: "#B4561E", size: 1.0 }, smudge: { side: -1, amt: 0.9 } },
+  face: { eyes: "toon", lid: 0.2, low: 0.2, mouth: "smile", mouthScale: 1.0, brows: { ang: 0.02, height: 0.02, w: 1.15 }, eyesY: -0.01, smudge: { side: -1, amt: 0.9 } },
   arms: { R: [0.44, 0.44, 0.0], L: [-0.45, 0.06, 0.12], poleR: [1, 0.2, -0.1] },
 };
 
@@ -183,9 +181,9 @@ export const CAPTAIN_C: CastMember = {
     ],
     sleeves: { color: NAVY, len: 0.9, r: 0.07, cuff: NAVY_D, cuffW: 0.1, trim: GOLD },
     coatTail: { color: NAVY, lining: "#C8302E", length: 0.5, open: 1.3, flare: 0.15 },
-    hair: { color: "#2E2A3A", dark: "#17141F", light: "#8C88A8", style: "slick", theta: 0.78, temple: 1.35, part: -0.5, sideburns: 2.02, seed: 2 },
+    hair: { color: "#33304A", dark: "#17141F", light: "#9C98C0", style: "slick", theta: 0.86, temple: 1.36, part: -0.5, sideburns: 2.0, seed: 2 },
   },
-  face: { eyes: "moon", lid: 0.66, mouth: "smirk", mouthScale: 1.2, mouthTilt: 0.1, mouthX: 0.02, brows: { ang: -0.16, height: 0.035, w: 1.1 }, eyesY: 0.035 },
+  face: { eyes: "toon", lid: 0.5, lidAng: -0.04, mouth: "smirk", mouthScale: 1.2, mouthTilt: 0.1, mouthX: 0.02, brows: { ang: -0.14, height: 0.03, w: 1.1 }, eyesY: -0.01 },
   arms: { R: [0.22, 0.48, -0.34], L: [-0.22, 0.48, -0.34], poleR: [1, -0.3, -0.6], poleL: [-1, -0.3, -0.6] },
 };
 
@@ -211,26 +209,31 @@ export const GUARD_C: CastMember = {
       { t: "buckle", color: BRASS, s: 0.34, w: 0.17, h: 0.13 },
     ],
     sleeves: { color: GREY, len: 0.9, r: 0.068, cuff: GREY_D, cuffW: 0.09 },
-    hair: { color: "#5A3C2A", dark: "#33221A", light: "#B08A6A", style: "side", theta: 0.78, temple: 1.32, part: 0.5, sideburns: 1.85, seed: 12 },
+    hair: { color: "#5A3C2A", dark: "#33221A", light: "#C09878", style: "side", theta: 0.88, temple: 1.36, part: 0.5, sideburns: 1.8, seed: 12 },
   },
-  face: { eyes: "moon", lid: 0.52, mouth: "line", mouthScale: 1.0, brows: { ang: -0.2, height: 0.0, w: 1.15 }, eyesY: 0.035, stache: { kind: "brush", color: INKC, size: 1.05 } },
+  face: { eyes: "toon", lid: 0.4, lidAng: 0.16, mouth: "line", mouthScale: 1.0, mouthY: 0.04, brows: { ang: -0.22, height: 0.0, w: 1.15 }, eyesY: -0.025, stache: { kind: "chevron", color: "#5A3C2A", dark: "rgba(30,15,10,0.55)", size: 1.08 } },
   arms: { R: [0.12, 0.36, 0.44], L: [-0.45, 0.08, 0.1], poleR: [1, -0.2, 0.3] },
 };
 
 export const CAST: Record<CastName, CastMember> = { engineer: ENGINEER_C, owner: OWNER_C, miner: MINER_C, stoker1: STOKER1_C, stoker2: STOKER2_C, captain: CAPTAIN_C, guard: GUARD_C };
 
-/** expressions over a member's resting face (the mustache, smudge and brow shape stay his) */
-export type Expr = "rest" | "grin" | "smirk" | "angry" | "shock" | "worried" | "laugh";
+/** expressions over a member's resting face (his mustache, smudge, brow shape and face layout stay his). The eyes carry them:
+ *  lid height and tilt, the happy lower lid, the iris size and where it looks; then the brows; then the mouth. */
+export type Expr = "rest" | "neutral" | "grin" | "shock" | "suspicious" | "worried" | "angry" | "laugh" | "twitch";
+export const EXPRS: Expr[] = ["neutral", "grin", "shock", "suspicious", "worried", "angry", "laugh", "twitch"];
 export function faceOf(m: CastMember, e: Expr = "rest"): Face {
-  const f = m.face, b = f.brows ?? { ang: 0, height: 0 };
+  const f: Face = { ...m.face, eyes: "toon", lidAng: 0, low: 0, pupil: 1, eyeScale: 1, look: [0, 0] }, b = m.face.brows ?? { ang: 0, height: 0 };
+  const st = m.face.stache;
   switch (e) {
-    case "grin": return { ...f, eyes: "moon", lid: 0.42, mouth: "teeth", mouthScale: 1.05, mouthOpen: 1, brows: { ...b, ang: -0.04, height: 0.03 } };
-    case "smirk": return { ...f, eyes: "moon", lid: 0.65, mouth: "smirk", mouthScale: 1.15, mouthTilt: 0.12, brows: { ...b, ang: -0.12, height: 0.02 } };
-    case "angry": return { ...f, eyes: "moon", lid: 0.5, mouth: "teeth", mouthScale: 0.9, mouthOpen: 0.7, brows: { ...b, ang: -0.32, height: -0.02 } };
-    case "shock": return { ...f, eyes: "O", mouth: "o", mouthScale: 1.2, mouthOpen: 1.2, brows: { ...b, ang: 0.18, height: 0.08 } };
-    case "worried": return { ...f, eyes: "moon", lid: 0.5, mouth: "wavy", mouthScale: 0.8, brows: { ...b, ang: 0.26, height: 0.04 } };
-    case "laugh": return { ...f, eyes: "arc", mouth: "laugh", mouthOpen: 0.9, brows: { ...b, ang: 0.1, height: 0.05 } };
-    default: return f;
+    case "neutral": return { ...f, lid: 0.26, mouth: st ? "line" : "smirk", mouthScale: 0.95, mouthTilt: 0, brows: { ...b, ang: -0.03, height: 0.0, skew: 0 } };
+    case "grin": return { ...f, lid: 0.14, low: 0.42, mouth: "teeth", mouthScale: 1.08, mouthOpen: 1, mouthTilt: 0, brows: { ...b, ang: -0.02, height: 0.035, skew: 0 } };
+    case "shock": return { ...f, lid: 0.0, eyeScale: 1.14, pupil: 0.55, mouth: "o", mouthScale: 1.25, mouthOpen: 1.3, mouthTilt: 0, brows: { ...b, ang: 0.16, height: 0.075, skew: 0 } };
+    case "suspicious": return { ...f, lid: 0.56, lidAng: 0.05, look: [0.7, 0.05], mouth: "smirk", mouthScale: 0.95, mouthTilt: -0.14, mouthX: 0.03, brows: { ...b, ang: -0.12, height: 0.0, skew: 0.04 } };
+    case "worried": return { ...f, lid: 0.3, lidAng: -0.3, look: [0, 0.25], mouth: "wavy", mouthScale: 0.75, mouthTilt: 0, brows: { ...b, ang: 0.3, height: 0.03, skew: 0 } };
+    case "angry": return { ...f, lid: 0.44, lidAng: 0.34, mouth: "teeth", mouthScale: 0.92, mouthOpen: 0.6, mouthTilt: 0, brows: { ...b, ang: -0.36, height: -0.025, skew: 0 } };
+    case "laugh": return { ...f, lid: 1, low: 0.5, mouth: "laugh", mouthScale: 1.1, mouthOpen: 0.95, mouthTilt: 0, brows: { ...b, ang: 0.08, height: 0.05, skew: 0 } };
+    case "twitch": return { ...f, lid: 0.5, lidAng: 0.08, look: [-0.6, 0], mouth: "smirk", mouthScale: 0.9, mouthTilt: 0.12, brows: { ...b, ang: -0.1, height: 0.01, skew: -0.035 }, stache: st ? { ...st, twitch: 0.32 } : st };
+    default: return m.face;
   }
 }
 

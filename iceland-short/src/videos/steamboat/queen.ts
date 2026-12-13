@@ -392,7 +392,7 @@ function paddleBox(G: THREE.Group, sx: number, wheels: THREE.Group[], wreck: boo
   decal(G, img("name_queen.png"), 6.1, 0.89, xo + sx * 0.085, 0.86 + 0.51, z0, (sx * Math.PI) / 2);
   for (const s of [-1, 1]) { B.b(0.06, 0.78, 3.4, Q.crimson(), xo + sx * 0.03, PB.y0 + 0.16, z0 + s * 2.05, 0.02); B.b(0.08, 0.06, 3.5, Q.gold(), xo + sx * 0.04, PB.y0 + 0.92, z0 + s * 2.05, 0.01); B.b(0.08, 0.06, 3.5, Q.gold(), xo + sx * 0.04, PB.y0 + 0.13, z0 + s * 2.05, 0.01); }
   // the gold star on top of the arch
-  if (!wreck) { B.b(0.5, 0.18, 0.5, Q.gold(), xo - sx * 0.25, hub + R - 0.02, z0, 0.03);
+  if (!wreck || sx < 0) { B.b(0.5, 0.18, 0.5, Q.gold(), xo - sx * 0.25, hub + R - 0.02, z0, 0.03);
     B.add(sideGeo(star(0.62, 0.27), 0.12, sx, 0.02), Q.gold(), mat4(xo - sx * 0.31, hub + R + 0.72, z0)); }
   B.flush(G);
   // the wheel: two rims, twelve arms each, twelve red buckets, the shaft
@@ -511,9 +511,19 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   { const b1 = barrel2("#b07a3e"); b1.position.set(5.4, 0, 5.0); G.add(b1); const b2 = barrel2("#a86e38"); b2.position.set(5.55, 0, 4.2); b2.rotation.y = 1.2; G.add(b2); }
   // ---- the boiler battery ----
   const HEAT = { value: 0 }, fire = boilers(G, wreck, HEAT);
+  // ---- the forward decks hang in pivot groups (identity on the proud boat; the wreck drops them onto the boilers):
+  //      the boiler deck's port and starboard forward halves hinge at z = 0, the forward roof at z = 1 ----
+  const pivot = (y: number, z: number) => { const p = new THREE.Group(); p.position.set(0, y, z); G.add(p); const i = new THREE.Group(); i.position.set(0, -y, -z); p.add(i); return { p, i }; };
+  const bdP = pivot(BDT, 0), bdS = pivot(BDT, 0), rfF = pivot(HDT, 1.0);
+  const BP = new Bag(), BS = new Bag(), RF = new Bag();
   // ---- main deck posts (under the boiler deck), the bulkhead behind the boilers, the aft engine room walls ----
-  for (const sx of [-1, 1]) for (const z of SIDE_POSTS) { B.b(0.18, BD, 0.18, Q.navy(), sx * 6.42, 0, z, 0.02); B.b(0.26, 0.12, 0.26, Q.gold(), sx * 6.42, BD - 0.42, z, 0.02); B.b(0.26, 0.1, 0.26, Q.gold(), sx * 6.42, 0, z, 0.02); }
-  for (const x of [-3.3, 3.3]) { B.b(0.18, BD, 0.18, Q.navy(), x, 0, 5.45, 0.02); B.b(0.26, 0.12, 0.26, Q.gold(), x, BD - 0.42, 5.45, 0.02); }
+  const gone = (x: number, z: number) => wreck && x > 0 && z > 3;        // the blast took the starboard forward posts
+  const drop = (z: number) => (wreck && z > 0 ? z * 0.09 : 0);           // the port half sags onto the breeching
+  for (const sx of [-1, 1]) for (const z of SIDE_POSTS) { if (gone(sx, z)) continue; const h = BD - drop(z);
+    B.b(0.18, h, 0.18, Q.navy(), sx * 6.42, 0, z, 0.02); B.b(0.26, 0.12, 0.26, Q.gold(), sx * 6.42, h - 0.42, z, 0.02); B.b(0.26, 0.1, 0.26, Q.gold(), sx * 6.42, 0, z, 0.02); }
+  for (const x of [-3.3, 3.3]) { if (gone(x, 5.45)) continue; const h = BD - drop(5.45); B.b(0.18, h, 0.18, Q.navy(), x, 0, 5.45, 0.02); B.b(0.26, 0.12, 0.26, Q.gold(), x, h - 0.42, 5.45, 0.02); }
+  if (wreck) { B.bc(0.18, 2.1, 0.18, Q.navy(), 6.0, 1.0, 5.9, undefined, 0.35, 0, -0.55, 0.02); B.bc(0.18, 1.3, 0.18, Q.navy(), 3.3, 0.65, 5.45, undefined, 0, 0, 0, 0.02);
+    B.bc(0.16, 1.6, 0.16, Q.navy(), 2.7, 0.12, 7.4, undefined, 1.45, 0.6, 0, 0.02); }
   B.b(10.2, BD, 0.14, Q.navyDk(), 0, 0, -1.45, 0.02);
   B.b(1.3, 2.3, 0.08, Q.crimson(), 0, 0, -1.36, 0.02); B.b(1.45, 0.1, 0.1, Q.gold(), 0, 2.3, -1.34, 0.02);
   for (const sx of [-1, 1]) {
@@ -528,27 +538,35 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   // ---- the paddle boxes and wheels ----
   const wheels: THREE.Group[] = [];
   for (const sx of [-1, 1]) paddleBox(G, sx, wheels, wreck);
-  // ---- boiler deck: the floor with a round stern, its fascia, the gingerbread arches, the promenade rail ----
-  const fwdBD = 5.75, bdo = outline(6.55, fwdBD, -13.4, -16.0);
-  const bdFloor = new THREE.Group(); G.add(bdFloor);
-  { const f0 = mesh(slab(shapeOf(bdo), 0.2), [Q.deck(), Q.navy()]); f0.position.y = BDT; bdFloor.add(f0); }
-  { const f1 = mesh(slab(ring(outline(6.6, fwdBD + 0.05, -13.4, -16.05), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.12), Q.crimson()); f1.position.y = BD + 0.1; bdFloor.add(f1);
-    const f2 = mesh(slab(ring(outline(6.63, fwdBD + 0.08, -13.4, -16.08), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.05), Q.gold()); f2.position.y = BD + 0.2; bdFloor.add(f2);
-    const ce = mesh(slab(shapeOf(outline(6.5, fwdBD - 0.05, -13.4, -15.9)), 0.03), wood({ base: "#f1e3c0", metres: 1.2, width: 0.1, len: 0, nails: false, grain: 0.1, edge: 0.08, seamWidth: 0.008, seed: 37 })); ce.position.y = BD + 0.01; ce.receiveShadow = true; bdFloor.add(ce); }
+  // ---- boiler deck: the floor (aft, port-forward, starboard-forward), the fascia, a cream ceiling, arches, the rail ----
+  const fwdBD = 5.75, brk: V2[] = [[0.25, fwdBD], [0.6, 4.3], [-0.15, 3.0], [0.55, 1.4], [0.0, 0.0]];
+  const halves = (w: number, zf: number): [V2[], V2[]] => [[[-w, 0], [-w, zf], ...brk.map(([x, z]) => [x, Math.min(z, zf)] as V2)], [[w, 0], [0, 0], ...brk.slice(0, -1).reverse().map(([x, z]) => [x, Math.min(z, zf)] as V2), [w, zf]]];
+  const ceilM = wood({ base: "#f1e3c0", metres: 1.2, width: 0.1, len: 0, nails: false, grain: 0.1, edge: 0.08, seamWidth: 0.008, seed: 37 });
+  { const f0 = mesh(slab(shapeOf(outline(6.55, 0.0, -13.4, -16.0)), 0.2), [Q.deck(), Q.navy()]); f0.position.y = BDT; G.add(f0);
+    const ce = mesh(slab(shapeOf(outline(6.5, 0.0, -13.4, -15.9)), 0.03), ceilM); ce.position.y = BD + 0.01; G.add(ce);
+    const [hp, hs] = halves(6.55, fwdBD), [cp, cs] = halves(6.5, fwdBD - 0.05);
+    for (const [pts, cpts, tgt] of [[hp, cp, bdP.i], [hs, cs, bdS.i]] as [V2[], V2[], THREE.Group][]) {
+      const f = mesh(slab(shapeOf(pts), 0.2), [Q.deck(), Q.navy()]); f.position.y = BDT; tgt.add(f);
+      const c = mesh(slab(shapeOf(cpts), 0.03), wreck && tgt === bdS.i ? Q.soot() : ceilM); c.position.y = BD + 0.01; tgt.add(c); }
+    if (!wreck) { const f1 = mesh(slab(ring(outline(6.6, fwdBD + 0.05, -13.4, -16.05), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.12), Q.crimson()); f1.position.y = BD + 0.1; G.add(f1);
+      const f2 = mesh(slab(ring(outline(6.63, fwdBD + 0.08, -13.4, -16.08), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.05), Q.gold()); f2.position.y = BD + 0.2; G.add(f2); }
+    else { const f1 = mesh(slab(ring(outline(6.6, 0.0, -13.4, -16.05), outline(6.2, -0.3, -13.4, -15.6)), 0.12), Q.crimson()); f1.position.y = BD + 0.1; G.add(f1);
+      for (const [sx, T] of [[-1, BP], [1, BS]] as [number, Bag][]) { T.b(0.06, 0.12, fwdBD, Q.crimson(), sx * 6.58, BD - 0.02, fwdBD / 2); T.b(6.3, 0.12, 0.06, Q.crimson(), sx * 3.3, BD - 0.02, fwdBD + 0.03); } } }
   const archPosts = (sx: number) => SIDE_POSTS.map((z) => [sx * 6.42, z] as V2);
   const AB = new Bag();
-  for (const sx of [-1, 1]) { const pp = archPosts(sx); for (let i = 0; i < pp.length - 1; i++) { if (pp[i][1] > PB.z && pp[i + 1][1] < PB.z) continue; arch(AB, [pp[i][0] + sx * 0.06, pp[i][1] - 0.09], [pp[i + 1][0] + sx * 0.06, pp[i + 1][1] + 0.09], BD, 0.52, Q.cream(), Q.gold()); } }
-  for (const [a, b] of [[-6.42, -3.3], [-3.3, 3.3], [3.3, 6.42]] as V2[]) arch(AB, [a + 0.09, 5.55], [b - 0.09, 5.55], BD, a === -3.3 ? 0.62 : 0.52, Q.cream(), Q.gold());
-  AB.flush(bdFloor);
+  for (const sx of [-1, 1]) { const pp = archPosts(sx); for (let i = 0; i < pp.length - 1; i++) { if (pp[i][1] > PB.z && pp[i + 1][1] < PB.z) continue; const fw = pp[i][1] > 0;
+    if (fw && wreck && sx > 0) continue; arch(fw ? (sx < 0 ? BP : BS) : AB, [pp[i][0] + sx * 0.06, pp[i][1] - 0.09], [pp[i + 1][0] + sx * 0.06, pp[i + 1][1] + 0.09], BD, 0.52, Q.cream(), Q.gold()); } }
+  for (const [a, b] of [[-6.42, -3.3], [-3.3, 3.3], [3.3, 6.42]] as V2[]) { if (wreck && a > -4) continue; arch(a > 0 ? BS : BP, [a + 0.09, 5.55], [b - 0.09, 5.55], BD, a === -3.3 ? 0.62 : 0.52, Q.cream(), Q.gold()); }
+  AB.flush(G);
   const bdRail = new Bag();
-  ornRail(bdRail, [-6.42, 5.6], [6.42, 5.6], BDT);
-  for (const sx of [-1, 1]) { ornRail(bdRail, [sx * 6.42, 5.6], [sx * 6.42, PB.z + PB.R - 0.1], BDT); ornRail(bdRail, [sx * 6.42, PB.z - PB.R + 0.1], [sx * 6.42, -13.4], BDT);
+  ornRail(BP, [-6.42, 5.6], [0.25, 5.6], BDT); if (!wreck) ornRail(BS, [0.25, 5.6], [6.42, 5.6], BDT); else ornRail(BS, [1.6, 5.6], [6.42, 5.6], BDT);
+  for (const sx of [-1, 1]) { ornRail(sx < 0 ? BP : BS, [sx * 6.42, 5.6], [sx * 6.42, PB.z + PB.R - 0.1], BDT); ornRail(bdRail, [sx * 6.42, PB.z - PB.R + 0.1], [sx * 6.42, -13.4], BDT);
     const st = outline(6.42, 5.6, -13.4, -15.9).slice(1, 9); if (sx < 0) st.forEach((p) => (p[0] = -p[0]));
     for (let i = 0; i < st.length - 1; i++) ornRail(bdRail, st[i], st[i + 1], BDT, { post: 3 }); }
-  bdRail.flush(bdFloor);
-  // hurricane-deck posts along the promenade rail, with gold capitals
-  for (const sx of [-1, 1]) for (const z of SIDE_POSTS) { B.b(0.14, HD - BDT, 0.14, Q.navy(), sx * 6.42, BDT, z, 0.02); B.b(0.22, 0.1, 0.22, Q.gold(), sx * 6.42, HD - 0.36, z, 0.02); }
-  for (const x of [-3.3, 3.3]) { B.b(0.14, HD - BDT, 0.14, Q.navy(), x, BDT, 5.5, 0.02); B.b(0.22, 0.1, 0.22, Q.gold(), x, HD - 0.36, 5.5, 0.02); }
+  bdRail.flush(G);
+  // hurricane-deck posts along the promenade rail, with gold capitals (the forward ones stand on the forward halves)
+  for (const sx of [-1, 1]) for (const z of SIDE_POSTS) { if (gone(sx, z)) continue; const T = z > 0 ? (sx < 0 ? BP : BS) : B; T.b(0.14, HD - BDT, 0.14, Q.navy(), sx * 6.42, BDT, z, 0.02); T.b(0.22, 0.1, 0.22, Q.gold(), sx * 6.42, HD - 0.36, z, 0.02); }
+  for (const x of [-3.3, 3.3]) { if (gone(x, 5.5)) continue; const T = x < 0 ? BP : BS; T.b(0.14, HD - BDT, 0.14, Q.navy(), x, BDT, 5.5, 0.02); T.b(0.22, 0.1, 0.22, Q.gold(), x, HD - 0.36, 5.5, 0.02); }
   // ---- the main saloon cabin: crimson clapboard, tall windows with cream frames and gold arched heads, pilasters ----
   const CB = new Bag(), cz0 = 2.4, cz1 = -14.0, ch = HD - BDT;
   CB.b(9.2, ch, cz0 - cz1, Q.siding(), 0, BDT, (cz0 + cz1) / 2, 0.04);
@@ -574,22 +592,25 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
     CB.bc(1.9, 0.12, 0.12, Q.gold(), 0, BDT + 2.42, 0.06, F, 0, 0, 0, 0.02);
     for (const x of [-3.3, -2.0, 2.0, 3.3]) win(x, cz0, 0, 0.66, 1.4); }
   CB.flush(G);
-  // ---- hurricane deck (roof): canvas-covered with a navy fascia, gold line and arches under its edge ----
-  const roof = new THREE.Group(); G.add(roof);
-  { const r0 = mesh(slab(shapeOf(outline(6.7, 5.85, -13.4, -16.1)), 0.18), [Q.roof(), Q.navy()]); r0.position.y = HDT; roof.add(r0); }
-  { const f2 = mesh(slab(shapeOf(outline(6.74, 5.89, -13.4, -16.14)), 0.05), Q.gold()); f2.position.y = HD + 0.03; roof.add(f2); }
+  // ---- hurricane deck (roof): canvas-covered with a navy fascia, gold line and arches under its edge; the forward
+  //      part (z > 1) is its own piece in the roof pivot ----
+  const roof = G;
+  { const r0 = mesh(slab(shapeOf(outline(6.7, 1.0, -13.4, -16.1)), 0.18), [Q.roof(), Q.navy()]); r0.position.y = HDT; roof.add(r0);
+    const r1 = mesh(slab(shapeOf([[-6.7, 1.0], [6.7, 1.0], [6.7, 5.85], [-6.7, 5.85]]), 0.18), [Q.roof(), Q.navy()]); r1.position.y = HDT; rfF.i.add(r1);
+    const f2 = mesh(slab(shapeOf(outline(6.74, 1.0, -13.4, -16.14)), 0.05), Q.gold()); f2.position.y = HD + 0.03; roof.add(f2);
+    const f3 = mesh(slab(shapeOf([[-6.74, 1.0], [6.74, 1.0], [6.74, 5.89], [-6.74, 5.89]]), 0.05), Q.gold()); f3.position.y = HD + 0.03; rfF.i.add(f3); }
   { const RB = new Bag();
-    for (const sx of [-1, 1]) { const pp = archPosts(sx); for (let i = 0; i < pp.length - 1; i++) { if (pp[i][1] > PB.z && pp[i + 1][1] < PB.z) continue; arch(RB, [pp[i][0] + sx * 0.06, pp[i][1] - 0.08], [pp[i + 1][0] + sx * 0.06, pp[i + 1][1] + 0.08], HD, 0.4, Q.cream(), Q.gold()); } }
-    for (const [a, b] of [[-6.42, -3.3], [-3.3, 3.3], [3.3, 6.42]] as V2[]) arch(RB, [a + 0.08, 5.55], [b - 0.08, 5.55], HD, 0.42, Q.cream(), Q.gold());
+    for (const sx of [-1, 1]) { const pp = archPosts(sx); for (let i = 0; i < pp.length - 1; i++) { if (pp[i][1] > PB.z && pp[i + 1][1] < PB.z) continue; arch(pp[i][1] > 1 ? RF : RB, [pp[i][0] + sx * 0.06, pp[i][1] - 0.08], [pp[i + 1][0] + sx * 0.06, pp[i + 1][1] + 0.08], HD, 0.4, Q.cream(), Q.gold()); } }
+    for (const [a, b] of [[-6.42, -3.3], [-3.3, 3.3], [3.3, 6.42]] as V2[]) arch(RF, [a + 0.08, 5.55], [b - 0.08, 5.55], HD, 0.42, Q.cream(), Q.gold());
     // the roof rail: navy posts, a gold top rail (no balusters), round the roof edge
     const ro = outline(6.55, 5.7, -13.4, -15.95);
     const rr = { h: 0.7, bal: false, post: 2.2 }, zA = PB.z + PB.R + 0.1, zB = PB.z - PB.R - 0.1;
     for (let i = 0; i < ro.length; i++) { const a = ro[i], b = ro[(i + 1) % ro.length];
       if (Math.abs(a[0]) > 6 && Math.abs(b[0]) > 6 && Math.min(a[1], b[1]) < zA && Math.max(a[1], b[1]) > zB) {
-        const hi = a[1] > b[1] ? a : b, lo = a[1] > b[1] ? b : a; ornRail(RB, hi, [hi[0], zA], HDT, rr); ornRail(RB, [lo[0], zB], lo, HDT, rr); continue; }
-      ornRail(RB, a, b, HDT, rr); }
-    // the clerestory along the saloon roof: a long glazed band with gold mullions
-    for (const [za, zb] of [[2.2, -0.2], [-9.8, -13.4]] as V2[]) { const L = za - zb, zc = (za + zb) / 2;
+        const hi = a[1] > b[1] ? a : b, lo = a[1] > b[1] ? b : a; ornRail(RF, hi, [hi[0], zA], HDT, rr); ornRail(RB, [lo[0], zB], lo, HDT, rr); continue; }
+      ornRail(Math.min(a[1], b[1]) > 1 ? RF : RB, a, b, HDT, rr); }
+    // the clerestory along the saloon roof: a long glazed band with gold mullions (fore and aft of the texas)
+    for (const [za, zb] of [[2.2, -0.2], [-9.8, -13.4]] as V2[]) { if (wreck && za > 0) continue; const L = za - zb, zc = (za + zb) / 2;
       RB.b(4.2, 0.7, L, Q.cream(), 0, HDT, zc, 0.03); RB.b(4.26, 0.32, L + 0.06, Q.glass(), 0, HDT + 0.22, zc);
       for (let z = za - 0.45; z > zb + 0.2; z -= 0.9) for (const sx of [-1, 1]) RB.b(0.05, 0.36, 0.06, Q.gold(), sx * 2.14, HDT + 0.2, z);
       RB.b(4.7, 0.12, L + 0.4, Q.roof(), 0, HDT + 0.7, zc, 0.03); RB.b(4.76, 0.06, L + 0.46, Q.gold(), 0, HDT + 0.7, zc, 0.01); }
@@ -635,16 +656,33 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
     crownG.position.set(0, 12.2, STK.z); G.add(crownG);
     for (const sx of [-1, 1]) { const top: V3 = [sx * (STK.x + 0.2), 12.0, STK.z];
       SB.rod(top, [sx * 5.9, HDT + 0.05, 5.4], 0.022, Q.ironDk(), 5); SB.rod(top, [sx * 5.4, HDT + 0.05, 0.9], 0.022, Q.ironDk(), 5); SB.rod(top, [sx * 2.6, HDT + 0.05, 5.5], 0.022, Q.ironDk(), 5); }
+  } else {
+    // the port stack still stands, kinked: its top third bent over to port and aft, a crumpled black collar at the kink
+    const S = new THREE.Group(); S.position.set(-STK.x, STK.y0, STK.z); S.rotation.set(-0.05, 0, 0.06); G.add(S);
+    const kb = new Bag(), hk = 8.2, rr = rng(5);
+    kb.add(latheGeo([[STK.r + 0.16, 0], [STK.r + 0.16, 0.1], [STK.r, 0.26], [STK.r, hk]], 28), Q.stack());
+    kb.add(new THREE.CylinderGeometry(STK.r + 0.03, STK.r + 0.03, 0.16, 28), Q.gold(), mat4(0, 4.4, 0));
+    const col = new THREE.CylinderGeometry(STK.r + 0.1, STK.r + 0.02, 0.6, 14, 2); const cp = col.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < cp.count; i++) { const k = 1 + (rr() - 0.5) * 0.22; cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); cp.setY(i, cp.getY(i) + (rr() - 0.5) * 0.12); }
+    col.computeVertexNormals(); kb.add(col, Q.soot(), mat4(0, hk, 0)); kb.flush(S);
+    const T = new THREE.Group(); T.position.set(0, hk + 0.15, 0); T.rotation.set(-0.4, 0.3, 0.95, "YXZ"); S.add(T);
+    const tb = new Bag(); stackGeo(tb, 0, 0, 0, STK.top - STK.y0 - hk - 0.3, STK.r); tb.flush(T);
+    // two slack guys still hanging from it, the spreader bar and the crown fallen onto the sagging forward roof
+    for (const [a, b] of [[[-2.2, 10.6, 4.9], [-5.9, HDT - 0.3, 5.3]], [[-2.2, 10.6, 4.9], [-5.2, HDT - 0.05, 1.2]]] as [V3, V3][]) {
+      const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.4, (a[2] + b[2]) / 2];
+      SB.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, b].map((p) => new THREE.Vector3(...p))), 16, 0.022, 5, false), Q.ironDk()); }
+    RF.rod([-2.6, HDT + 0.09, 4.2], [0.9, HDT + 0.09, 2.3], 0.08, Q.navyDk(), 8);
+    crownG.position.set(-0.3, HDT + 0.95, 3.0); crownG.rotation.set(0.25, 0.7, 1.42, "YXZ"); rfF.i.add(crownG);
   }
   // the escape pipes aft of the paddle boxes, a brass flare on top
   for (const sx of [-1, 1]) { SB.c(0.15, 0.15, 11.2 - HDT, Q.stack(), sx * 3.9, HDT, PB.z - PB.R - 0.3, 16); SB.add(latheGeo([[0.15, 0], [0.24, 0.3], [0.21, 0.32], [0.12, 0.05]], 16), Q.brass(), mat4(sx * 3.9, 11.2, PB.z - PB.R - 0.3)); }
-  // the bell between the stacks: a gold bell in a navy yoke on gold posts
-  { const bz = 3.4; for (const sx of [-1, 1]) { SB.b(0.14, 1.6, 0.14, Q.navy(), sx * 0.6, HDT, bz, 0.02); SB.b(0.2, 0.1, 0.2, Q.gold(), sx * 0.6, HDT + 1.6, bz, 0.02); }
-    SB.b(1.4, 0.14, 0.18, Q.gold(), 0, HDT + 1.45, bz, 0.03);
-    SB.add(latheGeo([[0.05, 0.62], [0.16, 0.6], [0.2, 0.5], [0.24, 0.25], [0.34, 0.06], [0.4, 0.0], [0.36, -0.02], [0, 0.0]], 28), Q.gold(), mat4(0, HDT + 0.75, bz));
-    SB.add(new THREE.TorusGeometry(0.36, 0.035, 6, 28), Q.brassDk(), mat4(0, HDT + 0.78, bz, Math.PI / 2)); }
+  // the bell between the stacks: a gold bell in a navy yoke on gold posts (on the forward roof)
+  { const bz = 3.4; for (const sx of [-1, 1]) { RF.b(0.14, 1.6, 0.14, Q.navy(), sx * 0.6, HDT, bz, 0.02); RF.b(0.2, 0.1, 0.2, Q.gold(), sx * 0.6, HDT + 1.6, bz, 0.02); }
+    RF.b(1.4, 0.14, 0.18, Q.gold(), 0, HDT + 1.45, bz, 0.03);
+    RF.add(latheGeo([[0.05, 0.62], [0.16, 0.6], [0.2, 0.5], [0.24, 0.25], [0.34, 0.06], [0.4, 0.0], [0.36, -0.02], [0, 0.0]], 28), Q.gold(), mat4(0, HDT + 0.75, bz));
+    RF.add(new THREE.TorusGeometry(0.36, 0.035, 6, 28), Q.brassDk(), mat4(0, HDT + 0.78, bz, Math.PI / 2)); }
   // ---- hog chains: the iron trusses that keep the long hull straight, over hog posts on the roof ----
-  for (const sx of [-1, 1]) { const x = sx * 3.5, pts: V3[] = [[x, HDT, 5.6], [x, 7.6, 4.2], [x, 8.6, 1.6], [x, 9.3, -2.0], [x, 9.0, -6.6], [x, 7.6, -10.6], [x, HDT, -12.9]];
+  for (const sx of [-1, 1]) { const x = sx * 3.5, pts: V3[] = wreck ? [[x, 7.2, 2.5], [x, 8.6, 1.6], [x, 9.3, -2.0], [x, 9.0, -6.6], [x, 7.6, -10.6], [x, HDT, -12.9]] : [[x, HDT, 5.6], [x, 7.6, 4.2], [x, 8.6, 1.6], [x, 9.3, -2.0], [x, 9.0, -6.6], [x, 7.6, -10.6], [x, HDT, -12.9]];
     SB.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 60, 0.05, 6, false), Q.ironDk());
     for (const [z, y] of [[1.6, 8.6], [-2.0, 9.3], [-6.6, 9.0], [-10.6, 7.6]] as V2[]) { SB.b(0.16, y - HDT, 0.16, K.oak("#7a5030"), x, HDT, z, 0.02); SB.b(0.22, 0.1, 0.22, Q.ironDk(), x, y - 0.05, z, 0.02); }
   }
@@ -657,7 +695,31 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
     yb.flush(Y); }
   SB.c(0.06, 0.045, 4.6, Q.gold(), 0, HDT, -15.4, 10); SB.b(0.4, 0.3, 0.4, Q.navy(), 0, HDT, -15.4, 0.03);
   SB.flush(G);
-  B.flush(G);
+  B.flush(G); BP.flush(bdP.i); BS.flush(bdS.i); RF.flush(rfF.i);
+  // ---- the wreck: the forward decks fall in, the boat settles, lists to starboard and dips her bow; debris ----
+  if (wreck) {
+    bdP.p.rotation.x = 0.09; bdS.p.rotation.set(0.15, 0, -0.06); bdS.p.position.y -= 0.05; rfF.p.rotation.set(0.12, 0, -0.03);
+    G.position.y = QUEEN_DECK - 0.12; G.rotation.set(0.018, 0, -0.045); G.updateMatrixWorld(true);
+    // the starboard stack, fallen from the breeching across the starboard bow into the river, its crown in the water
+    const A = G.localToWorld(new THREE.Vector3(2.15, 2.55, 4.7)), Bw = new THREE.Vector3(10.2, 0.25, 14.6), d = Bw.clone().sub(A), L = d.length();
+    const FS = new THREE.Group(); FS.position.copy(A); FS.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); FS.rotateY(0.5); root.add(FS);
+    const fb = new Bag(); stackGeo(fb, 0, 0, 0, L, STK.r); fb.flush(FS);
+    // planks and broken trim on the foredeck
+    const DB = new Bag(), dr = rng(31), mats = [Q.deck(), Q.cream(), Q.crimson(), Q.deck(), Q.navy(), Q.cream()];
+    for (let i = 0; i < 16; i++) { const x = -2.6 + dr() * 6.4, z = 6.2 + dr() * 4.2, Lp = 1.0 + dr() * 1.8, lean = dr() < 0.35;
+      DB.bc(0.2 + dr() * 0.08, 0.05, Lp, mats[i % mats.length], x, 0.05 + (lean ? 0.3 : dr() * 0.08), z, undefined, lean ? 0.35 : (dr() - 0.5) * 0.1, dr() * Math.PI, (dr() - 0.5) * 0.2, 0.01); }
+    DB.flush(G);
+    const RL = new THREE.Group(); RL.position.set(-0.4, 0.12, 9.2); RL.rotation.set(0, 0.5, Math.PI / 2 - 0.15, "YXZ"); G.add(RL);
+    const rl = new Bag(); ornRail(rl, [0, 0], [0, 2.4], 0); rl.flush(RL);
+    // floating debris round her: planks, two barrels on their sides, a crate, a cream arch board
+    const FD = new Bag(), fr = rng(77);
+    const fl = (x: number, z: number, Lp: number, m: THREE.Material) => FD.bc(0.24, 0.07, Lp, m, x, 0.02, z, undefined, (fr() - 0.5) * 0.1, fr() * Math.PI, (fr() - 0.5) * 0.1, 0.01);
+    for (const [x, z, Lp, k] of [[9.0, 7.0, 2.2, 0], [11.5, 10.5, 1.6, 1], [8.2, 17.5, 2.6, 2], [12.8, 16.0, 1.4, 0], [6.0, 21.5, 2.0, 1], [-1.5, 22.0, 1.8, 0], [13.5, 4.5, 2.0, 3], [10.0, -2.0, 1.5, 0], [-8.8, 9.0, 1.7, 0]] as number[][])
+      fl(x, z, Lp, [Q.deck(), Q.cream(), Q.crimson(), Q.navy()][k]);
+    FD.flush(root);
+    for (const [x, z, ry] of [[10.8, 12.2, 0.4], [7.6, 19.6, 2.0]]) { const bb = barrel2("#b07a3e"); bb.position.set(x, 0.18, z); bb.rotation.set(Math.PI / 2 - 0.15, ry, 0, "YXZ"); root.add(bb); }
+    { const cr = new THREE.Group(); cr.position.set(12.0, -0.12, 8.4); cr.rotation.set(0.2, 0.7, 0.15); root.add(cr); const cb = new Bag(); cb.b(0.7, 0.7, 0.7, K.pine(), 0, -0.35, 0, 0.02); for (const y of [-0.3, 0.25]) cb.b(0.74, 0.07, 0.74, K.oak("#8a5f36"), 0, y, 0, 0.01); cb.flush(cr); }
+  }
   // ---- flags: the house flag aft, a swallowtail at the jackstaff, a long pennant over the pilot house ----
   const flags: Flag[] = [];
   const addFlag = (f: Flag, x: number, y: number, z: number) => { f.mesh.position.set(x, y, z); G.add(f.mesh); flags.push(f); };
@@ -677,9 +739,10 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   root.setGlow(o.glow ?? 0);
   root.update = (t: number) => {
     if (!wreck) for (const W of wheels) W.rotation.x = t * 0.9;
-    for (const f of flags) { const P = f.mesh.geometry.attributes.position as THREE.BufferAttribute, b = f.base, n = P.count, a = wreck ? 0.15 : 1;
+    for (const f of flags) { const P = f.mesh.geometry.attributes.position as THREE.BufferAttribute, b = f.base, n = P.count;
       for (let i = 0; i < n; i++) { const u = Math.max(0, b[i * 3] / f.W), x = b[i * 3], y = b[i * 3 + 1];
-        P.setZ(i, a * f.amp * Math.pow(u, 1.2) * Math.sin(x * 2.6 - t * 7.0 + y * 0.8 + f.ph) + a * 0.04 * u * Math.sin(t * 3.1 + x)); P.setY(i, y - (wreck ? 0.9 * u * u * f.W * 0.5 : 0.05 * u * u)); }
+        if (wreck) { P.setX(i, x * 0.32); P.setY(i, y - x * 0.62 * u); P.setZ(i, 0.07 * Math.sin(x * 7.0 + 0.4 * Math.sin(t * 0.7)) * u); }   // limp: hanging down the staff in folds
+        else { P.setZ(i, f.amp * Math.pow(u, 1.2) * Math.sin(x * 2.6 - t * 7.0 + y * 0.8 + f.ph) + 0.04 * u * Math.sin(t * 3.1 + x)); P.setY(i, y - 0.05 * u * u); } }
       P.needsUpdate = true; f.mesh.geometry.computeVertexNormals(); }
   };
   root.update(0);

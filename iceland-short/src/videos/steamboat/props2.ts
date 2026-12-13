@@ -117,6 +117,8 @@ function facetCoal(geo: THREE.BufferGeometry, seed: number, glint = 0.42) {
   g2.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g2;
 }
 const COALM = () => once("coalF", () => std({ vertexColors: true, flatShading: true, roughness: 0.48, metalness: 0.04 }));
+/** the mound under the lumps: rougher, so its big facets never flash grey in the sun */
+const COALMOUND = () => once("coalMd", () => std({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.0 }));
 /** one big faceted coal lump (a squashed, dented dodecahedron: blocky facets), centre at (x, y, z) */
 export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
   const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
@@ -126,7 +128,7 @@ export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: 
 /** a heap of coal: one faceted mound plus a few big lumps on it. Returns the group (base y = 0) */
 export function coalHeap(rx = 0.5, rz = 0.4, h = 0.35, seed = 5, lumps = 10) {
   const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h, { seed, rings: 9, segs: 24, jit: 0.22, wob: 0.14, pow: 0.8, bump: Math.min(0.025, h * 0.07), freq: 22 });
-  G.add(mesh(facetCoal(m.geo, seed, 0.22), COALM()));
+  G.add(mesh(facetCoal(m.geo, seed, 0.22), COALMOUND()));
   for (let i = 0; i < lumps; i++) { const u = Math.sqrt(r()) * 0.9, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.06 + r() * 0.045) * (1.25 - 0.4 * u) * Math.min(1, h / 0.3 + 0.3);
     coalLump(G, x, m.at(x, z) + s * 0.3, z, s, seed * 31 + i); }
   return G;
@@ -191,8 +193,8 @@ export function plugPlate(o: { plug?: boolean; w?: number; h?: number; s?: numbe
   overlay(G, tint, 0.2, 0.2, 0, cy, cz + 0.0015, 0, 0, false);
   if (o.plug !== false) { const pg = plug2(s); pg.rotation.x = -Math.PI / 2; pg.position.set(0, cy, cz + PLUG_HEX * s); G.add(pg); }
   else {
-    const bore = mesh(new THREE.CircleGeometry(0.0118 * s, 28), flatPaint("#0c0c10", 0.9)); bore.position.set(0, cy, cz + 0.0012); G.add(bore);
-    const lip = mesh(new THREE.RingGeometry(0.0118 * s, 0.0152 * s, 28), M.steelBright()); lip.position.set(0, cy, cz + 0.0014); G.add(lip);
+    const bore = mesh(new THREE.CircleGeometry(0.0118 * s, 28), flatPaint("#0c0c10", 0.9)); bore.position.set(0, cy, cz + 0.0025); G.add(bore);
+    const lip = mesh(new THREE.RingGeometry(0.0118 * s, 0.0152 * s, 28), M.steelBright()); lip.position.set(0, cy, cz + 0.0027); G.add(lip);
   }
   // the lap seam: a second plate edge and a cover strap along the bottom
   box(G, w + 0.004, 0.05, 0.014, K.iron(), 0, 0.02, cz + 0.004, 0.005);
@@ -674,9 +676,9 @@ export function coalBunker(seed = 7) {
   box(G, W, H, 0.05, pl, 0, 0, -D / 2, 0.01); for (const sx of [-1, 1]) box(G, 0.05, H, D, pl, sx * W / 2, 0, 0, 0.01);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(G, 0.09, H + 0.08, 0.09, post, sx * W / 2, 0, sz * D / 2, 0.014);
   box(G, W + 0.08, 0.05, 0.1, post, 0, H, -D / 2, 0.01); for (const sx of [-1, 1]) box(G, 0.1, 0.05, D + 0.02, post, sx * W / 2, H, 0, 0.01);
-  box(G, W - 0.04, 0.14, 0.05, pl, 0, 0, D / 2, 0.01);
-  for (const sx of [-1, 1]) box(G, 0.04, 0.3, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
-  const hp = coalHeap(W * 0.47, D * 0.55, 0.44, seed, 16); hp.position.set(0, 0.01, 0.06); G.add(hp);
+  box(G, W - 0.04, 0.12, 0.05, pl, 0, 0, D / 2, 0.01); box(G, W - 0.04, 0.11, 0.05, pl, 0, 0.12, D / 2, 0.01);   // two loose front boards
+  for (const sx of [-1, 1]) box(G, 0.04, 0.34, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
+  const hp = coalHeap(W * 0.47, D * 0.52, 0.44, seed, 18); hp.position.set(0, 0.01, -0.02); G.add(hp);
   const sp = coalHeap(0.36, 0.2, 0.1, seed + 2, 4); sp.position.set(0.12, 0, D / 2 + 0.16); G.add(sp);
   for (const [x, z, s] of [[-0.42, 0.78, 0.07], [0.55, 0.84, 0.06], [-0.12, 0.98, 0.055]]) coalLump(G, x, s * 0.5, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
   return G;
@@ -700,9 +702,9 @@ export function shovel2() {
 }
 /** a stencil texture, each line shrunk to fit inside the frame */
 const STENCIL = (lines: [string, number][], frame = true) => canvasTex(512, 512, (c) => {
-  c.fillStyle = "#2c2a3a"; c.textAlign = "center"; c.textBaseline = "alphabetic"; const total = lines.reduce((a, [, s]) => a + s * 1.05, 0); let y = 256 - total / 2 + lines[0][1] * 0.85;
-  for (const [t, s] of lines) { c.font = `bold ${s}px Georgia, serif`; const wdt = c.measureText(t).width, k = Math.min(1, 360 / wdt); c.save(); c.translate(256, y); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); y += s * 1.05; }
-  if (frame) { c.strokeStyle = "#2c2a3a"; c.lineWidth = 8; c.strokeRect(48, 256 - total / 2 - 26, 416, total + 40); }
+  c.fillStyle = "#2c2a3a"; c.textAlign = "center"; c.textBaseline = "alphabetic"; const total = lines.reduce((a, [, s]) => a + s * 1.05, 0), y0 = 256 - total / 2; let y = y0;
+  for (const [t, s] of lines) { c.font = `bold ${s}px Georgia, serif`; const wdt = c.measureText(t).width, k = Math.min(1, 360 / wdt); c.save(); c.translate(256, y + s * 0.82); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); y += s * 1.05; }
+  if (frame) { c.strokeStyle = "#2c2a3a"; c.lineWidth = 8; c.strokeRect(48, y0 - 26, 416, total + 46); }
 });
 let crateT: THREE.Texture | null = null, crateL: THREE.Texture | null = null;
 /** a pine crate: plank faces, frame battens, iron corner caps, rope handles, the Geocist stencil front and back, a
