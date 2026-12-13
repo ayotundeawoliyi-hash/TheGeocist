@@ -310,27 +310,46 @@ def contract_svg(x, y, s, f):
     return out + "</g>"
 
 def paper_svg(hl, hr, s, f):
-    """the River Gazette held open in both hands below the chin: masthead, the TEAKETTLE headline and a line drawing
-    of a little steamboat drowning in steam"""
-    cx = (hl[0] + hr[0]) / 2; top = min(hl[1], hr[1]) - 40*s; W, H = 190*s, 230*s; x0 = cx - W/2
+    """the River Gazette held open in both hands below the chin, a full front page: a double-ruled masthead with stars,
+    the date line, the TEAKETTLE headline and a subhead, a drawing of a little paddle steamer swallowed by her own steam
+    with a caption, three columns of type, a second story and a price box"""
+    cx = (hl[0] + hr[0]) / 2; top = min(hl[1], hr[1]) - 44*s; W, H = 200*s, 250*s; x0 = cx - W/2; x1 = x0 + W
+    ink, grey, lt = "#2a1e22", "#8c7d6c", "#a8998a"
+    T = lambda x, y, txt, sz, w="normal", st="normal", a="middle", c=ink: f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" font-family="DejaVu Serif" font-weight="{w}" font-style="{st}" font-size="{sz*s:.1f}" fill="{c}">{txt}</text>'
+    L = lambda xa, ya, xb, yb, w=1.2, c=ink: f'<path d="M {xa:.1f} {ya:.1f} L {xb:.1f} {yb:.1f}" stroke="{c}" stroke-width="{w*s:.1f}"/>'
     o = f'<g transform="rotate({-4*f} {cx:.1f} {top + H/2:.1f})">'
     o += f'<rect x="{x0:.1f}" y="{top:.1f}" width="{W:.1f}" height="{H:.1f}" rx="{3*s:.1f}" fill="#efe6cf" stroke="{INK}" stroke-width="{4*s:.1f}"/>'
-    o += f'<text x="{cx:.1f}" y="{top + 24*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-size="{17*s:.1f}" fill="#3a2a2a">The River Gazette</text>'
-    o += f'<path d="M {x0 + 10*s:.1f} {top + 32*s:.1f} H {x0 + W - 10*s:.1f}" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
-    o += f'<text x="{cx:.1f}" y="{top + 60*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-weight="bold" font-size="{24*s:.1f}" fill="#2a1e22">THE</text>'
-    o += f'<text x="{cx:.1f}" y="{top + 86*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-weight="bold" font-size="{24*s:.1f}" fill="#2a1e22">TEAKETTLE!</text>'
-    bx, by, bw, bh = x0 + 22*s, top + 98*s, W - 44*s, 84*s
-    o += f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="#f6efdc" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
-    hy = by + bh - 22*s   # the little boat: hull, cabin, stack, a big steam cloud
-    o += f'<path d="M {bx + 20*s:.1f} {hy:.1f} L {bx + bw - 22*s:.1f} {hy:.1f} L {bx + bw - 34*s:.1f} {hy + 12*s:.1f} L {bx + 30*s:.1f} {hy + 12*s:.1f} Z" fill="none" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
-    o += f'<rect x="{bx + 40*s:.1f}" y="{hy - 16*s:.1f}" width="{40*s:.1f}" height="{16*s:.1f}" fill="none" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
-    o += f'<path d="M {bx + 88*s:.1f} {hy:.1f} V {hy - 30*s:.1f}" stroke="#3a2a2a" stroke-width="{3*s:.1f}"/>'
-    for k, (dx, dy, r) in enumerate([(88, -40, 10), (100, -50, 12), (78, -52, 9), (112, -40, 8)]):
-        o += f'<circle cx="{bx + dx*s:.1f}" cy="{hy + dy*s:.1f}" r="{r*s:.1f}" fill="#f6efdc" stroke="#3a2a2a" stroke-width="{1.8*s:.1f}"/>'
-    o += f'<path d="M {bx + 6*s:.1f} {hy + 16*s:.1f} q {8*s:.1f} {-4*s:.1f} {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0" fill="none" stroke="#3a2a2a" stroke-width="{1.5*s:.1f}"/>'
-    for r in range(2):
-        for c in range(2):
-            o += f'<path d="M {x0 + 14*s + c*W/2:.1f} {top + 196*s + r*12*s:.1f} H {x0 - 8*s + (c + 1)*W/2:.1f}" stroke="#8c7d6c" stroke-width="{4*s:.1f}" stroke-linecap="round"/>'
+    o += f'<path d="M {cx:.1f} {top + 4*s:.1f} V {top + H - 4*s:.1f}" stroke="#d9ccb0" stroke-width="{2*s:.1f}"/>'          # the fold
+    o += T(cx, top + 24*s, "The River Gazette", 15.5, "bold")
+    o += L(x0 + 8*s, top + 31*s, x1 - 8*s, top + 31*s, 2.2) + L(x0 + 8*s, top + 34*s, x1 - 8*s, top + 34*s, 0.9)
+    o += T(x0 + 10*s, top + 42*s, "VOL. XII", 6.5, a="start") + T(cx, top + 42*s, "TUESDAY MORNING", 6.5) + T(x1 - 10*s, top + 42*s, "FIVE CENTS", 6.5, a="end")
+    o += L(x0 + 8*s, top + 46*s, x1 - 8*s, top + 46*s, 0.9)
+    o += T(cx, top + 68*s, "THE TEAKETTLE!", 17, "bold")
+    o += T(cx, top + 82*s, "Little boat stops dead in the big race", 7.5, st="italic")
+    bx, by, bw, bh = x0 + 12*s, top + 88*s, 118*s, 74*s
+    o += f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="#f6efdc" stroke="{ink}" stroke-width="{1.6*s:.1f}"/>'
+    hy = by + bh - 18*s; P = lambda pts: "M " + " L ".join(f"{bx + a*s:.1f} {hy + b*s:.1f}" for a, b in pts)
+    o += f'<path d="{P([(10, 0), (96, 0), (88, 9), (18, 9)])} Z" fill="#e9dfc6" stroke="{ink}" stroke-width="{1.5*s:.1f}"/>'           # hull
+    o += f'<path d="{P([(24, 0), (24, -12), (70, -12), (70, 0)])}" fill="#f6efdc" stroke="{ink}" stroke-width="{1.4*s:.1f}"/>'          # cabin
+    for k in range(4): o += f'<rect x="{bx + (28 + k*10)*s:.1f}" y="{hy - 9*s:.1f}" width="{5*s:.1f}" height="{5*s:.1f}" fill="none" stroke="{ink}" stroke-width="{1*s:.1f}"/>'
+    o += f'<path d="{P([(30, -12), (30, -20), (64, -20), (64, -12)])}" fill="#f6efdc" stroke="{ink}" stroke-width="{1.3*s:.1f}"/>'       # pilot house
+    o += f'<circle cx="{bx + 82*s:.1f}" cy="{hy - 2*s:.1f}" r="{11*s:.1f}" fill="#f6efdc" stroke="{ink}" stroke-width="{1.4*s:.1f}"/>'  # paddle wheel
+    for k in range(4):
+        a = k * math.pi / 4; o += f'<path d="M {bx + 82*s - 11*s*math.cos(a):.1f} {hy - 2*s - 11*s*math.sin(a):.1f} L {bx + 82*s + 11*s*math.cos(a):.1f} {hy - 2*s + 11*s*math.sin(a):.1f}" stroke="{ink}" stroke-width="{0.9*s:.1f}"/>'
+    o += L(bx + 40*s, hy - 20*s, bx + 40*s, hy - 36*s, 2.4) + L(bx + 52*s, hy - 20*s, bx + 52*s, hy - 36*s, 2.4)                     # stacks
+    cl = [(14, -30), (22, -44), (38, -46), (48, -58), (66, -54), (78, -60), (94, -48), (106, -40), (100, -26), (86, -22), (60, -30), (34, -24)]
+    o += f'<path d="M ' + " Q ".join(f"{bx + a*s:.1f} {hy + b*s:.1f} {bx + (a + c)/2*s:.1f} {hy + (b + d)/2*s - 6*s:.1f}" for (a, b), (c, d) in zip(cl, cl[1:] + cl[:1])) + f' Z" fill="#fbf7ee" stroke="{ink}" stroke-width="{1.4*s:.1f}"/>'
+    o += f'<path d="M {bx + 4*s:.1f} {hy + 12*s:.1f} q {6*s:.1f} {-3*s:.1f} {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0 t {12*s:.1f} 0" fill="none" stroke="{ink}" stroke-width="{1.1*s:.1f}"/>'
+    o += T(bx + bw/2, by + bh + 8*s, "The Wren, mid-race, in her own steam", 5.6, st="italic")
+    cx2 = bx + bw + 8*s                                                                                                              # side column
+    o += T(cx2, by + 7*s, "RACE DAY", 7, "bold", a="start") + L(cx2, by + 10*s, x1 - 10*s, by + 10*s, 0.8)
+    for r in range(12): o += L(cx2, by + (16 + r*5.6)*s, x1 - 10*s - (8*s if r % 4 == 3 else 0), by + (16 + r*5.6)*s, 2.2, grey)
+    ty = by + bh + 16*s
+    for c in range(3):
+        xa = x0 + 12*s + c*(W - 24*s)/3; xb = xa + (W - 24*s)/3 - 6*s
+        for r in range(7):
+            o += L(xa, ty + r*5.4*s, xb - (10*s if (r + c) % 5 == 4 else 0), ty + r*5.4*s, 2.0, grey if r else lt)
+    o += f'<rect x="{x1 - 30*s:.1f}" y="{top + H - 16*s:.1f}" width="{20*s:.1f}" height="{10*s:.1f}" fill="none" stroke="{ink}" stroke-width="{1*s:.1f}"/>' + T(x1 - 20*s, top + H - 8.5*s, "5&#162;", 6.5, "bold")
     return o + "</g>"
 
 def quill_svg(x, y, s, f, tip):
