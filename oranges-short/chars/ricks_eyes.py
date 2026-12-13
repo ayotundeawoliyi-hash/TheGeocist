@@ -413,6 +413,8 @@ def spec(kind, rest_lid=0.0):
     if kind == "alarmed":                                            # 06: pinpoint pupils, low V brows
         return "ring", ring_opts(kind), _B(0.061, -12.1, 0.048, 0.010, 0.017, 0.2121), _B(0.112, -13.7, 0.048, 0.010, 0.016, 0.2078)
     if kind == "nervous":     return "ring", ring_opts(kind), _B(0.14, 19.5), _B(0.155, 19.5)                         # 16
+    if kind == "rage":       # Rick's purple boss ("You're wrecking my railroad"): both brows low and steep, a hard V to the nose
+        return "lid", dict(d=0.118, g=1.0), _B(0.104, -25.0, dx=0.020, L=0.2129, **STERN), _B(0.118, -25.0, dx=0.018, L=0.2147, **STERN)
     if kind in ("angry", "stern"):                                   # 01, 03: half-lid, brows down 12 deg to the nose
         return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, dx=0.018, L=0.2129, **STERN), _B(0.186, -12.4, dx=0.015, L=0.2147, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
@@ -515,6 +517,7 @@ CHIN_UP = 0.065                                                     # smug: the 
 OPEN_IN, OPEN_MID = "#5a2a35", "#4a2a36"
 TEETH = "#fbf8f3"
 MOUTH_DX = 0.03
+MOUTH_DROP = 0.0     # a project can lower every mouth of one character (e.g. to make room for a moustache)
 #            shape    w     h     y     a     ends  rot   sag    dx
 MOUTHS = {
     "neutral":     ("lens", 1.07, 0.20, 0.69, 0.40, 0.66, 0.0, 0.0, 0.0),
@@ -699,7 +702,7 @@ def mouth_svg(kind, x, ye, W, f, es=None):
     mdx, mdy = _mark(kind, W, f)
     shp, w, h, y = m[:4]
     dx = m[8] if len(m) > 8 else 0.0
-    cx = x + mdx - f*(MOUTH_DX + dx)*E; cy = ye + mdy + y*E
+    cx = x + mdx - f*(MOUTH_DX + dx)*E; cy = ye + mdy + (y + MOUTH_DROP)*E
     if shp == "lens": return _lens_svg(cx, cy, E, f, w, h, *m[4:8])
     if shp == "grid": return _grid_svg(cx, cy, E, w, h)
     if shp == "smirk": return _smirk_svg(cx, cy, E, f)
@@ -720,7 +723,7 @@ def talk_mouth_svg(kind, state, x, ye, W, f, rest="flat"):
     rtop = m[3] - m[2]/2 if m[0] == "lens" else 0.59
     rtop = min(0.72, max(0.55, rtop))
     w, h, a, ends, rot, dtop = TALK[state]
-    cx = x + mdx - f*MOUTH_DX*E; cy = ye + mdy + (rtop + dtop + h/2)*E
+    cx = x + mdx - f*MOUTH_DX*E; cy = ye + mdy + (rtop + dtop + h/2 + MOUTH_DROP)*E
     return _lens_svg(cx, cy, E, f, w, h, a, ends, rot)
 
 # ---------------- the reactions (the names the generator's library uses) ----------------
@@ -854,3 +857,8 @@ def hair_under(hat, color, part=1, style=None):
     def draw(cx, hcy, W, H, s, f, hp):
         return h(cx, hcy, W, H, s, f, hp) + hat(cx, hcy, W, H, s, f, hp)
     return draw
+
+# the rage face borrows the angry face's mouth and spacing
+# his purple boss ("my railroad."): gritted white teeth in a dark rounded box, a little wider than the eye gap
+MOUTHS.setdefault("rage", ("grid", 0.84, 0.60, 0.88))
+if "angry" in ES_OF: ES_OF.setdefault("rage", ES_OF["angry"])

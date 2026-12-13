@@ -366,6 +366,18 @@ def _character(c, ox, oy):
         r = 0.50*tl if hook else 0.0
         cosa = math.cos(ta - math.radians(15 if near else 22))      # a walk's toe angle turns the hook with the foot
         foot = (f" Q {ax + f*0.5*s:.1f} {ay + 2*s:.1f} {ax + f*0.62*tl*cosa:.1f} {ay + 3*s - 0.62*tl*(1-cosa):.1f}") if hook else ""
+        if c.get("rick_feet"):
+            # Rick's railroad cast (his frames at 2x): the stick leg runs straight down and turns forward through a
+            # round heel into a flat foot about 0.30 head widths long (the far one a little shorter), lying on the
+            # floor; in a walk the foot tilts with the step (toe_a)
+            lw = c.get("leg_w", 10.5)*s
+            fl = c.get("foot_len", 0.30)*W*(1.0 if near else 0.86)
+            phi = ta - math.radians(15 if near else 22)
+            ay = ay0 + (1 if c.get("hook_feet") else 0)*s - lift*s - 0.5*lw + 1*s
+            rr = 1.1*lw
+            ex, ey = ax + f*fl*math.cos(phi), ay + fl*math.sin(phi)
+            foot = f" Q {ax:.1f} {ay:.1f} {ax + f*rr*math.cos(phi):.1f} {ay + rr*math.sin(phi):.1f} L {ex:.1f} {ey:.1f}"
+            r = rr
         g.append(stroke(hand_line(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", (1.3 if hook else 0.35)*s, seed + int(hx)), s, c.get("leg_w", 10.5), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))

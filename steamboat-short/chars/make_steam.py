@@ -28,7 +28,8 @@ MO.MANIFEST = f"{HERE}/sprites.json"
 S = MO.S
 DOWN = MO.DOWN
 # the owner talks while mad: a stern talk set too (his brows down, the same three talk mouths)
-if "stern" not in R.TALK_KINDS: R.TALK_KINDS.append("stern")
+for _k in ("stern", "angry", "rage"):
+    if _k not in R.TALK_KINDS: R.TALK_KINDS.append(_k)
 
 # ---------------- poses (left arm, right arm) in screen sides; right-facing figures reach with the right arm ----------------
 MO.POSE.update({
@@ -114,12 +115,32 @@ def frock(base, f):
 
 # ---------------- face extras ----------------
 def dark_moustache(x, y, W, H, s, f):
-    """the owner's dark brown moustache, above the mouth (the lip flap stays visible)"""
-    my = y + H*0.02; out = ""
+    """the owner's moustache, drawn like Rick's train passenger: a small dark handlebar between the eyes and the mouth,
+    two thin arms that dip a little and curl up into a hook at the tips. It sits 0.45 eye-gaps under the eye line;
+    the owner's mouths are lowered (mouth_drop) so the whole mouth shows under it."""
+    E = R.ES*W
+    my = y + H*R.EYE_Y + 0.45*E; cx = x - f*R.MOUTH_DX*E; out = ""
+    ctrl = [(0.000, -0.003), (0.030, 0.006), (0.064, 0.012), (0.096, 0.008), (0.120, -0.006), (0.131, -0.024), (0.124, -0.040), (0.108, -0.043), (0.099, -0.033)]
     for side in (-1, 1):
-        pts = [(x + f*2*s, my-4*s), (x+side*16*s, my-8*s), (x+side*31*s, my-2*s), (x+side*28*s, my+6*s), (x+side*11*s, my+3*s), (x + f*2*s, my+1*s)]
-        pts = catmull(pts if side > 0 else pts[::-1], 8)
-        out += f'<path d="{poly(pts)}" fill="#4a3226"/>' + ink_ring(pts, 4.2*s, 0.3)
+        cl = catmull([(cx + side*u*W, my + v*W) for u, v in ctrl], 6)
+        n = len(cl); left, right = [], []
+        for i, (px, py) in enumerate(cl):
+            t = i/(n - 1)
+            w = (0.027*(1 - t)**0.7 + 0.005)*W/2
+            qx, qy = cl[min(n - 1, i + 1)]; ox, oy = cl[max(0, i - 1)]
+            dx, dy = qx - ox, qy - oy; L = math.hypot(dx, dy) or 1
+            nx, ny = -dy/L, dx/L
+            left.append((px + nx*w, py + ny*w)); right.append((px - nx*w, py - ny*w))
+        pts = left + right[::-1]
+        out += f'<path d="{poly(pts + pts[:1])}" fill="#2b1d22" stroke="{INK}" stroke-width="{2.2*s:.1f}" stroke-linejoin="round"/>'
+    return out
+
+def miner_goatee(x, y, W, H, s, f):
+    """the miner's grey goatee: a pointed tuft hanging from the chin, well below the mouth (never mistaken for a tongue)"""
+    gx, gy = x + f*W*0.01, y + H*0.335
+    pts = catmull([(gx - 20*s, gy), (gx + 20*s, gy), (gx + 13*s, gy + 24*s), (gx + 2*s, gy + 40*s), (gx - 12*s, gy + 24*s)], 8)
+    out = f'<path d="{poly(pts)}" fill="#8f8a99"/>' + ink_ring(pts, 4.2*s, 0.3)
+    for k in (-8, 0, 8): out += f'<path d="M {gx+k*s:.1f} {gy+6*s:.1f} L {gx+k*0.6*s:.1f} {gy+24*s:.1f}" stroke="#6b6676" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>'
     return out
 
 # ---------------- props in the hands ----------------
@@ -205,9 +226,14 @@ CAST = [
     dict(id="eng", rest=(0.0, 0.0), mouth="flat", look="determined", seed=511, face_dir=1, torso="#5b8fd0", pants="#2f3d5c", build="slim", scale=S,
          hat=HT.quiff_hair("#7a4a2c"), torso_extra=overalls("#5b8fd0", "#34507e", 1), eyes=MO.eyes_round,
          show="plug", poses=BASIC + ["drill", "plug", "pointup"] + MO.WALK, faces=FACES, talk=False),
-    dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
+    dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
          hat=HT.slick_hair("#3a2730"), torso_extra=suit("#7a2f45", -1), eyes=MO.eyes_stern,
-         show="point_l", poses=BASIC + ["point_l", "fist_l"] + MO.WALK, faces=FACES, talk=True),
+         show="point_l", poses=BASIC + ["point_l", "fist_l"] + MO.WALK, faces=FACES + ["rage"], talk=True),
+    # the owner gone purple with rage (Rick's boss on "You're wrecking my railroad": the whole head violet, brows down,
+    # the mouth flapping, white steam puffs popping off his head (the puffs are added by sb_plan.py))
+    dict(id="ownerp", rest=(0.25, 0.0), mouth="flat", look="rage", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
+         skin="#8f47c6", hat=HT.slick_hair("#3a2730"), torso_extra=suit("#7a2f45", -1), eyes=MO.eyes_stern,
+         show="fist_l", poses=["rest", "point_l", "fist_l", "hips"], faces=["rage", "angry", "stern", "neutral"], talk=True),
     dict(id="rival", rest=(0.2, 0.0), mouth="smirk", look="smug", seed=513, face_dir=-1, torso="#eceae4", pants="#1d2a5c", build="regular", scale=S,
          hat=HT.slick_hair("#2a2430"), torso_extra=white_jacket(-1), eyes=MO.eyes_plain,
          show="cross", poses=BASIC + ["point_l"] + MO.WALK, faces=FACES, talk=False),
@@ -217,11 +243,11 @@ CAST = [
     dict(id="stoker2", rest=(0.0, 0.0), mouth="flat", look="blissful", seed=515, face_dir=1, torso="#8c6f58", pants="#2e2a33", build="regular", scale=S,
          hat=HT.bowl_hair("#3e2c24"), torso_extra=undershirt("#8c6f58", 1, braces="#2a3b5c"), eyes=MO.eyes_plain,
          show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
-    dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=MO.goatee("#bdb8c6"), seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
+    dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=miner_goatee, seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
          hat=HT.grey_hair(), torso_extra=frock("#6a3fa0", -1), eyes=MO.eyes_plain,
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
 ]
-for _c in CAST: _c.update(MO.LEGS)
+for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.30)
 
 if __name__ == "__main__":
     os.makedirs(MO.OUT, exist_ok=True)
@@ -231,7 +257,9 @@ if __name__ == "__main__":
         MO.lineup(f"{HERE}/lineup.png", CAST); print("lineup"); sys.exit()
     for c in CAST:
         if only and not any(c["id"].startswith(p) for p in only): continue
+        R.MOUTH_DROP = c.get("mouth_drop", 0.0)
         MO.build(c, 1.5, man); print("built", c["id"], flush=True)
+        R.MOUTH_DROP = 0.0
     json.dump(dict(sorted(man.items())), open(MO.MANIFEST, "w"), indent=1)
     MO.lineup(f"{HERE}/lineup.png", CAST)
     print("done")
