@@ -24,7 +24,7 @@ S = [
  (25.10, 26.60, R+"glow=0.3", (20,2.2,13,20,1.4,6,50), (20,2.0,11.5,20,1.4,6,48), [C(S1, [(0, "shovel", "smile")]), C(S2, [(0, "shovel", "smile")])]),
  (26.60, 28.30, R, (-20,4,10,0,3,-2,50), (-18,4,6,0,3,-2,50), [C(EN, [(0, "plug", "neutral")]), C(PO, [(0, "hips", "stern")])]),
  (28.30, 33.90, R+"stop=29.3", (-3.6,2.9,8.2,0,1.9,2,50), (-2.8,2.6,6.8,0,2.0,2,48), [C(EN, [(0, "plug", "worried"), (29.35, "both_up", "alarmed"), (31.6, "plug", "worried")]), C(PO, [(0, "hips", "stern"), (29.6, "hips", "alarmed")])]),
- (33.90, 35.80, "town", (-5,5,300,-30,3,268,55), (-9,4.5,292,-30,3,268,55), [C(TE, [(0, "plug", "unimpressed")]), C(TM, [(0, "contract", "smile")])]),
+ (33.90, 35.80, "town", (-24.2,2.9,280.4,-28,2.75,283,42), (-26.6,3.2,287.7,-28,2.75,283,40), [C(TE, [(0, "plug", "unimpressed")]), C(TM, [(0, "contract", "smile")]), C((-28.0, 1.75, 283.0), [(0, "paper", "smile"), (34.75, "paper", "big_laugh")], cid="x5")]),
  (35.80, 40.00, R+"stop=38.2", (-24,3,8,10,5,0,55), (-22,3,-2,10,5,0,55), [C(EN, [(0, "plug", "suspicious"), (38.3, "both_up", "alarmed")]), C(PO, [(0, "hips", "stern")])]),
  (40.00, 43.40, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "angry", (40.1, 40.9)), (41.4, "point_l", "angry", 1)], talk=[(41.52, 42.88, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
  (43.40, 46.20, R+"glow=0.6", (12,8,14,17.5,6.5,4.5,42), (13,7.5,11,17.5,6.3,4.5,40), [C(RV, [(0, "cross", "smirk")], walk=(43.4, 45.0, (16.0, 4.0, 5.0), RV)), C(S1, [(0, "shovel", "smile")]), C(S2, [(0, "shovel", "smile")])]),
@@ -70,6 +70,7 @@ for i, sh in enumerate(S):
     X = XR if base == "race" and "wreck" not in sc else XT if base == "town" else []
     mains = [c["pos"] for c in cast]
     for cid, pos, pose, face in X:
+        if base == "town" and cid == "x5": continue   # he is the man reading the paper
         if blocks(c0, pos, mains) or blocks(c1, pos, mains): continue
         keys = wav(a, b, face) if pose == "wave" else [(0, pose, face)]
         w = (a + 0.2, min(b, a + 2.2), XWALK[(cid, base)], pos) if (cid, base) in XWALK else None

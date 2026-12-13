@@ -44,6 +44,7 @@ SHOVEL_ARMS = [(((0.46, 0.50), (0.05, 0.55)), ((0.58, 0.62), (0.66, 0.88))), (((
 MO.POSE.update({
     "drill":   (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))),     # brace drill held level, bit forward (faces right)
     **{f"shovel{k}": SHOVEL_ARMS[k] for k in range(6)},
+    "paper": (((0.62, 0.42), (0.62, 0.26)), ((0.62, 0.42), (0.62, 0.26))),
     **{f"sign{k}": (((0.55, 0.45), (0.60, 0.30)), ((0.40, 0.52), (-0.50 + 0.07*(k % 3), 0.33 + 0.03*(k % 2)))) for k in range(6)},
     "contract_s": (((0.62, 0.40), (0.88, 0.30)), DOWN),
     **{f"drill{k}": (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))) for k in range(6)},
@@ -308,6 +309,30 @@ def contract_svg(x, y, s, f):
         if SIGN_PH >= 5: out += f'<path d="M {x-36*s:.1f} {y+26*s:.1f} L {x+8*s:.1f} {y+24*s:.1f}" stroke="#1d3d8f" stroke-width="{2.6*s:.1f}" stroke-linecap="round"/>'
     return out + "</g>"
 
+def paper_svg(hl, hr, s, f):
+    """the River Gazette held open in both hands below the chin: masthead, the TEAKETTLE headline and a line drawing
+    of a little steamboat drowning in steam"""
+    cx = (hl[0] + hr[0]) / 2; top = min(hl[1], hr[1]) - 40*s; W, H = 190*s, 230*s; x0 = cx - W/2
+    o = f'<g transform="rotate({-4*f} {cx:.1f} {top + H/2:.1f})">'
+    o += f'<rect x="{x0:.1f}" y="{top:.1f}" width="{W:.1f}" height="{H:.1f}" rx="{3*s:.1f}" fill="#efe6cf" stroke="{INK}" stroke-width="{4*s:.1f}"/>'
+    o += f'<text x="{cx:.1f}" y="{top + 24*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-size="{17*s:.1f}" fill="#3a2a2a">The River Gazette</text>'
+    o += f'<path d="M {x0 + 10*s:.1f} {top + 32*s:.1f} H {x0 + W - 10*s:.1f}" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
+    o += f'<text x="{cx:.1f}" y="{top + 60*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-weight="bold" font-size="{24*s:.1f}" fill="#2a1e22">THE</text>'
+    o += f'<text x="{cx:.1f}" y="{top + 86*s:.1f}" text-anchor="middle" font-family="DejaVu Serif" font-weight="bold" font-size="{24*s:.1f}" fill="#2a1e22">TEAKETTLE!</text>'
+    bx, by, bw, bh = x0 + 22*s, top + 98*s, W - 44*s, 84*s
+    o += f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="#f6efdc" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
+    hy = by + bh - 22*s   # the little boat: hull, cabin, stack, a big steam cloud
+    o += f'<path d="M {bx + 20*s:.1f} {hy:.1f} L {bx + bw - 22*s:.1f} {hy:.1f} L {bx + bw - 34*s:.1f} {hy + 12*s:.1f} L {bx + 30*s:.1f} {hy + 12*s:.1f} Z" fill="none" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
+    o += f'<rect x="{bx + 40*s:.1f}" y="{hy - 16*s:.1f}" width="{40*s:.1f}" height="{16*s:.1f}" fill="none" stroke="#3a2a2a" stroke-width="{2*s:.1f}"/>'
+    o += f'<path d="M {bx + 88*s:.1f} {hy:.1f} V {hy - 30*s:.1f}" stroke="#3a2a2a" stroke-width="{3*s:.1f}"/>'
+    for k, (dx, dy, r) in enumerate([(88, -40, 10), (100, -50, 12), (78, -52, 9), (112, -40, 8)]):
+        o += f'<circle cx="{bx + dx*s:.1f}" cy="{hy + dy*s:.1f}" r="{r*s:.1f}" fill="#f6efdc" stroke="#3a2a2a" stroke-width="{1.8*s:.1f}"/>'
+    o += f'<path d="M {bx + 6*s:.1f} {hy + 16*s:.1f} q {8*s:.1f} {-4*s:.1f} {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0 t {16*s:.1f} 0" fill="none" stroke="#3a2a2a" stroke-width="{1.5*s:.1f}"/>'
+    for r in range(2):
+        for c in range(2):
+            o += f'<path d="M {x0 + 14*s + c*W/2:.1f} {top + 196*s + r*12*s:.1f} H {x0 - 8*s + (c + 1)*W/2:.1f}" stroke="#8c7d6c" stroke-width="{4*s:.1f}" stroke-linecap="round"/>'
+    return o + "</g>"
+
 def quill_svg(x, y, s, f, tip):
     """a quill in the writing hand: the nib on the paper at tip, the white feather sweeping up and out"""
     (tx, ty) = tip; ex, ey = x + 46*s, y - 22*s
@@ -326,6 +351,10 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     body, g = _ORIG(c, pose, cx, oy, face, hat)
     body = SD.dress(c, pose, cx, oy, body)          # cuffs / rolled sleeves, trouser stripes, the rag
     seat = pose.startswith("seat_"); arm = pose[5:] if seat else pose
+    if arm == "paper":
+        cc = dict(c); cc["leg_len"] = MO.same_height(c, seat); hs = MO.hands(cc, arm, cx, oy); s_ = cc["scale"]
+        hl, hr = hs[0][2], hs[1][2]; ball = lambda p: f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{M.HAND_R*s_:.1f}" fill="{INK}"/>'
+        return body + paper_svg(hl, hr, s_, cc.get("face_dir", 1)) + ball(hl) + ball(hr), g
     if arm not in ("drill", "plug", "shovel", "contract", "contract_s") and not arm.startswith(("drill", "shovel", "sign")): return body, g
     global DRILL_PH, SHOVEL_PH, SIGN_PH
     SIGN_PH = int(arm[4:]) if arm.startswith("sign") else 6 if arm == "contract_s" else None
@@ -380,7 +409,7 @@ CAST = [
 ]
 # ---------------- extras: passengers, deckhands and townsmen (more people about, like Rick's busy scenes) ----------------
 XF = ["neutral", "smile", "oh", "content", "big_laugh", "wow"]
-XP = ["rest", "wave", "cross", "hips", "point"] + MO.WALK
+XP = ["rest", "wave", "cross", "hips", "point", "paper"] + MO.WALK
 CAST += [
     dict(id="x1", rest=(0.0, 0.0), mouth="flat", look="content", seed=521, face_dir=1, torso="#2f4f7a", pants="#2a2f3f", build="regular", scale=S,
          hat=SD.rival_hair("#7a4a2c"), torso_extra=SD.owner_suit("#2f4f7a", 1, waist="#22344f", pants="#2a2f3f", tie="#c8392b"), eyes=MO.eyes_plain,

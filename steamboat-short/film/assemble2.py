@@ -52,7 +52,7 @@ def boom_fx(im, n, f0=1992):
     return im
 for n in range(N):
     fn = OUT + f"f{n:05d}.jpg"
-    caption(boom_fx(overlay(frame(n), n / 30, PAPER, 34.1, 35.75), n), n / 30).save(fn, quality=94)
+    caption(boom_fx(frame(n), n), n / 30).save(fn, quality=94)
 print("frames", N)
 # ---- sound: voice, Funkorama bed under it, small SFX at the story beats
 SR = 48000; T = N / 30 + 0.3; L = int(SR * T)
