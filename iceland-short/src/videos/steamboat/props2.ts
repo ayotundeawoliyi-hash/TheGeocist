@@ -89,6 +89,76 @@ const WORN = () => once("wornT", () => canvasTex(256, 256, (c) => {
   c.strokeStyle = "rgba(170,180,196,0.45)"; c.lineWidth = 3; c.lineCap = "round";
   for (const [x0, y0, x1, y1] of [[60, 100, 170, 92], [80, 150, 200, 160], [100, 124, 150, 120]]) { c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, y0 - 8, x1, y1); c.stroke(); } }));
 
+// ---------------- painted wear: soot, rust streaks, chipped paint, scuffs, stains (soft shapes and lines, never dots) ----------------
+const SOOTC = "58,46,58";   // #3A2E3A
+const blob = (c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rgb: string, a: number, rot = 0) => {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(1, ry / rx); const gr = c.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(0.6, `rgba(${rgb},${a * 0.55})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = gr; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore(); };
+/** a rust streak: a tapering wavy line running down from (x, y), length l px */
+const streak = (c: CanvasRenderingContext2D, x: number, y: number, l: number, w: number, a = 0.55, seed = 1) => {
+  const r = rng(seed); for (let k = 0; k < 3; k++) { const ox = (r() - 0.5) * w * 1.6, ll = l * (0.55 + r() * 0.45), ww = w * (0.45 + r() * 0.6);
+    const gr = c.createLinearGradient(0, y, 0, y + ll); gr.addColorStop(0, `rgba(150,72,34,${a})`); gr.addColorStop(0.5, `rgba(132,70,44,${a * 0.6})`); gr.addColorStop(1, "rgba(120,70,60,0)");
+    c.strokeStyle = gr; c.lineWidth = ww; c.lineCap = "round"; c.beginPath(); c.moveTo(x + ox, y); for (let t = 0; t <= 1.001; t += 0.1) c.lineTo(x + ox + Math.sin(t * 5 + k) * w * 0.25, y + t * ll); c.stroke(); } };
+/** an elongated chip in the paint along an edge: bare dark iron with a pale broken paint rim */
+const chip = (c: CanvasRenderingContext2D, x: number, y: number, len: number, th: number, ang: number, seed: number) => {
+  const r = rng(seed), pts: [number, number][] = []; for (let i = 0; i < 9; i++) { const t = (i / 9) * Math.PI * 2, rr = (0.75 + r() * 0.5); pts.push([Math.cos(t) * len * 0.5 * rr, Math.sin(t) * th * 0.5 * rr]); }
+  c.save(); c.translate(x, y); c.rotate(ang); const path = () => { c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); };
+  path(); c.fillStyle = "rgba(240,170,140,0.7)"; c.save(); c.scale(1.18, 1.35); c.fill(); c.restore(); path(); c.fillStyle = "rgba(62,52,66,0.92)"; c.fill(); c.restore(); };
+/** the red firebox front (1.66 x 1.0 m, 400 px/m): soot licking up round the two door arches, chipped paint along the
+ *  edges, boot scuffs along the bottom */
+const FIREFRONT = () => once("fireFrontT", () => canvasTex(664, 400, (c) => {
+  const X = (x: number) => (x + 0.83) * 400, Y = (y: number) => (1.0 - y) * 400;
+  for (const sx of [-1, 1]) { blob(c, X(sx * 0.26), Y(0.74), 120, 90, SOOTC, 0.38); blob(c, X(sx * 0.26), Y(0.86), 90, 70, SOOTC, 0.3); blob(c, X(sx * 0.26 - sx * 0.2), Y(0.5), 40, 120, SOOTC, 0.16); }
+  blob(c, X(0), Y(0.92), 260, 50, SOOTC, 0.22);
+  let sd = 1; for (const [x, y, l, t, a] of [[-0.8, 0.82, 60, 13, 1.57], [-0.79, 0.4, 44, 10, 1.5], [0.8, 0.66, 52, 12, 1.62], [0.79, 0.24, 36, 9, 1.55], [-0.45, 0.93, 54, 11, 0.05], [0.35, 0.94, 40, 9, -0.06], [0.1, 0.06, 64, 12, 0.02], [-0.62, 0.07, 46, 10, -0.04], [0.6, 0.08, 40, 9, 0.08]]) chip(c, X(x), Y(y), l, t, a, sd++);
+  c.lineCap = "round"; for (const [x0, x1, y, a] of [[-0.7, -0.38, 0.12, 0.3], [-0.2, 0.16, 0.1, 0.35], [0.3, 0.72, 0.13, 0.28], [-0.5, -0.1, 0.17, 0.18]]) { c.strokeStyle = `rgba(${SOOTC},${a})`; c.lineWidth = 7; c.beginPath(); c.moveTo(X(x0), Y(y)); c.quadraticCurveTo(X((x0 + x1) / 2), Y(y) + 5, X(x1), Y(y) - 2); c.stroke(); }
+}));
+/** the boiler's front head (flat middle, r 0.42, 600 px/m): soot gathered at the top, rust streaks run down from under
+ *  the maker's plate, the handhole yoke and the plug */
+const HEADWEAR = () => once("headWearT", () => canvasTex(512, 512, (c) => {
+  const X = (x: number) => 256 + x * 600, Y = (y: number) => 256 - y * 600;
+  const gr = c.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, `rgba(${SOOTC},0.42)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 300);
+  for (const [x, y, l, w, sd] of [[-0.16, 0.06, 120, 9, 1], [0.15, 0.05, 90, 7, 2], [0.03, 0.04, 70, 6, 3], [-0.16, -0.25, 80, 8, 4], [0.17, -0.25, 70, 7, 5], [0.245, -0.33, 60, 7, 6]]) streak(c, X(x), Y(y), l, w, 0.5, sd);
+  // keep it inside the flat middle of the head
+  c.globalCompositeOperation = "destination-in"; const m = c.createRadialGradient(256, 256, 200, 256, 256, 252); m.addColorStop(0, "rgba(0,0,0,1)"); m.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = m; c.fillRect(0, 0, 512, 512);
+}));
+/** the drum's top (wrapped round the lagging, u around, v along: v = 0 at the stack end): soot thick at the back and
+ *  over the top, a few drips down the sides, rust streaks running down both sides from the steam dome */
+const DRUMWEAR = () => once("drumWearT", () => canvasTex(512, 1024, (c) => {
+  const gr = c.createLinearGradient(0, 1024, 0, 0); gr.addColorStop(0, `rgba(${SOOTC},0.5)`); gr.addColorStop(0.45, `rgba(${SOOTC},0.18)`); gr.addColorStop(1, `rgba(${SOOTC},0.05)`);
+  c.fillStyle = gr; c.fillRect(0, 0, 512, 1024);
+  c.globalCompositeOperation = "destination-in"; const side = c.createLinearGradient(0, 0, 512, 0); side.addColorStop(0, "rgba(0,0,0,0)"); side.addColorStop(0.3, "rgba(0,0,0,1)"); side.addColorStop(0.7, "rgba(0,0,0,1)"); side.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = side; c.fillRect(0, 0, 512, 1024);
+  c.globalCompositeOperation = "source-over";
+  const vy = (v: number) => (1 - v) * 1024, r = rng(8);
+  for (const v of [0.71, 0.74, 0.69]) for (const sx of [-1, 1]) { const y = vy(v) + (r() - 0.5) * 20; const g2 = c.createLinearGradient(256, 0, 256 + sx * 220, 0); g2.addColorStop(0, "rgba(150,72,34,0.55)"); g2.addColorStop(1, "rgba(150,72,34,0)");
+    c.strokeStyle = g2; c.lineWidth = 7 + r() * 6; c.lineCap = "round"; c.beginPath(); c.moveTo(256 + sx * 40, y); c.quadraticCurveTo(256 + sx * 130, y + (r() - 0.5) * 30, 256 + sx * 250, y + (r() - 0.5) * 40); c.stroke(); }
+  for (let k = 0; k < 7; k++) { const v = 0.05 + r() * 0.5, sx = r() < 0.5 ? -1 : 1; c.strokeStyle = `rgba(${SOOTC},0.25)`; c.lineWidth = 6; c.beginPath(); c.moveTo(256 + sx * 60, vy(v)); c.lineTo(256 + sx * 230, vy(v) + (r() - 0.5) * 20); c.stroke(); }
+}));
+/** rust streaks running down the steam dome from under its brass cap band */
+const DOMEWEAR = () => once("domeWearT", () => canvasTex(512, 256, (c) => {
+  const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, `rgba(${SOOTC},0.35)`); gr.addColorStop(0.5, `rgba(${SOOTC},0.08)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
+  let sd = 20; for (const x of [70, 150, 205, 300, 370, 440]) streak(c, x, 8, 150 + (x % 70), 10, 0.55, sd++); }));
+/** grime on a crate face: darker scuffed corners and edges, a few scrapes */
+const CRATEWEAR = () => once("crateWearT", () => canvasTex(256, 256, (c) => {
+  for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) blob(c, x, y, 90, 90, "70,42,30", 0.45);
+  const gr = c.createLinearGradient(0, 256, 0, 170); gr.addColorStop(0, "rgba(70,42,30,0.35)"); gr.addColorStop(1, "rgba(70,42,30,0)"); c.fillStyle = gr; c.fillRect(0, 170, 256, 86);
+  c.lineCap = "round"; for (const [x0, y0, x1, y1] of [[30, 200, 110, 190], [150, 40, 230, 52], [20, 120, 60, 104]]) { c.strokeStyle = "rgba(255,236,200,0.35)"; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = "rgba(70,42,30,0.3)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 + 4); c.lineTo(x1, y1 + 4); c.stroke(); } }));
+/** the coal dust ground into the deck in front of the bunker */
+const COALDUST = () => once("coalDustT", () => canvasTex(512, 320, (c) => {
+  blob(c, 256, 90, 230, 90, "46,49,72", 0.5); blob(c, 330, 170, 160, 70, "46,49,72", 0.3, 0.2);
+  const r = rng(3); c.lineCap = "round"; for (let k = 0; k < 9; k++) { const x = 80 + r() * 340, y = 80 + r() * 120; c.strokeStyle = `rgba(46,49,72,${0.15 + r() * 0.2})`; c.lineWidth = 10 + r() * 18; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 40, y + 50 + r() * 40, x + 20 + r() * 60, y + 110 + r() * 60); c.stroke(); } }));
+/** a dark ring of dried water where the bucket has stood (one ring, soft) */
+const RINGSTAIN = () => once("ringStainT", () => canvasTex(256, 256, (c) => {
+  c.strokeStyle = "rgba(40,34,52,0.45)"; c.lineWidth = 12; c.beginPath(); c.ellipse(128, 128, 104, 98, 0.2, 0, 7); c.stroke();
+  blob(c, 128, 128, 120, 112, "40,34,52", 0.18); c.strokeStyle = "rgba(40,34,52,0.25)"; c.lineWidth = 6; c.beginPath(); c.ellipse(138, 122, 112, 104, 0.2, 0.4, 2.2); c.stroke(); }));
+/** the warm spill of the fire on the deck and the hearth plate in front of the doors (added light) */
+const SPILL = () => once("spillT", () => canvasTex(256, 256, (c) => {
+  for (const sx of [-1, 1]) { const gr = c.createRadialGradient(128 + sx * 44, 0, 4, 128 + sx * 44, 0, 200); gr.addColorStop(0, "rgba(255,150,60,0.75)"); gr.addColorStop(0.35, "rgba(255,120,40,0.32)"); gr.addColorStop(1, "rgba(255,110,40,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); } }));
+const additive = (t: THREE.Texture) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+/** a wrapped overlay: part of an open cylinder (radius r, height h, round y) carrying a transparent painted texture */
+const wrap = (p: THREE.Object3D, t: THREE.Texture, r: number, h: number, th0: number, thL: number) => {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, th0, thL), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); p.add(o); return o; };
+
 // ======================================================================================================
 // MOUNDS: the coin heap, the coal heap, gold dust (one smooth or faceted shell, a few big pieces on top)
 // ======================================================================================================

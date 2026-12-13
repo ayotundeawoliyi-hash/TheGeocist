@@ -224,9 +224,18 @@ function hull(B: O) {
   hullBand(B, HW + 0.07, -0.015, -0.2, K.red());                 // the wale (rubbing strake) round the deck edge
   hullBand(B, HW + 0.025, -0.3, -0.345, K.red());                // a red pin stripe
   hullBand(B, HW + 0.02, -0.4, -0.66, M.boot());                 // the boot-top at the waterline
-  // a few patched planks (the old girl has been mended): slightly different white boards, proud of the side
-  const patch = flatPaint("#ece4d2", 0.7);
-  for (const [s, z, w] of [[1, 1.6, 1.3], [1, -9.2, 0.9], [-1, -4.0, 1.1]] as [number, number, number][]) bx(B, 0.03, 0.13, w, patch, s * (HW + 0.005), -0.27, z, 0);
+  // a few patched planks (the old girl has been mended): off-white boards proud of the side, one raw unpainted pine
+  // plank on the starboard bow and a grey weathered board let into the red wale
+  const patch = flatPaint("#e2d2b0", 0.7);
+  for (const [s, z, w] of [[1, -9.2, 0.9], [-1, -4.0, 1.1]] as [number, number, number][]) bx(B, 0.03, 0.13, w, patch, s * (HW + 0.005), -0.27, z, 0);
+  bx(B, 0.04, 0.16, 1.5, M.honey(), HW + 0.01, -0.29, 1.9, 0.01);
+  bx(B, 0.04, 0.15, 1.2, flatPaint("#a99c86", 0.85), HW + 0.075, -0.19, -1.3, 0.01);
+  // the waterline stain: rust and river scum soaking up from the water into the paint (soft bands, no flecks)
+  const d = 0.3, stain = film("stain", 1024, 64, (c) => { const r = rng(5);
+    const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(128,70,34,0)"); g.addColorStop(0.45, "rgba(128,70,34,0.28)"); g.addColorStop(1, "rgba(104,58,30,0.72)"); c.fillStyle = g; c.fillRect(0, 0, 1024, 64);
+    c.filter = "blur(4px)"; for (let i = 0; i < 7; i++) { const x = r() * 1024, w = 60 + r() * 160, h = 20 + r() * 28, gg = c.createLinearGradient(0, 64 - h, 0, 64); gg.addColorStop(0, "rgba(112,56,26,0)"); gg.addColorStop(1, "rgba(112,56,26,0.5)"); c.fillStyle = gg; c.fillRect(x, 64 - h, w, h); } });
+  (stain as THREE.MeshStandardMaterial).map!.repeat.set(1 / 6, 1 / d); (stain as THREE.MeshStandardMaterial).map!.offset.set(0, -(1 - d) / d);
+  hullBand(B, HW + 0.032, -0.14, -0.14 - d, stain).castShadow = false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

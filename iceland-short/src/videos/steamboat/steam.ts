@@ -139,7 +139,7 @@ const KINDS: Record<Kind, KP> = {
   chuff: { rate: 3, life: 2.6, size: 0.6, speed: 3.2, spread: 0.12, wind: [0.3, 0, -1.7], rise: 0.8, tj: 0.22, tr: 2.0, rl: 0.15, tw: 0.6,
     s0: 0.75, s1: 2.8, ts: 0.6, sl: 0.25, tin: 0.03, fo: 0.35, thin: 0.4, stretch: 0.03, wob: 0.1, sway: 0.2, expand: 0.25, te: 0.8, pull: 0.4, opacity: 0.97 },
   burst: { rate: 46, life: 5.2, size: 0.42, speed: 7, spread: 0.38, wind: [0.15, 0, -0.3], rise: 0.45, tj: 0.15, tr: 3.5, rl: 0.07, tw: 1.0,
-    s0: 0.55, s1: 4.2, ts: 1.0, sl: 0.22, tin: 0.03, fo: 0.55, thin: 0.25, stretch: 0.045, wob: 0.12, sway: 0.1, expand: 1.0, te: 1.0, pull: 0.5, opacity: 1 },
+    s0: 0.55, s1: 4.2, ts: 1.0, sl: 0.22, tin: 0.03, fo: 0.55, thin: 0.08, stretch: 0.045, wob: 0.12, sway: 0.1, expand: 1.0, te: 1.0, pull: 0.5, opacity: 1 },
   blast: { rate: 0, life: 24, size: 100, speed: 0, spread: 0, wind: [1.6, 0, 0], rise: 0, tj: 1, tr: 1, rl: 0, tw: 1,
     s0: 0, s1: 0, ts: 1, sl: 0, tin: 0.12, fo: 0.4, thin: 0, stretch: 0, wob: 0, sway: 0, expand: 0, te: 1, pull: 0.3, opacity: 1 },
 };
@@ -239,7 +239,7 @@ class Em {
     const e: V3 = [U[0] * Math.cos(eb) + W[0] * Math.sin(eb), U[1] * Math.cos(eb) + W[1] * Math.sin(eb), U[2] * Math.cos(eb) + W[2] * Math.sin(eb)];
     const u0 = a / L;
     // old puffs fade by shrinking as much as by alpha (ragged, wispy ends rather than see-through ghosts)
-    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a) * (1 - 0.45 * sst(P.fo, 1, u0)) * (1 - 0.35 * jet * Math.exp(-a / 0.2));
+    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a) * (1 - 0.55 * sst(P.fo, 1, u0)) * (1 - 0.35 * jet * Math.exp(-a / 0.2));
     const wb = P.wob * size, wo1 = wb * Math.sin(1.7 * a + 6.28 * h(9)), wo2 = 0.6 * wb * Math.sin(1.3 * a + 6.28 * h(10));
     // heat shimmer: a small quick kink sideways right at the mouth of a jet
     const kink = jet * 0.12 * size * Math.sin(26 * a + 6.28 * h(16)) * sst(0, 0.04, a) * Math.exp(-a / 0.2);
@@ -248,7 +248,7 @@ class Em {
     const oz = d[2] * jE + w[2] * wE + sd[2] * (swE + wo1) + e[2] * eE;
     const vx = d[0] * jV + w[0] * wV + e[0] * eV, vy = d[1] * jV + rV + w[1] * wV + e[1] * eV, vz = d[2] * jV + w[2] * wV + e[2] * eV;
     const u = a / L;
-    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.5 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
+    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.6 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
     const rot = 6.2832 * h(12) + (h(13) - 0.5) * 0.8 * a;
     let fy = oy, fvy = vy;
     if (this.o.floor !== undefined) {   // ride over the floor: the puff's lowest lobe stays above it
