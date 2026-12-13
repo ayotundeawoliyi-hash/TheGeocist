@@ -222,8 +222,8 @@ PAL = dict(
     earth_a="#b88c5c", earth_b="#d0a874", lane_a="#c49c6c", lane_b="#dcbc8c", track="#b08a60",
     blade_base="#3f7c1c", blade_mid="#7cb834", blade_tip="#c2e05e",
 )
-T_GRASS = (0.26, 0.5, 1.0)       # night tint of grass (blue with a hint of teal, hue ~210)
-T_EARTH = (0.62, 0.62, 1.0)      # bare earth / lane at night (soft violet blue-grey, lighter than the grass)
+T_GRASS = (0.2, 0.42, 0.9)       # night tint of grass (blue with a hint of teal, hue ~210, darker than the lane)
+T_EARTH = (0.68, 0.64, 1.0)      # bare earth / lane at night (soft violet blue-grey, lighter than the grass)
 T_HILL = (0.36, 0.52, 1.0)
 
 
@@ -441,12 +441,12 @@ def build_grass(root, M):
     tufts = []
     # candidate points: the orchard band beside the lane and the field across it
     # Rick's grass at this scale: a few chunky tufts, not a carpet of fine blades
-    zones = ((-44, 44, -8.4, -5.6, 5.0),       # the north verge (between the lane and the first trees)
-             (-44, 44, -5.6, 4.0, 2.2),        # the aisles near the lane
-             (-44, 44, 4.0, 17.0, 1.1),        # the aisles further in (fading out)
+    zones = ((-44, 44, -8.4, -5.6, 7.0),       # the north verge (between the lane and the first trees)
+             (-44, 44, -5.6, 4.0, 2.6),        # the aisles near the lane
+             (-44, 44, 4.0, 17.0, 1.2),        # the aisles further in (fading out)
              (-44, 44, -11.2, -8.4, 0.8),      # the lane's grassy hump
-             (-44, 44, -13.8, -11.2, 4.5),     # the south verge
-             (-44, 44, -24.0, -13.8, 1.5),     # the field across the lane
+             (-44, 44, -13.8, -11.2, 8.0),     # the south verge
+             (-44, 44, -24.0, -13.8, 3.2),     # the field across the lane
              (FENCE_X - 0.55, FENCE_X + 0.55, 17.0, 40.5, 4.0))   # the fence's grass strip further in
     for (x0, x1, y0, y1, dens) in zones:
         for _ in range(int((x1 - x0) * (y1 - y0) * dens)):
@@ -486,7 +486,7 @@ def build_grass(root, M):
             if in_lane:
                 H = U(0.07, 0.13)
             if Y < la - 1.2:
-                H = U(0.16, 0.42)
+                H = U(0.2, 0.5)
             if soil > 0.35:
                 H *= 0.8
             dm = min(math.hypot(X - mx, Y - my) for mx, my in mxy)
