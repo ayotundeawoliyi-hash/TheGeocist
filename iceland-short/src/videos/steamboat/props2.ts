@@ -77,10 +77,21 @@ function latheUV(geo: THREE.LatheGeometry, rMean: number, h: number, metres = 0.
   const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * rMean) / metres, (uv.getY(i) * h) / metres); return geo;
 }
 /** a transparent painted overlay (soot, wear) that the ink pass skips */
+/** the preview's canvas textures come out with their soft alpha crushed (about a^2.2), so a 30 % soot wash all but
+ *  vanishes: lift the alpha of a painted overlay texture once so it shows at the strength it was painted with */
+const fixAlpha = (t: THREE.Texture) => {
+  if (t.userData.alphaFixed) return; t.userData.alphaFixed = true; const cv = t.image as HTMLCanvasElement, c = cv.getContext("2d"); if (!c) return;
+  // soften first, so the canvas's gradient dither does not turn into speckle when the alpha is lifted
+  { const tmp = document.createElement("canvas"); tmp.width = cv.width; tmp.height = cv.height; const tc = tmp.getContext("2d")!; tc.filter = "blur(2px)"; tc.drawImage(cv, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(tmp, 0, 0); }
+  const d = c.getImageData(0, 0, cv.width, cv.height), a = d.data, lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, 1 / 2.2));
+  for (let i = 3; i < a.length; i += 4) a[i] = lut[a[i]]; c.putImageData(d, 0, 0); t.needsUpdate = true; };
 const overlay = (p: THREE.Object3D, t: THREE.Texture, w: number, h: number, x: number, y: number, z: number, rx = 0, ry = 0, basic = true) => {
-  const m = basic ? new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })
-    : std({ map: t, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -3 });
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, "YXZ"); p.add(o); return o;
+  fixAlpha(t);
+  // drawn in the opaque pass right after everything else (renderOrder 3) with plain alpha blending: in the transparent
+  // pass some flat overlays went missing behind the set
+  const bl = { transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 } as const;
+  const m = basic ? new THREE.MeshBasicMaterial({ map: t, ...bl }) : std({ map: t, roughness: 0.4, metalness: 0.3, ...bl });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, "YXZ"); o.renderOrder = 3; o.userData.noInk = true; p.add(o); return o;
 };
 const SOOT = () => once("sootT", () => canvasTex(128, 256, (c) => {
   c.translate(64, 256); c.scale(1, 3.6); const gr = c.createRadialGradient(0, 0, 4, 0, 0, 60); gr.addColorStop(0, "rgba(30,16,12,0.62)"); gr.addColorStop(0.5, "rgba(30,16,12,0.3)"); gr.addColorStop(1, "rgba(30,16,12,0)");
@@ -108,7 +119,7 @@ const chip = (c: CanvasRenderingContext2D, x: number, y: number, len: number, th
   path(); c.fillStyle = "rgba(240,170,140,0.7)"; c.save(); c.scale(1.18, 1.35); c.fill(); c.restore(); path(); c.fillStyle = "rgba(62,52,66,0.92)"; c.fill(); c.restore(); };
 /** the red firebox front (1.66 x 1.0 m, 400 px/m): soot licking up round the two door arches, chipped paint along the
  *  edges, boot scuffs along the bottom */
-const FIREFRONT = () => once("fireFrontT", () => canvasTex(664, 400, (c) => {
+const FIREFRONT = () => once("fireFrontT23", () => canvasTex(664, 400, (c) => {
   const X = (x: number) => (x + 0.83) * 400, Y = (y: number) => (1.0 - y) * 400;
   for (const sx of [-1, 1]) { blob(c, X(sx * 0.26), Y(0.74), 120, 90, SOOTC, 0.38); blob(c, X(sx * 0.26), Y(0.86), 90, 70, SOOTC, 0.3); blob(c, X(sx * 0.26 - sx * 0.2), Y(0.5), 40, 120, SOOTC, 0.16); }
   blob(c, X(0), Y(0.92), 260, 50, SOOTC, 0.22);
@@ -135,20 +146,21 @@ const DRUMWEAR = () => once("drumWearT3", () => canvasTex(512, 512, (c) => {
   for (let k = 0; k < 7; k++) { const v = 0.05 + r() * 0.5, sx = r() < 0.5 ? -1 : 1; c.strokeStyle = `rgba(${SOOTC},0.3)`; c.lineWidth = 5; c.beginPath(); c.moveTo(256 + sx * 60, vy(v)); c.lineTo(256 + sx * 230, vy(v) + (r() - 0.5) * 10); c.stroke(); }
 }));
 /** rust streaks running down the steam dome from under its brass cap band */
-const DOMEWEAR = () => once("domeWearT", () => canvasTex(512, 256, (c) => {
-  const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, `rgba(${SOOTC},0.35)`); gr.addColorStop(0.5, `rgba(${SOOTC},0.08)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
-  let sd = 20; for (const x of [70, 150, 205, 300, 370, 440]) streak(c, x, 8, 150 + (x % 70), 10, 0.55, sd++); }));
+/** (painted at full strength; shown at about 45 % opacity, which keeps the soft soot free of banding) */
+const DOMEWEAR = () => once("domeWearT2", () => canvasTex(512, 256, (c) => {
+  const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, `rgba(${SOOTC},0.85)`); gr.addColorStop(0.5, `rgba(${SOOTC},0.22)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 256);
+  let sd = 20; for (const x of [70, 150, 205, 300, 370, 440]) streak(c, x, 8, 150 + (x % 70), 10, 1, sd++); }));
 /** grime on a crate face: darker scuffed corners and edges, a few scrapes */
-const CRATEWEAR = () => once("crateWearT", () => canvasTex(256, 256, (c) => {
+const CRATEWEAR = () => once("crateWearT23", () => canvasTex(256, 256, (c) => {
   for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) blob(c, x, y, 110, 110, "70,42,30", 0.7);
   const gr = c.createLinearGradient(0, 256, 0, 170); gr.addColorStop(0, "rgba(70,42,30,0.35)"); gr.addColorStop(1, "rgba(70,42,30,0)"); c.fillStyle = gr; c.fillRect(0, 170, 256, 86);
   c.lineCap = "round"; for (const [x0, y0, x1, y1] of [[30, 200, 110, 190], [150, 40, 230, 52], [20, 120, 60, 104]]) { c.strokeStyle = "rgba(255,236,200,0.35)"; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = "rgba(70,42,30,0.3)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 + 4); c.lineTo(x1, y1 + 4); c.stroke(); } }));
 /** the coal dust ground into the deck in front of the bunker */
-const COALDUST = () => once("coalDustT", () => canvasTex(512, 320, (c) => {
-  blob(c, 256, 90, 230, 90, "46,49,72", 0.5); blob(c, 330, 170, 160, 70, "46,49,72", 0.3, 0.2);
+const COALDUST = () => once("coalDustT4", () => canvasTex(512, 512, (c) => { c.scale(1, 1.6);
+  blob(c, 256, 90, 230, 90, "46,49,72", 1); blob(c, 330, 170, 160, 70, "46,49,72", 0.7, 0.2);
   const r = rng(3); c.lineCap = "round"; for (let k = 0; k < 9; k++) { const x = 80 + r() * 340, y = 80 + r() * 120; c.strokeStyle = `rgba(46,49,72,${0.15 + r() * 0.2})`; c.lineWidth = 10 + r() * 18; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 40, y + 50 + r() * 40, x + 20 + r() * 60, y + 110 + r() * 60); c.stroke(); } }));
 /** a dark ring of dried water where the bucket has stood (one ring, soft) */
-const RINGSTAIN = () => once("ringStainT", () => canvasTex(256, 256, (c) => {
+const RINGSTAIN = () => once("ringStainT23", () => canvasTex(256, 256, (c) => {
   c.strokeStyle = "rgba(40,34,52,0.45)"; c.lineWidth = 12; c.beginPath(); c.ellipse(128, 128, 104, 98, 0.2, 0, 7); c.stroke();
   blob(c, 128, 128, 120, 112, "40,34,52", 0.18); c.strokeStyle = "rgba(40,34,52,0.25)"; c.lineWidth = 6; c.beginPath(); c.ellipse(138, 122, 112, 104, 0.2, 0.4, 2.2); c.stroke(); }));
 /** the warm spill of the fire on the deck and the hearth plate in front of the doors (added light) */
@@ -156,8 +168,9 @@ const SPILL = () => once("spillT", () => canvasTex(256, 256, (c) => {
   for (const sx of [-1, 1]) { const gr = c.createRadialGradient(128 + sx * 44, 0, 4, 128 + sx * 44, 0, 200); gr.addColorStop(0, "rgba(255,150,60,0.4)"); gr.addColorStop(0.35, "rgba(255,120,40,0.16)"); gr.addColorStop(1, "rgba(255,110,40,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); } }));
 const additive = (t: THREE.Texture) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
 /** a wrapped overlay: part of an open cylinder (radius r, height h, round y) carrying a transparent painted texture */
-const wrap = (p: THREE.Object3D, t: THREE.Texture, r: number, h: number, th0: number, thL: number) => {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, th0, thL), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); o.renderOrder = 2; p.add(o); return o; };
+const wrap = (p: THREE.Object3D, t: THREE.Texture, r: number, h: number, th0: number, thL: number) => { fixAlpha(t);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, th0, thL), new THREE.MeshBasicMaterial({ map: t, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  o.renderOrder = 3; o.userData.noInk = true; p.add(o); return o; };
 
 // ======================================================================================================
 // MOUNDS: the coin heap, the coal heap, gold dust (one smooth or faceted shell, a few big pieces on top)
@@ -188,7 +201,7 @@ function moundGeo(rx: number, rz: number, h: number, o: { seed?: number; rings?:
 }
 /** toon coal colouring by vertex normal: slate base #2E3148, a lit side #4B5270 towards the key light (upper front
  *  left), a cool blue rim on the grazing tops and a faint violet bounce underneath. Never black. */
-const COAL_C = { base: new THREE.Color("#2e3148"), lit: new THREE.Color("#4b5270"), rim: new THREE.Color("#6a7fae"), bounce: new THREE.Color("#3e3456") };
+const COAL_C = { base: new THREE.Color("#25273a"), lit: new THREE.Color("#3f455f"), rim: new THREE.Color("#5a6c94"), bounce: new THREE.Color("#342c48") };
 function toonCoal(geo: THREE.BufferGeometry, seed: number) {
   const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, col = new Float32Array(n * 3), r = rng(seed), c = new THREE.Color(), nv = new THREE.Vector3();
   const L = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(), Rm = new THREE.Vector3(0.6, 0.5, -0.6).normalize();
@@ -219,11 +232,11 @@ export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: 
 /** a heap of coal: a low rounded mound (lump-sized bumps, toon slate colour) covered with rounded lumps of 4 to 12 cm.
  *  lumps is a minimum count; bigger heaps get more. Returns the group (base y = 0) */
 export function coalHeap(rx = 0.5, rz = 0.4, h = 0.35, seed = 5, lumps = 10) {
-  const G = g(), r = rng(seed + 11), m = moundGeo(rx * 0.92, rz * 0.92, h * 0.82, { seed, rings: 12, segs: 36, wob: 0.14, pow: 0.8, jit: 0.15, bump: Math.min(0.03, h * 0.08), freq: 34 });
+  const G = g(), r = rng(seed + 11), m = moundGeo(rx * 0.92, rz * 0.92, h * 0.72, { seed, rings: 12, segs: 36, wob: 0.14, pow: 0.8, jit: 0.15, bump: Math.min(0.03, h * 0.08), freq: 34 });
   toonCoal(m.geo, seed); G.add(mesh(m.geo, COALMOUND()));
-  const count = Math.max(lumps, Math.min(90, Math.round((rx * rz) / 0.0034)));
-  for (let i = 0; i < count; i++) { const u = Math.pow(r(), 0.75) * 0.97, a = r() * 6.28, x = rx * 0.92 * u * Math.cos(a), z = rz * 0.92 * u * Math.sin(a), s = (0.024 + r() * r() * 0.042) * Math.min(1, h / 0.25 + 0.45);
-    coalLump(G, x, m.at(x, z) + s * 0.1, z, s, seed * 31 + i); }
+  const count = Math.max(lumps, Math.min(150, Math.round((rx * rz) / 0.0021)));
+  for (let i = 0; i < count; i++) { const u = Math.pow(r(), 0.7) * 0.97, a = r() * 6.28, x = rx * 0.92 * u * Math.cos(a), z = rz * 0.92 * u * Math.sin(a), s = (0.03 + r() * r() * 0.04) * Math.min(1, h / 0.25 + 0.45);
+    coalLump(G, x, m.at(x, z) + s * 0.25, z, s, seed * 31 + i); }
   return G;
 }
 
@@ -287,15 +300,15 @@ export function plugPlate(o: { plug?: boolean; w?: number; h?: number; s?: numbe
   for (let i = 0; i < P.count; i++) { const x = P.getX(i); P.setZ(i, P.getZ(i) - (x * x) / (2 * Rb)); }
   geo.computeVertexNormals(); const pl = mesh(geo, M.head()); pl.position.set(0, h / 2, 0); G.add(pl);
   const cz = t / 2, cy = h * 0.55;
-  const tint = once("tintT", () => canvasTex(256, 256, (c) => {
-    const gr = c.createRadialGradient(128, 128, 6, 128, 128, 126); gr.addColorStop(0, "rgba(214,178,116,0.55)"); gr.addColorStop(0.35, "rgba(170,110,70,0.4)"); gr.addColorStop(0.6, "rgba(86,84,150,0.3)"); gr.addColorStop(1, "rgba(60,70,110,0)");
+  const tint = once("tintT3", () => canvasTex(256, 256, (c) => {
+    const gr = c.createRadialGradient(128, 128, 6, 128, 128, 126); gr.addColorStop(0, "rgba(214,178,116,1)"); gr.addColorStop(0.35, "rgba(170,110,70,0.75)"); gr.addColorStop(0.6, "rgba(86,84,150,0.45)"); gr.addColorStop(1, "rgba(60,70,110,0)");
     c.fillStyle = gr; c.fillRect(0, 0, 256, 256); }));
-  overlay(G, tint, 0.1, 0.1, 0, cy, cz + 0.0015, 0, 0, false);
+  (overlay(G, tint, 0.1, 0.1, 0, cy, cz + 0.0015, 0, 0, false).material as THREE.Material).opacity = 0.3;
   // a scorch ring round the plug, the brass flange it screws through, and the lap seams of the plates (lines, no rivets)
-  overlay(G, once("scorchT", () => canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 40, 128, 128, 126); gr.addColorStop(0, "rgba(58,46,58,0)"); gr.addColorStop(0.45, "rgba(70,40,40,0.5)"); gr.addColorStop(0.7, "rgba(58,46,58,0.3)"); gr.addColorStop(1, "rgba(58,46,58,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); })), 0.16, 0.16, 0, cy, cz + 0.0012);
+  overlay(G, once("scorchT3", () => canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 40, 128, 128, 126); gr.addColorStop(0, "rgba(58,46,58,0)"); gr.addColorStop(0.45, "rgba(70,40,40,1)"); gr.addColorStop(0.7, "rgba(58,46,58,0.55)"); gr.addColorStop(1, "rgba(58,46,58,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); })), 0.16, 0.16, 0, cy, cz + 0.0012).material.opacity = 0.3;
   if (o.plug !== false) { const fl = lathe(G, [[0.0125 * s, 0], [0.025 * s, 0], [0.027 * s, 0.002 * s], [0.023 * s, 0.004 * s], [0.0125 * s, 0.004 * s]], K.brass(), 40); fl.rotation.x = Math.PI / 2; fl.position.set(0, cy, cz - 0.001); }
   // soot gathered along the top of the plate and rust streaks bleeding down from the upper lap (bent to the plate's curve)
-  { const wv = overlay(G, DOMEWEAR(), w, h * 0.7, 0, h * 0.62, cz + 0.0012); const pg = new THREE.PlaneGeometry(w, h * 0.7, 18, 1), PP = pg.attributes.position;
+  { const wv = overlay(G, DOMEWEAR(), w, h * 0.7, 0, h * 0.62, cz + 0.0012); (wv.material as THREE.Material).opacity = 0.42; const pg = new THREE.PlaneGeometry(w, h * 0.7, 18, 1), PP = pg.attributes.position;
     for (let i = 0; i < PP.count; i++) { const x = PP.getX(i); PP.setZ(i, -(x * x) / (2 * Rb)); } wv.geometry = pg; }
   box(G, w + 0.004, 0.024, 0.008, K.iron(), 0, h - 0.03, cz + 0.002, 0.003);   // upper plate's lap edge
   box(G, 0.022, h - 0.08, 0.008, K.iron(), w * 0.32, 0.05, cz + 0.002, 0.003); // a vertical butt strap
@@ -419,7 +432,7 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   { const b = mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 48), K.brass()); b.position.set(0, Y + R - 0.06, dz); G.add(b);
     const b2 = mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.04, 48), K.brass()); b2.position.set(0, Y + R + 0.2, dz); G.add(b2); }
   lathe(G, [[0.14, 0], [0.14, 0.04], [0.06, 0.08], [0, 0.09]], K.brass(), 32, 0, Y + R + 0.38, dz);
-  { const w2 = wrap(G, DOMEWEAR(), 0.274, 0.2, -1.9, 3.8); w2.position.set(0, Y + R + 0.08, dz); }
+  { const w2 = wrap(G, DOMEWEAR(), 0.274, 0.2, -1.9, 3.8); w2.position.set(0, Y + R + 0.08, dz); (w2.material as THREE.Material).opacity = 0.5; }
   const sv = Y + R + 0.46;
   lathe(G, [[0.055, 0], [0.055, 0.12], [0.08, 0.14], [0.08, 0.18], [0.03, 0.2], [0, 0.2]], K.brass(), 24, 0, sv, dz);
   box(G, 0.026, 0.22, 0.026, K.ironDk(), 0, sv, dz - 0.24, 0.006);
@@ -853,10 +866,11 @@ export function coalBunker(seed = 7) {
   box(G, W - 0.04, 0.12, 0.05, pl, 0, 0, D / 2, 0.01); box(G, W - 0.04, 0.11, 0.05, pl, 0, 0.12, D / 2, 0.01);   // two loose front boards
   for (const sx of [-1, 1]) box(G, 0.04, 0.34, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
   const hp = coalHeap(W * 0.47, D * 0.52, 0.44, seed, 18); hp.position.set(0, 0.01, -0.02); G.add(hp);
-  const sp = coalHeap(0.2, 0.13, 0.08, seed + 2, 9); sp.position.set(0.1, 0, D / 2 + 0.13); G.add(sp);
+  // lumps spilled over the front boards onto the deck (no mound)
+  for (let i = 0; i < 12; i++) { const a = (r() - 0.5) * 2.2, d2 = 0.06 + r() * r() * 0.32, s = 0.026 + r() * 0.022; coalLump(G, 0.1 + Math.sin(a) * d2 * 1.4, s * 0.5, D / 2 + 0.07 + Math.cos(a) * d2, s, seed * 53 + i); }
   for (const [x, z, s] of [[-0.42, 0.78, 0.045], [0.55, 0.84, 0.04], [-0.12, 0.98, 0.035], [0.32, 1.02, 0.028], [-0.3, 0.92, 0.025]]) coalLump(G, x, s * 0.45, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
   // coal dust ground into the deck in front of the bunker mouth
-  overlay(G, COALDUST(), 1.5, 0.9, 0.05, 0.003, D / 2 + 0.42, -Math.PI / 2, 0);
+  overlay(G, COALDUST(), 1.5, 0.9, 0.05, 0.003, D / 2 + 0.42, -Math.PI / 2, 0).material.opacity = 0.55;
   return G;
 }
 /** a fireman's coal scoop: a D-shaped dished blade (0.30 wide, 0.36 long, the sides and heel curving up 6 cm) in dark
@@ -938,7 +952,7 @@ export function barrel2(col = "#c08440") {
   lathe(G, [[rad(H) - 0.018, H - 0.045], [rad(H) - 0.018, H - 0.002], [rad(H), H]].reverse() as P2, oak("#8a5a2c"), 40);
   const lid = mesh(new THREE.CylinderGeometry(rad(H) - 0.02, rad(H) - 0.02, 0.02, 28), oak("#b87c3c")); lid.position.y = H - 0.035; G.add(lid);
   box(G, 0.4, 0.008, 0.04, oak("#8a5a2c"), 0, H - 0.026, 0.06, 0.003);
-  box(G, 0.075, 0.032, 0.02, oak("#b27a40"), 0, H * 0.5 - 0.016, rad(H / 2) - 0.002, 0.008);   // the bung: a flat oak plug driven into the bilge stave
+  box(G, 0.06, 0.024, 0.014, flatPaint("#b57c3e", 0.8), 0, H * 0.5 - 0.012, rad(H / 2) - 0.006, 0.005);   // the bung: a flat oak plug driven into the bilge stave
   const lb = new THREE.Mesh(new THREE.CylinderGeometry(rad(H / 2) + 0.003, rad(H / 2) + 0.003, 0.22, 32, 1, true, -0.7, 1.4), std({ map: barrelT, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
   lb.position.y = H * 0.62; G.add(lb);
   return G;

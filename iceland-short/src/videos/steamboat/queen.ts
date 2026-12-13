@@ -16,10 +16,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mesh, rng, canvasTex } from "../barings/real";
 import { K, wood } from "./kitpaint";
-import { flatPaint, paintedMetal } from "./kit/painted_wood";
+import { flatPaint, paintedMetal, paintedWood } from "./kit/painted_wood";
 import { inkOutline } from "./kit/ink";
 import { img, decal } from "./items";
-import { coalBunker, shovel2, barrel2 } from "./props2";
+import { coalBunker, shovel2, barrel2, coalHeap, pine as pine2, oak as oak2 } from "./props2";
 import type { Foam } from "./kit/sea";
 
 type V2 = [number, number];
@@ -84,21 +84,116 @@ export function queenSea(x = 0, z = 0, vel = 2.4) {
 const memo = new Map<string, THREE.Material>();
 const once = <M extends THREE.Material>(k: string, f: () => M): M => { let m = memo.get(k); if (!m) { m = f(); memo.set(k, m); } return m as M; };
 const PH_GLASS = () => once("phglass", () => new THREE.MeshStandardMaterial({ color: "#5a8fc0", roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false }));
+const f3 = (n: number) => n.toFixed(3);
+/** paint by position: `code` changes diffuseColor.rgb from vec3 p, the point in the mesh's own frame (the merged parts are
+ *  built in the boat's frame, so p.y is the height over the main deck). For wear, soot and painted bands. */
+const qpatch = <M extends THREE.MeshStandardMaterial>(m: M, key: string, code: string): M => {
+  const ob = m.onBeforeCompile.bind(m), ok = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => { ob(sh, r);
+    sh.vertexShader = "varying vec3 vQP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vQP = position;");
+    sh.fragmentShader = "varying vec3 vQP;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n { vec3 p = vQP; ${code} }`); };
+  m.customProgramCacheKey = () => ok() + "|" + key; return m;
+};
+/** the violet shade: where the sun does not reach (under the decks, the faces turned from the sun) the fill turns cool
+ *  violet and a little deeper, so the warm sunlit gold and red stand out against blue-violet shadow, never grey-black */
+const VIO = { value: 1 };
+const vioMemo = new Map<THREE.Material, THREE.Material>();
+const vio = (m: THREE.Material): THREE.Material => {
+  if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial || m.userData.vio) return m;
+  let c = vioMemo.get(m); if (c) return c;
+  c = m.clone(); c.userData = { ...m.userData, vio: true };
+  c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); sh.uniforms.uVio = VIO;
+    sh.fragmentShader = "uniform float uVio;\n" + sh.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+      { float dl = dot(reflectedLight.directDiffuse, vec3(0.3333)), al = dot(diffuseColor.rgb, vec3(0.3333)) + 0.03;
+        float shd = (1.0 - smoothstep(0.06, 0.5, dl / al)) * uVio;
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.7, 0.68, 1.08), shd);
+        reflectedLight.indirectSpecular *= mix(1.0, 0.75, shd); }`); };
+  c.customProgramCacheKey = () => m.customProgramCacheKey() + "|vio";
+  vioMemo.set(m, c); return c;
+};
+/** a window pane: the room behind it, cream curtains drawn back with red tie-backs under a red valance, a sky glint;
+ *  lit = a lamp burning inside (warm glow) */
+const winTex = (lit: boolean) => canvasTex(128, 256, (c) => {
+  const gr = c.createLinearGradient(0, 0, 0, 256);
+  if (lit) { gr.addColorStop(0, "#ffd27a"); gr.addColorStop(0.6, "#f6a24a"); gr.addColorStop(1, "#c8682e"); } else { gr.addColorStop(0, "#28305a"); gr.addColorStop(0.55, "#3a4678"); gr.addColorStop(1, "#4a4a72"); }
+  c.fillStyle = gr; c.fillRect(0, 0, 128, 256);
+  if (!lit) { c.fillStyle = "rgba(200,225,255,0.22)"; c.beginPath(); c.moveTo(40, 256); c.lineTo(128, 70); c.lineTo(128, 120); c.lineTo(64, 256); c.fill(); }
+  for (const s of [-1, 1]) { c.save(); if (s > 0) { c.translate(128, 0); c.scale(-1, 1); }
+    c.fillStyle = "#f2e4c2"; c.beginPath(); c.moveTo(0, 0); c.lineTo(50, 0); c.quadraticCurveTo(40, 90, 22, 150); c.quadraticCurveTo(34, 210, 36, 256); c.lineTo(0, 256); c.fill();
+    c.strokeStyle = "rgba(150,110,70,0.55)"; c.lineWidth = 3; c.beginPath(); c.moveTo(26, 8); c.quadraticCurveTo(22, 90, 14, 148); c.moveTo(14, 156); c.quadraticCurveTo(22, 210, 22, 252); c.stroke();
+    c.fillStyle = "#b8273d"; c.fillRect(6, 144, 26, 12); c.restore(); }
+  c.fillStyle = "#9e2236"; c.fillRect(0, 0, 128, 22); c.fillStyle = "#e8b84a"; c.fillRect(0, 20, 128, 4);
+});
 const Q = {
-  /** iron plating of the hull: black-blue plates with seams */
-  hull: () => once("hull", () => { const m = wood({ base: "#22304e", metres: 2.4, width: 0.42, len: 2.4, nails: false, grain: 0, edge: 0.08, variation: 0.04, seamWidth: 0.014, relief: 0.8, seed: 41 }) as THREE.MeshStandardMaterial; m.roughness = 0.5; return m; }),
+  /** iron plating of the hull: black-blue plates with seams, a green-brown tide line at the water and rust-water streaks
+   *  running down from the guard */
+  hull: () => once("hull", () => { const m = paintedWood({ base: "#22304e", metres: 2.4, width: 0.42, len: 2.4, nails: false, knots: 0, grain: 0, edge: 0.08, variation: 0.04, seamWidth: 0.014, relief: 0.8, seed: 41 }); m.roughness = 0.5;
+    return qpatch(m, "qhull", `float tide = 1.0 - smoothstep(-0.34, -0.17, p.y);
+      float cz = p.z * 2.1 + p.x * 0.31, k = fract(sin(floor(cz) * 91.7) * 43758.5453), fx = fract(cz);
+      float str = step(0.5, k) * smoothstep(0.02, 0.06, fx) * (1.0 - smoothstep(0.14 + 0.2 * k, 0.2 + 0.2 * k, fx)) * smoothstep(-0.32 + 0.24 * fract(k * 13.1), 0.0, p.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.24, 0.17), tide * 0.75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.28), str * 0.5);`); }),
   navy: () => once("navy", () => paintedMetal("#273a62", { rough: 0.5, metal: 0.1 })),
   navyDk: () => once("navyDk", () => paintedMetal("#1c2846", { rough: 0.55, metal: 0.1 })),
+  /** the guard's fascia: navy with dark water stain along its foot and pale scrapes where the landings rubbed it */
+  guard: () => once("guard", () => qpatch(paintedMetal("#273a62", { rough: 0.5, metal: 0.1 }), "qguard", `
+      float k = fract(sin(floor(p.z * 0.7 + p.x * 0.23) * 57.3) * 43758.5453), u = fract(p.z * 0.7 + p.x * 0.23);
+      float scr = step(0.62, k) * (1.0 - smoothstep(0.3, 0.42, abs(u - 0.5))) * (1.0 - smoothstep(0.012, 0.03, abs(p.y + 0.12 + 0.1 * k - 0.04 * u)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.66), scr * 0.55);
+      diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.34, -0.2, p.y));`)),
   crimson: () => once("crim", () => flatPaint("#b8273d", 0.55)),
   crimsonDk: () => once("crimDk", () => flatPaint("#8e1b2e", 0.6)),
-  siding: () => wood({ base: "#b42a3e", metres: 1.5, width: 0.17, len: 0, nails: false, grain: 0.12, edge: 0.13, seamWidth: 0.01, seed: 31 }),
+  /** the rub stripe: crimson with darker scuffs where it takes the knocks */
+  stripe: () => once("stripe", () => qpatch(flatPaint("#b8273d", 0.6), "qstripe", `
+      float u = p.z * 0.55 + p.x * 0.19, k = fract(sin(floor(u) * 37.1) * 43758.5453), fu = fract(u);
+      float sc = step(0.5, k) * (1.0 - smoothstep(0.18, 0.3, abs(fu - 0.3 - 0.4 * k)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.1, 0.12), sc * 0.55);`)),
+  /** crimson clapboard with a lighter frieze band under the eaves and a little grime toward the floor */
+  siding: (bot: number, top: number) => once(`siding${bot}_${top}`, () => qpatch(paintedWood({ base: "#b42a3e", metres: 1.5, width: 0.17, len: 0, nails: false, knots: 0, grain: 0.12, edge: 0.13, seamWidth: 0.01, seed: 31 }), `qsid${bot}_${top}`, `
+      float band = smoothstep(${f3(top - 0.52)}, ${f3(top - 0.49)}, p.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.2 + vec3(0.07, 0.035, 0.02), band);
+      diffuseColor.rgb *= mix(0.84, 1.0, smoothstep(${f3(bot)}, ${f3(bot + 0.7)}, p.y));`)),
   cream: () => once("cream", () => flatPaint("#f4e6c4", 0.6)),
-  roof: () => wood({ base: "#dccba6", metres: 3.6, width: 0.9, len: 0, nails: false, grain: 0, edge: 0.05, variation: 0.03, seamWidth: 0.012, seed: 33 }),
-  gold: K.gold, brass: K.brass, brassDk: K.brassDk,
+  /** the canvas-covered roof: wide cloths with clear seams and laps */
+  roof: () => once("roof", () => paintedWood({ base: "#dac9a3", metres: 3.6, width: 0.6, len: 3.6, nails: false, knots: 0, grain: 0.35, edge: 0.07, variation: 0.06, seamWidth: 0.02, seam: "#8e7b5a", seed: 33 })),
+  /** two golds: the bright leaf on the crowns, stars and arches; an older, duller gilt low down where hands and water reach */
+  gold: () => once("gold", () => new THREE.MeshStandardMaterial({ color: "#f4c040", roughness: 0.36, metalness: 0.4, emissive: new THREE.Color("#6a3c00"), emissiveIntensity: 0.26 })),
+  goldOld: () => once("goldOld", () => new THREE.MeshStandardMaterial({ color: "#cf9c3a", roughness: 0.52, metalness: 0.28, emissive: new THREE.Color("#3e2200"), emissiveIntensity: 0.18 })),
+  brass: K.brass, brassDk: K.brassDk,
   boiler: () => once("boiler", () => paintedMetal("#8994a6", { rough: 0.3, metal: 0.32 })),
-  ironDk: K.ironDk, stack: K.stack, glass: K.glass, deck: K.deck,
+  ironDk: K.ironDk, glass: K.glass,
+  /** stacks: blue-black iron with the soot of the fires climbing dark brown-black to the crown, y0..y1 in the mesh's frame */
+  stack: (y0 = 12.6, y1 = 17.4) => once(`stk${y0}_${y1}`, () => qpatch(paintedMetal("#30333f", { rough: 0.55, metal: 0.08 }), `qstk${y0}_${y1}`, `
+      float s = smoothstep(${f3(y0)}, ${f3(y1)}, p.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.055, 0.04), s * 0.94);`)),
+  /** the deck: honey planks, butt joints as one dark seam line (no nails, no knots) */
+  deck: () => once("deck", () => paintedWood({ base: "#d8ae76", metres: 1.8, width: 0.2, len: 2.6, grain: 1, variation: 0.08, edge: 0.18, knots: 0, nails: false, vertical: true, seamWidth: 0.012, seed: 43 })),
+  /** the fire front and smoke box: navy gone brown and sooty, soot licking up over each fire door, the top smoked dark */
+  sooty: () => once("sooty", () => qpatch(paintedMetal("#3c3a4a", { rough: 0.62, metal: 0.1 }), "qsooty", `
+      float dx = min(min(abs(p.x + 2.1), abs(p.x + 0.7)), min(abs(p.x - 0.7), abs(p.x - 2.1)));
+      float yy = p.y - 0.7;
+      float tongue = (1.0 - smoothstep(0.1, 0.34, dx + 0.14 * clamp(yy, 0.0, 1.5))) * smoothstep(-0.04, 0.06, yy) * (1.0 - smoothstep(0.25, 1.45, yy));
+      float top = smoothstep(2.3, 3.05, p.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.055, 0.05), clamp(max(tongue * 0.88, top * 0.7), 0.0, 1.0));`)),
+  /** the stokers' iron floor: brownish iron, black with coal dust toward the fires */
+  floor: () => once("qfloor", () => qpatch(paintedMetal("#4c4852", { rough: 0.72, metal: 0.12 }), "qfloor", `
+      float n = 1.0 - smoothstep(${f3(BF + 0.1)}, ${f3(BF + 1.4)}, p.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.1, 0.1), n * 0.6);`)),
   soot: () => once("soot", () => flatPaint("#2c2a2e", 0.9)),
   doorBlack: () => once("doorBlack", () => flatPaint("#141418", 0.9)),
+  win: () => once("win", () => new THREE.MeshStandardMaterial({ map: winTex(false), roughness: 0.2, metalness: 0.1 })),
+  winLit: () => once("winLit", () => { const t = winTex(true); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: "#ffffff", emissiveIntensity: 0.6, roughness: 0.3 }); }),
+  /** frosted transom glass with an etched fan of rays */
+  frost: () => once("frost", () => new THREE.MeshStandardMaterial({ roughness: 0.5, map: canvasTex(256, 64, (c) => {
+    c.fillStyle = "#dfe7ee"; c.fillRect(0, 0, 256, 64); c.strokeStyle = "rgba(120,140,170,0.6)"; c.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8); c.beginPath(); c.moveTo(128, 64); c.lineTo(128 - Math.cos(a) * 140, 64 - Math.sin(a) * 120); c.stroke(); } }) })),
+  bale: () => once("bale", () => flatPaint("#efe3c4", 0.9)), bale2: () => once("bale2", () => flatPaint("#e4d3ad", 0.9)),
+  strap: () => once("strap", () => flatPaint("#6a4426", 0.7)),
+  log: () => once("log", () => flatPaint("#7a5536", 0.85)), log2: () => once("log2", () => flatPaint("#8e6a44", 0.85)),
+  rope: () => once("qrope", () => flatPaint("#b48c56", 0.85)),
+  tarp: () => once("tarp", () => flatPaint("#9a8f62", 0.9)),
+  white: () => once("water", () => { const m = flatPaint("#f4fbff", 0.55); m.emissive = new THREE.Color("#2a4250"); m.emissiveIntensity = 0.5; return m; }),
+  ember: () => once("ember", () => new THREE.MeshStandardMaterial({ color: "#ff8a2a", emissive: "#ff5a10", emissiveIntensity: 2.2, roughness: 0.8 })),
 };
 
 // ---------------- the heat: a ramp from cold iron through dull red to cherry red with a hot orange core ----------------
@@ -258,8 +353,9 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   const B = new Bag(), r0 = rng(23);
   // heat masks: bellies (u around the lower half, v along the drum, front = top of the canvas), head halves, crown plate
   const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 30, 92, 200); blob(g, 128, 20, 52, 110, 0.7); }));
-  const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 256, 128, 128, 150); blob(g, 256, 128, 70, 80, 0.6); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
-  const mBand = heatMat(HEAT, heatTex(512, 64, (g) => { for (const x of BX) blob(g, ((x + 2.95) / 5.9) * 512, 70, 80, 90); }), "#5d6674", 0.45, 0.2);
+  // the crown plate over the doors heats as ONE long band (hottest along its lower edge, soft at the ends), never as spots
+  const mBand = heatMat(HEAT, heatTex(512, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "#fff"); g.fillStyle = gr; g.fillRect(14, 0, 484, 64);
+    const ge = g.createLinearGradient(0, 0, 512, 0); ge.addColorStop(0, "#000"); ge.addColorStop(0.08, "rgba(0,0,0,0)"); ge.addColorStop(0.92, "rgba(0,0,0,0)"); ge.addColorStop(1, "#000"); g.fillStyle = ge; g.fillRect(0, 0, 512, 64); }), "#4e4c58", 0.5, 0.2);
   const iron = Q.boiler();
   BX.forEach((x, i) => {
     const torn = wreck && i === 2;
@@ -267,14 +363,10 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
     if (!torn) {
       const hot = mesh(new THREE.CylinderGeometry(BR, BR, LG, 48, 1, true, -Math.PI, Math.PI * 2), mBelly); hot.rotation.x = Math.PI / 2; hot.position.set(x, BY, BF - LG / 2); G.add(hot);
       const lo = mesh(new THREE.CylinderGeometry(BR, BR, BL - LG, 40, 1, true), iron); lo.rotation.x = Math.PI / 2; lo.position.set(x, BY, BF - LG - (BL - LG) / 2); G.add(lo);
-      // the front head: a dished plate, the lower half heats; brass ring, a handhole plate with its yoke
-      const hd = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 48), mHead); hd.rotation.x = Math.PI / 2; hd.position.set(x, BY, BF); G.add(hd);
-      B.add(new THREE.TorusGeometry(BR + 0.03, 0.03, 6, 40), Q.brass(), mat4(x, BY, BF + 0.05));
-      B.bc(0.26, 0.17, 0.04, Q.ironDk(), x, BY + 0.24, BF + 0.07, undefined, 0, 0, 0, 0.015);
-      B.bc(0.38, 0.04, 0.035, Q.brassDk(), x, BY + 0.24, BF + 0.1);
-      // bands round the drum, the back head
-      for (const z of [BF - 0.18, BF - LG, BF - BL + 0.18]) B.add(new THREE.CylinderGeometry(BR + 0.016, BR + 0.016, 0.07, 40, 1, true), Q.brass(), mat4(x, BY, z, Math.PI / 2));
+      // the round heads stand hidden behind the one flat fire-front plate (below); bands round the drum, the back head
+      for (const z of [BF - 0.3, BF - LG, BF - BL + 0.18]) B.add(new THREE.CylinderGeometry(BR + 0.016, BR + 0.016, 0.07, 40, 1, true), Q.brassDk(), mat4(x, BY, z, Math.PI / 2));
       B.add(new THREE.CircleGeometry(BR, 32), iron, mat4(x, BY, BF - BL, 0, Math.PI));
+      B.add(new THREE.CircleGeometry(BR, 32), wreck ? Q.soot() : iron, mat4(x, BY, BF));   // the plain front head (seen only on the wreck)
       // a neck up to the steam drum
       B.c(0.12, 0.12, 0.3, Q.boiler(), x, BY + BR - 0.06, 2.2, 14);
     }
@@ -283,11 +375,19 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
     for (const zz of [1.3, 0.35]) { B.b(BR * 2 + 0.06, 0.12, 0.2, Q.ironDk(), x, BY - BR - 0.1, zz); B.b(0.5, BY - BR - 0.1, 0.16, Q.navyDk(), x, 0, zz, 0.02); }
     B.c(0.1, 0.1, BY - BR - 0.35, Q.ironDk(), x, 0.35, -0.2, 12);
   });
-  // the outer boilers' water glass and try-cocks on the heads (left and right of the battery)
-  for (const sx of [-1, 1]) { const x = sx * (2.1 + 0.36);
-    for (const yy of [BY - 0.3, BY + 0.2]) B.add(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 12), Q.brass(), mat4(x, yy, BF + 0.06, Math.PI / 2));
-    B.c(0.022, 0.022, 0.44, Q.glass(), x, BY - 0.27, BF + 0.12, 10);
-    B.bc(0.012, 0.44, 0.012, Q.brass(), x - 0.05, BY - 0.05, BF + 0.15); B.bc(0.012, 0.44, 0.012, Q.brass(), x + 0.05, BY - 0.05, BF + 0.15); }
+  // THE FIRE FRONT: one flat sooty iron plate across all four boilers (hiding their round heads), long gilt straps
+  if (!wreck) { B.b(5.94, 1.2, 0.1, Q.sooty(), 0, BY - BR - 0.06, BF + 0.07, 0.02);
+    for (const y of [BY - BR + 0.06, BY - 0.02, BY + BR - 0.12]) B.b(5.98, 0.065, 0.05, Q.brassDk(), 0, y, BF + 0.13, 0.012);
+    for (const sx of [-1, 1]) B.b(0.08, 1.22, 0.06, Q.brassDk(), sx * 2.95, BY - BR - 0.07, BF + 0.13, 0.015);
+    // one long brass handrail across the plate on its brackets
+    B.add(new THREE.CylinderGeometry(0.03, 0.03, 4.6, 10), Q.brass(), mat4(0.25, BY + 0.24, BF + 0.3, 0, 0, Math.PI / 2));
+    for (const x of [-2.0, 0.25, 2.5]) B.b(0.05, 0.05, 0.2, Q.brassDk(), x, BY + 0.215, BF + 0.2);
+    // the water gauge glass at the port end: a tall tube, the water standing low in it, brass cocks top and bottom, guard rods
+    const gx = -2.62;
+    B.c(0.04, 0.04, 0.72, Q.glass(), gx, BY - 0.42, BF + 0.24, 12); B.c(0.034, 0.034, 0.2, once("gaugeWater", () => flatPaint("#8fd0ee", 0.2)), gx, BY - 0.42, BF + 0.24, 12);
+    for (const y of [BY - 0.5, BY + 0.3]) { B.b(0.16, 0.09, 0.16, Q.brass(), gx, y, BF + 0.2, 0.02); B.b(0.2, 0.025, 0.03, Q.brassDk(), gx + 0.12, y + 0.03, BF + 0.26); }
+    for (const s of [-1, 1]) B.bc(0.014, 0.74, 0.014, Q.brass(), gx + s * 0.065, BY - 0.05, BF + 0.29); }
+  else B.b(2.94, 1.2, 0.1, Q.soot(), -1.5, BY - BR - 0.06, BF + 0.07, 0.02);
   // mud drum across the back, steam drum across the top, the main steam pipe aft, safety valves with levers
   B.add(new THREE.CylinderGeometry(0.3, 0.3, 5.8, 24), Q.ironDk(), mat4(0, 0.36, -0.2, 0, 0, Math.PI / 2));
   for (const sx of [-1, 1]) B.add(new THREE.CircleGeometry(0.3, 24), Q.brass(), mat4(sx * 2.91, 0.36, -0.2, 0, (sx * Math.PI) / 2));
@@ -296,14 +396,31 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   for (const sx of [-1, 1]) B.add(new THREE.CircleGeometry(0.38, 28), Q.ironDk(), mat4(sx * 3.05, BY + BR + 0.5, 2.2, 0, (sx * Math.PI) / 2));
   B.rod([0, BY + BR + 0.8, 2.0], [0, BY + BR + 0.82, -1.3], 0.09, Q.ironDk(), 14);
   for (const x of [-0.9, 0.9]) { B.c(0.08, 0.07, 0.12, Q.brass(), x, BY + BR + 0.84, 2.2, 14); B.bc(0.03, 0.03, 0.62, Q.ironDk(), x, BY + BR + 0.99, 2.42); B.bc(0.1, 0.1, 0.1, Q.ironDk(), x, BY + BR + 0.99, 2.7, undefined, 0, 0, 0, 0.02); }
-  // the steam gauge on the breeching front, facing the stokers
-  if (!wreck) B.add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 32), Q.brass(), mat4(0, 2.62, BF + 0.08, Math.PI / 2));
-  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.16, 32), new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (c) => {
-    c.fillStyle = "#f6f0de"; c.beginPath(); c.arc(128, 128, 124, 0, 7); c.fill();
-    c.strokeStyle = "#c62a20"; c.lineWidth = 18; c.beginPath(); c.arc(128, 128, 98, Math.PI * 1.9, Math.PI * 2.25); c.stroke();
-    c.strokeStyle = "#2a2a2a"; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.75 + (1.5 * i) / 10); c.lineWidth = i % 5 ? 4 : 8; c.beginPath(); c.moveTo(128 + 92 * Math.cos(a), 128 + 92 * Math.sin(a)); c.lineTo(128 + 114 * Math.cos(a), 128 + 114 * Math.sin(a)); c.stroke(); }
-    c.strokeStyle = "#1b1b1b"; c.lineWidth = 10; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 92 * Math.cos(0.15), 128 + 92 * Math.sin(0.15)); c.stroke(); }), roughness: 0.35 }));
-  dial.position.set(0, 2.62, BF + 0.125); if (!wreck) G.add(dial);
+  // THE STEAM GAUGE: a big brass gauge on the smoke box facing the stokers, a wide red danger arc, the needle pressed into it
+  if (!wreck) { B.add(new THREE.CylinderGeometry(0.38, 0.38, 0.1, 40), Q.brass(), mat4(0, 2.57, BF + 0.08, Math.PI / 2));
+    B.add(new THREE.TorusGeometry(0.36, 0.035, 8, 40), Q.brassDk(), mat4(0, 2.57, BF + 0.14));
+    B.b(0.14, 0.2, 0.08, Q.brassDk(), 0, 2.02, BF + 0.06, 0.02);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.33, 40), new THREE.MeshStandardMaterial({ roughness: 0.4, map: canvasTex(512, 512, (c) => {
+      c.fillStyle = "#f6efd8"; c.beginPath(); c.arc(256, 256, 250, 0, 7); c.fill();
+      const A = (k: number) => Math.PI * (0.75 + 1.5 * k);   // 0..1 round the scale, from lower left clockwise
+      c.strokeStyle = "#cf2a1e"; c.lineWidth = 64; c.beginPath(); c.arc(256, 256, 176, A(0.72), A(1)); c.stroke();
+      c.strokeStyle = "#2a2622"; c.lineWidth = 8; c.beginPath(); c.arc(256, 256, 214, A(0), A(1)); c.stroke();
+      for (let i = 0; i <= 10; i++) { const a = A(i / 10); c.lineWidth = i % 5 ? 7 : 14; c.beginPath(); c.moveTo(256 + 186 * Math.cos(a), 256 + 186 * Math.sin(a)); c.lineTo(256 + 214 * Math.cos(a), 256 + 214 * Math.sin(a)); c.stroke(); }
+      c.fillStyle = "#2a2622"; c.textAlign = "center"; c.font = "bold 46px Georgia, serif"; c.fillText("STEAM", 256, 372); c.font = "bold 40px Georgia, serif";
+      for (const [k, t] of [[0, "0"], [0.5, "100"], [1, "200"]] as [number, string][]) { const a = A(k); c.fillText(t, 256 + 138 * Math.cos(a), 256 + 138 * Math.sin(a) + 14); }
+      const an = A(0.9); c.strokeStyle = "#14110f"; c.lineWidth = 16; c.lineCap = "round"; c.beginPath(); c.moveTo(256 - 40 * Math.cos(an), 256 - 40 * Math.sin(an)); c.lineTo(256 + 200 * Math.cos(an), 256 + 200 * Math.sin(an)); c.stroke();
+      c.fillStyle = "#c9a04a"; c.beginPath(); c.arc(256, 256, 22, 0, 7); c.fill(); }) }));
+    dial.position.set(0, 2.57, BF + 0.135); G.add(dial);
+    // THE CHEAT: the safety valve on the smoke box top, its lever lashed down with rope and an extra weight hung on its end
+    B.c(0.11, 0.08, 0.12, Q.brass(), 1.75, 3.0, BF - 0.05, 16); B.b(0.08, 0.1, 0.08, Q.brassDk(), 1.75, 3.08, BF - 0.05, 0.01);
+    B.rod([1.62, 3.13, BF - 0.05], [3.65, 3.07, BF - 0.05], 0.03, Q.ironDk(), 8);
+    B.add(latheGeo([[0, -0.16], [0.1, -0.14], [0.15, -0.05], [0.14, 0.05], [0.08, 0.12], [0, 0.14]], 14), Q.ironDk(), mat4(2.75, 2.84, BF - 0.05));      // its own ball weight
+    B.rod([2.75, 3.08, BF - 0.05], [2.75, 2.97, BF - 0.05], 0.012, Q.ironDk(), 5);
+    B.rod([3.55, 3.06, BF - 0.05], [3.58, 2.55, BF - 0.02], 0.015, Q.ironDk(), 5);                                                                     // the hung extra: a pig of iron
+    B.bc(0.42, 0.16, 0.16, once("pigIron", () => paintedMetal("#56535e", { rough: 0.8, metal: 0.1 })), 3.58, 2.46, BF - 0.02, undefined, 0, 0.3, 0.08, 0.03);
+    for (const dx of [-0.02, 0.03]) B.rod([3.42 + dx, 3.12, BF - 0.05 + dx], [3.62 + dx * 2, 0.06, BF + 0.62], 0.016, K.rope(), 5);                    // the lashing down to a deck ring
+    B.add(new THREE.TorusGeometry(0.07, 0.018, 6, 14), Q.ironDk(), mat4(3.63, 0.03, BF + 0.62, Math.PI / 2));
+    for (const y of [3.02, 3.08, 3.14]) B.add(new THREE.TorusGeometry(0.05, 0.016, 5, 12), K.rope(), mat4(3.44, y, BF - 0.05, 0, 0, Math.PI / 2)); }
   // the breeching (smoke box) over the front of the drums, its doors with strap hinges, the stack bases
   if (wreck) {   // only the port half of the breeching is left, blackened; a crumpled sheet hangs off its torn end
     B.b(3.0, 0.86, 1.25, Q.soot(), -1.5, 2.14, BF - 0.62, 0.05); B.b(3.04, 0.07, 1.31, Q.brassDk(), -1.5, 2.97, BF - 0.62, 0.02);
@@ -313,13 +430,13 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
     const hb = new Bag(); hb.add(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40), Q.boiler()); hb.add(new THREE.TorusGeometry(BR + 0.03, 0.03, 6, 40), Q.brass(), mat4(0, 0.05, 0, Math.PI / 2));
     hb.bc(0.26, 0.04, 0.17, Q.ironDk(), 0, 0.07, 0.24, undefined, 0, 0, 0, 0.015); hb.flush(hd);
   } else {
-  B.b(6.0, 0.86, 1.25, Q.navyDk(), 0, 2.14, BF - 0.62, 0.05);
+  B.b(6.0, 0.86, 1.25, Q.sooty(), 0, 2.14, BF - 0.62, 0.05);
   B.b(6.08, 0.07, 1.31, Q.brass(), 0, 2.97, BF - 0.62, 0.02); B.b(6.08, 0.06, 1.31, Q.brass(), 0, 2.12, BF - 0.62, 0.02);
   }
   for (const x of [-2.1, -0.7, 0.7, 2.1]) { if (Math.abs(x) < 1 || (wreck && x > 0)) continue; B.b(1.0, 0.6, 0.05, Q.ironDk(), x, 2.26, BF + 0.03, 0.02); for (const yy of [2.36, 2.7]) B.b(0.62, 0.05, 0.03, Q.brassDk(), x - 0.15, yy, BF + 0.07); B.b(0.06, 0.16, 0.05, Q.brass(), x + 0.4, 2.5, BF + 0.08, 0.01); }
   // the furnace: brick setting, iron front with brass trim, four arched fire doors swung open, ash-pit doors
   B.b(5.9, BY - BR + 0.02, LG, K.brick(), 0, 0, BF - LG / 2, 0.02);
-  B.b(5.94, BY - BR - 0.12, 0.12, Q.ironDk(), 0, 0, BF + 0.06, 0.02);
+  B.b(5.94, BY - BR - 0.12, 0.12, wreck ? Q.ironDk() : Q.sooty(), 0, 0, BF + 0.06, 0.02);
   const band = mesh(new THREE.BoxGeometry(5.94, 0.2, 0.12), mBand); band.position.set(0, BY - BR - 0.04, BF + 0.06); G.add(band);
   B.b(6.02, 0.06, 0.16, Q.brass(), 0, BY - BR - 0.18, BF + 0.08, 0.015); B.b(6.02, 0.06, 0.16, Q.brass(), 0, 0, BF + 0.08, 0.015);
   for (const sx of [-1, 1]) B.b(0.1, BY - BR + 0.02, 0.16, Q.brass(), sx * 2.97, 0, BF + 0.08, 0.015);
@@ -435,6 +552,159 @@ function stackGeo(B: Bag, x: number, y: number, z: number, h: number, r: number)
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; B.add(fg.clone(), Q.gold(), mat4(x + Math.sin(a) * (r + 0.1), y + h + 0.2, z + Math.cos(a) * (r + 0.1), 0.5, a)); }
 }
 
+// ---------------- cargo and clutter: she is a working packet, loaded to the guards ----------------
+/** a plank broken off: length along z, width along x, thickness along y, both ends splintered in zigzags */
+function jagGeo(L: number, w: number, t: number, r: () => number, ends: [boolean, boolean] = [true, true]) {
+  const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(L, 0);
+  if (ends[1]) { s.lineTo(L - 0.06 - 0.1 * r(), w * 0.22); s.lineTo(L + 0.02, w * 0.42); s.lineTo(L - 0.2 - 0.15 * r(), w * 0.62); s.lineTo(L - 0.05, w * 0.8); s.lineTo(L - 0.3 - 0.2 * r(), w); }
+  else s.lineTo(L, w);
+  if (ends[0]) { s.lineTo(0.25 + 0.2 * r(), w); s.lineTo(0.04, w * 0.78); s.lineTo(0.18 + 0.1 * r(), w * 0.55); s.lineTo(-0.02, w * 0.36); s.lineTo(0.1, w * 0.16); s.lineTo(0, 0); }
+  else s.lineTo(0, w);
+  const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(-L / 2, -w / 2, -t / 2);
+  return g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+}
+/** a cotton bale: a pressed cream block with three brown iron straps round it (bottom on y) */
+function bale(B: Bag, x: number, y: number, z: number, ry = 0, tone = 0, rx = 0, rz = 0) {
+  const F = mat4(x, y + 0.36, z, rx, ry, rz);
+  B.add(new RoundedBoxGeometry(1.3, 0.72, 0.7, 2, 0.13), tone ? Q.bale2() : Q.bale(), F);
+  for (const u of [-0.42, 0, 0.42]) B.add(new THREE.BoxGeometry(0.055, 0.745, 0.725), Q.strap(), F.clone().multiply(mat4(u, 0, 0)));
+}
+/** a crib of cordwood: logs laid across (x0..x1) in staggered rows between two plank end walls that hide the log ends,
+ *  so it reads as long bark bands, never as a wall of round ends */
+function woodpile(B: Bag, x0: number, x1: number, z0: number, z1: number, rows: number, seed: number) {
+  const r = rng(seed), L = x1 - x0, xc = (x0 + x1) / 2, R = 0.105;
+  for (let k = 0; k < rows; k++) { const y = R + k * R * 1.75, off = (k % 2) * R, last = k === rows - 1;
+    for (let z = z0 + R + off + (last ? 0.35 : 0); z <= z1 - R - (last ? 0.5 : 0); z += 2 * R + 0.012)
+      B.add(new THREE.CylinderGeometry(R * (0.88 + 0.22 * r()), R * (0.88 + 0.22 * r()), L - 0.03, 7, 1, true), r() < 0.5 ? Q.log() : Q.log2(), mat4(xc + (r() - 0.5) * 0.05, y, z, 0, 0, Math.PI / 2 + (r() - 0.5) * 0.03)); }
+  const H = R + rows * R * 1.75 + 0.02, ep = pine2("#a2723f"), post = oak2("#6e4224");
+  for (const x of [x0 - 0.035, x1 + 0.035]) { B.b(0.06, H, z1 - z0 + 0.06, ep, x, 0, (z0 + z1) / 2, 0.01);
+    for (const z of [z0 - 0.03, z1 + 0.03]) B.b(0.1, H + 0.14, 0.1, post, x, 0, z, 0.015); }
+}
+function cargo(G: THREE.Group, wreck: boolean, fwdRoof: THREE.Object3D, root: THREE.Object3D) {
+  const B = new Bag(), r = rng(91);
+  // cotton bales piled on the forward main deck, three high to starboard, two to port (the wreck: blown about, two in the river)
+  if (!wreck) {
+    for (const [x, z, ry, t] of [[1.95, 8.8, 0.02, 0], [3.35, 8.85, -0.03, 1], [2.0, 9.55, 0, 1], [3.3, 9.6, 0.04, 0]]) bale(B, x, 0, z, ry, t);
+    for (const [x, z, ry, t] of [[2.0, 9.15, 0.06, 0], [3.3, 9.25, -0.05, 1]]) bale(B, x, 0.72, z, ry, t);
+    bale(B, 2.65, 1.44, 9.2, 0.14, 0);
+  } else {
+    bale(B, 2.3, 0, 9.0, 0.5, 0, 0, 0.1); bale(B, 3.4, 0.1, 10.2, -0.9, 1, 0.3, 0.4);
+    const FB = new Bag(); bale(FB, 10.4, -0.48, 14.5, 0.7, 0, 0.12, -0.18); bale(FB, -6.9, -0.5, 13.0, -0.4, 1, -0.1, 0.15); FB.flush(root);
+  }
+  for (const [x, z, ry, t] of [[-1.5, 10.35, -0.04, 1], [-1.45, 11.05, 0.05, 0]]) bale(B, x, 0, z, ry, t);
+  bale(B, -1.5, 0.72, 10.7, 0.1, 0);
+  // cordwood stacked along the guards beside the stoke-hold
+  woodpile(B, -6.12, -4.98, 3.5, 6.35, 6, 3); woodpile(B, 4.98, 6.0, 5.55, 6.9, 5, 4);
+  // the hawser, coiled down on the forecastle, its end led to the bitts
+  { const pts: THREE.Vector3[] = [], n = 5 * 28; for (let i = 0; i <= n; i++) { const a = (i / 28) * Math.PI * 2; pts.push(new THREE.Vector3(1.6 + Math.cos(a) * 0.4, 0.05 + (i / n) * 0.36, 14.55 + Math.sin(a) * 0.4)); }
+    B.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, 0.048, 6, false), Q.rope());
+    B.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[2.0, 0.41, 14.55], [2.5, 0.15, 13.6], [2.9, 0.05, 12.4], [3.15, 0.35, 11.7], [3.2, 0.52, 11.55]].map((p) => new THREE.Vector3(...(p as V3)))), 30, 0.045, 6, false), Q.rope()); }
+  // a third barrel by the starboard pair, a small crate on it
+  { const b3 = barrel2("#9c6634"); b3.position.set(4.72, 0, 4.85); b3.rotation.y = 0.4; G.add(b3);
+    B.b(0.5, 0.42, 0.42, pine2("#c79a5e"), 4.72, 0.82, 4.85, 0.01); for (const y of [0.84, 1.18]) B.b(0.53, 0.05, 0.45, oak2("#7a5030"), 4.72, y, 4.85, 0.005); }
+  // the fire buckets: a navy board with a gold edge hung off the forward port post, three red buckets with lids on pegs
+  { const z = 5.62; B.b(1.5, 0.16, 0.05, Q.navy(), -4.1, 1.82, z, 0.01); B.b(1.54, 0.03, 0.06, Q.goldOld(), -4.1, 1.98, z, 0.005); B.bc(0.05, 0.05, 0.3, Q.ironDk(), -3.38, 1.9, z - 0.12);
+    for (const x of [-4.62, -4.1, -3.58]) { B.rod([x, 1.86, z + 0.02], [x, 1.86, z + 0.12], 0.015, Q.ironDk(), 5);
+      B.add(latheGeo([[0, 0], [0.12, 0], [0.155, 0.32], [0.16, 0.335], [0, 0.335]], 18), Q.crimson(), mat4(x, 1.36, z + 0.2));
+      B.add(new THREE.CylinderGeometry(0.163, 0.163, 0.05, 18, 1, true), Q.goldOld(), mat4(x, 1.6, z + 0.2));
+      B.add(new THREE.TorusGeometry(0.15, 0.01, 4, 12, Math.PI), Q.ironDk(), mat4(x, 1.69, z + 0.2)); } }
+  // ---- the roof: soot drifted aft from the stacks, vent cowls, a tarpaulined crate, the skylight down the texas ----
+  { const soot = canvasTex(256, 256, (c) => { c.clearRect(0, 0, 256, 256);
+      for (const u of [69, 187]) for (let k = 0; k < 5; k++) { const gr = c.createRadialGradient(u, 215 - k * 30, 4, u, 215 - k * 30, 60 + k * 10); gr.addColorStop(0, `rgba(40,30,30,${0.42 - k * 0.06})`); gr.addColorStop(1, "rgba(40,30,30,0)");
+        c.save(); c.translate(u + k * 4, 215 - k * 30); c.scale(0.75, 1.3); c.translate(-u - k * 4, -(215 - k * 30)); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); c.restore(); } });
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ map: soot, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    sp.rotation.x = -Math.PI / 2; sp.position.set(0, HDT + 0.006, 2.6); sp.userData.noInk = true; sp.receiveShadow = true; fwdRoof.add(sp); }
+  for (const sx of [-1, 1]) { const x = sx * 4.5, z = -8.2, h = 0.95, R = 0.3;
+    B.c(0.17, 0.17, h, Q.cream(), x, HDT, z, 14); B.c(0.24, 0.24, 0.1, Q.navy(), x, HDT, z, 14);
+    B.add(new THREE.TorusGeometry(R, 0.17, 10, 10, Math.PI / 2), Q.cream(), mat4(x, HDT + h, z + R, 0, Math.PI / 2));
+    B.add(latheGeo([[0.17, 0], [0.22, 0.12], [0.33, 0.3], [0.36, 0.36]], 18), Q.cream(), mat4(x, HDT + h + R, z + R, Math.PI / 2));
+    B.add(latheGeo([[0.155, 0.0], [0.2, 0.12], [0.31, 0.3], [0.34, 0.355]], 18), once("cowlIn", () => { const m = flatPaint("#c22a32", 0.6); m.side = THREE.BackSide; return m; }), mat4(x, HDT + h + R, z + R, Math.PI / 2));
+    B.add(new THREE.TorusGeometry(0.36, 0.025, 6, 18), Q.goldOld(), mat4(x, HDT + h + R, z + R + 0.36)); }
+  { const g = new RoundedBoxGeometry(1.4, 0.85, 1.05, 3, 0.14), P = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (y > 0.2) P.setY(i, y - 0.05 * Math.max(0, Math.cos(x * 2.4)) * Math.max(0, Math.cos(z * 3.0)) - 0.02 * Math.sin(x * 7 + z * 5));
+      if (y < -0.25) { P.setX(i, x * 1.06); P.setZ(i, z * 1.06); } }
+    g.computeVertexNormals(); B.add(g, Q.tarp(), mat4(4.65, HDT + 0.42, -11.6, 0, 0.2));
+    for (const dz of [-0.28, 0.28]) { const F = mat4(4.65, HDT, -11.6, 0, 0.2); const p = (x: number, y: number) => new THREE.Vector3(x, y, dz).applyMatrix4(F).toArray() as V3;
+      B.rod(p(-0.76, 0.05), p(-0.7, 0.86), 0.022, Q.rope(), 5); B.rod(p(-0.7, 0.86), p(0.7, 0.86), 0.022, Q.rope(), 5); B.rod(p(0.7, 0.86), p(0.76, 0.05), 0.022, Q.rope(), 5); } }
+  { const z = -6.15, L = 5.0; B.b(1.35, 0.22, L, Q.cream(), 0, TXT, z, 0.02);
+    for (const sx of [-1, 1]) { B.bc(0.72, 0.05, L - 0.05, Q.glass(), sx * 0.33, TXT + 0.33, z, undefined, 0, 0, -sx * 0.42);
+      for (let k = 0; k <= 6; k++) B.bc(0.74, 0.035, 0.05, Q.goldOld(), sx * 0.33, TXT + 0.36, z - L / 2 + 0.05 + (k * (L - 0.1)) / 6, undefined, 0, 0, -sx * 0.42); }
+    B.b(0.1, 0.07, L + 0.06, Q.gold(), 0, TXT + 0.46, z, 0.02); }
+  void r; B.flush(G);
+}
+
+// ---------------- the water she throws at speed ----------------
+/** a fat curled bow wave rolling off each side of the stem, a churned white pile under and astern of each paddle box,
+ *  arcs of spray sheets flung aft off the wheels; in the boat's frame (the water at y = -QUEEN_DECK) */
+function waterFx() {
+  const W = new THREE.Group(), wy = -QUEEN_DECK, lobes: THREE.Mesh[] = [], sprays: THREE.Mesh[] = [], m = Q.white();
+  const a = new THREE.Vector2(HW, 5.5), b = new THREE.Vector2(HW, 13.2), c = new THREE.Vector2(0, BOW - 0.2);
+  const hullAt = (t: number) => { const p = a.clone().multiplyScalar((1 - t) ** 2).add(b.clone().multiplyScalar(2 * t * (1 - t))).add(c.clone().multiplyScalar(t * t));
+    const d = b.clone().sub(a).multiplyScalar(2 * (1 - t)).add(c.clone().sub(b).multiplyScalar(2 * t)).normalize(); return { p, n: new THREE.Vector2(d.y, -d.x) }; };
+  const NU = 48, NV = 20;
+  for (const sx of [-1, 1]) {
+    const pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= NU; i++) { const u = i / NU, { p, n } = hullAt(1 - 0.6 * u);
+      const out = 0.05 + 1.9 * Math.pow(u, 1.35), R = 1.02 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.1)), 0.55) * (1 - 0.5 * u);
+      const ox = p.x + n.x * (out + R * 0.7), oz = p.y + n.y * (out + R * 0.7), oy = wy - 0.1 + R * 0.42;
+      for (let j = 0; j <= NV; j++) { const th = (j / NV) * Math.PI * 2, lump = 1 + 0.1 * Math.sin(3 * th + u * 21) * Math.min(1, u * 6);
+        const s = Math.cos(th) * R * lump + 0.42 * R * Math.max(0, Math.sin(th)) ** 2, y = Math.sin(th) * R * 0.95 * lump;
+        pos.push(sx * (ox + n.x * s), oy + y, oz + n.y * s); } }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const A = i * (NV + 1) + j, A2 = A + NV + 1;
+      if (sx > 0) idx.push(A, A + 1, A2, A2, A + 1, A2 + 1); else idx.push(A, A2, A + 1, A2, A2 + 1, A + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const o = mesh(g, m, false); W.add(o); lobes.push(o);
+  }
+  // the churn: lumpy white heaps (lumps: big, few) outboard of each wheel and trailing aft
+  const lump = (seed: number) => { const g = new THREE.IcosahedronGeometry(1, 2), P = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + 0.13 * Math.sin(x * 4.2 + seed) * Math.cos(z * 3.6 - seed) + 0.06 * Math.sin(y * 6 + seed * 2); P.setXYZ(i, x * k, y * k, z * k); }
+    g.computeVertexNormals(); return g; };
+  const CB = new Bag();
+  for (const sx of [-1, 1]) for (const [x, z, rx, ry, rz, sd] of [[7.25, PB.z + 0.8, 0.9, 0.42, 1.5, 1], [7.35, PB.z - 1.6, 1.05, 0.62, 1.8, 2], [7.4, PB.z - 3.9, 1.15, 0.78, 1.7, 3], [7.5, PB.z - 6.0, 1.05, 0.6, 1.6, 4], [7.65, PB.z - 7.9, 0.9, 0.4, 1.4, 5], [6.9, PB.z - 5.2, 0.8, 0.3, 1.5, 6]])
+    CB.add(lump(sd + (sx > 0 ? 0 : 7)), m, new THREE.Matrix4().compose(new THREE.Vector3(sx * x, wy, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sx * 0.08, 0)), new THREE.Vector3(rx, ry, rz)));
+  CB.flush(W, false);
+  // spray: thin crescent sheets thrown up and aft off the wheel, fanned outward
+  const swoosh = (L: number, H: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(L * 0.42, H * 1.3, L, H * 0.05); s.quadraticCurveTo(L * 0.5, H * (1.3 - w), 0.15, -0.03); return s; };
+  for (const sx of [-1, 1]) [[2.6, 1.5, 0.45, 0.25, 0.2, 0.0], [3.4, 1.9, 0.38, 0.45, 0.05, 0.25], [2.2, 1.1, 0.5, 0.7, 0.3, 0.5], [3.0, 1.4, 0.42, 0.95, -0.05, 0.15]].forEach(([L, H, w, yaw, pitch, lift], k) => {
+    const g = new THREE.ExtrudeGeometry(swoosh(L, H, w), { depth: 0.04, bevelEnabled: false, curveSegments: 14 });
+    const o = mesh(g, m, false); o.position.set(sx * (6.6 + 0.25 * k), wy + 0.35 + lift, PB.z - PB.R + 0.7); o.rotation.set(sx * 0.25, Math.PI / 2 - sx * yaw, pitch, "YXZ"); W.add(o); sprays.push(o); });
+  const update = (t: number) => { lobes.forEach((o, i) => { o.scale.y = 1 + 0.05 * Math.sin(t * 3.1 + i * 1.7); });
+    sprays.forEach((o, i) => { o.scale.set(1 + 0.07 * Math.sin(t * 6.3 + i * 1.9), 1 + 0.12 * Math.sin(t * 8.1 + i * 2.3), 1); }); };
+  return { W, update };
+}
+
+// ---------------- the wreck's blast marks: scorch, splinters, a twisted guy, embers, half-sunk wreckage ----------------
+function wreckFx(G: THREE.Group, root: THREE.Object3D) {
+  const r = rng(404), B = new Bag();
+  // a black-brown scorch fan on the deck before the burst boiler: long rays, darkest at the boiler
+  const fan = canvasTex(512, 512, (c) => { c.clearRect(0, 0, 512, 512); const cx = 256, cy = 40;
+    const gr = c.createRadialGradient(cx, cy, 10, cx, cy, 300); gr.addColorStop(0, "rgba(28,16,10,0.95)"); gr.addColorStop(0.5, "rgba(48,28,16,0.6)"); gr.addColorStop(1, "rgba(48,28,16,0)");
+    c.fillStyle = gr; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, 300, 0.12, Math.PI - 0.12); c.fill();
+    c.lineCap = "round"; for (let i = 0; i < 26; i++) { const a = 0.2 + (i / 25) * (Math.PI - 0.4) + (r() - 0.5) * 0.08, L = 220 + r() * 230;
+      c.strokeStyle = `rgba(30,18,12,${0.35 + 0.3 * r()})`; c.lineWidth = 10 + r() * 14; c.beginPath(); c.moveTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60); c.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); c.stroke(); } });
+  const sm = new THREE.MeshStandardMaterial({ map: fan, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5), sm); sc.rotation.x = -Math.PI / 2; sc.position.set(0.9, 0.035, BF + 3.6); sc.userData.noInk = true; sc.receiveShadow = true; G.add(sc);
+  const sw = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), sm); sw.rotation.set(0, 0, Math.PI); sw.position.set(1.2, 2.4, BF + 0.2); sw.userData.noInk = true; G.add(sw);
+  // splintered planks on the foredeck, a few leaning, the deck torn up in front of the boiler
+  for (let i = 0; i < 14; i++) { const x = -2.0 + r() * 6.2, z = 6.3 + r() * 4.0, Lp = 1.1 + r() * 1.8, lean = r() < 0.4;
+    B.add(jagGeo(Lp, 0.2 + r() * 0.08, 0.06, r), [Q.deck(), Q.cream(), Q.crimson(), Q.deck(), Q.navy(), Q.soot()][i % 6], mat4(x, 0.06 + (lean ? 0.32 : r() * 0.06), z, lean ? 0.38 : (r() - 0.5) * 0.1, r() * Math.PI, (r() - 0.5) * 0.25)); }
+  for (const [x, z, ry] of [[0.2, 6.5, 0.3], [1.3, 6.9, -0.5], [2.4, 6.2, 1.2]]) B.add(jagGeo(1.0, 0.2, 0.07, r, [false, true]), Q.deck(), mat4(x, 0.18, z, 0.55, ry, 0.1));
+  // embers: a few glowing slivers, long strokes, in the scorched wreckage
+  for (const [x, z, L, a] of [[0.4, 6.6, 0.7, 0.3], [1.6, 7.1, 0.55, -0.9], [0.9, 7.9, 0.8, 1.4], [2.2, 6.4, 0.5, 0.6]]) B.bc(0.04, 0.035, L, Q.ember(), x, 0.1, z, undefined, 0.05, a, 0.1);
+  // the port stack's guy, snapped and twisted, kinking down over the guard
+  B.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-2.25, 10.4, 4.95], [-3.1, 8.9, 5.5], [-2.85, 8.2, 5.8], [-3.9, 6.6, 6.3], [-3.55, 5.7, 6.6], [-4.7, 4.3, 7.1], [-4.35, 3.65, 7.3], [-5.1, 2.6, 7.6], [-4.9, 2.1, 7.7]].map((p) => new THREE.Vector3(...(p as V3))), false, "catmullrom", 0.15), 90, 0.024, 5, false), Q.ironDk());
+  B.flush(G);
+  // floating wreckage, half sunk at angles: planks with broken ends, a crimson cabin panel with its window, an arch board
+  const FD = new Bag(), fr = rng(77);
+  for (const [x, z, Lp, k, tilt] of [[9.0, 7.0, 2.2, 0, 0.25], [11.5, 10.5, 1.6, 1, -0.3], [8.2, 17.5, 2.6, 2, 0.18], [12.8, 16.0, 1.4, 0, -0.35], [6.0, 21.5, 2.0, 1, 0.2], [-1.5, 22.0, 1.8, 0, -0.22], [13.5, 4.5, 2.0, 3, 0.3], [10.0, -2.0, 1.5, 0, -0.2], [-8.8, 9.0, 1.7, 0, 0.26]] as number[][])
+    FD.add(jagGeo(Lp, 0.24, 0.07, fr), [Q.deck(), Q.cream(), Q.crimson(), Q.navy()][k], mat4(x, -0.04, z, tilt, fr() * Math.PI, (fr() - 0.5) * 0.3));
+  { const F = mat4(10.6, -0.35, 13.6, -0.55, 0.9, 0.15); FD.bc(1.9, 1.3, 0.08, Q.siding(BDT, HD), 0, 0, 0, F); FD.bc(0.62, 0.9, 0.1, Q.cream(), 0.2, 0.1, 0.02, F); FD.bc(0.5, 0.75, 0.11, Q.win(), 0.2, 0.1, 0.03, F); FD.bc(1.95, 0.09, 0.12, Q.goldOld(), 0, 0.66, 0, F); }
+  { const s = new THREE.Shape(), L = 2.6, h = 0.5; s.moveTo(0, 0); s.lineTo(L, 0); s.lineTo(L, -h); s.absellipse(L / 2, -h, L / 2 - 0.02, h * 0.78, 0, Math.PI, false); s.lineTo(0, 0);
+    FD.add(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false, curveSegments: 14 }), Q.cream(), mat4(-4.5, 0.0, 19.0, -1.25, 0.6, 0.1)); }
+  FD.flush(root);
+}
+
 // ---------------- the whole boat ----------------
 export type QueenBoat = THREE.Group & {
   /** 0 = cold iron .. 1 = bright cherry red (crown plate, boiler bellies, heads) */
@@ -489,13 +759,16 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
     for (const s of [-0.7, 0.7]) { const t = new THREE.Vector3(s, 0.2, Ls - 0.4).applyEuler(S.rotation).add(S.position); B.rod([mx, 9.3, mz], [t.x, t.y, t.z], 0.025, K.rope(), 5); }
     B.rod([mx, 8.6, mz], [-2.5, 0.6, 14.8], 0.02, K.rope(), 5); }
   // ---- the stokers' floor: iron plates in front of the furnace; coal bunkers either side, shovels, barrow, bucket ----
-  B.b(6.2, 0.03, 2.3, Q.navyDk(), 0, 0, BF + 1.3, 0.01);
+  B.b(6.2, 0.03, 2.3, Q.floor(), 0, 0, BF + 1.3, 0.01);
   for (const x of [-1.4, 0, 1.4]) B.b(0.025, 0.035, 2.3, Q.ironDk(), x, 0, BF + 1.3);
   for (const sx of [-1, 1]) for (const dz of [-0.68, 0.68]) { const cb = coalBunker(sx > 0 ? 7 + (dz > 0 ? 1 : 0) : 9 + (dz > 0 ? 1 : 0)); cb.position.set(sx * 4.3, 0, 7.1 + dz); cb.rotation.y = -sx * Math.PI / 2; G.add(cb); }
   { const s1 = shovel2(); s1.position.set(-3.7, 0.5, 6.7); s1.rotation.set(-0.95, 0.4, 0.15, "YXZ"); G.add(s1);
     const s2 = shovel2(); s2.position.set(3.75, 0.55, 7.4); s2.rotation.set(-0.95, -2.6, -0.1, "YXZ"); G.add(s2);
-    const s3 = shovel2(); s3.position.set(1.4, 0.03, 8.2); s3.rotation.set(0, 2.5, 0, "YXZ"); G.add(s3);
-    const s4 = shovel2(); s4.position.set(-1.55, 0.03, 7.9); s4.rotation.set(0, -2.2, 0, "YXZ"); G.add(s4); }
+    // the working heap tipped out on the deck behind the stokers, two shovels driven into it, one dropped beside it
+    const hp = coalHeap(0.95, 0.62, 0.55, 12, 16); hp.position.set(0.35, 0.0, 8.75); G.add(hp);
+    const s3 = shovel2(); s3.position.set(0.05, 0.32, 8.75); s3.rotation.set(1.15, 0.5, 0.12, "YXZ"); G.add(s3);
+    const s4 = shovel2(); s4.position.set(0.75, 0.3, 8.6); s4.rotation.set(1.05, -0.6, -0.1, "YXZ"); G.add(s4);
+    const s5 = shovel2(); s5.position.set(-1.55, 0.03, 7.9); s5.rotation.set(0, -2.2, 0, "YXZ"); G.add(s5); }
   { const X = new THREE.Group(); X.position.set(-2.95, 0, 8.6); X.rotation.y = 0.35; G.add(X); const xb = new Bag();   // a coal barrow
     xb.add(latheGeo([[0.0, 0], [0.32, 0], [0.48, 0.42], [0.44, 0.42], [0.28, 0.04], [0, 0.04]], 4, Math.PI / 4), Q.navy(), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.3, 0), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1.5)));
     xb.add(latheGeo([[0, 0.3], [0.42, 0.3], [0.3, 0.44], [0, 0.48]], 4, Math.PI / 4), K.coal(), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.3, 0), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1.5)));
@@ -510,6 +783,8 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
     P.rod([3.1, 0, BF + 0.4], [3.04, 1.45, BF + 0.2], 0.02, Q.ironDk(), 6);
     P.flush(G); }
   { const b1 = barrel2("#b07a3e"); b1.position.set(5.4, 0, 5.0); G.add(b1); const b2 = barrel2("#a86e38"); b2.position.set(5.55, 0, 4.2); b2.rotation.y = 1.2; G.add(b2); }
+  // ---- cargo and clutter: cotton bales, cordwood, barrels, the hawser, fire buckets ----
+  cargo(G, wreck);
   // ---- the boiler battery ----
   const HEAT = { value: 0 }, fire = boilers(G, wreck, HEAT);
   // ---- the forward decks hang in pivot groups (identity on the proud boat; the wreck drops them onto the boilers):

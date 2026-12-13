@@ -23,7 +23,7 @@ import { box, cyl, mesh, rng } from "../barings/real";
 import { K } from "./kitpaint";
 import { flatPaint, paintedMetal } from "./kit/painted_wood";
 import { lathe } from "./items";
-import { sack2, strongbox2, scale as balance, tube } from "./props2";
+import { strongbox2, scale as balance, tube, pouch } from "./props2";
 import type { River } from "./river";
 
 type V3 = [number, number, number];
@@ -104,18 +104,34 @@ const ashlarCanvas = (base: string, seed: number) => once(`as${base}${seed}`, ()
 });
 /** polished floor tiles: cream and oxblood squares, thin dark grout, a lighter edge and one soft sheen stroke per tile */
 const tileCanvas = () => once("tiles", () => {
-  const W = 512, n = 2, s = W / n, cols = ["#f1e2c2", "#a8362c"];
+  // 8 x 8 tiles per repeat (4.8 m), each tile's tone varied by about ±5 %, and a few big soft gloss shapes laid across
+  // the whole floor (never one identical sheen stroke per tile)
+  const W = 1024, n = 8, s = W / n, cols = ["#f1e2c2", "#a8362c"], R = rnd(4242);
   const c = cvs(W, W, (q) => {
     q.fillStyle = "#4a2416"; q.fillRect(0, 0, W, W);
     for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) {
-      const x = i * s, y = k * s, col = new THREE.Color(cols[(i + k) % 2]);
-      q.fillStyle = cols[(i + k) % 2]; q.fillRect(x + 3, y + 3, s - 6, s - 6);
-      q.fillStyle = rgba(col.clone().lerp(new THREE.Color("#fff6e4"), 0.35), 0.8); q.fillRect(x + 3, y + 3, s - 6, 7); q.fillRect(x + 3, y + 3, 7, s - 6);
-      q.fillStyle = rgba(col.clone().multiplyScalar(0.7), 0.6); q.fillRect(x + 3, y + s - 10, s - 6, 7); q.fillRect(x + s - 10, y + 3, 7, s - 6);
-      q.strokeStyle = "rgba(255,250,240,0.22)"; q.lineWidth = 10; q.lineCap = "round"; q.beginPath(); q.moveTo(x + s * 0.22, y + s * 0.68); q.lineTo(x + s * 0.62, y + s * 0.28); q.stroke();
-    } });
+      const x = i * s, y = k * s, col = new THREE.Color(cols[(i + k) % 2]).multiplyScalar(0.95 + R() * 0.1);
+      q.fillStyle = `#${col.getHexString()}`; q.fillRect(x + 2, y + 2, s - 4, s - 4);
+      q.fillStyle = rgba(col.clone().lerp(new THREE.Color("#fff6e4"), 0.35), 0.7); q.fillRect(x + 2, y + 2, s - 4, 4); q.fillRect(x + 2, y + 2, 4, s - 4);
+      q.fillStyle = rgba(col.clone().multiplyScalar(0.7), 0.5); q.fillRect(x + 2, y + s - 6, s - 4, 4); q.fillRect(x + s - 6, y + 2, 4, s - 4);
+    }
+    for (let j = 0; j < 9; j++) { const x0 = R() * W, y0 = R() * W, rw = 150 + R() * 170, rh = 34 + R() * 40, a = -0.75 + (R() - 0.5) * 0.4, al = 0.1 + R() * 0.08;
+      for (const dx of [-W, 0, W]) for (const dy of [-W, 0, W]) { q.save(); q.translate(x0 + dx, y0 + dy); q.rotate(a); q.scale(rw / rh, 1);
+        const gr = q.createRadialGradient(0, 0, 0, 0, 0, rh); gr.addColorStop(0, `rgba(255,250,236,${al})`); gr.addColorStop(1, "rgba(255,250,236,0)"); q.fillStyle = gr; q.beginPath(); q.arc(0, 0, rh, 0, 7); q.fill(); q.restore(); } }
+  });
   return c;
 });
+/** a soft round blob (alpha falls off to the edge): floor light pools and corner shade */
+const softTex = () => once("softT", () => texOf(cvs(256, 256, (q) => { const gr = q.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,0.6)"); gr.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = gr; q.fillRect(0, 0, 256, 256); }), true, false));
+/** an irregular scuff: a few overlapping long soft smears (no specks) */
+const scuffTex = (seed: number) => once(`scuff${seed}`, () => texOf(cvs(512, 256, (q) => { const R = rnd(seed * 31 + 7);
+  for (let i = 0; i < 6; i++) { const x = 140 + R() * 230, y = 95 + R() * 66, ry = 26 + R() * 22, sx = 2.2 + R() * 2.2; q.save(); q.translate(x, y); q.rotate((R() - 0.5) * 0.35); q.scale(sx, 1);
+    const gr = q.createRadialGradient(0, 0, 0, 0, 0, ry); gr.addColorStop(0, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = gr; q.beginPath(); q.arc(0, 0, ry, 0, 7); q.fill(); q.restore(); } }), true, false));
+/** a painted floor overlay (light pool, shade, scuff): a flat unlit quad just above the floor, never inked */
+const floorDecal = (p: THREE.Object3D, tex: THREE.Texture, x: number, z: number, w: number, d: number, color: string, opacity: number, o: { add?: boolean; ry?: number; y?: number } = {}) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.rotation.set(-Math.PI / 2, 0, o.ry ?? 0); m.position.set(x, o.y ?? 0.003, z); m.renderOrder = 2; m.userData.noInk = true; m.castShadow = false; m.receiveShadow = false; p.add(m); return m; };
 
 /** a warm HDR room for the metals to reflect: dark brown, a bright lamp-lit band, hot lamp spots and one cool patch */
 function roomEnv(tint: [number, number, number], cool: number) {
@@ -152,6 +168,8 @@ const M = {
   gold: () => once("gold", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd84a", metalness: 0.92, roughness: 0.2, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.16 }))),
   goldHeap: () => once("goldHeap", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
   goldBar: () => once("goldBar", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 }))),
+  // a big coin: less mirror than the bars, more glow, so its rim never goes dark and its face stays within about 10 %
+  coin: () => once("coin", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f6c236", metalness: 0.55, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.75, emissive: new THREE.Color("#a86a00"), emissiveIntensity: 0.32 }))),
   brass: () => once("brass", () => new THREE.MeshStandardMaterial({ color: "#d09a3e", metalness: 0.75, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.85 })),
   brassDk: () => once("brassDk", () => new THREE.MeshStandardMaterial({ color: "#9c6c2a", metalness: 0.65, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.7 })),
   steel: () => once("steel", () => new THREE.MeshStandardMaterial({ color: "#a9bad0", metalness: 0.82, roughness: 0.26, envMap: coolEnv(), envMapIntensity: 1.0 })),
@@ -168,7 +186,7 @@ const M = {
   stone: () => once("stone", () => { const S = ashlarCanvas("#e2c594", 3); return boxMat(S.c, 1.8, { bump: S.bb, relief: 1.2, rough: 0.88 }); }),
   stoneDk: () => once("stoneDk", () => { const S = ashlarCanvas("#c7a375", 5); return boxMat(S.c, 1.5, { bump: S.bb, relief: 1.2, rough: 0.88 }); }),
   trim: () => once("trim", () => flatPaint("#ecd9b2", 0.7)),
-  floor: () => once("floor", () => { const m = boxMat(tileCanvas(), 1.2, { rough: 0.32 }); m.envMap = warmEnv(); m.envMapIntensity = 0.35; return m; }),
+  floor: () => once("floor", () => { const m = boxMat(tileCanvas(), 4.8, { rough: 0.32 }); m.envMap = warmEnv(); m.envMapIntensity = 0.35; return m; }),
   plaster: () => once("plaster", () => flatPaint("#f1e0bf", 0.86)),
   oak: () => K.oak("#80492a"),
   oakDk: () => K.oak("#5c331c"),
@@ -227,20 +245,91 @@ const dialTex = (kind: "combo" | "clock") => once(`dial${kind}`, () => texOf(cvs
     q.fillStyle = "#3a2414"; q.font = `bold 40px ${SERIF}`; q.textAlign = "center"; q.fillText("72 HOURS", C, C + 120);
   }
 }), true, false));
+/** brushed steel for the door face: a cool steel base with long straight horizontal streaks, lighter towards the top */
+const brushedTex = () => once("brushed", () => texOf(cvs(512, 512, (q) => {
+  const gr = q.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#dfe7f1"); gr.addColorStop(0.55, "#b9c6d6"); gr.addColorStop(1, "#9eacbf"); q.fillStyle = gr; q.fillRect(0, 0, 512, 512);
+  const R = rnd(77);
+  for (let i = 0; i < 60; i++) { const y = R() * 512, h = 1 + R() * 3, x0 = R() * 200 - 100, L = 260 + R() * 360; q.fillStyle = R() < 0.5 ? `rgba(255,255,255,${0.1 + R() * 0.16})` : `rgba(60,72,92,${0.06 + R() * 0.1})`; q.fillRect(x0, y, L, h); }
+  const sh = q.createLinearGradient(0, 120, 0, 230); sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(0.5, "rgba(255,255,255,0.22)"); sh.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = sh; q.fillRect(0, 120, 512, 110);
+}), true, false));
+/** a dust sack's canvas, wrapped round the lathe (u round, v up the profile, near-isotropic): woven tan canvas drawn as
+ *  faint long crossing lines, soft gathered folds from the neck, a darker crease band under the tie, a cool violet foot
+ *  where it sits in the shade of its neighbours, and the GOLDEN FLEECE / GOLD DUST stamp three times round (every view
+ *  shows one), each turned a little */
+const SACK_V = { neck: 0.775, creaseBot: 0.68, belly: 0.385 };
+const sackTex = (variant: number) => once(`sackTex${variant}`, () => texOf(cvs(1536, 768, (q) => {
+  const W = 1536, H = 768, R = rnd(variant * 97 + 13), Y = (v: number) => (1 - v) * H;
+  const base = new THREE.Color(["#e6c08a", "#dfb67e", "#e9c590", "#dcb07a"][variant % 4]);
+  q.fillStyle = `#${base.getHexString()}`; q.fillRect(0, 0, W, H);
+  // weave: long crossing lines, faint
+  q.lineWidth = 3; for (let y = 0; y < H; y += 22) { q.strokeStyle = `rgba(120,80,40,${0.07 + R() * 0.04})`; q.beginPath(); q.moveTo(0, y + R() * 3); q.lineTo(W, y + R() * 3); q.stroke(); }
+  for (let x = 0; x < W; x += 22) { q.strokeStyle = `rgba(255,240,210,${0.08 + R() * 0.05})`; q.beginPath(); q.moveTo(x + R() * 3, 0); q.lineTo(x + R() * 3, H); q.stroke(); }
+  // gathered folds running down from the neck, fading out over the belly
+  for (let i = 0; i < 16; i++) { const x = (i + R() * 0.6) * (W / 16), yb = Y(SACK_V.belly + 0.05 + R() * 0.1);
+    const gr = q.createLinearGradient(0, Y(SACK_V.neck), 0, yb); gr.addColorStop(0, "rgba(110,66,30,0.32)"); gr.addColorStop(1, "rgba(110,66,30,0)");
+    q.strokeStyle = gr; q.lineWidth = 9 + R() * 8; q.lineCap = "round"; q.beginPath(); q.moveTo(x, Y(SACK_V.neck)); q.quadraticCurveTo(x + (R() - 0.5) * 40, (Y(SACK_V.neck) + yb) / 2, x + (R() - 0.5) * 70, yb); q.stroke();
+    q.strokeStyle = "rgba(255,236,200,0.18)"; q.lineWidth = 5; q.beginPath(); q.moveTo(x + 12, Y(SACK_V.neck)); q.lineTo(x + 18 + (R() - 0.5) * 30, (Y(SACK_V.neck) + yb) / 2); q.stroke(); }
+  // the crease under the tie: a darker band, and the tuft above the tie a touch lighter
+  { const gr = q.createLinearGradient(0, Y(SACK_V.neck), 0, Y(SACK_V.creaseBot)); gr.addColorStop(0, "rgba(96,54,22,0.55)"); gr.addColorStop(0.5, "rgba(96,54,22,0.35)"); gr.addColorStop(1, "rgba(96,54,22,0)"); q.fillStyle = gr; q.fillRect(0, Y(SACK_V.neck), W, Y(SACK_V.creaseBot) - Y(SACK_V.neck)); }
+  { const gr = q.createLinearGradient(0, 0, 0, Y(SACK_V.neck)); gr.addColorStop(0, "rgba(255,240,210,0.25)"); gr.addColorStop(1, "rgba(255,240,210,0)"); q.fillStyle = gr; q.fillRect(0, 0, W, Y(SACK_V.neck)); }
+  // a cool violet foot (where neighbouring sacks shade it)
+  { const gr = q.createLinearGradient(0, Y(0.3), 0, H); gr.addColorStop(0, "rgba(92,70,140,0)"); gr.addColorStop(0.6, "rgba(92,70,140,0.4)"); gr.addColorStop(1, "rgba(80,60,130,0.6)"); q.fillStyle = gr; q.fillRect(0, Y(0.3), W, H - Y(0.3)); }
+  // the stamp, three times round
+  for (let k = 0; k < 3; k++) { const cx = (k + 0.5) * (W / 3), cy = Y(SACK_V.belly), a = (R() - 0.5) * 0.24 + [-0.06, 0.05, 0.02, -0.03][variant % 4];
+    q.save(); q.translate(cx, cy); q.rotate(a); q.globalAlpha = 0.86;
+    q.strokeStyle = "#6e2a18"; q.lineWidth = 7; rrect(q, -190, -96, 380, 192, 26); q.stroke(); q.lineWidth = 3; rrect(q, -176, -82, 352, 164, 18); q.stroke();
+    q.textAlign = "center"; q.textBaseline = "middle"; q.fillStyle = "#6e2a18"; q.font = `bold 50px ${SERIF}`; q.fillText("GOLDEN", 0, -42, 330); q.fillText("FLEECE", 0, 10, 330);
+    q.fillStyle = "#a3261c"; q.font = `bold 36px ${SERIF}`; q.fillText("GOLD DUST", 0, 58, 320); q.restore(); }
+}), true, true));
+/** the red runner: red pile with a worn, paler walking path down the middle, threadbare patches along the edges and a
+ *  grubby foot at the door end (u across, v along; v = 0 at the door end) */
+const runnerTex = () => once("runner", () => texOf(cvs(256, 1024, (q) => {
+  const R = rnd(55); q.fillStyle = "#b31f30"; q.fillRect(0, 0, 256, 1024);
+  for (let i = 0; i < 26; i++) { const y = R() * 1024, h = 20 + R() * 60; q.fillStyle = R() < 0.5 ? "rgba(140,14,30,0.25)" : "rgba(210,60,70,0.16)"; q.fillRect(0, y, 256, h); }
+  // the walking path: a soft pale band, wider and paler near the door end
+  for (let y = 0; y < 1024; y += 8) { const t = y / 1024, w = 70 + 30 * t + Math.sin(y * 0.02) * 10, a = 0.12 + 0.12 * t;
+    const gr = q.createLinearGradient(128 - w, 0, 128 + w, 0); gr.addColorStop(0, "rgba(236,150,140,0)"); gr.addColorStop(0.5, `rgba(236,150,140,${a})`); gr.addColorStop(1, "rgba(236,150,140,0)"); q.fillStyle = gr; q.fillRect(128 - w, y, 2 * w, 8); }
+  // threadbare edges: long irregular pale strips hugging both edges
+  for (const side of [0, 1]) for (let i = 0; i < 6; i++) { const y = R() * 960, h = 60 + R() * 140, w = 10 + R() * 16, x = side ? 256 - w : 0;
+    const gr = q.createLinearGradient(side ? 256 : 0, 0, side ? 256 - w * 1.6 : w * 1.6, 0); gr.addColorStop(0, "rgba(226,176,150,0.55)"); gr.addColorStop(1, "rgba(226,176,150,0)"); q.fillStyle = gr; q.fillRect(side ? x - w * 0.6 : 0, y, w * 1.6, h); }
+  // grubby door end
+  { const gr = q.createLinearGradient(0, 1024, 0, 820); gr.addColorStop(0, "rgba(70,30,24,0.42)"); gr.addColorStop(1, "rgba(70,30,24,0)"); q.fillStyle = gr; q.fillRect(0, 820, 256, 204); }
+}), true, false));
+/** the end panel of a shelf: painted iron with the clerk's chalk tally (long strokes in fives) and a chalked word */
+const tallyTex = (seed: number, word: string) => once(`tally${seed}${word}`, () => texOf(cvs(256, 1024, (q) => {
+  const R = rnd(seed * 13 + 5); q.fillStyle = "#2c5a55"; q.fillRect(0, 0, 256, 1024);
+  { const gr = q.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, "rgba(255,255,255,0.08)"); gr.addColorStop(1, "rgba(0,0,0,0.12)"); q.fillStyle = gr; q.fillRect(0, 0, 256, 1024); }
+  q.strokeStyle = "rgba(240,236,222,0.85)"; q.lineCap = "round"; q.fillStyle = "rgba(240,236,222,0.85)";
+  q.font = `italic bold 40px ${SERIF}`; q.textAlign = "center"; q.fillText(word, 128, 560, 220);
+  const groups = 2 + (seed % 3);
+  for (let gi = 0; gi < groups; gi++) { const gx = 40 + (gi % 2) * 108, gy = 610 + Math.floor(gi / 2) * 120;
+    q.lineWidth = 7; for (let k = 0; k < 4; k++) { const x = gx + k * 18 + (R() - 0.5) * 3; q.beginPath(); q.moveTo(x, gy + (R() - 0.5) * 6); q.lineTo(x + (R() - 0.5) * 6, gy + 84 + (R() - 0.5) * 6); q.stroke(); }
+    q.lineWidth = 6; q.beginPath(); q.moveTo(gx - 10, gy + 70); q.lineTo(gx + 72, gy + 14); q.stroke(); }
+  // a smudge where a sleeve rubbed the chalk
+  const gr = q.createRadialGradient(150, 470, 0, 150, 470, 90); gr.addColorStop(0, "rgba(240,236,222,0.14)"); gr.addColorStop(1, "rgba(240,236,222,0)"); q.fillStyle = gr; q.fillRect(40, 380, 240, 180);
+}), true, false));
 /** the deposit ledger, open: two ruled pages with a red margin rule and the miner's entries */
 const ledgerTex = () => once("ledger", () => texOf(cvs(1024, 640, (q) => {
   q.fillStyle = "#f6ecd2"; q.fillRect(0, 0, 1024, 640);
   const gr = q.createLinearGradient(452, 0, 572, 0); gr.addColorStop(0, "rgba(120,80,40,0)"); gr.addColorStop(0.5, "rgba(120,80,40,0.45)"); gr.addColorStop(1, "rgba(120,80,40,0)"); q.fillStyle = gr; q.fillRect(452, 0, 120, 640);
-  q.strokeStyle = "rgba(70,110,190,0.45)"; q.lineWidth = 2; for (let y = 120; y < 620; y += 38) { q.beginPath(); q.moveTo(30, y); q.lineTo(994, y); q.stroke(); }
-  q.strokeStyle = "rgba(200,40,40,0.7)"; q.lineWidth = 3; for (const x of [96, 102, 360, 620, 626, 880]) { q.beginPath(); q.moveTo(x, 70); q.lineTo(x, 620); q.stroke(); }
-  q.fillStyle = "#3a2414"; q.textBaseline = "alphabetic"; q.font = `bold 34px ${SERIF}`; q.textAlign = "center";
-  q.fillText("GOLDEN FLEECE BANK", 256, 56); q.fillText("DEPOSITS  1871", 768, 56);
-  q.font = `italic 25px ${SERIF}`; q.textAlign = "left"; q.fillStyle = "#2a1d40";
+  // every page keeps a clear margin (8 % at the outer edges, more at the gutter) so no letter ever reaches a page edge;
+  // three columns per page (date | name | ounces) with a ruled gap between the date and the name
+  const pg = [{ x0: 48, x1: 452 }, { x0: 586, x1: 976 }];
+  q.strokeStyle = "rgba(70,110,190,0.45)"; q.lineWidth = 2;
+  for (const p of pg) for (let y = 120; y < 600; y += 38) { q.beginPath(); q.moveTo(p.x0 - 8, y); q.lineTo(p.x1 + 8, y); q.stroke(); }
+  q.strokeStyle = "rgba(200,40,40,0.7)"; q.lineWidth = 3;
+  for (const x of [134, 139, 588 + 88, 593 + 88]) { q.beginPath(); q.moveTo(x, 76); q.lineTo(x, 596); q.stroke(); }
+  q.fillStyle = "#3a2414"; q.textBaseline = "alphabetic"; q.font = `bold 30px ${SERIF}`; q.textAlign = "center";
+  q.fillText("GOLDEN FLEECE BANK", 250, 58, 380); q.fillText("DEPOSITS  1871", 781, 58, 360);
+  q.font = `italic 23px ${SERIF}`; q.fillStyle = "#2a1d40";
+  const row = (p: { x0: number; x1: number }, i: number, d: string, w: string, oz: string, dateW: number) => { const y = 150 + i * 38;
+    q.textAlign = "left"; if (d) q.fillText(d, p.x0, y, dateW - 14); q.fillText(w, p.x0 + dateW, y, (oz ? p.x1 - 108 : p.x1) - (p.x0 + dateW));
+    if (oz) { q.textAlign = "right"; q.fillText(oz, p.x1, y, 100); } };
   const L: [string, string, string][] = [["June 2", "Whitmore, S. P.", "1,240 oz"], ["June 3", "Whitmore, S. P.", "980 oz"], ["June 5", "Whitmore, S. P.", "2,115 oz"], ["June 7", "Whitmore, S. P.", "1,760 oz"], ["June 9", "Gold dust, 40 sacks", "3,200 oz"], ["June 10", "Bars, 60", "24,000 oz"], ["June 12", "Nuggets, case", "412 oz"]];
-  L.forEach(([d, w, oz], i) => { const y = 150 + i * 38; q.fillText(d, 30, y); q.fillText(w, 112, y); q.fillText(oz, 372, y); });
-  const R: [string, string, string][] = [["June 13", "Whitmore, S. P.", "2,030 oz"], ["June 14", "Contract of Carriage", ""], ["", "fastest boat to the Mint", ""], ["", "$500 the trip", ""], ["", "$100 bonus each trip", ""], ["", "Total in vault", "41,640 oz"]];
-  R.forEach(([d, w, oz], i) => { const y = 150 + i * 38; q.fillText(d, 546, y); q.fillText(w, 636, y); q.fillText(oz, 890, y); });
-  q.strokeStyle = "#2a1d40"; q.lineWidth = 3; q.beginPath(); q.moveTo(886, 360); q.lineTo(990, 360); q.moveTo(886, 366); q.lineTo(990, 366); q.stroke();
+  L.forEach(([d, w, oz], i) => row(pg[0], i, d, w, oz, 98));
+  const R: [string, string, string][] = [["June 13", "Whitmore, S. P.", "2,030 oz"], ["June 14", "Contract of Carriage", ""], ["", "Fastest boat to the Mint", ""], ["", "$500 the trip", ""], ["", "$100 bonus each trip", ""], ["", "Total in vault", "41,640 oz"]];
+  R.forEach(([d, w, oz], i) => row(pg[1], i, d, w, oz, 102));
+  q.strokeStyle = "#2a1d40"; q.lineWidth = 3; q.beginPath(); q.moveTo(870, 356); q.lineTo(976, 356); q.moveTo(870, 362); q.lineTo(976, 362); q.stroke();
 }), true, false));
 /** a 4-point star glint (additive) */
 const glintTex = () => once("glint", () => { const t = texOf(cvs(128, 128, (q) => {
@@ -327,8 +416,8 @@ function barGeo() {
     return geo;
   });
 }
-/** a coin: a solid disc with a bevelled edge (a double eagle, chunky) */
-const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.036, 0], [0.04, 0.0025], [0.04, 0.0065], [0.036, 0.009], [0.0001, 0.009]].map(([r, y]) => new THREE.Vector2(r, y)), 16));
+/** a big cartoon coin (about 2.5 x a real double eagle): a solid disc with a rounded edge */
+const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.118, 0], [0.128, 0.006], [0.13, 0.013], [0.128, 0.02], [0.118, 0.026], [0.0001, 0.026]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
 
 /** a smooth gold nugget (props2's lumpy ball, in the vault's gold) */
 function nug(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
@@ -363,11 +452,14 @@ function vaultDoor() {
   add(D, ringZ(0.84, [[1.14, 0.13, 0.15]]), B);
   { const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.12, 96), new THREE.MeshStandardMaterial({ map: ringTex("GOLDEN FLEECE BANK ★ COPPER LANDING ★ ", 0.86 / 1.12, "#1f3157", "#f6cd5c", "#f6cd5c"), roughness: 0.3, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 }));
     r.position.z = 0.1505; D.add(r); }
-  // raised boss under the wheel
-  add(D, steppedZ([[0.36, 0.13, 0.17], [0.27, 0.17, 0.2]]), S);
+  // the polished face inside the band: brushed steel, long straight horizontal streaks (no rings anywhere)
+  { const f = new THREE.Mesh(new THREE.CircleGeometry(0.85, 72), new THREE.MeshStandardMaterial({ map: brushedTex(), color: "#ffffff", metalness: 0.7, roughness: 0.32, envMap: coolEnv(), envMapIntensity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 }));
+    f.position.z = 0.1356; f.userData.noInk = true; D.add(f); }
+  // one smooth low boss under the wheel (a single soft dome, so the ink draws one outline, not a ring of steps)
+  { const b = lathe(faceZ(D, 0, 0, 0.13), [[0.3, 0], [0.29, 0.02], [0.25, 0.045], [0.18, 0.062], [0.09, 0.07], [0, 0.072]], S, 48); b.userData.noInk = true; }
   // the handwheel
   const W = g(); W.position.z = 0.2; D.add(W);
-  lathe(faceZ(W, 0, 0, 0), [[0, 0], [0.2, 0], [0.2, 0.035], [0.15, 0.06], [0.12, 0.13], [0.15, 0.16], [0.15, 0.2], [0.1, 0.225], [0, 0.23]], B, 40);
+  { const h = lathe(faceZ(W, 0, 0, 0), [[0, 0], [0.17, 0], [0.165, 0.04], [0.15, 0.08], [0.125, 0.13], [0.09, 0.17], [0.045, 0.195], [0, 0.2]], B, 40); h.userData.noInk = true; }
   const rim = mesh(new THREE.TorusGeometry(0.52, 0.042, 14, 72), B); rim.position.z = 0.16; W.add(rim);
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2;
     const sp = mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.56, 12), B); sp.position.set(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.16); sp.rotation.z = a - Math.PI / 2; W.add(sp);
@@ -376,7 +468,7 @@ function vaultDoor() {
   // combination dial (top) and the maker's plate (bottom)
   { const q = faceZ(D, 0, 0.7, 0.15); lathe(q, [[0, 0], [0.15, 0], [0.15, 0.02], [0.135, 0.04], [0.0, 0.04]], B, 40);
     const f = new THREE.Mesh(new THREE.CircleGeometry(0.12, 40), new THREE.MeshStandardMaterial({ map: dialTex("combo"), roughness: 0.4 })); f.position.set(0, 0.7, 0.192); D.add(f);
-    lathe(faceZ(D, 0, 0.7, 0.19), [[0, 0], [0.05, 0], [0.045, 0.03], [0.04, 0.06], [0, 0.065]], Sd, 24);
+    lathe(faceZ(D, 0, 0.7, 0.19), [[0, 0], [0.05, 0], [0.047, 0.025], [0.04, 0.05], [0.022, 0.064], [0, 0.067]], B, 24);
     const mk = mesh(new THREE.ConeGeometry(0.022, 0.05, 3), B); mk.position.set(0, 0.86, 0.155); mk.rotation.z = Math.PI; D.add(mk); }
   { box(D, 0.5, 0.19, 0.02, B, 0, -0.81, 0.14, 0.008);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.155), new THREE.MeshStandardMaterial({ map: signTex([["GEOCIST SAFE & LOCK CO.", 0.42], ["CINCINNATI, O.  ·  1869", 0.3]], 1024, 340, "#d6a443", "#3a210e", { border: "#3a210e" }), metalness: 0.55, roughness: 0.35, envMap: warmEnv(), envMapIntensity: 0.6 }));
@@ -428,35 +520,36 @@ function barPile(G: Gold, p: THREE.Object3D, x0: number, x1: number, y: number, 
     for (let l = 0; l < L && n - l > 0; l++) { const m = n - l, w = m * 0.31;
       for (let i = 0; i < m; i++) G.bars.add(p, x0 + (x1 - x0 - w) / 2 + 0.155 + i * 0.31 + (r() - 0.5) * 0.01, y + l * 0.086, z + (r() - 0.5) * 0.008, 0, (r() - 0.5) * 0.03, 0); } });
 }
-/** a heap of coins in the cartoon manner: a lumpy gold mound (a main hump and three lobes) with big coins lying on its
- *  slopes, a few standing on edge, a skirt of loose ones on the floor. Same gold for mound and coins, coins not inked:
- *  the heap reads as one shining mass with solid discs on it, never as a pattern of rings */
-function coinHeap(G: Gold, p: THREE.Object3D, x: number, z: number, R: number, H: number, seed: number) {
-  const r = rng(seed), lobes: [number, number, number, number][] = [[0, 0, H, R * 0.62]];
-  for (let i = 0; i < 3; i++) { const a = seed + i * 2.1 + r() * 0.6; lobes.push([Math.cos(a) * R * 0.48, Math.sin(a) * R * 0.48, H * (0.45 + 0.2 * r()), R * (0.32 + 0.12 * r())]); }
+/** a heap of coins in the cartoon manner: ONE smooth sculpted gold mound (a main hump and two soft lobes), with only a
+ *  handful (5-8) of big coins lying on its slopes, one or two standing on edge, and two or three loose ones on the floor.
+ *  The coins are not inked and their faces sit within about 10 % of their rims: the heap reads as one shining mass with
+ *  a few solid discs on it, never as a pattern of rings */
+function coinHeap(G: Gold, p: THREE.Object3D, x: number, z: number, R: number, H: number, seed: number, nCoins = 7) {
+  const r = rng(seed), lobes: [number, number, number, number][] = [[0, 0, H, R * 0.66]];
+  for (let i = 0; i < 2; i++) { const a = seed + i * 2.6 + r() * 0.6; lobes.push([Math.cos(a) * R * 0.45, Math.sin(a) * R * 0.45, H * (0.5 + 0.15 * r()), R * (0.42 + 0.1 * r())]); }
   const h = (u: number, v: number) => { let y = 0; for (const [lx, lz, lh, lw] of lobes) y = Math.max(y, lh * Math.exp(-((u - lx) ** 2 + (v - lz) ** 2) / (lw * lw)));
-    const d = Math.min(1, Math.hypot(u, v) / R); return y * (1 - d ** 6) - 0.01; };
-  const nr = 18, ns = 64, pos: number[] = [], idx: number[] = [];
-  for (let i = 0; i <= nr; i++) for (let j = 0; j < ns; j++) { const rho = (i / nr) * R * (1 + 0.04 * Math.sin(j * 0.7 + seed)), a = (j / ns) * Math.PI * 2, u = Math.cos(a) * rho, v = Math.sin(a) * rho; pos.push(u, h(u, v), v); }
+    const d = Math.min(1, Math.hypot(u, v) / R); return y * (1 - d ** 4) - 0.004; };
+  const nr = 30, ns = 96, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= nr; i++) for (let j = 0; j < ns; j++) { const rho = Math.max(0.0005, (i / nr) * R), a = (j / ns) * Math.PI * 2, u = Math.cos(a) * rho, v = Math.sin(a) * rho; pos.push(u, Math.max(0, h(u, v)), v); }
   for (let i = 0; i < nr; i++) for (let j = 0; j < ns; j++) { const a0 = i * ns + j, a1 = i * ns + ((j + 1) % ns), b0 = a0 + ns, b1 = a1 + ns; idx.push(a0, a1, b0, a1, b1, b0); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const o = mesh(geo, M.gold()); o.position.set(x, 0, z); p.add(o);
-  const up = new THREE.Vector3(0, 1, 0), N = Math.round((Math.PI * R * R * 1.15 * 0.8) / (Math.PI * 0.056 * 0.056)), e = 0.01;
-  for (let i = 0; i < N; i++) { const rho = Math.sqrt(r()) * 0.93 * R, phi = r() * Math.PI * 2, u = Math.cos(phi) * rho, v = Math.sin(phi) * rho, y = h(u, v);
-    if (y < 0.02) continue;
+  const o = mesh(geo, M.goldHeap()); o.position.set(x, 0, z); p.add(o);
+  const up = new THREE.Vector3(0, 1, 0), e = 0.01;
+  const placed: [number, number][] = [];
+  for (let i = 0, tries = 0; i < nCoins && tries < 400; tries++) { const rho = (0.25 + 0.6 * r()) * R, phi = r() * Math.PI * 2, u = Math.cos(phi) * rho, v = Math.sin(phi) * rho, y = h(u, v);
+    if (y < 0.03 || placed.some(([pu, pv]) => Math.hypot(pu - u, pv - v) < 0.3)) continue;
+    placed.push([u, v]); i++;
     const n = new THREE.Vector3(-(h(u + e, v) - h(u - e, v)) / (2 * e), 1, -(h(u, v + e) - h(u, v - e)) / (2 * e)).normalize();
-    const stand = r() < 0.05, q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(stand ? 1.25 : (r() - 0.5) * 0.5, r() * 6, stand ? 0 : (r() - 0.5) * 0.5)));
-    G.coins.addQ(p, new THREE.Vector3(x + u, y - (stand ? 0.02 : 0.003), z + v), q, 1.4); }
-  for (let i = 0; i < 10; i++) { const a = r() * Math.PI * 2, d = R * (1.0 + r() * 0.3); G.coins.add(p, x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, (r() - 0.5) * 0.1, r() * 6, (r() - 0.5) * 0.1, 1.4); }
+    const stand = i % 4 === 1, q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(stand ? 1.3 : (r() - 0.5) * 0.3, r() * 6, 0)));
+    G.coins.addQ(p, new THREE.Vector3(x + u, y - (stand ? 0.05 : 0.008), z + v), q, 1); }
+  for (let i = 0; i < 2; i++) { const a = seed * 1.3 + i * 2.4, d = R * (1.08 + 0.12 * i); G.coins.add(p, x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, r() * 6, 0, 0.9); }
   G.glints.push(new THREE.Vector3(x - R * 0.1, H * 1.0, z + R * 0.15), new THREE.Vector3(x + R * 0.45, H * 0.55, z + R * 0.45));
   return h;
 }
-/** a column of coins (slightly uneven) */
-const coinStack = (G: Gold, p: THREE.Object3D, x: number, z: number, n: number, seed: number) => { const r = rng(seed); for (let i = 0; i < n; i++) G.coins.add(p, x + (r() - 0.5) * 0.006, i * 0.0082, z + (r() - 0.5) * 0.006, 0, r() * 6, 0); };
 
 /** iron cage shelving along x (front towards +z): angle-iron uprights, oak shelf boards with an iron lip, a cornice;
  *  every level stacked with bars; `gates`: the middle bay gets two barred gates swung open, one with a padlock */
-function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], bays: number, seed: number, gates = false) {
+function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], bays: number, seed: number, gates = false, ends: [number, number] = [0, 0]) {
   const S = g(), I = M.iron(), r = rng(seed), bw = L / bays;
   for (let b = 0; b <= bays; b++) { const x = -L / 2 + b * bw;
     for (const z of [-Dp / 2 + 0.03, Dp / 2 - 0.03]) box(S, 0.06, H, 0.06, I, x, 0, z, 0.008);
@@ -467,7 +560,7 @@ function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], 
   levels.forEach((y, li) => { for (let b = 0; b < bays; b++) {
     const x0 = -L / 2 + b * bw + 0.06, x1 = x0 + bw - 0.12, k = r();
     if (li > 0 && k < 0.14) { // a pair of dust sacks and a short stack of bars
-      for (const [u, s] of [[0.22, 0.68], [0.55, 0.62]]) { const sk = sack2(S, x0 + u, -0.02, s, r() * 6); sk.position.y = y; }
+      for (const [u, s] of [[0.22, 0.68], [0.55, 0.62]]) { const sk = vaultSack(S, x0 + u, -0.02, s, -0.4 + r() * 0.8, Math.floor(r() * 12)); sk.position.y = y; }
       barPile(G, S, x0 + 0.8, x1, y, [-Dp / 2 + 0.11, Dp / 2 - 0.12], [2, 1], r);
     } else barPile(G, S, x0, x1, y, [-Dp / 2 + 0.11, Dp / 2 - 0.12], [3 + (r() < 0.6 ? 1 : 0), 2 + (r() < 0.6 ? 1 : 0)], r);
   } });
@@ -484,51 +577,87 @@ function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], 
       span(Gt, [sgn * 0.03, 0.15, 0], [sgn * (gw - 0.03), H / 2, 0], 0.035, 0.03, I);
       if (sgn > 0) { box(Gt, 0.12, 0.14, 0.025, M.brass(), sgn * (gw - 0.06), H / 2 - 0.2, 0.03, 0.01); }
     } }
+  // end panels: painted iron boards with the clerk's chalk tally and a brass number plate (No. 1-6) at eye height
+  ends.forEach((no, k) => { if (!no) return; const sx = k ? 1 : -1;
+    box(S, 0.03, H - 0.02, Dp + 0.02, M.ironDk(), sx * (L / 2 + 0.05), 0.02, 0, 0.008);
+    const pnl = new THREE.Mesh(new THREE.PlaneGeometry(Dp - 0.04, H - 0.12), new THREE.MeshStandardMaterial({ map: tallyTex(no, ["BARS", "400s", "CHECKED", "BARS", "DUST", "NUGGETS"][(no - 1) % 6]), roughness: 0.75 }));
+    pnl.rotation.y = sx * Math.PI / 2; pnl.position.set(sx * (L / 2 + 0.067), (H - 0.02) / 2 + 0.02, 0); S.add(pnl);
+    box(S, 0.016, 0.16, 0.24, M.brassDk(), sx * (L / 2 + 0.072), 1.5, 0, 0.006);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.13), new THREE.MeshStandardMaterial({ map: signTex([[`No. ${no}`, 1]], 384, 240, "#e0ad4a", "#2a1608", { border: "#2a1608" }), metalness: 0.5, roughness: 0.32, envMap: warmEnv(), envMapIntensity: 0.6 }));
+    pl.rotation.y = sx * Math.PI / 2; pl.position.set(sx * (L / 2 + 0.0815), 1.58, 0); S.add(pl); });
   return S;
 }
 
-// ---------------- the gilded ram's head on its cartouche, with a sunburst and the GOLDEN FLEECE ribbon ----------------
-/** tapered spiral horn: a tube along a spiral that shrinks its radius toward the tip */
-function horn(p: THREE.Object3D, sx: number, m: THREE.Material) {
-  const pts: THREE.Vector3[] = [], n = 40;
-  for (let i = 0; i <= n; i++) { const t = i / n, a = 2.4 - t * 5.6, rr = 0.17 * (1 - 0.6 * t); pts.push(new THREE.Vector3(sx * (0.22 + Math.cos(a) * rr), 0.06 + Math.sin(a) * rr, -0.05 + 0.16 * t)); }
-  const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 80, 1, 14, false), P = geo.attributes.position;
-  for (let i = 0; i <= 80; i++) { const t = i / 80, c = curve.getPointAt(t), rad = 0.068 * (1 - t) + 0.017 * t;
-    for (let j = 0; j <= 14; j++) { const k = i * 15 + j, v = new THREE.Vector3().fromBufferAttribute(P, k).sub(c).multiplyScalar(rad); P.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z); } }
-  geo.computeVertexNormals(); p.add(mesh(geo, m));
-  // a rounded tip cap
-  const tip = mesh(new THREE.SphereGeometry(0.017, 10, 8), m); tip.position.copy(curve.getPointAt(1)); p.add(tip);
+// ---------------- the golden fleece on its cartouche, with a sunburst and the GOLDEN FLEECE ribbon ----------------
+/** the golden fleece (the bank's emblem, the same idea as the pediment on Front Street): a ram's hide slung by a sling
+ *  from a gilt bar, its body folded and sagging with a big lobed fleece edge, the head hanging at the left (a short blunt
+ *  muzzle, a big-lobed forelock, a closed eye, a horn curled tight and solid against the head), four legs hanging with
+ *  hoof bands, a curl of tail. Long carved lines suggest the locks of wool. In the x-y plane facing +z, about 1.15 wide */
+function fleeceEmblem() {
+  const F = g(), m = M.gold(), m2 = M.goldHeap(), TAU = Math.PI * 2;
+  const ex = (sh: THREE.Shape, d: number, mat: THREE.Material = m, bv = 0.022, bend = 0) => {
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 3, curveSegments: 14 }); geo.translate(0, 0, -d / 2);
+    if (bend) { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i); P.setZ(i, P.getZ(i) - bend * x * x); } geo.computeVertexNormals(); }
+    const o = mesh(geo, mat); F.add(o); return o; };
+  // the bar, its finials and the brackets that hold it off the cartouche
+  { const b = mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.0, 18), m2); b.rotation.z = Math.PI / 2; b.position.set(0, 0.27, 0.03); F.add(b);
+    for (const sx of [-1, 1]) { const f = mesh(new THREE.SphereGeometry(0.05, 18, 12), m2); f.scale.set(1.2, 0.9, 0.9); f.position.set(sx * 0.53, 0.27, 0.03); F.add(f); } }
+  // the body: a sagging hide with a big-lobed fleece edge, bent back at both ends as if wrapped round
+  { const sh = new THREE.Shape(), N = 90;
+    for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, k = 1 + 0.07 * Math.max(0, Math.sin(a * 8 + 0.4)), px = Math.cos(a) * 0.42 * k, py = Math.sin(a) * 0.15 * k - 0.07 * Math.cos(a) ** 2 + 0.03;
+      if (i) sh.lineTo(px, py); else sh.moveTo(px, py); }
+    const o = ex(sh, 0.07, m, 0.03, 0.25); o.position.set(0.02, 0, 0); }
+  // locks of wool: long carved curving lines over the body (lines, never dots)
+  for (let i = 0; i < 5; i++) { const x0 = -0.3 + i * 0.15, pts: V3[] = [];
+    for (let k = 0; k <= 8; k++) { const t = k / 8, y = 0.1 - t * 0.2, x = x0 + 0.04 * Math.sin(t * 5 + i); pts.push([x, y, 0.072 - 0.25 * x * x]); }
+    tube(F, pts, 0.008, m2, 20); }
+  // the sling round its middle up over the bar
+  { const sh = new THREE.Shape(); sh.moveTo(-0.075, -0.17); sh.lineTo(0.075, -0.17); sh.lineTo(0.05, 0.3); sh.lineTo(-0.05, 0.3); sh.closePath(); const o = ex(sh, 0.035, m2, 0.012); o.position.z = 0.09; }
+  // four hanging legs (front pair under the head side, hind pair to the right), each with a hoof band
+  for (const [lx, ang, len] of [[-0.27, 0.12, 0.3], [-0.15, -0.04, 0.27], [0.17, 0.05, 0.28], [0.3, -0.13, 0.31]] as [number, number, number][]) {
+    const L = new THREE.Shape(); L.moveTo(-0.05, 0); L.lineTo(0.05, 0); L.quadraticCurveTo(0.035, -len * 0.5, 0.032, -len * 0.82); L.lineTo(0.045, -len); L.lineTo(-0.04, -len); L.lineTo(-0.032, -len * 0.82); L.quadraticCurveTo(-0.035, -len * 0.5, -0.05, 0); L.closePath();
+    const o = ex(L, 0.05, m, 0.014); o.position.set(lx, -0.06, 0.0 - 0.25 * lx * lx); o.rotation.z = ang;
+    const hf = mesh(new THREE.BoxGeometry(0.085, 0.022, 0.07), m2); hf.position.set(0, -len * 0.82 - 0.01, 0); o.add(hf); }
+  // the tail: one fat curl at the right
+  { const t = new THREE.Shape(); t.moveTo(0.38, 0.06); t.quadraticCurveTo(0.56, 0.08, 0.55, -0.1); t.quadraticCurveTo(0.54, -0.2, 0.47, -0.17); t.quadraticCurveTo(0.5, -0.06, 0.38, -0.05); t.closePath(); const o = ex(t, 0.05, m, 0.018); o.position.z = -0.03; }
+  // the head, hanging down at the left: broad brow, a short blunt wedge of a muzzle
+  const Hd = g(); Hd.position.set(-0.43, 0.0, 0.04); Hd.rotation.z = -0.25; F.add(Hd);
+  { const sh = new THREE.Shape(); sh.moveTo(0.06, 0.1); sh.quadraticCurveTo(-0.08, 0.14, -0.12, 0.02); sh.quadraticCurveTo(-0.15, -0.12, -0.12, -0.2); sh.quadraticCurveTo(-0.08, -0.26, -0.0, -0.25); sh.quadraticCurveTo(0.06, -0.22, 0.07, -0.12); sh.quadraticCurveTo(0.1, 0.0, 0.06, 0.1); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 4, curveSegments: 14 }); geo.translate(0, 0, -0.04); Hd.add(mesh(geo, m)); }
+  // a blunt muzzle pad (a soft wedge), a mouth line, a closed-lid eye (a single arc), a leaf ear
+  { const mz = mesh(new THREE.SphereGeometry(0.075, 20, 14), m); mz.scale.set(1.05, 0.7, 0.75); mz.position.set(-0.04, -0.2, 0.05); Hd.add(mz); }
+  tube(Hd, [[-0.08, -0.235, 0.1], [-0.04, -0.25, 0.105], [0.0, -0.235, 0.1]], 0.007, M.brassDk(), 8);
+  tube(Hd, [[-0.095, -0.06, 0.085], [-0.065, -0.08, 0.095], [-0.03, -0.065, 0.088]], 0.009, M.navy(), 10);
+  tube(Hd, [[-0.1, -0.035, 0.08], [-0.065, -0.045, 0.09], [-0.025, -0.038, 0.084]], 0.006, M.brassDk(), 10);
+  { const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.5, 0.55, 0.5); ear.position.set(0.1, -0.02, 0.02); ear.rotation.z = -0.6; Hd.add(ear); }
+  // forelock: three big lobes of fleece over the brow
+  for (const [fx, fy, fs] of [[-0.07, 0.08, 0.05], [-0.0, 0.11, 0.055], [-0.11, 0.03, 0.042]] as V3[]) { const c = mesh(new THREE.SphereGeometry(fs, 16, 12), m2); c.scale.set(1.1, 0.85, 0.8); c.position.set(fx, fy, 0.05); Hd.add(c); }
+  // the horn: a tight spiral whose turns overlap (no open hole) over a solid boss, wrapped against the side of the head
+  { const pts: THREE.Vector3[] = [], n = 40;
+    for (let i = 0; i <= n; i++) { const t = i / n, a = 1.9 - t * TAU * 1.15, rr = 0.085 * (1 - 0.72 * t); pts.push(new THREE.Vector3(0.045 + Math.cos(a) * rr, 0.0 + Math.sin(a) * rr, 0.08 + 0.02 * t)); }
+    const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 60, 1, 12, false), P = geo.attributes.position;
+    for (let i = 0; i <= 60; i++) { const t = i / 60, c = curve.getPointAt(t), rad = 0.042 * (1 - t) + 0.022 * t;
+      for (let j = 0; j <= 12; j++) { const k = i * 13 + j, v = new THREE.Vector3().fromBufferAttribute(P, k).sub(c).multiplyScalar(rad); P.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z); } }
+    geo.computeVertexNormals(); Hd.add(mesh(geo, m2));
+    const boss = mesh(new THREE.SphereGeometry(0.05, 16, 12), m2); boss.scale.set(1, 1, 0.6); boss.position.set(0.045, 0.0, 0.09); Hd.add(boss);
+    const tip = mesh(new THREE.SphereGeometry(0.022, 10, 8), m2); tip.position.copy(curve.getPointAt(1)); Hd.add(tip); }
+  return F;
 }
 function ramHead(withRibbon = true) {
-  const R = g(), m = M.gold(), m2 = M.goldHeap();
+  const R = g(), m2 = M.goldHeap();
   // sunburst rays behind (long thin wedges, alternating lengths)
-  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + 0.09, L = i % 2 ? 0.78 : 1.05, sh = new THREE.Shape(); sh.moveTo(0, -0.05); sh.lineTo(L, 0); sh.lineTo(0, 0.05); sh.closePath();
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + 0.09, L = i % 2 ? 0.82 : 1.1, sh = new THREE.Shape(); sh.moveTo(0, -0.05); sh.lineTo(L, 0); sh.lineTo(0, 0.05); sh.closePath();
     const ry = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }), m2); ry.rotation.z = a; ry.position.z = -0.14; R.add(ry); }
   // cartouche: an oval plate with a moulded rim
-  { const sh = new THREE.Shape(); sh.absellipse(0, 0, 0.52, 0.44, 0, Math.PI * 2, false, 0);
+  { const sh = new THREE.Shape(); sh.absellipse(0, 0, 0.62, 0.5, 0, Math.PI * 2, false, 0);
     const c = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 3, curveSegments: 48 }), M.navy()); c.position.z = -0.12; R.add(c);
-    const rim = mesh(new THREE.TorusGeometry(1, 0.035, 10, 72), m2); rim.scale.set(0.55, 0.47, 1); rim.position.z = -0.06; R.add(rim); }
-  // the head: one long tapering face (a wide brow between the horns narrowing to a rounded muzzle), almond eyes under
-  // heavy lids, leaf ears under the horns, the spiral horns
-  const H = g(); H.position.set(0, 0.02, 0.0); H.rotation.x = 0.18; R.add(H);
-  { const geo = new THREE.SphereGeometry(0.2, 36, 28), P = geo.attributes.position;
-    for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const t = Math.min(1, Math.max(0, (y + 0.2) / 0.4));
-      x *= 0.64 + 0.36 * Math.pow(t, 0.8); z *= 0.62 + 0.3 * t; z += 0.06 * (1 - t) * (z > 0 ? 1 : 0.3); y *= 1.5; P.setXYZ(i, x, y, z); }
-    geo.computeVertexNormals(); const hd = mesh(geo, m); hd.position.set(0, -0.05, 0.04); H.add(hd); }
-  { const mz = mesh(new THREE.SphereGeometry(0.075, 24, 16), m); mz.scale.set(1.45, 1.0, 1.05); mz.position.set(0, -0.29, 0.1); H.add(mz); }
-  for (const sx of [-1, 1]) {
-    const ey = mesh(new THREE.SphereGeometry(0.03, 16, 10), M.navy()); ey.scale.set(1.5, 0.75, 0.55); ey.position.set(sx * 0.085, 0.0, 0.192); ey.rotation.z = sx * -0.35; H.add(ey);
-    tube(H, [[sx * 0.035, 0.022, 0.2], [sx * 0.085, 0.042, 0.205], [sx * 0.135, 0.018, 0.185]], 0.015, m, 12);
-    const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.6, 0.5, 0.7); ear.position.set(sx * 0.2, -0.13, 0.0); ear.rotation.z = sx * -0.85; H.add(ear);
-    horn(H, sx, m);
-  }
-  // forelock: three soft curls of fleece over the brow (big lumps, not dots)
-  for (let i = 0; i < 3; i++) { const c = mesh(new THREE.SphereGeometry(0.055, 16, 12), m); c.scale.set(1, 0.7, 0.8); c.position.set((i - 1) * 0.07, 0.17 + (i === 1 ? 0.025 : 0), 0.1); H.add(c); }
+    const rim = mesh(new THREE.TorusGeometry(1, 0.035, 10, 72), m2); rim.scale.set(0.65, 0.53, 1); rim.position.z = -0.06; R.add(rim); }
+  const F = fleeceEmblem(); F.position.set(0.02, 0.02, 0.0); R.add(F);
   if (withRibbon) {
     const geo = new THREE.PlaneGeometry(1.5, 0.22, 30, 1), P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), u = x / 0.75; P.setXYZ(i, x, P.getY(i) + 0.08 * u * u, 0.08 - 0.16 * u * u); }
     geo.computeVertexNormals();
-    const rb = mesh(geo, new THREE.MeshStandardMaterial({ map: signTex([["GOLDEN FLEECE", 1]], 1024, 150, "#b21f2e", "#ffd25a", { shadow: "#5a0a12" }), roughness: 0.75 })); rb.position.set(0, -0.55, 0.05); R.add(rb);
+    const rb = mesh(geo, new THREE.MeshStandardMaterial({ map: signTex([["GOLDEN FLEECE", 1]], 1024, 150, "#b21f2e", "#ffd25a", { shadow: "#5a0a12" }), roughness: 0.75 })); rb.position.set(0, -0.6, 0.08); R.add(rb);
     for (const sx of [-1, 1]) { const t = mesh(new THREE.BoxGeometry(0.22, 0.2, 0.012), M.velvetDk()); t.position.set(sx * 0.82, -0.47, -0.08); t.rotation.set(0, sx * 0.6, sx * -0.25); R.add(t); }
   }
   return R;
@@ -589,15 +718,16 @@ function ledgerDesk(lights: THREE.PointLight[], flames: THREE.Mesh[]) {
   box(G, 1.5, 0.22, 0.62, oak, 0, 0.66, 0, 0.012);  // carcass (drawer box)
   for (const x of [-0.36, 0.36]) { box(G, 0.6, 0.16, 0.02, dk, x, 0.69, 0.31, 0.008); box(G, 0.12, 0.03, 0.02, M.brass(), x, 0.76, 0.326, 0.006); }
   // sloped writing top (rises to the back)
-  const T = g(); T.position.set(-0.22, 0.88, 0.0); T.rotation.x = 0.2; G.add(T);
-  box(T, 1.02, 0.04, 0.6, oak, 0, -0.02, 0, 0.01); box(T, 1.02, 0.03, 0.025, dk, 0, 0.02, 0.29, 0.006);
+  const T = g(); T.position.set(-0.18, 0.88, 0.0); T.rotation.x = 0.2; G.add(T);
+  box(T, 0.9, 0.04, 0.6, oak, 0, -0.02, 0, 0.01); box(T, 0.9, 0.03, 0.025, dk, 0, 0.02, 0.29, 0.006);
   // the ledger: leather boards, two page blocks rising in a V to the spine, the spread on top, a ribbon
-  const Lg = g(); Lg.position.set(0, 0.02, 0.02); T.add(Lg);
+  // (the page blocks stay below the printed spread everywhere, so no block edge ever covers the writing)
+  const Lg = g(); Lg.position.set(0.05, 0.02, 0.02); T.add(Lg);
   box(Lg, 0.84, 0.02, 0.5, M.leather(), 0, 0, 0, 0.008);
-  for (const sx of [-1, 1]) { const pb = box(Lg, 0.4, 0.045, 0.46, M.paper(), sx * 0.205, 0.018, 0, 0.006); pb.rotation.z = sx * -0.04; }
-  const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.46, 16, 1), new THREE.MeshStandardMaterial({ map: ledgerTex(), roughness: 0.85 }));
-  { const P = sp.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const u = Math.abs(P.getX(i)) / 0.41; P.setZ(i, -0.022 * Math.exp(-u * u * 40) + 0.01 * u); } sp.geometry.computeVertexNormals(); }
-  sp.rotation.x = -Math.PI / 2; sp.position.y = 0.066; Lg.add(sp);
+  for (const sx of [-1, 1]) box(Lg, 0.37, 0.036, 0.46, M.paper(), sx * 0.225, 0.016, 0, 0.006);
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.46, 32, 1), new THREE.MeshStandardMaterial({ map: ledgerTex(), roughness: 0.85 }));
+  { const P = sp.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const u = Math.abs(P.getX(i)) / 0.41; P.setZ(i, -0.012 * Math.exp(-u * u * 60) + 0.006 * Math.min(1, u * 1.5)); } sp.geometry.computeVertexNormals(); }
+  sp.rotation.x = -Math.PI / 2; sp.position.y = 0.062; Lg.add(sp);
   tube(Lg, [[0.0, 0.07, -0.22], [0.02, 0.06, 0.0], [0.05, 0.02, 0.27], [0.06, -0.08, 0.3]], 0.008, M.velvet(), 12);
   // gallery shelf at the back with inkwell, quill and lamp
   box(G, 1.5, 0.05, 0.2, oak, 0, 1.0, -0.22, 0.01); box(G, 1.5, 0.12, 0.03, dk, 0, 1.05, -0.315, 0.008);
@@ -653,7 +783,10 @@ function stanchion(p: THREE.Object3D, x: number, z: number) {
   lathe(p, [[0, 0], [0.17, 0], [0.17, 0.025], [0.12, 0.05], [0.05, 0.09], [0.035, 0.14], [0.03, 0.78], [0.045, 0.8], [0.045, 0.83], [0.03, 0.85], [0.055, 0.89], [0.06, 0.93], [0.045, 0.97], [0, 0.98]], M.brass(), 28, x, 0, z);
 }
 function velvetRope(p: THREE.Object3D, a: V3, b: V3, sag = 0.2) {
-  const pts: V3[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); }
+  // a true catenary through both hooks with the given sag at mid-span
+  const L = Math.hypot(b[0] - a[0], b[2] - a[2]), c = (() => { let c = L; for (let i = 0; i < 40; i++) c = (L * L) / (8 * Math.max(1e-3, sag)) * (1 + (L * L) / (48 * c * c)); return c; })();
+  const cat = (t: number) => c * (Math.cosh(((t - 0.5) * L) / c) - Math.cosh(L / (2 * c)));
+  const pts: V3[] = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + cat(t), a[2] + (b[2] - a[2]) * t]); }
   tube(p, pts, 0.028, M.velvet(), 32);
   for (const e of [a, b]) cyl(p, 0.035, 0.035, 0.06, M.brass(), e[0], e[1] - 0.03, e[2], 12);
 }
@@ -675,6 +808,178 @@ function tellerCage(L: number, wickets: [number, string][]) {
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.2, 0.09 * label.length + 0.2), 0.16), new THREE.MeshStandardMaterial({ map: signTex([[label, 1]], 1024, 180, "#1f3157", "#ffcf4d", { border: "#ffcf4d" }), roughness: 0.5 }));
     sg.position.set(w, 2.48, 0.31); T.add(sg); }
   return T;
+}
+
+// ---------------- sacks, lived-in props ----------------
+const SACK_PROF: [number, number][] = [[0.0001, 0], [0.14, 0.006], [0.205, 0.04], [0.228, 0.105], [0.224, 0.175], [0.2, 0.245], [0.158, 0.3], [0.1, 0.343], [0.062, 0.368], [0.056, 0.385], [0.072, 0.405], [0.096, 0.438], [0.088, 0.466], [0.045, 0.48], [0.0001, 0.478]];
+/** the sack body: the profile resampled evenly along its length (so the wrapped canvas is not stretched), then slumped
+ *  and lumped a little (three variants) */
+const sackGeoV = (variant: number) => once(`sackGeo${variant}`, () => {
+  const curve = new THREE.SplineCurve(SACK_PROF.map(([r, y]) => new THREE.Vector2(r, y)));
+  const geo = new THREE.LatheGeometry(curve.getSpacedPoints(44).map((v) => new THREE.Vector2(Math.max(0.0001, v.x), v.y)), 48), P = geo.attributes.position, R = rng(variant * 17 + 3), k = [R() * 6, R() * 6, R() * 6];
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, z), body = Math.max(0, Math.min(1, (0.34 - y) / 0.2)) * Math.min(1, y / 0.03 + 0.2);
+    const f = 1 + body * (0.06 * Math.sin(2 * a + k[0]) + 0.035 * Math.sin(3 * a + k[1]) + 0.04 * Math.sin(a + k[2])), sag = 1 + 0.05 * Math.max(0, 1 - Math.abs(y - 0.08) / 0.1);
+    P.setXYZ(i, x * f * sag, y * (1 - 0.04 * variant * body), z * f * sag); }
+  geo.computeVertexNormals(); return geo; });
+const sackMat = (variant: number) => once(`sackMat${variant}`, () => new THREE.MeshStandardMaterial({ map: sackTex(variant), roughness: 0.92 }));
+/** a GOLDEN FLEECE / GOLD DUST sack: stamped canvas, the cinch rope wound round the neck, two rope tails, one ending in
+ *  a flat lead seal */
+function vaultSack(p: THREE.Object3D, x: number, z: number, s = 1, ry = 0, seed = 1) {
+  const S = g(); S.position.set(x, 0, z); S.scale.setScalar(s); S.rotation.y = ry; p.add(S);
+  S.add(mesh(sackGeoV(seed % 3), sackMat(seed % 4)));
+  for (const [y, r] of [[0.38, 0.06], [0.395, 0.062]]) { const tie = mesh(new THREE.TorusGeometry(r, 0.012, 8, 28), K.rope()); tie.rotation.x = Math.PI / 2; tie.position.y = y; S.add(tie); }
+  tube(S, [[0.05, 0.385, 0.035], [0.09, 0.35, 0.09], [0.11, 0.28, 0.13], [0.115, 0.22, 0.155]], 0.009, K.rope(), 16);
+  tube(S, [[0.035, 0.385, 0.05], [0.04, 0.33, 0.12], [0.02, 0.27, 0.165]], 0.009, K.rope(), 16);
+  const seal = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 20), paintedMetal("#8d929c", { rough: 0.5, metal: 0.4 })); seal.position.set(0.118, 0.2, 0.16); seal.rotation.set(Math.PI / 2 - 0.5, 0, 0.3); S.add(seal);
+  return S;
+}
+/** a sack tipped on its side with its mouth open, gold dust run out across the floor in a fan, a few nuggets in it */
+function spilledSack(p: THREE.Object3D, x: number, z: number, ry: number) {
+  const S = g(); S.position.set(x, 0, z); S.rotation.y = ry; p.add(S);
+  // the body: the sack profile cut off below the neck and flared into an open mouth, lying along +x
+  const prof: [number, number][] = [[0.0001, 0], [0.14, 0.006], [0.205, 0.04], [0.228, 0.105], [0.224, 0.175], [0.2, 0.245], [0.168, 0.3], [0.15, 0.33], [0.16, 0.355], [0.18, 0.37]];
+  const B = g(); B.rotation.z = -Math.PI / 2 + 0.08; B.position.set(-0.03, 0.2, 0); S.add(B);
+  const out = mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 40), sackMat(1)); B.add(out);
+  const inn = mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r - 0.008), y)), 40), flatPaint("#9a7448", 0.95)); (inn.material as THREE.Material).side = THREE.BackSide; inn.userData.noInk = true; B.add(inn);
+  const lip = mesh(new THREE.TorusGeometry(0.18, 0.016, 8, 32), M.sack()); lip.rotation.x = Math.PI / 2; lip.position.y = 0.37; B.add(lip);
+  // the dust inside and the fan of dust run out over the floor (a smooth low tongue, widening as it goes)
+  const h = (u: number, v: number) => { const t = Math.max(0, u) / 0.75, w = 0.14 + 0.24 * t; return 0.07 * Math.exp(-t * 1.6) * Math.max(0, 1 - (v / w) ** 2) * Math.min(1, (0.8 - u) / 0.12); };
+  { const nu = 40, nv = 20, pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = -0.05 + (i / nu) * 0.85, t = Math.max(0, u) / 0.75, w = 0.14 + 0.24 * t, v = (j / nv - 0.5) * 2 * w; pos.push(u, Math.max(0, h(u, v)) + 0.001, v); }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const d = mesh(geo, M.goldHeap()); d.position.set(0.34, 0, 0); S.add(d); }
+  nug(S, 0.62, 0, 0.12, 0.032, 91); nug(S, 0.5, 0.02, -0.1, 0.028, 92); nug(S, 0.82, 0, -0.04, 0.026, 93);
+  // its cinch rope lying loose
+  tube(S, [[0.36, 0.02, 0.18], [0.5, 0.01, 0.3], [0.66, 0.01, 0.28], [0.74, 0.01, 0.36]], 0.009, K.rope(), 16);
+  return S;
+}
+/** the clerk's ledger trolley: two oak tiers on iron-tyred wheels and a push handle; a pile of big ledgers on top, a row
+ *  standing below, a loose sheet. Long axis along x, handle at -x */
+function ledgerTrolley() {
+  const G = g(), oak = M.oak(), dk = M.oakDk(), I = M.ironDk();
+  for (const y of [0.2, 0.64]) { box(G, 0.82, 0.035, 0.46, oak, 0, y, 0, 0.01); for (const sz of [-1, 1]) box(G, 0.82, 0.06, 0.025, dk, 0, y + 0.035, sz * 0.22, 0.006); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(G, 0.04, 0.56, 0.04, dk, sx * 0.39, 0.12, sz * 0.21, 0.008);
+  // push handle
+  for (const sz of [-1, 1]) span(G, [-0.39, 0.66, sz * 0.21], [-0.52, 0.98, sz * 0.21], 0.035, 0.035, dk);
+  { const hb = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 12), M.brass()); hb.rotation.x = Math.PI / 2; hb.position.set(-0.52, 0.98, 0); G.add(hb); }
+  // two big wheels at +x (iron tyre, oak felloe, six spokes, brass hub) and two small casters at -x
+  for (const sz of [-1, 1]) { const Wh = g(); Wh.position.set(0.24, 0.17, sz * 0.27); G.add(Wh);
+    Wh.add(mesh(new THREE.TorusGeometry(0.15, 0.022, 10, 36), I)); const fe = mesh(new THREE.TorusGeometry(0.13, 0.016, 8, 36), oak); Wh.add(fe);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI; const sp = mesh(new THREE.BoxGeometry(0.26, 0.016, 0.014), oak); sp.rotation.z = a; Wh.add(sp); }
+    const hub = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 16), M.brass()); hub.rotation.x = Math.PI / 2; Wh.add(hub);
+    const cs = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), I); cs.rotation.x = Math.PI / 2; cs.position.set(-0.6, -0.12, 0); Wh.add(cs); }
+  box(G, 0.04, 0.02, 0.6, I, 0.24, 0.165, 0, 0.006);
+  // ledgers: a pile on top, a row standing below (leather boards in three colours with gilt bands on the spines)
+  const L = ["#6e2a1c", "#2f4f3a", "#24345a", "#7a4a22"].map((c) => flatPaint(c, 0.6));
+  [[0.0, 0.1, 0.32, 0.07, 0], [0.0, 0.17, 0.3, 0.06, 0.12], [0.02, 0.23, 0.31, 0.065, -0.08], [-0.01, 0.295, 0.28, 0.05, 0.2]].forEach(([dx, dy, w, h, ry], i) => {
+    const b = box(G, w, h, 0.38, L[i % 4], -0.12 + dx, 0.6 + dy - 0.03, 0, 0.012); b.rotation.y = ry;
+    box(b, w * 0.9, h * 0.8, 0.395, M.paper(), 0, h * 0.1, 0, 0.004);
+    for (const bx of [-0.36, 0.36]) box(b, 0.02, h + 0.004, 0.4, M.brass(), bx * w, -0.002, 0, 0.002); });
+  for (let i = 0; i < 6; i++) { const h = 0.3 + (i % 3) * 0.035, w = 0.07, b = box(G, w, h, 0.34, L[(i + 1) % 4], -0.3 + i * 0.085, 0.235, 0, 0.01); b.rotation.z = i === 5 ? -0.22 : 0;
+    for (const by of [0.2, 0.75]) box(b, w + 0.006, 0.018, 0.345, M.brass(), 0, by * h, 0, 0.002); }
+  { const sh = mesh(new THREE.BoxGeometry(0.22, 0.004, 0.3), M.paper()); sh.position.set(0.22, 0.685, 0.02); sh.rotation.set(0.02, 0.4, 0.03); G.add(sh); }
+  return G;
+}
+/** a brass platform scale for weighing the dust and the bars (an 1860s beam scale): an iron base with a brass band,
+ *  an oak platform, a brass column at the back with the beam, its sliding poise and the hanger with its weights */
+function platformScale(G: Gold) {
+  const S = g(), I = M.ironDk(), B = M.brass();
+  box(S, 0.62, 0.12, 0.5, I, 0, 0, 0, 0.02); box(S, 0.64, 0.035, 0.52, B, 0, 0.1, 0, 0.008);
+  box(S, 0.54, 0.035, 0.42, M.oak(), 0, 0.135, 0.02, 0.008);
+  lathe(S, [[0, 0], [0.07, 0], [0.07, 0.03], [0.045, 0.06], [0.035, 0.1], [0.03, 0.85], [0.045, 0.87], [0.045, 0.92], [0.03, 0.94], [0, 0.95]], B, 24, -0.22, 0.1, -0.21);
+  const bm = g(); bm.position.set(-0.22, 0.92, -0.21); bm.rotation.z = -0.04; S.add(bm);
+  box(bm, 0.62, 0.035, 0.03, B, 0.25, -0.018, 0, 0.008);
+  box(bm, 0.06, 0.06, 0.05, M.brassDk(), 0.3, -0.03, 0, 0.01);
+  box(bm, 0.04, 0.12, 0.012, B, -0.04, -0.06, 0, 0.004);
+  { tube(bm, [[0.55, 0, 0], [0.55, -0.2, 0]], 0.006, M.brassDk(), 6); lathe(bm, [[0, 0], [0.045, 0], [0.045, 0.025], [0.02, 0.03], [0.02, 0.06], [0, 0.06]], B, 20, 0.55, -0.27, 0); }
+  // what is on it: two bars and a tied pouch
+  G.bars.add(S, 0.05, 0.17, 0.05, 0, 0.3, 0); G.bars.add(S, 0.08, 0.255, 0.03, 0, 0.05, 0);
+  pouch(S, 0.18, 0.14, 1.3, 2.5, "#7a4a2a", 0.17);
+  return S;
+}
+/** a corn broom: a long handle and a flat straw head bound with two stitched bands */
+function broom() {
+  const G = g();
+  cyl(G, 0.016, 0.016, 1.15, flatPaint("#b98a52", 0.6), 0, 0.3, 0, 10);
+  const sh = new THREE.Shape(); sh.moveTo(-0.07, 0.34); sh.lineTo(0.07, 0.34); sh.quadraticCurveTo(0.17, 0.12, 0.16, 0.0); sh.lineTo(-0.16, 0.0); sh.quadraticCurveTo(-0.17, 0.12, -0.07, 0.34); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2, curveSegments: 10 }); geo.translate(0, 0, -0.02);
+  G.add(mesh(geo, flatPaint("#e2bd62", 0.9)));
+  for (let i = 0; i < 6; i++) tube(G, [[-0.14 + i * 0.056, 0.02, 0.034], [-0.1 + i * 0.04, 0.3, 0.03]], 0.0035, flatPaint("#c49a3c", 0.9), 4);
+  for (const [y, w] of [[0.25, 0.12], [0.31, 0.09]]) box(G, w * 2 + 0.03, 0.025, 0.075, flatPaint("#2f5a3a", 0.7), 0, y, 0, 0.006);
+  return G;
+}
+/** the clerk's frock coat hung by its collar on a brass peg (a peg board on the wall); facing +z, top of the peg at y=0 */
+function coatOnPeg() {
+  const G = g(), cloth = flatPaint("#3b4258", 0.85), dk = flatPaint("#262b3c", 0.85);
+  box(G, 0.34, 0.09, 0.025, M.oakDk(), 0, -0.06, -0.012, 0.008);
+  { const pg = mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.11, 12), M.brass()); pg.rotation.x = Math.PI / 2 - 0.25; pg.position.set(0, -0.02, 0.05); G.add(pg); }
+  // the body: narrow at the hung collar, wide at the skirt, a little sway
+  const body = new THREE.Shape(); body.moveTo(-0.07, -0.02); body.quadraticCurveTo(-0.2, -0.06, -0.2, -0.2); body.lineTo(-0.25, -0.98); body.quadraticCurveTo(0, -1.02, 0.24, -0.96); body.lineTo(0.2, -0.2); body.quadraticCurveTo(0.2, -0.06, 0.07, -0.02); body.closePath();
+  const geo = new THREE.ExtrudeGeometry(body, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 12 }); geo.translate(0, 0, 0.03);
+  { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setZ(i, P.getZ(i) + 0.05 * Math.min(1, -y)); } geo.computeVertexNormals(); }
+  G.add(mesh(geo, cloth));
+  // sleeves hanging at the sides, collar and lapels, the centre opening and the tail vent as long seams
+  for (const sx of [-1, 1]) { const sl = new THREE.Shape(); sl.moveTo(0, 0); sl.lineTo(0.09, 0); sl.lineTo(0.1, -0.58); sl.lineTo(0.0, -0.6); sl.closePath();
+    const sg = new THREE.ExtrudeGeometry(sl, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2 }); const o = mesh(sg, cloth); o.position.set(sx * 0.2 - (sx < 0 ? 0.09 : 0), -0.13, 0.1); o.rotation.z = sx * 0.04; G.add(o);
+    box(o, 0.1, 0.05, 0.075, dk, 0.05, -0.6, 0.03, 0.01); }
+  for (const sx of [-1, 1]) tube(G, [[sx * 0.06, -0.04, 0.115], [sx * 0.1, -0.16, 0.125], [sx * 0.04, -0.4, 0.13]], 0.014, dk, 12);
+  tube(G, [[0, -0.4, 0.135], [0.01, -0.7, 0.14], [0.0, -0.98, 0.135]], 0.007, dk, 12);
+  { const sc = new THREE.Shape(); sc.moveTo(-0.04, 0); sc.lineTo(0.04, 0); sc.lineTo(0.05, -0.62); sc.lineTo(-0.03, -0.6); sc.closePath();
+    const o = mesh(new THREE.ExtrudeGeometry(sc, { depth: 0.015, bevelEnabled: false }), flatPaint("#b2382e", 0.85)); o.position.set(0.06, -0.06, 0.15); o.rotation.z = 0.06; G.add(o);
+    for (const y of [-0.15, -0.45]) box(o, 0.09, 0.025, 0.018, flatPaint("#e7c56a", 0.85), 0.005, y, 0.0, 0.003); }
+  return G;
+}
+/** a hurricane lantern hung on an iron bracket (bracket plate on the -z side): wire bail, brass fount, glass globe,
+ *  a flame and its warm light */
+function hangingLantern(p: THREE.Object3D, x: number, y: number, z: number, lights: THREE.PointLight[], flames: THREE.Mesh[], intensity = 1.6) {
+  const G = g(); G.position.set(x, y, z); p.add(G);
+  box(G, 0.06, 0.14, 0.015, M.ironDk(), 0, 0.12, -0.2, 0.004);
+  span(G, [0, 0.24, -0.2], [0, 0.24, 0], 0.025, 0.025, M.ironDk());
+  tube(G, [[0, 0.24, 0], [0.02, 0.22, 0.0], [0.0, 0.2, 0]], 0.006, M.ironDk(), 8);
+  tube(G, [[-0.08, -0.15, 0], [-0.06, 0.05, 0], [0, 0.2, 0], [0.06, 0.05, 0], [0.08, -0.15, 0]], 0.005, M.ironDk(), 24);
+  lathe(G, [[0, -0.34], [0.085, -0.34], [0.09, -0.3], [0.075, -0.25], [0.04, -0.24], [0, -0.24]], M.brass(), 24);
+  lathe(G, [[0.04, -0.24], [0.075, -0.19], [0.08, -0.12], [0.06, -0.07], [0.035, -0.05], [0, -0.05]], M.glass(), 24);
+  lathe(G, [[0.035, -0.06], [0.06, -0.05], [0.05, -0.02], [0, -0.01]], M.brassDk(), 20);
+  for (const sx of [-1, 1]) tube(G, [[sx * 0.085, -0.3, 0], [sx * 0.09, -0.15, 0], [sx * 0.04, -0.05, 0]], 0.005, M.ironDk(), 10);
+  const f = mesh(new THREE.SphereGeometry(0.016, 12, 10), M.flame(), false); f.scale.set(1, 2, 1); f.position.y = -0.16; G.add(f); flames.push(f);
+  glow(G, 0, -0.15, 0, 0.5, 0.65);
+  const L = new THREE.PointLight("#ffbe70", intensity, 4.5, 1.6); L.position.set(x, y - 0.1, z + 0.15); p.add(L); lights.push(L);
+  return G;
+}
+/** the padlocked nugget cage: an oak plinth and lid, an iron frame with round bars (long lines), a barred door with a
+ *  hasp and a brass padlock; a mound of nuggets and two leather pokes inside, a brass NUGGETS plate. Front = +z */
+function nuggetCage() {
+  const C = g(), I = M.iron(), W = 0.86, H = 1.25, Dp = 0.5;
+  box(C, W + 0.06, 0.12, Dp + 0.06, M.oakDk(), 0, 0, 0, 0.012);
+  box(C, W - 0.04, 0.03, Dp - 0.04, M.velvet(), 0, 0.12, 0, 0.004);
+  box(C, W + 0.08, 0.05, Dp + 0.08, M.oak(), 0, H, 0, 0.01);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(C, 0.045, H - 0.12, 0.045, I, sx * (W / 2 - 0.02), 0.12, sz * (Dp / 2 - 0.02), 0.006);
+  for (const y of [0.13, H - 0.06]) { for (const sz of [-1, 1]) box(C, W, 0.045, 0.03, I, 0, y, sz * (Dp / 2 - 0.02), 0.006); for (const sx of [-1, 1]) box(C, 0.03, 0.045, Dp, I, sx * (W / 2 - 0.02), y, 0, 0.006); }
+  // a shelf half-way and what is on it
+  box(C, W - 0.06, 0.03, Dp - 0.06, M.oak(), 0, 0.66, 0, 0.006);
+  { const geo = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2); const d = mesh(geo, M.goldHeap()); d.scale.set(0.3, 0.13, 0.17); d.position.set(-0.05, 0.15, 0); C.add(d); }
+  for (let i = 0; i < 6; i++) nug(C, -0.28 + i * 0.11, 0.15 + (i % 2 ? 0.07 : 0.02), (i % 3 - 1) * 0.08, 0.045 + (i % 3) * 0.012, 120 + i);
+  pouch(C, -0.18, 0.02, 1.5, 0.4, "#7a4a2a", 0.69); pouch(C, 0.16, -0.04, 1.35, 2.2, "#5e3820", 0.69);
+  nug(C, 0.02, 0.69, 0.1, 0.06, 131);
+  // bars: sides and back fixed, front on the door
+  const bars = (x0: number, x1: number, z0: number, z1: number, n: number, par: THREE.Object3D) => { for (let k = 1; k < n; k++) { const t = k / n; cyl(par, 0.011, 0.011, H - 0.24, I, x0 + (x1 - x0) * t, 0.16, z0 + (z1 - z0) * t, 8); } };
+  bars(-W / 2 + 0.02, W / 2 - 0.02, -Dp / 2 + 0.02, -Dp / 2 + 0.02, 8, C);
+  for (const sx of [-1, 1]) bars(sx * (W / 2 - 0.02), sx * (W / 2 - 0.02), -Dp / 2 + 0.02, Dp / 2 - 0.02, 4, C);
+  const Dr = g(); Dr.position.set(-W / 2 + 0.03, 0, Dp / 2 + 0.01); C.add(Dr);
+  for (const y of [0.18, H / 2, H - 0.12]) box(Dr, W - 0.06, 0.04, 0.025, I, (W - 0.06) / 2, y, 0, 0.006);
+  for (const x of [0.01, W - 0.07]) box(Dr, 0.04, H - 0.28, 0.03, I, x, 0.16, 0, 0.006);
+  bars(0.0, W - 0.06, 0, 0, 7, Dr);
+  // hasp and padlock at the right edge, half-way up
+  box(C, 0.03, 0.12, 0.02, M.ironDk(), W / 2 - 0.02, H / 2 - 0.06, Dp / 2 + 0.035, 0.004);
+  { const pl = g(); pl.position.set(W / 2 - 0.06, H / 2 - 0.14, Dp / 2 + 0.06); C.add(pl);
+    box(pl, 0.09, 0.095, 0.04, M.brass(), 0, -0.05, 0, 0.018);
+    const sh = mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 20, Math.PI), M.steel()); sh.position.y = 0.045; pl.add(sh);
+    for (const sx of [-1, 1]) cyl(pl, 0.008, 0.008, 0.03, M.steel(), sx * 0.03, 0.015, 0, 8);
+    box(pl, 0.008, 0.03, 0.004, M.ironDk(), 0, -0.02, 0.021, 0.002); }
+  { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.08), new THREE.MeshStandardMaterial({ map: signTex([["NUGGETS", 1]], 512, 120, "#d6a443", "#3a210e", { border: "#3a210e" }), metalness: 0.5, roughness: 0.35, envMap: warmEnv(), envMapIntensity: 0.6 }));
+    t.position.set(0, H - 0.04, Dp / 2 + 0.042); C.add(t); }
+  return C;
 }
 
 // ======================================================================================================
@@ -740,7 +1045,7 @@ export function goldenFleeceVault() {
   const V = g(); V.name = "goldenFleeceVault";
   const shell = g(); V.add(shell);
   const lights: THREE.PointLight[] = [], flames: THREE.Mesh[] = [];
-  const G: Gold = { bars: new Instancer(barGeo(), M.goldBar()), coins: new Instancer(coinGeo(), M.gold()), glints: [] };
+  const G: Gold = { bars: new Instancer(barGeo(), M.goldBar()), coins: new Instancer(coinGeo(), M.coin()), glints: [] };
 
   // ---------------- floor (one tiled floor for the vault and the lobby) ----------------
   { const f = box(shell, 2 * LX + 0.4, 0.1, LZ - ZB + 0.6, M.floor(), 0, -0.1, (LZ + ZB) / 2, 0); f.castShadow = false;
@@ -824,9 +1129,12 @@ export function goldenFleeceVault() {
   // a painted scuff on the lobby floor where the door's foot swings
   { const sc = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.78, 40, 1, -3.3, 1.78), new THREE.MeshBasicMaterial({ color: "#4a2412", transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     sc.rotation.x = -Math.PI / 2; sc.position.set(PX, 0.003, PZ); shell.add(sc); }
-  // velvet-rope aisle from the lobby to the vault door
-  { const zs = [1.2, 2.55, 3.9];
-    for (const sx of [-1, 1]) { zs.forEach((z) => stanchion(shell, sx * 0.95, z)); for (let i = 0; i < zs.length - 1; i++) velvetRope(shell, [sx * 0.95, 0.89, zs[i]], [sx * 0.95, 0.89, zs[i + 1]], 0.2); } }
+  // velvet-rope queue lane out in the lobby, every post clear of the door's swing (the door sweeps a circle of about
+  // 2.95 m round its hinge at x = 1.62, z = 0.32; every post stands at least 3.25 m from it)
+  { const rows: [number, number[]][] = [[-1.05, [2.3, 3.65, 5.0]], [0.85, [3.65, 5.0]]];
+    for (const [x, zs] of rows) { zs.forEach((z) => stanchion(shell, x, z)); for (let i = 0; i < zs.length - 1; i++) velvetRope(shell, [x, 0.89, zs[i]], [x, 0.89, zs[i + 1]], 0.24); }
+    // a rope across the back of the lane's left row closes it off from the door's arc, hung on the facade pilaster
+    velvetRope(shell, [-1.05, 0.89, 2.3], [-2.25, 0.89, 0.3], 0.26); }
 
   // ---------------- the vault door on its hinge pillar ----------------
   const P = g(); P.position.set(PX, DC, PZ); V.add(P);
@@ -840,18 +1148,20 @@ export function goldenFleeceVault() {
     box(Pl, 0.3, 0.14, 0.42, M.steelDk(), -0.08, DC + 1.52, -0.12, 0.02); }
 
   // ---------------- inside: shelving, the ram, lamps ----------------
-  const back = shelfUnit(G, 2 * A - 1.1, 2.36, 0.52, [0.2, 0.74, 1.28, 1.82], 3, 1, true); back.position.set(0, 0, ZB + 0.38); V.add(back);
-  { const r1 = shelfUnit(G, -PIL[1] + PIL[0] - 0.42, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 4); r1.position.set(-A + 0.36, 0, (PIL[0] + PIL[1]) / 2); r1.rotation.y = Math.PI / 2; V.add(r1);
-    const r2 = shelfUnit(G, 1.72, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 6); r2.position.set(-A + 0.36, 0, PIL[1] - 0.16 - 0.86); r2.rotation.y = Math.PI / 2; V.add(r2); }
+  const back = shelfUnit(G, 2 * A - 1.1, 2.36, 0.52, [0.2, 0.74, 1.28, 1.82], 3, 1, true, [1, 2]); back.position.set(0, 0, ZB + 0.38); V.add(back);
+  { const r1 = shelfUnit(G, -PIL[1] + PIL[0] - 0.42, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 4, false, [3, 4]); r1.position.set(-A + 0.36, 0, (PIL[0] + PIL[1]) / 2); r1.rotation.y = Math.PI / 2; V.add(r1);
+    const r2 = shelfUnit(G, 1.72, 2.36, 0.5, [0.2, 0.74, 1.28, 1.82], 2, 6, false, [5, 6]); r2.position.set(-A + 0.36, 0, PIL[1] - 0.16 - 0.86); r2.rotation.y = Math.PI / 2; V.add(r2); }
   { const rh = ramHead(true); rh.position.set(0, 3.16, ZB + 0.22); V.add(rh); }
   // a brass rail along the top of the back shelves and an oak rolling ladder hooked on it
   { const zr = ZB + 0.38 + 0.26 + 0.08, yr = 2.22, Lg = g(); V.add(Lg);
     const rl = mesh(new THREE.CylinderGeometry(0.02, 0.02, 2 * A - 1.0, 12), M.brass()); rl.rotation.z = Math.PI / 2; rl.position.set(0, yr, zr); Lg.add(rl);
     for (const xx of [-2.45, 0, 2.45]) box(Lg, 0.04, 0.04, 0.1, M.brass(), xx, yr - 0.02, zr - 0.05, 0.01);
-    const foot: V3 = [2.2, 0, zr + 0.72], len = Math.hypot(yr, 0.72), La = g(); La.position.set(...foot); La.rotation.x = -Math.atan2(0.72, yr); Lg.add(La);
-    for (const sx of [-1, 1]) box(La, 0.05, len, 0.075, M.oak(), sx * 0.22, 0, 0, 0.012);
-    for (let i = 1; i <= 7; i++) box(La, 0.44, 0.035, 0.06, M.oakDk(), 0, i * (len / 8), 0, 0.008);
-    for (const sx of [-1, 1]) box(La, 0.04, 0.1, 0.12, M.brass(), sx * 0.22, len - 0.06, -0.05, 0.01); }
+    // the sliding ladder: honey oak, wide flat treads with brass nosings, brass hooks over the rail, brass rollers at the foot
+    const lo = K.oak("#c08a50"), foot: V3 = [1.32, 0, zr + 0.8], len = Math.hypot(yr + 0.06, 0.8), La = g(); La.position.set(...foot); La.rotation.x = -Math.atan2(0.8, yr + 0.06); Lg.add(La);
+    for (const sx of [-1, 1]) box(La, 0.065, len, 0.1, lo, sx * 0.25, 0, 0, 0.014);
+    for (let i = 1; i <= 7; i++) { box(La, 0.47, 0.035, 0.11, lo, 0, i * (len / 8.2), 0.0, 0.008); box(La, 0.47, 0.014, 0.018, M.brass(), 0, i * (len / 8.2) + 0.024, 0.055, 0.004); }
+    for (const sx of [-1, 1]) { box(La, 0.05, 0.14, 0.05, M.brass(), sx * 0.25, len - 0.04, -0.06, 0.012); tube(La, [[sx * 0.25, len + 0.08, -0.06], [sx * 0.25, len + 0.13, -0.11], [sx * 0.25, len + 0.08, -0.15]], 0.014, M.brass(), 10);
+      const rw = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 18), M.brass()); rw.rotation.z = Math.PI / 2; rw.position.set(sx * 0.25, 0.045, 0.0); La.add(rw); } }
   sconce(V, -A + 0.14, 2.1, PIL[1] + 0.0, Math.PI / 2, 0, lights);
   sconce(V, A - 0.14, 2.1, PIL[1], -Math.PI / 2, 4.5, lights);
   sconce(V, -A + 0.14, 2.1, PIL[0], Math.PI / 2, 4, lights);
@@ -862,7 +1172,13 @@ export function goldenFleeceVault() {
   { const z0 = -1.2, z1 = -4.15, Rn = g(); V.add(Rn);
     box(Rn, 1.1, 0.014, z0 - z1, M.velvet(), 0, 0, (z0 + z1) / 2, 0.005);
     for (const sx of [-1, 1]) box(Rn, 0.045, 0.016, z0 - z1 - 0.08, M.brass(), sx * 0.44, 0, (z0 + z1) / 2, 0.004);
-    for (const zz of [z0 - 0.03, z1 + 0.03]) box(Rn, 1.1, 0.017, 0.05, M.brass(), 0, 0, zz, 0.004); }
+    for (const zz of [z0 - 0.03, z1 + 0.03]) box(Rn, 1.1, 0.017, 0.05, M.brass(), 0, 0, zz, 0.004);
+    // the worn pile: a paler walking path, threadbare edges, a grubby door end (painted on a sheet laid on the runner)
+    { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.84, z0 - z1 - 0.1), new THREE.MeshStandardMaterial({ map: runnerTex(), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 }));
+      w.rotation.x = -Math.PI / 2; w.position.set(0, 0.0145, (z0 + z1) / 2); w.userData.noInk = true; Rn.add(w); }
+    // the near corner kicked up into a dog-ear
+    { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.2, 0); sh.lineTo(0, 0.16); sh.closePath(); const o = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false }), M.velvetDk());
+      o.rotation.set(-Math.PI / 2 + 0.55, 0, 0); o.position.set(-0.55, 0.012, z0 - 0.02); o.rotation.order = "YXZ"; o.rotation.y = Math.PI / 2 + 0.25; Rn.add(o); } }
 
   // ---------------- the gold on the floor ----------------
   { // a pallet with a big pyramid of bars in front of the back shelves
@@ -871,11 +1187,12 @@ export function goldenFleeceVault() {
     for (const z of [-0.35, 0, 0.35]) box(pal, 1.56, 0.07, 0.1, M.oakDk(), 0, 0, z, 0.008);
     barPile(G, pal, -0.75, 0.75, 0.11, [-0.3, -0.15, 0.0, 0.15, 0.3], [5, 5, 5, 4, 3], rng(31));
     G.glints.push(new THREE.Vector3(0.1, 0.55, ZB + 1.1)); }
-  const hA = coinHeap(G, V, -1.35, -5.75, 0.85, 0.52, 3);
-  coinHeap(G, V, 0.95, -5.2, 0.5, 0.28, 8);
+  const hA = coinHeap(G, V, -1.35, -5.75, 0.85, 0.52, 3, 8);
+  coinHeap(G, V, 0.95, -5.2, 0.5, 0.28, 8, 5);
   { const sb = regild(strongbox2()); sb.position.set(1.55, 0, -5.95); sb.rotation.y = -0.55; V.add(sb);
-    const sb2 = regild(strongbox2()); sb2.position.set(2.35, 0, -3.45); sb2.rotation.y = -1.2; V.add(sb2); }
-  coinStack(G, V, 0.42, -4.55, 14, 1); coinStack(G, V, 0.5, -4.42, 9, 2); coinStack(G, V, 0.32, -4.38, 6, 3); coinStack(G, V, -0.72, -4.7, 11, 4);
+    const sb2 = regild(strongbox2()); sb2.position.set(2.6, 0, -3.35); sb2.rotation.y = -1.45; V.add(sb2); }
+  // the brass platform scale by the gold (two bars and a poke on it)
+  { const sc = platformScale(G); sc.position.set(0.78, 0, -4.55); sc.rotation.y = -0.5; V.add(sc); }
   // gold pan of nuggets
   { const pan = g(); pan.position.set(-0.55, 0, -4.35); pan.rotation.z = 0.0; V.add(pan);
     lathe(pan, [[0, 0], [0.17, 0], [0.26, 0.075], [0.27, 0.08], [0.255, 0.08], [0.165, 0.013], [0, 0.013]], M.pan(), 40);
@@ -885,21 +1202,32 @@ export function goldenFleeceVault() {
   // loose bars by the heaps, one leaning on the mound
   G.bars.add(V, -0.2, 0, -5.1, 0, 0.7, 0); G.bars.add(V, -0.05, 0, -4.98, 0, 0.2, 0); G.bars.add(V, -0.13, 0.086, -5.03, 0, 0.45, 0);
   G.bars.add(V, -1.3, hA(0.05, 0.03) - 0.01, -5.72, 0.12, 0.9, 0.05); G.bars.add(V, -1.05, hA(0.3, 0.3) - 0.02, -5.45, -0.35, 2.2, 0.2);
-  // the sacks of dust: a heap in the front-left bay, a few by the right-hand chest
-  { const r = rng(5), H = g(); V.add(H);
-    const base: [number, number, number][] = [[-2.85, -2.2, 1.25], [-2.35, -2.25, 1.2], [-1.85, -2.05, 1.15], [-2.8, -1.65, 1.2], [-2.3, -1.6, 1.25], [-1.8, -1.45, 1.1], [-2.75, -1.1, 1.15], [-2.2, -1.0, 1.05]];
-    for (const [x, z, s] of base) { const S = sack2(H, x, z, s, r() * 6); S.rotation.x = (r() - 0.5) * 0.15; S.rotation.z = (r() - 0.5) * 0.15; }
-    const mid: [number, number, number][] = [[-2.6, -1.9, 1.15], [-2.1, -1.8, 1.1], [-2.55, -1.35, 1.1], [-2.05, -1.25, 1.0]];
-    for (const [x, z, s] of mid) { const S = sack2(H, x, z, s, r() * 6); S.position.y = 0.3; S.rotation.x = (r() - 0.5) * 0.3; S.rotation.z = (r() - 0.5) * 0.3; }
-    const top: [number, number, number][] = [[-2.35, -1.6, 1.15]];
-    for (const [x, z, s] of top) { const S = sack2(H, x, z, s, 0.6); S.position.y = 0.62; S.rotation.z = 0.1; }
-    // two lying on their side at the foot of the heap, spilling a little dust
-    { const S = sack2(H, -1.45, -1.35, 1.1, 0); S.rotation.set(0, -0.6, Math.PI / 2 - 0.15, "YXZ"); S.position.y = 0.23; }
-    { const geo = new THREE.ConeGeometry(1, 1, 20, 3), P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) + 0.5, a = Math.atan2(P.getZ(i), P.getX(i)), k = (1 - 0.35 * y) * (1 + 0.08 * Math.sin(a * 3)); P.setXYZ(i, P.getX(i) * k, y, P.getZ(i) * k); }
-      geo.computeVertexNormals(); const d = mesh(geo, M.goldHeap()); d.scale.set(0.2, 0.12, 0.16); d.position.set(-1.12, 0, -1.12); H.add(d);
-      nug(H, -0.98, 0, -0.95, 0.03, 81); nug(H, -1.3, 0, -0.98, 0.025, 82); }
-    for (const [x, z, s, ry] of [[2.75, -4.25, 1.1, 0.4], [2.3, -4.45, 1.0, 2.1], [2.8, -2.75, 1.05, 4]] as [number, number, number, number][]) sack2(H, x, z, s, ry);
-    H.traverse((c) => { const me = c as THREE.Mesh; if (me.isMesh && me.material === K.canvas()) me.material = M.sack(); }); }
+  // the sacks of dust: a heap in the front-left bay (every one stamped, turned so a stamp faces the room), one tipped over
+  // and spilling, a hanging lantern on the shelf end giving them a warm key from the lamp side
+  { const r = rng(5), H = g(); V.add(H); let n = 0;
+    const face = (x: number, z: number) => Math.atan2(0.2 - x, -1.0 - z) + (r() - 0.5) * 0.5;   // turn a stamp roughly towards the doorway
+    const base: [number, number, number][] = [[-2.85, -2.2, 1.25], [-2.35, -2.28, 1.2], [-1.83, -2.1, 1.15], [-2.82, -1.62, 1.2], [-2.3, -1.65, 1.25], [-1.78, -1.5, 1.1], [-2.78, -1.05, 1.15], [-2.22, -0.98, 1.05]];
+    for (const [x, z, s] of base) { const S = vaultSack(H, x, z, s, face(x, z), n++); S.rotation.x = (r() - 0.5) * 0.12; S.rotation.z = (r() - 0.5) * 0.12; }
+    const mid: [number, number, number][] = [[-2.6, -1.92, 1.12], [-2.08, -1.85, 1.08], [-2.55, -1.36, 1.1], [-2.05, -1.3, 1.0]];
+    for (const [x, z, s] of mid) { const S = vaultSack(H, x, z, s, face(x, z), n++); S.position.y = 0.3; S.rotation.x = (r() - 0.5) * 0.25; S.rotation.z = (r() - 0.5) * 0.25; }
+    { const S = vaultSack(H, -2.33, -1.62, 1.12, face(-2.3, -1.6), n++); S.position.y = 0.62; S.rotation.z = 0.1; }
+    // violet shade pooled between and under the sacks
+    floorDecal(H, softTex(), -2.3, -1.6, 2.2, 1.9, "#3b2d63", 0.5);
+    spilledSack(H, -1.45, -1.35, -0.35);
+    hangingLantern(V, -2.6, 1.55, -2.43, lights, flames, 1.8); }
+  // a broom leaning on the right-hand pilaster, a coat on its peg over the desk, the ledger trolley and the nugget cage
+  { const b = broom(); b.position.set(2.62, 0, -5.28); b.rotation.set(0.0, -Math.PI / 2 + 0.3, 0.0, "YXZ"); b.rotation.x = 0; b.rotation.z = 0; const tilt = g(); tilt.position.copy(b.position); tilt.rotation.z = -0.2; V.add(tilt); b.position.set(0, 0, 0); tilt.add(b); }
+  { const c = coatOnPeg(); c.position.set(A - 0.01, 2.22, -2.08); c.rotation.y = -Math.PI / 2; V.add(c); }
+  { const t = ledgerTrolley(); t.position.set(1.95, 0, -2.85); t.rotation.y = Math.PI / 2 + 0.35; V.add(t); }
+  { const c = nuggetCage(); c.position.set(A - 0.3, 0, -4.38); c.rotation.y = -Math.PI / 2; V.add(c); }
+
+  // ---------------- the floor's paint: a warm pool under the gasolier, violet shade in the corners, scuffs ----------------
+  floorDecal(V, softTex(), 0, -4.4, 4.2, 4.2, "#ffc878", 0.2, { add: true });
+  floorDecal(V, softTex(), 0, -1.0, 2.6, 2.4, "#ffc878", 0.08, { add: true });
+  for (const [x, z, w, d] of [[-A + 0.2, ZB + 0.2, 3.0, 3.0], [A - 0.2, ZB + 0.2, 3.0, 3.0], [-A + 0.1, ZF - 0.1, 2.2, 2.2], [A - 0.1, ZF - 0.1, 2.2, 2.2]] as [number, number, number, number][]) floorDecal(V, softTex(), x, z, w, d, "#2c2350", 0.55);
+  for (const z of [-3.1, -4.3]) floorDecal(V, softTex(), -A + 0.6, z, 1.0, 1.6, "#2c2350", 0.3);
+  { const sc: [number, number, number, number, number, number][] = [[-2.15, -3.2, 1.2, 0.55, 1.5, 1], [-2.2, -6.3, 1.0, 0.5, 1.4, 2], [-0.9, -6.55, 1.4, 0.6, 0.1, 3], [1.05, -6.6, 1.3, 0.55, -0.2, 4], [2.2, -3.0, 1.1, 0.5, 1.7, 5], [0.0, -0.9, 1.3, 0.6, 0.1, 6], [2.25, -1.55, 1.0, 0.5, 1.6, 7]];
+    for (const [x, z, w, d, ry, seed] of sc) floorDecal(V, scuffTex(seed), x, z, w, d, "#4a2a16", 0.2, { ry }); }
 
   // ---------------- the ledger desk and the specimen case ----------------
   const desk = ledgerDesk(lights, flames); desk.position.set(A - 0.38, 0, -1.55); desk.rotation.y = -Math.PI / 2; V.add(desk);
