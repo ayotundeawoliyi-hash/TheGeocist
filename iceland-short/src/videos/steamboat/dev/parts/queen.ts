@@ -1,0 +1,39 @@
+// The Iron Queen on the river (no banks): "queen" (cold fires), "queenglow" (glow 1), "wreck" (the quiet aftermath),
+// "race" (the Queen at x 0 and the Little Wren to her left at x -16 for the scale of the two).
+import * as THREE from "three";
+import { preview, type Ctx } from "../partview";
+import { ironQueen, QUEEN_FOAM, QUEEN_WAKE, queenSea } from "../../queen";
+import { littleWren } from "../../river";
+
+const put = (ctx: Ctx, o: { glow?: number; wreck?: boolean }) => {
+  const q = ironQueen(o); ctx.R.add(q);
+  ctx.onFrame((_c, t) => q.update(t));
+  return q;
+};
+const glowFromUrl = () => { const m = /glow=([0-9.]+)/.exec(location.search); return m ? +m[1] : null; };
+
+preview({
+  queen: (ctx) => {
+    put(ctx, { glow: glowFromUrl() ?? 0 });
+    ctx.river.sea.foam = [...QUEEN_FOAM]; ctx.river.sea.wakes = [QUEEN_WAKE];
+  },
+  queenglow: (ctx) => {
+    put(ctx, { glow: 1 });
+    ctx.river.sea.foam = [...QUEEN_FOAM]; ctx.river.sea.wakes = [QUEEN_WAKE];
+  },
+  queenhalf: (ctx) => {
+    put(ctx, { glow: 0.45 });
+    ctx.river.sea.foam = [...QUEEN_FOAM]; ctx.river.sea.wakes = [QUEEN_WAKE];
+  },
+  wreck: (ctx) => {
+    put(ctx, { wreck: true });
+    const s = queenSea(0, 0, 0.25); ctx.river.sea.foam = s.foam; ctx.river.sea.wakes = [s.wake]; ctx.river.sea.drift = (t) => [0, 0.15 * t];
+  },
+  race: (ctx) => {
+    put(ctx, { glow: 0.3 });
+    const w = littleWren(); w.position.x = -16; ctx.R.add(w);
+    ctx.river.sea.foam = [...QUEEN_FOAM, { a: [-16, -15.2], b: [-16, 6.2], r: 3.75 }];
+    ctx.river.sea.wakes = [QUEEN_WAKE, { c: [-16, -3.2], dir: [0, 1], L: 23.6, B: 7.6, vel: 2.4 }];
+    void THREE;
+  },
+});

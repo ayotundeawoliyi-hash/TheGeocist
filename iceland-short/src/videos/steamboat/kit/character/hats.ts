@@ -132,3 +132,141 @@ export function makeHair(p: Hair, light: V3): THREE.Object3D {
   }
   cache.set(k, g); return g.clone();
 }
+
+// ======================= lock-built hair =======================
+// Hair = a dark under-cap (the scalp is never seen between clumps) + LOCKS: tapered clumps with volume that follow the head,
+// each with its own thin ink shell (the ink between clumps reads as hair, not as a cap), painted in 2-3 tones with strand strokes
+// along the lock and a light streak across it. A lock is a list of control points [theta, phi, lift] (head coordinates: theta from
+// the crown, phi = 0 at the face, + = the character's left; lift in D above the scalp), a half-width w and a half-thickness h.
+interface Lock { pts: [number, number, number][]; w: number; h?: number }
+const hexRGB = (h: string) => { const c = parseInt(h.slice(1), 16); return [(c >> 16) & 255, (c >> 8) & 255, c & 255]; };
+const rgbHex = (r: number, g: number, b: number) => "#" + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+export const darker = (h: string, f: number) => { const [r, g, b] = hexRGB(h); return rgbHex(r * f, g * f, b * Math.min(1, f * 1.12)); };
+export const lighter = (h: string, f: number) => { const [r, g, b] = hexRGB(h); return rgbHex(r + (255 - r) * f, g + (255 - g) * f, b + (255 - b) * f * 0.85); };
+const rnd = (s: number, i: number) => { const v = Math.sin(s * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/** Lock texture: u goes around the clump (top at u = 0.25, underside at 0.75), v along it (root at v = 0). */
+function lockTex(base: string, dark: string, light: string, seed: number): THREE.Texture {
+  const W = 256, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d")!;
+  const Yv = (v: number) => (1 - v) * H;
+  x.fillStyle = base; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, Yv(0), 0, Yv(0.34)); g.addColorStop(0, dark); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);   // dark roots
+  const gs = x.createLinearGradient(0, 0, W, 0); gs.addColorStop(0, "rgba(0,0,0,0.18)"); gs.addColorStop(0.25, "rgba(0,0,0,0)"); gs.addColorStop(0.5, "rgba(0,0,0,0.25)"); gs.addColorStop(0.75, "rgba(0,0,0,0.42)"); gs.addColorStop(1, "rgba(0,0,0,0.18)");
+  x.globalAlpha = 0.9; x.fillStyle = gs; x.fillRect(0, 0, W, H); x.globalAlpha = 1;   // sides and underside of the clump a little darker
+  const taper = (u: number, v0: number, v1: number, w: number, sway: number) => {   // a stroke along the lock, thin at both ends
+    const x0 = u * W, ya = Yv(v0), yb = Yv(v1), ym = (ya + yb) / 2;
+    x.beginPath(); x.moveTo(x0, ya); x.quadraticCurveTo(x0 + sway + w, ym, x0 + sway * 0.5, yb); x.quadraticCurveTo(x0 + sway - w, ym, x0, ya); x.closePath(); x.fill();
+  };
+  // strand strokes: long thin dark lines along the lock
+  x.fillStyle = dark;
+  for (let i = 0; i < 16; i++) { const u = 0.03 + 0.94 * rnd(seed, i), v0 = 0.04 + 0.3 * rnd(seed, i + 40), v1 = Math.min(0.97, v0 + 0.4 + 0.4 * rnd(seed, i + 80)); taper(u, v0, v1, W * (0.006 + 0.006 * rnd(seed, i + 9)), W * 0.03 * (rnd(seed, i + 3) - 0.5)); }
+  // highlight streak across the top of the clump: tapered light strokes with ragged ends (a band that breaks into strands)
+  x.fillStyle = light;
+  for (let i = 0; i < 9; i++) { const u = 0.1 + 0.32 * (i / 8) + 0.02 * (rnd(seed, i + 120) - 0.5), vc = 0.47 + 0.06 * (rnd(seed, i + 140) - 0.5), l = 0.09 + 0.1 * rnd(seed, i + 160); taper(u, vc - l, vc + l, W * (0.018 + 0.012 * rnd(seed, i + 180)), W * 0.02 * (rnd(seed, i + 200) - 0.5)); }
+  x.globalAlpha = 0.7; for (let i = 0; i < 5; i++) taper(0.12 + 0.28 * rnd(seed, i + 220), 0.62, 0.8 + 0.12 * rnd(seed, i + 240), W * 0.008, W * 0.02); x.globalAlpha = 1;   // a few light strands towards the tip
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+
+const LR = 0.513, LRY = 0.479;
+const dirOf = (th: number, ph: number) => new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
+/** Geometry of one lock (extra > 0 = its ink shell). Root and tip close to a point; the root is round, the tip pointed. */
+function lockGeo(L: Lock, extra: number, M = 22, K = 12): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(L.pts.map(([th, ph]) => dirOf(th, ph)), false, "centripetal"), n = L.pts.length, h0 = L.h ?? L.w * 0.5;
+  const liftAt = (t: number) => { const f = t * (n - 1), i = Math.min(n - 2, Math.floor(f)), r = f - i; return L.pts[i][2] * (1 - r) + L.pts[i + 1][2] * r; };
+  const prof = (t: number) => Math.pow(Math.sin((Math.min(1, t / 0.16) * Math.PI) / 2), 0.55) * (t < 0.38 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.38) / 0.62), 0.85));
+  const C: THREE.Vector3[] = [], N: THREE.Vector3[] = [], WD: number[] = [], HT: number[] = [];
+  for (let i = 0; i < M; i++) {
+    const t = i / (M - 1), d = curve.getPoint(t).normalize(), S = new THREE.Vector3(LR * d.x, LRY * d.y, LR * d.z), nn = new THREE.Vector3(d.x / LR, d.y / LRY, d.z / LR).normalize();
+    const pr = prof(t), wd = L.w * pr + extra, ht = h0 * pr + extra;
+    C.push(S.addScaledVector(nn, liftAt(t) + h0 * pr * 0.85)); N.push(nn); WD.push(wd); HT.push(ht);
+  }
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i < M; i++) {
+    const T = C[Math.min(M - 1, i + 1)].clone().sub(C[Math.max(0, i - 1)]).normalize(), B = new THREE.Vector3().crossVectors(T, N[i]).normalize(), Np = new THREE.Vector3().crossVectors(B, T).normalize();
+    for (let k = 0; k <= K; k++) { const a = (2 * Math.PI * k) / K, p = C[i].clone().addScaledVector(B, Math.cos(a) * WD[i]).addScaledVector(Np, Math.sin(a) * HT[i]); pos.push(p.x, p.y, p.z); uv.push(k / K, i / (M - 1)); }
+  }
+  for (let i = 0; i < M - 1; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + K + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+/** The locks of each style. Every style also gets back locks from the crown to the nape. */
+function lockLayout(p: Hair): { locks: Lock[]; part?: [number, number][] } {
+  const sd = p.seed ?? 3, r = (i: number) => rnd(sd, i), lf = p.lift ?? 1, th = p.theta, tt = p.temple ?? th + 0.55, out: Lock[] = [];
+  const L = (pts: [number, number, number][], w: number, h?: number) => out.push({ pts: pts.map(([a, b, c]) => [a, b, c * lf]), w, h });
+  // back: a fan of locks from the crown down to the nape (seen from the sides and behind)
+  // (only the back half: locks at the sides that reach below the ears read as a bob from the front)
+  const nb = 7;
+  for (let i = 0; i < nb; i++) { const ph = Math.PI + (i - (nb - 1) / 2) * 0.36 + 0.08 * (r(i) - 0.5), len = 2.3 + 0.25 * r(i + 30), sw = (i - (nb - 1) / 2) * 0.05;
+    L([[0.25, ph - sw, 0.05], [1.1, ph + sw * 0.5, 0.05], [len, ph + sw, 0.015]], 0.16 + 0.03 * r(i + 60)); }
+  // above the ears: short locks from the top down to the temple line, a little behind the face
+  for (const sg of [-1, 1]) L([[0.55, sg * 1.75, 0.04], [1.0, sg * 1.68, 0.05], [tt + 0.1, sg * 1.62, 0.02]], 0.15, 0.065);
+  let part: [number, number][] | undefined;
+  if (p.style === "side" || p.style === "slick") {
+    const pp = p.part ?? 0.55, sg = Math.sign(pp) || 1, lo = p.style === "slick" ? 0.45 : 1;
+    part = [[th - 0.02, pp], [0.5, pp + sg * 0.08], [0.25, pp + sg * 0.25]];
+    // big side: from the parting over the top towards the far temple and back; the front one sweeps across the forehead
+    L([[th + 0.02, pp, 0.035 * lo], [th + 0.05, pp - sg * 0.6, 0.075 * lo], [th + 0.3, pp - sg * 1.25, 0.05 * lo], [tt + 0.05, pp - sg * 1.75, 0.012]], 0.15, 0.065);
+    L([[0.55, pp + sg * 0.05, 0.04 * lo], [0.6, pp - sg * 0.7, 0.07 * lo], [0.95, pp - sg * 1.45, 0.05 * lo], [1.35, pp - sg * 2.05, 0.012]], 0.15, 0.07);
+    L([[0.38, pp + sg * 0.15, 0.04 * lo], [0.5, pp - sg * 0.9, 0.06 * lo], [0.95, pp - sg * 1.85, 0.04 * lo], [1.4, pp - sg * 2.45, 0.012]], 0.16, 0.07);
+    L([[0.27, pp + sg * 0.3, 0.035 * lo], [0.5, pp - sg * 1.2, 0.05 * lo], [1.2, pp - sg * 2.45, 0.03 * lo], [1.75, pp - sg * 2.8, 0.01]], 0.16, 0.07);
+    // small side: down from the parting to the near temple
+    L([[th + 0.0, pp + sg * 0.06, 0.03 * lo], [th + 0.15, pp + sg * 0.45, 0.05 * lo], [tt, pp + sg * 0.85, 0.012]], 0.12, 0.055);
+    L([[0.45, pp + sg * 0.18, 0.03 * lo], [0.75, pp + sg * 0.75, 0.05 * lo], [tt + 0.1, pp + sg * 1.15, 0.012]], 0.13, 0.06);
+    L([[0.3, pp + sg * 0.32, 0.03 * lo], [0.75, pp + sg * 1.1, 0.04 * lo], [tt + 0.2, pp + sg * 1.5, 0.012]], 0.14, 0.06);
+  } else if (p.style === "quiff") {
+    const q = p.quiff ?? 0.2;
+    // the quiff: three clumps swept up from the front hairline into a roll whose tips flick up and back over the top
+    for (const [ph, k] of [[-0.32, 0.8], [0.02, 1], [0.34, 0.85]] as const)
+      L([[th + 0.06, ph * 1.1, 0.0], [th - 0.1, ph, q * 0.55 * k], [th - 0.32, ph * 0.85 + 0.06, q * k], [th - 0.42, ph * 0.7 + 0.14, q * 1.1 * k]], 0.17, 0.08);
+    // top: from behind the quiff back over the crown
+    for (const [ph, w] of [[-0.55, 0.15], [0.55, 0.15], [0.0, 0.17]] as const) L([[th - 0.25, ph, q * 0.45], [0.25, ph * 1.6, q * 0.3], [0.65, Math.sign(ph || 1) * 2.4 + (ph ? 0 : Math.PI - 2.4), 0.04]], w, 0.07);
+    // sides brushed back from the temples
+    for (const sg of [-1, 1]) { L([[tt, sg * 0.95, 0.0], [tt - 0.25, sg * 1.45, 0.04], [tt - 0.1, sg * 2.1, 0.03], [tt + 0.15, sg * 2.6, 0.01]], 0.15, 0.06);
+      L([[th + 0.15, sg * 0.75, 0.02], [0.7, sg * 1.3, 0.06], [0.85, sg * 2.0, 0.05], [1.2, sg * 2.5, 0.01]], 0.15, 0.065); }
+  } else if (p.style === "wild") {
+    // wild and shaggy: clumps from the crown in every direction, high volume, tips flicking out; big tufts over the ears
+    const n = 15;
+    for (let i = 0; i < n; i++) { const ph = (i / n) * 2 * Math.PI + 0.3 * (r(i + 300) - 0.5), len = (Math.abs(Math.atan2(Math.sin(ph), Math.cos(ph))) < 0.9 ? th + 0.35 : 1.35) + 0.3 * r(i + 320), tw = 0.5 * (r(i + 340) - 0.5);
+      L([[0.12, ph, 0.07], [len * 0.5, ph + tw * 0.4, 0.11 + 0.04 * r(i + 360)], [len, ph + tw, 0.09 + 0.06 * r(i + 380)], [len + 0.18, ph + tw * 1.4, 0.17 + 0.08 * r(i + 400)]], 0.15 + 0.03 * r(i + 420), 0.075); }
+    for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const ph = sg * (1.35 + 0.28 * j), a = 1.0 + 0.1 * j;
+      L([[a, ph, 0.04], [a + 0.4, ph + sg * 0.05, 0.08], [a + 0.75, ph + sg * 0.12, 0.13 + 0.03 * j]], 0.13, 0.065); }
+    for (let i = 0; i < 4; i++) { const ph = -0.75 + 0.5 * i + 0.1 * (r(i + 500) - 0.5); L([[0.2, ph * 0.5, 0.08], [0.15, ph, 0.18], [0.05 + 0.05 * i, ph * 1.3 + 0.3, 0.3 + 0.06 * r(i + 520)]], 0.12, 0.06); }   // a few clumps standing up on top
+  } else if (p.style === "crop") {
+    // short cropped hair: short clumps from the crown with lifted, pointed tips (spiky)
+    const rings: [number, number, number][] = [[0.15, 5, 0.0], [0.5, 9, 0.3], [0.9, 11, 0.1]];
+    let q = 0;
+    for (const [a, n, off] of rings) for (let i = 0; i < n; i++) { q++; const ph = ((i + off) / n) * 2 * Math.PI, front = Math.max(0, Math.cos(ph)), b = Math.min(a + 0.55, front > 0.5 ? th + 0.12 : a + 0.55);
+      L([[a, ph, 0.03], [(a + b) / 2, ph + 0.05, 0.06], [b, ph + 0.1, 0.1 + 0.05 * r(q)]], 0.13, 0.065); }
+  } else {   // tousled: medium clumps falling every which way, a fringe of three over the forehead, side clumps flicking out over the ears
+    for (const [ph, d] of [[-0.42, 0.12], [-0.05, -0.1], [0.36, 0.15]] as const) L([[0.25, ph * 0.6, 0.07], [th - 0.05, ph, 0.08], [th + 0.32, ph + d, 0.03]], 0.17, 0.075);
+    const n = 9;
+    for (let i = 0; i < n; i++) { const ph = 0.9 + (i / (n - 1)) * (2 * Math.PI - 1.8), tw = 0.35 * (r(i + 600) - 0.5); L([[0.2, ph * 0.9, 0.07], [0.8, ph + tw * 0.5, 0.09], [1.35 + 0.15 * r(i + 620), ph + tw, 0.08 + 0.05 * r(i + 640)]], 0.16, 0.075); }
+    for (const sg of [-1, 1]) L([[0.8, sg * 1.2, 0.05], [1.2, sg * 1.38, 0.06], [1.5, sg * 1.5, 0.11]], 0.13, 0.06);
+  }
+  if (p.sideburns) for (const sg of [-1, 1]) L([[tt - 0.1, sg * 1.3, 0.005], [(tt + p.sideburns) / 2, sg * 1.36, 0.008], [p.sideburns, sg * 1.38, 0.0]], 0.07, 0.03);
+  return { locks: out, part };
+}
+
+export function makeLockHair(p: Hair, light: V3): THREE.Object3D {
+  const k = JSON.stringify(["lock", p, light]); const y = cache.get(k); if (y) return y.clone();
+  const g = new THREE.Group(), dark = p.dark ?? darker(p.color, 0.62), hi = p.light ?? lighter(p.color, 0.45), sd = p.seed ?? 3;
+  const th = p.theta, tt = p.temple ?? th + 0.55, sb = p.sideburns ?? 0;
+  // under-cap: hairline at theta at the front, lower at the temples, a dip for the sideburns, down to the nape behind
+  const lim = (phi: number) => {
+    const a = Math.abs(Math.atan2(Math.sin(phi), Math.cos(phi))), side = Math.min(1, Math.max(0, (a - 0.35) / 0.9)), e = side * side * (3 - 2 * side);
+    let t = th + (tt - th) * e; if (sb) { const d = Math.abs(a - 1.38); if (d < 0.14) t += (sb - 0.05 - t) * (0.5 + 0.5 * Math.cos((Math.PI * d) / 0.14)); }
+    return t + (HAIR_NAPE - t) * backness(phi);
+  };
+  const capMat = paintMat({ color: dark, shade: [0.7, 0.68, 0.8], bright: 0.03, rim: 0.06, paint: 1, light, side: THREE.DoubleSide }), inner = inkMat(INK, THREE.BackSide);
+  g.add(new THREE.Mesh(capGeo(HAIR_R - 0.004, HAIR_RY - 0.004, lim, { seg: 160 }), capMat), new THREE.Mesh(capGeo(HAIR_R, HAIR_RY, lim, { seg: 160, extra: 0.03, more: 0.04, low: [1.05, 1.4, 0.006] }), inner));
+  g.add(new THREE.Mesh(edgeGeo(HAIR_R, HAIR_RY, (phi) => lim(phi) + 0.012, { extra: 0.0, radius: 0.012, n: 320 }), inkMat(INK)));
+  const mat = paintMat({ map: lockTex(p.color, dark, hi, sd), shade: [0.66, 0.64, 0.78], bright: 0.07, rim: 0.14, sheen: p.style === "slick" ? 0.55 : 0.35, paint: 1, light });
+  const { locks, part } = lockLayout(p);
+  for (const L of locks) g.add(new THREE.Mesh(lockGeo(L, 0), mat), new THREE.Mesh(lockGeo(L, 0.02), inner));
+  if (part) {   // the parting: an ink line on the scalp between the two sides
+    const pts = part.map(([a, b]) => { const d = dirOf(a, b); return new THREE.Vector3(LR * d.x, LRY * d.y, LR * d.z).multiplyScalar(1.012); });
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.011, 6, false), inkMat(INK)));
+  }
+  cache.set(k, g); return g.clone();
+}

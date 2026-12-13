@@ -25,14 +25,30 @@ export interface Style3 {
                         // at most one mark on the face
   hangings?: Hanging[];
   // --- optional pieces; when missing, the character is the standard one ---
-  furCollar?: { color: string; s?: number; thick?: number };              // fur collar with volume around the shoulders (fur coat)
+  furCollar?: { color: string; s?: number; thick?: number; kind?: "tufts" | "scallop"; n?: number; gap?: number; down?: number };   // fur collar with volume around the shoulders (fur coat); scallop = a sheepskin collar of big round lobes, open at the front (gap, rad) and running down the front edges (down, D)
   hook?: { color?: string };                                               // the left hand is a 3D hook (turns with pose.hook)
   hairs?: number;                                                          // bald with n loose hairs on the crown (they sway with head.swing)
-  coatTail?: { color: string; lining?: string; length?: number };          // long coat open at the front: a tail that hangs from the waist, follows the legs and flies with pose.coat
+  coatTail?: { color: string; lining?: string; length?: number; open?: number; flare?: number };   // long coat open at the front: a tail that hangs from the waist, follows the legs and flies with pose.coat; open = half-angle of the front gap (0.62; ~1.2 = tails behind), flare = widening at the hem (0.42)
   earring?: { side: 1 | -1; color?: string };                              // hoop earring (side −1 = left of the image with the face to camera)
   size?: number;                                                           // scale of the whole character from the feet (1.07 = 7 % taller)
   ponytail?: { color: string; band: string; az?: number; length?: number }; // braided ponytail coming out of the nape towards az (rad; 0 = the face), sways with head.swing
+  /** small 3D pieces that sit on the torso and turn with it (they give volume to the painted details): knot, bow tie, collar, badge, buckle, button, pencil, nugget, flap, chain */
+  pieces?: Piece[];
+  /** sleeves over the upper arm (rolled shirt sleeves) or down to the wrist (coat): len = fraction of the arm (0.45 = above the elbow); cuff = a rolled cuff or a cuff band; trim = a braid ring near the end */
+  sleeves?: { color: string; len?: number; r?: number; cuff?: string; cuffW?: number; trim?: string };
 }
+/** 3D piece on the torso at height s (D from the hem) and angle ang (rad, 0 = front, + = the character's left). */
+export type Piece =
+  | { t: "knot"; color: string; s: number; size?: number; ang?: number }                       // neckerchief knot with two tails
+  | { t: "bowtie"; color: string; s: number; size?: number }
+  | { t: "collar"; kind: "pointed" | "wing"; color: string; s: number; size?: number; spread?: number }
+  | { t: "badge"; kind: "star" | "round" | "shield"; color: string; s: number; ang: number; r: number }
+  | { t: "buckle"; color: string; s: number; w: number; h: number; plate?: boolean }
+  | { t: "button"; color: string; s: number; ang: number; r: number }
+  | { t: "pencil"; s: number; ang: number; color?: string; tilt?: number; len?: number }
+  | { t: "nugget"; s: number; ang: number; r: number; color?: string }
+  | { t: "flap"; s: number; ang: number; w: number; h: number; color: string; button?: string }
+  | { t: "chain"; a0: number; s0: number; a1: number; s1: number; sag: number; color: string };
 export const RED_PIRATE: Style3 = { stripeA: "#E54826", stripeB: "#F9F0E7", bandana: "#E13525", dots: "#FBEDE6", skin: "#FBF6F1", skinShade: [0.916, 0.89, 0.946] };
 export const BLUE_PIRATE: Style3 = { stripeA: "#384786", stripeB: "#F5ECE8", bandana: "#2C8ADC", dots: "#F4F4FB", skin: "#FDF8F5", skinShade: [0.9, 0.885, 0.95], width: 1.04 };
 
@@ -117,6 +133,44 @@ function hangingAxis(jt: Joints, c: Hanging, width: number) {
 /** Point on the grip of a hanging object where the ball hand rests. */
 export function gripOf(jt: Joints, c: Hanging, width = 1): THREE.Vector3 { const { base, dir } = hangingAxis(jt, c, width); return base.addScaledVector(dir, 0.42); }
 
+// ---------- points on the torso surface (the same shape as beanGeo, including its camera-facing asymmetry) ----------
+const PROF = (() => { const a: { s: number; r: number; q: number }[] = []; for (let i = 0; i <= 800; i++) { const q = i / 800, o = beanProfile(q); a.push({ s: o.s, r: o.r, q }); } return a; })();
+function profAt(s: number): { r: number; q: number } {
+  if (s <= 0) return PROF[0];
+  for (let i = 1; i < PROF.length; i++) if (PROF[i].s >= s) { const a = PROF[i - 1], b = PROF[i], t = (s - a.s) / Math.max(1e-6, b.s - a.s); return { r: a.r + (b.r - a.r) * t, q: a.q + (b.q - a.q) * t }; }
+  return PROF[PROF.length - 1];
+}
+/** Frame on the torso surface at (s, ang), `out` D above it: p, and the basis x (around, towards the character's left at the front), y (up the spine), z (out of the body). */
+function onTorso(jt: Joints, s: number, ang: number, width: number, toCam: THREE.Vector3, seed: number, out = 0) {
+  const m = frame(jt, s), rad = m.e1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(m.e2, Math.sin(ang)), pr = profAt(s);
+  const lat = new THREE.Vector3().crossVectors(m.tan, toCam).normalize(), side = rad.dot(lat), shapeAmp = 0.04 + 0.02 * randS(seed, 4);
+  const curve = shapeAmp * Math.sin(Math.PI * Math.min(1, Math.max(0, (pr.q - 0.08) / 0.62)));
+  const r = pr.r * width * (1 + side * curve), dr = ((profAt(s + 0.012).r - profAt(s - 0.012).r) * width) / 0.024;
+  const z = rad.clone().addScaledVector(m.tan, -dr).normalize(), p = m.p.clone().addScaledVector(rad, r).addScaledVector(z, out);
+  const y = m.tan.clone().addScaledVector(z, -m.tan.dot(z)).normalize(), x = new THREE.Vector3().crossVectors(y, z);
+  return { p, x, y, z, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)) };
+}
+/** Tube swept along points with a radius per point, closed at both ends (sleeves, cuffs). */
+function sweep(pts: THREE.Vector3[], radii: number[], K = 14): THREE.BufferGeometry {
+  const pos: number[] = [], idx: number[] = [], M = pts.length, up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < M; i++) {
+    const T = pts[Math.min(M - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize(), ref = Math.abs(T.dot(up)) > 0.9 ? new THREE.Vector3(1, 0, 0) : up;
+    const B = new THREE.Vector3().crossVectors(T, ref).normalize(), N = new THREE.Vector3().crossVectors(B, T).normalize();
+    for (let k = 0; k < K; k++) { const a = (2 * Math.PI * k) / K, q = pts[i].clone().addScaledVector(B, Math.cos(a) * radii[i]).addScaledVector(N, Math.sin(a) * radii[i]); pos.push(q.x, q.y, q.z); }
+  }
+  for (let i = 0; i < M - 1; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + ((k + 1) % K), c = a + K, d = b + K; idx.push(a, b, c, b, d, c); }
+  const c0 = pos.length / 3; pos.push(pts[0].x, pts[0].y, pts[0].z); const c1 = c0 + 1; pos.push(pts[M - 1].x, pts[M - 1].y, pts[M - 1].z);
+  for (let k = 0; k < K; k++) { idx.push(c0, (k + 1) % K, k); idx.push(c1, (M - 1) * K + k, (M - 1) * K + ((k + 1) % K)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const starShape = (r: number, k = 0.47) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * k : r, a = Math.PI / 2 + (i * Math.PI) / 5; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } sh.closePath(); return sh; };
+const shieldShape = (r: number) => { const sh = new THREE.Shape(); sh.moveTo(-r, r * 0.8); sh.quadraticCurveTo(0, r * 1.05, r, r * 0.8); sh.quadraticCurveTo(r, -r * 0.5, 0, -r * 1.1); sh.quadraticCurveTo(-r, -r * 0.5, -r, r * 0.8); return sh; };
+const rrect = <S extends THREE.Path>(w: number, h: number, rr: number, sh: S = new THREE.Shape() as unknown as S): S => { sh.moveTo(-w / 2 + rr, -h / 2); sh.lineTo(w / 2 - rr, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + rr); sh.lineTo(w / 2, h / 2 - rr); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - rr, h / 2); sh.lineTo(-w / 2 + rr, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - rr); sh.lineTo(-w / 2, -h / 2 + rr); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + rr, -h / 2); return sh; };
+const bowShape = (k: number, p: number) => { const sh = new THREE.Shape(); sh.moveTo(0, 0.026 * k + p); sh.lineTo(0.12 * k + p, 0.062 * k + p); sh.quadraticCurveTo(0.15 * k + p * 1.3, 0, 0.12 * k + p, -0.062 * k - p); sh.lineTo(0, -0.026 * k - p); sh.lineTo(-0.12 * k - p, -0.062 * k - p); sh.quadraticCurveTo(-0.15 * k - p * 1.3, 0, -0.12 * k - p, 0.062 * k + p); sh.closePath(); return sh; };
+const collarShape = (k: number, p: number, wing: boolean) => { const sh = new THREE.Shape(); if (wing) { sh.moveTo(-p, 0.03 * k + p); sh.lineTo(0.075 * k + p, 0.035 * k + p); sh.lineTo(0.07 * k + p * 1.4, -0.035 * k - p * 1.4); sh.lineTo(-p, -0.01 * k - p); } else { sh.moveTo(-p, 0.035 * k + p); sh.lineTo(0.15 * k + p * 1.2, 0.06 * k + p); sh.lineTo(0.085 * k + p * 0.6, -0.14 * k - p * 1.6); sh.lineTo(-p, -0.025 * k - p); } sh.closePath(); return sh; };
+const flapShape = (w: number, h: number, p: number) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2 - p, p); sh.lineTo(w / 2 + p, p); sh.lineTo(w / 2 + p, -h * 0.6 - p * 0.5); sh.quadraticCurveTo(w * 0.25, -h * 0.85, 0, -h - p * 1.3); sh.quadraticCurveTo(-w * 0.25, -h * 0.85, -w / 2 - p, -h * 0.6 - p * 0.5); sh.closePath(); return sh; };
+const extrude = (sh: THREE.Shape, depth: number, bevel = 0.008) => new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 });
+
 /** Fixed seed per character: the "hand-drawn" shape does not tremble between frames. */
 function seedOf(sty: Style3): number {
   if (sty.seed !== undefined) return sty.seed;
@@ -187,6 +241,23 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
   if (rR) jt.handR = rR[rR.length - 1].clone(); if (rL) jt.handL = rL[rL.length - 1].clone();
   stroke(gt, bg, rR ?? curveJ(jt.shoulderR, jt.elbowR, jt.handR), rR ? M.stroke * (pose.rubber?.r ?? 1.12) : M.stroke, ink);
   stroke(gt, bg, rL ?? curveJ(jt.shoulderL, jt.elbowL, jt.handL), rL ? M.stroke * (pose.rubber?.r ?? 1.12) : M.stroke, ink);
+  if (sty.sleeves) {   // sleeves: a tube over the arm stroke from inside the shoulder, a rolled cuff or a cuff band at the end, a dark arm hole
+    const sl = sty.sleeves, len = sl.len ?? 0.45, r0 = sl.r ?? 0.074;
+    const sMat = once(`sleeve|${sl.color}|${kl}`, () => paintMat({ color: sl.color, shade: [0.64, 0.56, 0.76], bright: 0.06, rim: 0.14, paint: 0.8, light: env.light }));
+    const cMat = once(`sleeve|${sl.cuff ?? sl.color}|${kl}`, () => paintMat({ color: sl.cuff ?? sl.color, shade: [0.64, 0.56, 0.76], bright: 0.06, rim: 0.14, paint: 0.8, light: env.light }));
+    for (const [pts, rub] of [[curveJ(jt.shoulderR, jt.elbowR, jt.handR), rR], [curveJ(jt.shoulderL, jt.elbowL, jt.handL), rL]] as const) {
+      if (rub) continue;
+      const cv = new THREE.CatmullRomCurve3(pts, false, "centripetal"), N = 14, P: THREE.Vector3[] = [], RR: number[] = [];
+      for (let i = 0; i <= N; i++) { const t = (len * i) / N; P.push(cv.getPoint(t)); RR.push(r0 * (1 - 0.2 * (t / len))); }
+      const gs = sweep(P, RR), gsh = sweep(P, RR.map((v) => v + 0.026)); trash.push(gs, gsh); g.add(new THREE.Mesh(gs, sMat), new THREE.Mesh(gsh, inkInner));
+      const cw = sl.cuffW ?? 0.075, tc0 = Math.max(0, len - cw / 1.5), Q: THREE.Vector3[] = [], RC: number[] = [];
+      for (let i = 0; i <= 4; i++) { const t = tc0 + ((len + 0.004 - tc0) * i) / 4; Q.push(cv.getPoint(t)); RC.push(r0 * 0.8 * (sl.cuff ? 1.2 : 1.06) * (1 + 0.06 * Math.sin((Math.PI * i) / 4))); }
+      const gc = sweep(Q, RC), gch = sweep(Q, RC.map((v) => v + 0.024)); trash.push(gc, gch); g.add(new THREE.Mesh(gc, cMat), new THREE.Mesh(gch, inkInner));
+      if (sl.trim) { const tMat = once(`trim|${sl.trim}|${kl}`, () => paintMat({ color: sl.trim!, shade: [0.78, 0.6, 0.45], bright: 0.08, rim: 0.14, sheen: 0.4, paint: 1, light: env.light }));
+        const t0 = tc0 - 0.06, Z: THREE.Vector3[] = [], RZ: number[] = []; for (let i = 0; i <= 3; i++) { Z.push(cv.getPoint(t0 + (0.035 * i) / 3)); RZ.push(r0 * 0.86 + 0.012); }
+        const gz = sweep(Z, RZ); trash.push(gz); g.add(new THREE.Mesh(gz, tMat)); }
+    }
+  }
   // hangings: 3D objects attached to the torso (they turn with it)
   for (const c of sty.hangings ?? []) {
     const { base, dir } = hangingAxis(jt, c, sty.width ?? 1), o = sword(c.sheath, c.grip, env.light);
@@ -204,18 +275,33 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
   }
   const flap = pose.coat ?? 0;
   if (sty.coatTail) {   // coat tail: half a bell open at the front, from the waist to mid-leg; the hem follows the knees and flies
-    const fa = sty.coatTail, m0 = frame(jt, 0.34), L = fa.length ?? 0.78, R0 = M.rmax * (sty.width ?? 1) + 0.012, A0 = 0.62, NA = 26, NR = 5;
+    const fa = sty.coatTail, m0 = frame(jt, 0.34), L = fa.length ?? 0.78, R0 = M.rmax * (sty.width ?? 1) + 0.012, A0 = fa.open ?? 0.62, FL = fa.flare ?? 0.42, NA = 26, NR = 5;
     const knee = jt.kneeR.clone().add(jt.kneeL).multiplyScalar(0.5), hem = m0.p.clone(); hem.y -= L; hem.x += (knee.x - m0.p.x) * 0.55; hem.z += (knee.z - m0.p.z) * 0.55; hem.addScaledVector(m0.e2, 0.16 * flap).addScaledVector(m0.e1, -0.05 - 0.05 * Math.abs(flap));
     const make = (extra: number) => { const pos: number[] = [], idx: number[] = [];
       for (let j = 0; j <= NR; j++) { const t = j / NR, c = m0.p.clone().lerp(hem, t), bulge = 0.06 * Math.sin(Math.PI * t);
-        for (let i = 0; i <= NA; i++) { const a = A0 + ((2 * Math.PI - 2 * A0) * i) / NA, r = R0 * (1 + 0.42 * t + 0.035 * t * Math.sin(a * 5 + seed)) + bulge + extra, p = c.clone().addScaledVector(m0.e1, Math.cos(a) * r).addScaledVector(m0.e2, Math.sin(a) * r); if (j === NR) p.y -= extra + 0.02 * Math.sin(a * 3 + 1); if (j === 0) p.y += extra; pos.push(p.x, p.y, p.z); } }
+        for (let i = 0; i <= NA; i++) { const a = A0 + ((2 * Math.PI - 2 * A0) * i) / NA, r = R0 * (1 + FL * t + 0.035 * t * Math.sin(a * 5 + seed)) + bulge + extra, p = c.clone().addScaledVector(m0.e1, Math.cos(a) * r).addScaledVector(m0.e2, Math.sin(a) * r); if (j === NR) p.y -= extra + 0.02 * Math.sin(a * 3 + 1); if (j === 0) p.y += extra; pos.push(p.x, p.y, p.z); } }
       for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
       const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ge.setIndex(idx); ge.computeVertexNormals(); trash.push(ge); return ge; };
     const tailMat = once(`tail|${fa.color}|${kl}`, () => paintMat({ color: fa.color, shade: [0.6, 0.56, 0.74], bright: 0.07, rim: 0.2, paint: 0.8, light: env.light }));
     const liningMat = once(`tailL|${fa.lining ?? fa.color}|${kl}`, () => paintMat({ color: fa.lining ?? fa.color, shade: [0.6, 0.54, 0.7], bright: 0.03, rim: 0.05, paint: 0.8, light: env.light, side: THREE.BackSide }));
     const gf = make(0); g.add(new THREE.Mesh(gf, tailMat), new THREE.Mesh(gf, liningMat), new THREE.Mesh(make(0.03), inkInner));
   }
-  if (sty.furCollar) {   // fur collar: big, over the shoulders, made of POINTED TUFTS (cones with an ink shell) in two rows; lower at the front
+  if (sty.furCollar && sty.furCollar.kind === "scallop") {   // sheepskin collar: big overlapping round lobes around the neck, open at the front, running down the front edges
+    const cp = sty.furCollar, s0 = cp.s ?? 0.98, wd = sty.width ?? 1, gap = cp.gap ?? 0.42, n = cp.n ?? 9, gr = cp.thick ?? 0.12, down = cp.down ?? 0.34;
+    const furMat = once(`fur3|${cp.color}|${kl}`, () => paintMat({ color: cp.color, shade: [0.8, 0.7, 0.74], bright: 0.06, rim: 0.12, paint: 1, light: env.light }));
+    const lobe = (p: THREE.Vector3, z: THREE.Vector3, y: THREE.Vector3, sx: number, sy: number, sz: number) => {
+      const xx = new THREE.Vector3().crossVectors(y, z).normalize(), yy = new THREE.Vector3().crossVectors(z, xx), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, yy, z));
+      const a = new THREE.Mesh(ballFine, furMat), b = new THREE.Mesh(ballFine, inkInner); a.position.copy(p); b.position.copy(p); a.quaternion.copy(q); b.quaternion.copy(q); a.scale.set(sx, sy, sz); b.scale.set(sx + 0.026, sy + 0.026, sz + 0.026); g.add(a, b);
+    };
+    for (let i = 0; i < n; i++) {   // around the neck, through the back
+      const a = gap + ((2 * Math.PI - 2 * gap) * (i + 0.5)) / n, fr = Math.max(0, Math.cos(a)), o = onTorso(jt, s0 - 0.06 * fr, a, wd, toCam0, seed, 0.02);
+      lobe(o.p.clone().addScaledVector(o.y, 0.02), o.z, o.y, gr * 1.25, gr * (0.95 + 0.12 * randS(seed, 70 + i)), gr * 0.85);
+    }
+    for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) {   // down the front edges of the vest
+      const sj = s0 - 0.12 - (down * (j + 0.5)) / 3, o = onTorso(jt, sj, sg * (gap - 0.02 * j), wd, toCam0, seed, 0.012);
+      lobe(o.p, o.z, o.y, gr * 0.85, gr * 0.95, gr * 0.55);
+    }
+  } else if (sty.furCollar) {   // fur collar: big, over the shoulders, made of POINTED TUFTS (cones with an ink shell) in two rows; lower at the front
     const cp = sty.furCollar, mc = frame(jt, cp.s ?? 1.0), R = M.rtop * (sty.width ?? 1) + 0.04, gr = cp.thick ?? 0.17;
     const furMat = once(`fur3|${cp.color}|${kl}`, () => paintMat({ color: cp.color, shade: [0.8, 0.66, 0.62], bright: 0.05, rim: 0.14, paint: 1, light: env.light }));
     const cone = once("furCone", () => new THREE.ConeGeometry(1, 1, 9, 1).translate(0, 0.5, 0)), Yv = new THREE.Vector3(0, 1, 0);
@@ -231,6 +317,72 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
       } }
   }
   void ball;
+  // --- pieces: small 3D details on the torso (they turn with it and hide behind it) ---
+  for (const pc of sty.pieces ?? []) {
+    const wd = sty.width ?? 1, PM = (color: string, sheen = 0) => once(`pc|${color}|${sheen}|${kl}`, () => paintMat({ color, shade: [0.72, 0.6, 0.72], bright: 0.07, rim: 0.14, sheen, paint: 1, light: env.light }));
+    const put = (s: number, ang: number, out: number) => { const o = onTorso(jt, s, ang, wd, toCam0, seed, out), grp = new THREE.Group(); grp.position.copy(o.p); grp.quaternion.copy(o.q); g.add(grp); return grp; };
+    const ballInk = (grp: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0, T = 0.024) => {
+      const a = new THREE.Mesh(ballFine, mat), b = new THREE.Mesh(ballFine, inkInner); for (const o of [a, b]) { o.position.set(x, y, z); o.rotation.z = rz; } a.scale.set(sx, sy, sz); b.scale.set(sx + T, sy + T, sz + T); grp.add(a, b);
+    };
+    const flat = (grp: THREE.Object3D, geo: THREE.BufferGeometry, shell: THREE.BufferGeometry, mat: THREE.Material, z = 0.006) => { const a = new THREE.Mesh(geo, mat), b = new THREE.Mesh(shell, inkInner); a.position.z = z; b.position.z = 0; grp.add(b, a); return a; };
+    if (pc.t === "knot") {
+      const k = pc.size ?? 1, grp = put(pc.s, pc.ang ?? 0, 0.03), m = PM(pc.color);
+      ballInk(grp, m, 0, 0, 0.02, 0.075 * k, 0.062 * k, 0.05 * k);
+      for (const sg of [-1, 1]) ballInk(grp, m, sg * 0.055 * k, -0.11 * k, 0.0, 0.048 * k, 0.11 * k, 0.022 * k, sg * 0.42);
+    } else if (pc.t === "bowtie") {
+      const k = pc.size ?? 1, grp = put(pc.s, 0, 0.02), m = PM(pc.color, 0.2);
+      flat(grp, once(`gBow|${k}`, () => extrude(bowShape(k, 0), 0.022, 0.012)), once(`gBowI|${k}`, () => extrude(bowShape(k, 0.024), 0.012, 0)), m, 0.01);
+      ballInk(grp, m, 0, 0, 0.045, 0.034 * k, 0.04 * k, 0.026 * k);
+    } else if (pc.t === "collar") {
+      const k = pc.size ?? 1, wing = pc.kind === "wing", m = PM(pc.color);
+      for (const sg of [-1, 1]) {
+        const grp = put(pc.s, sg * 0.05, 0.01), inner = new THREE.Group(); inner.rotation.set(-0.3, sg * (pc.spread ?? 0.45), 0); inner.scale.x = sg; grp.add(inner);
+        flat(inner, once(`gCol|${wing}|${k}`, () => extrude(collarShape(k, 0, wing), 0.014, 0.006)), once(`gColI|${wing}|${k}`, () => extrude(collarShape(k, 0.022, wing), 0.008, 0)), m, 0.008);
+      }
+    } else if (pc.t === "badge") {
+      const grp = put(pc.s, pc.ang, 0.006), m = PM(pc.color, 0.45), r = pc.r;
+      if (pc.kind === "round") { const a = new THREE.Mesh(once("gCylZ", () => new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), m); a.scale.set(r, r, 0.03); a.position.z = 0.016; const b = new THREE.Mesh(a.geometry, inkInner); b.scale.set(r + 0.022, r + 0.022, 0.02); b.position.z = 0.006; grp.add(b, a);
+        const st = new THREE.Mesh(once(`gStar|${r}`, () => extrude(starShape(r * 0.55), 0.012, 0.004)), PM("#C98A1E", 0.3)); st.position.z = 0.03; grp.add(st); }
+      else { const sh = pc.kind === "star" ? starShape : shieldShape; flat(grp, once(`gBadge|${pc.kind}|${r}`, () => extrude(sh(r), 0.022, 0.008)), once(`gBadgeI|${pc.kind}|${r}`, () => extrude(sh(r + 0.022), 0.01, 0)), m);
+        if (pc.kind === "shield") { const st = new THREE.Mesh(once(`gStar|${r * 0.5}`, () => extrude(starShape(r * 0.5), 0.01, 0.004)), PM("#C98A1E", 0.3)); st.position.z = 0.04; grp.add(st); } }
+    } else if (pc.t === "buckle") {
+      const grp = put(pc.s, 0, 0.004), m = PM(pc.color, 0.5);
+      if (pc.plate) {   // big oval plate buckle with a raised rim
+        const a = new THREE.Mesh(once("gCylZ", () => new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), m); a.scale.set(pc.w / 2, pc.h / 2, 0.03); a.position.z = 0.018;
+        const b = new THREE.Mesh(a.geometry, inkInner); b.scale.set(pc.w / 2 + 0.024, pc.h / 2 + 0.024, 0.02); b.position.z = 0.008;
+        const rim = new THREE.Mesh(once("gTorusZ", () => new THREE.TorusGeometry(1, 0.08, 8, 40)), m); rim.scale.set(pc.w / 2 * 0.9, pc.h / 2 * 0.9, 0.18); rim.position.z = 0.034;
+        const st = new THREE.Mesh(once(`gStar|${pc.h * 0.28}`, () => extrude(starShape(pc.h * 0.28), 0.014, 0.005)), PM("#D9921C", 0.4)); st.position.z = 0.034; grp.add(b, a, rim, st);
+      } else {
+        const frameGeo = (p: number) => { const sh = rrect(pc.w + 2 * p, pc.h + 2 * p, 0.02 + p, new THREE.Shape()); sh.holes.push(rrect(pc.w * 0.56 - 2 * p, pc.h * 0.5 - 2 * p, 0.01, new THREE.Path())); return sh; };
+        flat(grp, once(`gBuck|${pc.w}|${pc.h}`, () => extrude(frameGeo(0), 0.02, 0.007)), once(`gBuckI|${pc.w}|${pc.h}`, () => extrude(frameGeo(0.022), 0.01, 0)), m);
+        const prong = new THREE.Mesh(once("gBox", () => new THREE.BoxGeometry(1, 1, 1)), m); prong.scale.set(pc.w * 0.45, 0.018, 0.016); prong.position.set(-pc.w * 0.05, 0, 0.02); grp.add(prong);
+      }
+    } else if (pc.t === "button") {
+      const grp = put(pc.s, pc.ang, 0.004), m = PM(pc.color, 0.45);
+      ballInk(grp, m, 0, 0, 0.008, pc.r, pc.r, pc.r * 0.42, 0, 0.02);
+    } else if (pc.t === "pencil") {   // pencil standing in a pocket: hexagonal wood body, sharpened tip, graphite point
+      const grp = put(pc.s, pc.ang, 0.03), inner = new THREE.Group(); inner.rotation.z = pc.tilt ?? 0.15; grp.add(inner);
+      const L = pc.len ?? 0.2, wood = PM(pc.color ?? "#E2A548"), pine = PM("#F4D7A6"), lead = PM("#3A3442");
+      const body = new THREE.Mesh(once(`gPen|${L}`, () => new THREE.CylinderGeometry(0.02, 0.02, L, 6)), wood); body.position.y = L / 2;
+      const bodyI = new THREE.Mesh(once(`gPenI|${L}`, () => new THREE.CylinderGeometry(0.034, 0.034, L + 0.01, 6)), inkInner); bodyI.position.y = L / 2;
+      const tip = new THREE.Mesh(once("gPenT", () => new THREE.ConeGeometry(0.02, 0.055, 6)), pine); tip.position.y = L + 0.0275;
+      const tipI = new THREE.Mesh(once("gPenTI", () => new THREE.ConeGeometry(0.034, 0.085, 6)), inkInner); tipI.position.y = L + 0.03;
+      const pt = new THREE.Mesh(once("gPenP", () => new THREE.ConeGeometry(0.008, 0.02, 6)), lead); pt.position.y = L + 0.047;
+      inner.add(bodyI, body, tipI, tip, pt);
+    } else if (pc.t === "nugget") {   // a lumpy gold nugget pinned on
+      const grp = put(pc.s, pc.ang, 0.02), m = PM(pc.color ?? "#F6C33A", 0.55);
+      const geo = once(`gNug|${seed}`, () => { const gg = new THREE.IcosahedronGeometry(1, 1), q = gg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < q.count; i++) { const f = 0.8 + 0.35 * randS(Math.round(q.getX(i) * 50 + q.getY(i) * 31 + q.getZ(i) * 17), 5); q.setXYZ(i, q.getX(i) * f, q.getY(i) * f * 0.85, q.getZ(i) * f * 0.6); } gg.computeVertexNormals(); return gg; });
+      const a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, inkInner); a.scale.setScalar(pc.r); b.scale.setScalar(pc.r + 0.022); grp.add(b, a);
+    } else if (pc.t === "flap") {
+      const grp = put(pc.s, pc.ang, 0.006), m = PM(pc.color);
+      flat(grp, once(`gFlap|${pc.w}|${pc.h}`, () => extrude(flapShape(pc.w, pc.h, 0), 0.012, 0.006)), once(`gFlapI|${pc.w}|${pc.h}`, () => extrude(flapShape(pc.w, pc.h, 0.02), 0.006, 0)), m);
+      if (pc.button) ballInk(grp, PM(pc.button, 0.45), 0, -pc.h + 0.035, 0.03, 0.03, 0.03, 0.014, 0, 0.018);
+    } else if (pc.t === "chain") {   // watch chain: a gold cord sagging across the vest between a button and a pocket
+      const P: THREE.Vector3[] = []; for (let i = 0; i <= 16; i++) { const t = i / 16; P.push(onTorso(jt, pc.s0 + (pc.s1 - pc.s0) * t - pc.sag * Math.sin(Math.PI * t), pc.a0 + (pc.a1 - pc.a0) * t, wd, toCam0, seed, 0.014).p); }
+      const cv = new THREE.CatmullRomCurve3(P), gA = new THREE.TubeGeometry(cv, 32, 0.011, 6, false), gB = new THREE.TubeGeometry(cv, 32, 0.022, 6, false); trash.push(gA, gB);
+      g.add(new THREE.Mesh(gB, inkInner), new THREE.Mesh(gA, PM(pc.color, 0.6)));
+    }
+  }
 
   // --- head: white ball, pushed towards the camera so it covers the top of the torso (closed ink ring, no neck) ---
   const toCam = cam.clone().sub(jt.head); const dist = toCam.length(); toCam.normalize();
