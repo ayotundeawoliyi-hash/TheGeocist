@@ -4,6 +4,8 @@
 // The maker on every boiler is the Geocist Heating Co. (tex/maker_plate.png and the crate stencil).
 import * as THREE from "three";
 import { pbr, box, cyl, mesh, rng, canvasTex } from "../barings/real";
+import { K, wood } from "./kitpaint";
+import { roundedBox } from "./kit/materials";
 
 // ---------------- textures from steamboat-short/blender/tex (served at tex/) ----------------
 const LOADER = new THREE.TextureLoader();
@@ -24,19 +26,8 @@ export const itemsReady = () => Promise.all(PENDING);
 
 // ---------------- paint ----------------
 export const P = {
-  brass: () => pbr("#d9a441", { rough: 0.32, metal: 0.85 }),
-  brassDk: () => pbr("#a8792c", { rough: 0.4, metal: 0.8 }),
-  lead: () => pbr("#767a84", { rough: 0.7, metal: 0.25 }),
-  iron: () => pbr("#3d4652", { rough: 0.5, metal: 0.4 }),
-  ironDk: () => pbr("#262b33", { rough: 0.55, metal: 0.35 }),
-  brick: () => pbr("#a4503a", { rough: 0.85 }),
-  gold: () => pbr("#ffc53d", { rough: 0.28, metal: 0.7, emissive: "#6a3c00", ei: 0.35, env: 0.55 }),
-  wood: (c = "#9a6a3e") => pbr(c, { rough: 0.7 }),
-  white: () => pbr("#f2ede2", { rough: 0.6 }),
-  red: () => pbr("#c63b2f", { rough: 0.5 }),
-  green: () => pbr("#2f7a4f", { rough: 0.55 }),
-  coal: () => pbr("#2b2b31", { rough: 0.5 }),
-  fire: () => pbr("#ffa040", { emissive: "#ff7a1a", ei: 3.2, rough: 0.6 }),
+  brass: K.brass, brassDk: K.brassDk, lead: K.lead, iron: K.iron, ironDk: K.ironDk, brick: K.brick, gold: K.gold,
+  wood: (c = "#9a6a3e") => K.oak(c), white: K.white, red: K.red, green: K.green, coal: K.coal, fire: K.fire,
 };
 const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 /** a turned part: [r, y] pairs bottom to top */
@@ -84,7 +75,7 @@ export function boiler(o: { L?: number; R?: number; stack?: number; light?: bool
   decal(G, img("maker_plate.png"), 0.6, 0.32, 0, Y + 0.14, 0.072, 0, 0, { metal: 0.7, rough: 0.35 });
   // gauge glass between brass cocks (left of the plate), pressure gauge (right, on a curled pipe)
   for (const yy of [Y - 0.3, Y + 0.18]) { const c = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 12), P.brass()); c.rotation.x = Math.PI / 2; c.position.set(-0.4, yy, 0.1); G.add(c); }
-  cyl(G, 0.022, 0.022, 0.44, pbr("#cfe6f2", { rough: 0.05, metal: 0 }), -0.4, Y - 0.27, 0.13, 12);
+  cyl(G, 0.022, 0.022, 0.44, new THREE.MeshStandardMaterial({ color: "#cfe6f2", roughness: 0.08, transparent: true, opacity: 0.55 }), -0.4, Y - 0.27, 0.13, 12);
   cyl(G, 0.017, 0.017, 0.2, pbr("#3f86c8", { rough: 0.2 }), -0.4, Y - 0.27, 0.13, 10);
   const pg = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 40), P.brass()); pg.rotation.x = Math.PI / 2; pg.position.set(0.36, Y + R + 0.12, 0.06); G.add(pg);
   const dial = canvasTex(256, 256, (c) => {
@@ -133,8 +124,8 @@ export function boiler(o: { L?: number; R?: number; stack?: number; light?: bool
   // the stack from the back of the drum up into the sky, with a flared crown
   const st = o.stack ?? 8.5;
   box(G, 0.9, 0.9, 0.9, P.ironDk(), 0, Y - 0.2, -L - 0.25, 0.03);
-  cyl(G, 0.34, 0.34, st, pbr("#1f2128", { rough: 0.5 }), 0, Y + 0.5, -L - 0.25, 32);
-  lathe(G, [[0.34, 0], [0.5, 0.42], [0.5, 0.5], [0.44, 0.5], [0.3, 0.06], [0, 0.06]], pbr("#1f2128", { rough: 0.5 }), 32, 0, Y + 0.5 + st, -L - 0.25);
+  cyl(G, 0.34, 0.34, st, K.stack(), 0, Y + 0.5, -L - 0.25, 32);
+  lathe(G, [[0.34, 0], [0.5, 0.42], [0.5, 0.5], [0.44, 0.5], [0.3, 0.06], [0, 0.06]], K.stack(), 32, 0, Y + 0.5 + st, -L - 0.25);
   const band = mesh(new THREE.TorusGeometry(0.505, 0.03, 8, 40), P.brass()); band.rotation.x = Math.PI / 2; band.position.set(0, Y + 0.5 + st + 0.46, -L - 0.25); G.add(band);
   return G;
 }
@@ -153,8 +144,8 @@ export function ingot(G: THREE.Object3D, x: number, y: number, z: number, ry = 0
 }
 export function sack(G: THREE.Object3D, x: number, z: number, s = 1) {
   const S = g(); S.position.set(x, 0, z); S.scale.setScalar(s); G.add(S);
-  lathe(S, [[0, 0], [0.12, 0.005], [0.19, 0.05], [0.21, 0.14], [0.19, 0.24], [0.12, 0.31], [0.06, 0.35], [0.05, 0.37], [0.085, 0.42], [0.07, 0.44], [0, 0.44]], pbr("#c9a46a", { rough: 0.95 }), 24);
-  const tie = mesh(new THREE.TorusGeometry(0.056, 0.012, 8, 20), pbr("#6b4a2a", { rough: 0.9 })); tie.rotation.x = Math.PI / 2; tie.position.y = 0.36; S.add(tie);
+  lathe(S, [[0, 0], [0.12, 0.005], [0.19, 0.05], [0.21, 0.14], [0.19, 0.24], [0.12, 0.31], [0.06, 0.35], [0.05, 0.37], [0.085, 0.42], [0.07, 0.44], [0, 0.44]], K.canvas(), 24);
+  const tie = mesh(new THREE.TorusGeometry(0.056, 0.012, 8, 20), K.rope()); tie.rotation.x = Math.PI / 2; tie.position.y = 0.36; S.add(tie);
   decal(S, img("sack_stamp.png"), 0.2, 0.2, 0, 0.16, 0.205, 0, 0, { rough: 0.95 });
   return S;
 }
@@ -178,7 +169,7 @@ export function strongbox() {
   // the lid: a half drum, hinged at the back edge, open past upright
   const L = new THREE.Group(); L.position.set(0, h, -d / 2); L.rotation.x = -1.9; B.add(L);
   const lg = new THREE.CylinderGeometry(d / 2, d / 2, w, 32, 1, false, 0, Math.PI); lg.rotateZ(Math.PI / 2);
-  const oak2 = pbr("#6e4224", { rough: 0.75, side: THREE.DoubleSide }); const lid = mesh(lg, oak2); lid.position.set(0, 0, d / 2); L.add(lid);
+  const oak2 = K.oak("#6e4224").clone(); oak2.side = THREE.DoubleSide; const lid = mesh(lg, oak2); lid.position.set(0, 0, d / 2); L.add(lid);
   const cap = new THREE.CircleGeometry(d / 2, 24, 0, Math.PI);
   for (const sx of [-1, 1]) { const c = mesh(cap.clone().rotateY(Math.PI / 2), oak2); c.position.set(sx * w / 2, 0, d / 2); L.add(c); }
   for (const x of [-0.16, 0.16]) { const st = mesh(new THREE.TorusGeometry(d / 2 + 0.004, 0.012, 6, 24, Math.PI), iron); st.rotation.y = Math.PI / 2; st.position.set(x, 0, d / 2); L.add(st); }
@@ -225,9 +216,6 @@ export function telegraph() {
 
 // ---------------- deck props ----------------
 const CRATE = () => canvasTex(512, 512, (c) => {
-  c.fillStyle = "#c8995c"; c.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? "#bf8f52" : "#cfa266"; c.fillRect(0, i * 128 + 4, 512, 120); }
-  c.strokeStyle = "#7a5630"; c.lineWidth = 8; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(0, i * 128); c.lineTo(512, i * 128); c.stroke(); }
   c.fillStyle = "#2c2a3a"; c.textAlign = "center"; c.font = "bold 92px Georgia, serif"; c.fillText("GEOCIST", 256, 200);
   c.font = "bold 56px Georgia, serif"; c.fillText("HEATING CO.", 256, 276);
   c.font = "bold 40px Georgia, serif"; c.fillText("STEAM COAL", 256, 352);
@@ -236,10 +224,11 @@ const CRATE = () => canvasTex(512, 512, (c) => {
 let crateTex: THREE.Texture | null = null;
 export function crate(s = 0.7) {
   const G = g(); crateTex ??= CRATE();
-  const wood = pbr("#c8995c", { rough: 0.75 });
-  const face = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.75 });
-  const b = mesh(new THREE.BoxGeometry(s, s, s), [wood, wood, wood, wood, face, face]); b.position.y = s / 2; G.add(b);
-  for (const y of [0.04, s - 0.04]) for (const z of [-s / 2, s / 2]) box(G, s + 0.02, 0.07, 0.04, P.wood("#8a5f36"), 0, y - 0.035, z, 0.01);
+  const pine = K.pine();
+  const b = mesh(roundedBox(s, s, s, 0.012), pine); b.position.y = s / 2; G.add(b);
+  for (const z of [-1, 1]) decal(G, crateTex, s * 0.78, s * 0.78, 0, s / 2, z * (s / 2 + 0.004), z > 0 ? 0 : Math.PI);
+  for (const y of [0.04, s - 0.04]) for (const z of [-s / 2, s / 2]) box(G, s + 0.02, 0.07, 0.04, K.oak("#8a5f36"), 0, y - 0.035, z, 0.01);
+  for (const x of [-s / 2, s / 2]) box(G, 0.04, s + 0.02, 0.07, K.oak("#8a5f36"), x, -0.01, s / 2, 0.01);
   return G;
 }
 export function coalPile(n = 30, seed = 7) {
@@ -255,12 +244,16 @@ export function shovel() {
   const G = g();
   cyl(G, 0.022, 0.022, 1.0, P.wood("#c58c52"), 0, 0.3, 0, 10);
   const gr = mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 16), P.wood("#c58c52")); gr.position.y = 1.36; G.add(gr);
-  box(G, 0.27, 0.34, 0.03, pbr("#8d949e", { rough: 0.45, metal: 0.6 }), 0, -0.04, 0, 0.01);
+  box(G, 0.27, 0.34, 0.03, K.iron(), 0, -0.04, 0, 0.01);
   return G;
 }
-export function barrel(col = "#8a5a32") {
-  const G = g();
-  lathe(G, [[0, 0], [0.26, 0], [0.3, 0.2], [0.31, 0.38], [0.3, 0.56], [0.26, 0.76], [0, 0.76]], pbr(col, { rough: 0.7 }), 24);
-  for (const y of [0.1, 0.66]) { const h = mesh(new THREE.TorusGeometry(0.285, 0.015, 6, 28), P.ironDk()); h.rotation.x = Math.PI / 2; h.position.y = y; G.add(h); }
+export function barrel(col = "#c08440") {
+  const G = g(), H = 0.8, rad = (y: number) => 0.27 + 0.05 * Math.sin((Math.PI * y) / H), prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 16; i++) { const y = (i / 16) * H; prof.push(new THREE.Vector2(rad(y), y)); }
+  const geo = new THREE.LatheGeometry(prof, 40), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * 0.32) / 0.9, (uv.getY(i) * H) / 0.9);
+  G.add(mesh(geo, wood({ base: col, metres: 0.9, box: false, width: 0.1, len: 0, nails: false, grain: 1.5, edge: 0.2, seamWidth: 0.011, variation: 0.11 })));
+  for (const u of [0.08, 0.25, 0.75, 0.92]) { const y = u * H; G.add(Object.assign(mesh(new THREE.CylinderGeometry(rad(y + 0.027) + 0.008, rad(y - 0.027) + 0.008, 0.054, 40, 1, true), K.ironDk()), {}).translateY(y)); }
+  const lid = mesh(new THREE.CylinderGeometry(rad(H) - 0.012, rad(H) - 0.012, 0.02, 28), K.oak("#b87c3c")); lid.position.y = H - 0.02; G.add(lid);
   return G;
 }

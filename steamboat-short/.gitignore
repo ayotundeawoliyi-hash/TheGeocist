@@ -5,3 +5,4 @@ chars/lineup.png
 chars/*.log
 blender/tex/
 __pycache__/
+assets/
