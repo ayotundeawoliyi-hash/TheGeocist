@@ -1107,7 +1107,7 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
   // poplars by the farm and the church, a few big trees behind the town
   for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), lod: 1 });
   for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), lod: 1 });
-  W.add(named(forest(trees), "trees")); console.log("trees", trees.length, [0, 1, 2].map((l) => trees.filter((t) => t.lod === l).length).join("/"));
+  W.add(named(forest(trees), "trees"));
 
   // ---------------- the shore: reeds, rocks, tufts, driftwood, herons ----------------
   const reeds: { x: number; y: number; z: number; s: number; ry: number }[] = [], rocks: { x: number; y: number; z: number; s: V3; ry: number; c: string }[] = [], tufts: typeof reeds = [];

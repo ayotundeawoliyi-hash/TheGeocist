@@ -18,6 +18,7 @@ preview({
     let n = 0;
     ctx.onFrame((_cam, t) => { W.update(t); if (n++) console.log("stats tris", ctx.gl.info.render.triangles, "calls", ctx.gl.info.render.calls); });
     let tris = 0, meshes = 0; W.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry?.attributes.position) { meshes++; const c = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; tris += c * ((m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1); } });
+    console.log("marks", JSON.stringify(Object.fromEntries(Object.entries(W.marks).map(([k, v]) => [k, v.map((n) => Math.round(n * 100) / 100)]))));
     console.log("world meshes", meshes, "tris (incl. ink)", Math.round(tris));
     for (const c of W.group.children) { let t = 0, n = 0; c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry?.attributes.position) { n++; t += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * ((m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1); } }); console.log("  part", c.name || c.type, "meshes", n, "tris", Math.round(t)); }
   },
