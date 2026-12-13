@@ -180,6 +180,21 @@ def moustache(x, y, W, H, s, f):
         pts = catmull(pts if side > 0 else pts[::-1], 8)
         out += f'<path d="{poly(pts)}" fill="#cfc9d6"/>' + ink_ring(pts, 4.5*s, 0.3)
     return out
+def grey_moustache(x, y, W, H, s, f):
+    """the neighbour's bushy grey moustache, sitting above his mouth (it never hides the lip flap)"""
+    my = y + H*0.07; out = ""
+    for side in (-1, 1):
+        pts = [(x + f*2*s, my-5*s), (x+side*18*s, my-8*s), (x+side*34*s, my-1*s), (x+side*31*s, my+7*s), (x+side*12*s, my+4*s), (x + f*2*s, my+2*s)]
+        pts = catmull(pts if side > 0 else pts[::-1], 8)
+        out += f'<path d="{poly(pts)}" fill="#bdb8c6"/>' + ink_ring(pts, 4.2*s, 0.3)
+    return out
+def goatee(color="#9a6a2a"):
+    """a small chin goatee well below the mouth"""
+    def fn(x, y, W, H, s, f):
+        gx, gy = x + f*W*0.01, y + H*0.20
+        pts = catmull([(gx - 15*s, gy), (gx + 15*s, gy), (gx + 9*s, gy + 20*s), (gx, gy + 27*s), (gx - 9*s, gy + 20*s)], 8)
+        return f'<path d="{poly(pts)}" fill="{color}"/>' + ink_ring(pts, 4.2*s, 0.3)
+    return fn
 def sunglasses(x, y, W, H, s, f):
     ex = W*0.13; out = ""
     for side in (-1, 1):
@@ -251,13 +266,7 @@ def flannel(base, f, check="#2a1a1e"):
             out += C.pocket(cx + side*w*0.30 - w*0.09, t + h*0.30, w*0.18, h*0.14, base, s, True, mix(base, INK, 0.5))
         out += C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.14:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.5*s, "#e8dcc4", s, holes=False)
-        # detail: a fine plaid of thin lines over the broad bands (lines only), the yoke seam across the chest,
-        # a white undershirt showing in the open collar, a stitch line on each pocket flap
-        fine = mix(base, "#ffd9a8", 0.35)
-        for k in range(-6, 7):
-            out += f'<path d="M {cx + k*w*0.15:.1f} {t - 10*s:.1f} L {cx + k*w*0.15:.1f} {t + h*1.2:.1f}" stroke="{fine}" stroke-width="{1.3*s:.1f}" opacity="0.30"/>'
-        for k in range(1, 9):
-            out += f'<path d="M {cx - w:.1f} {t + k*h*0.13:.1f} L {cx + w:.1f} {t + k*h*0.13:.1f}" stroke="{fine}" stroke-width="{1.3*s:.1f}" opacity="0.26"/>'
+        # detail: the yoke seam across the chest,        # a white undershirt showing in the open collar, a stitch line on each pocket flap
         out += C._line(f"M {cx-w*0.5:.1f} {t+h*0.22:.1f} Q {cx:.1f} {t+h*0.25:.1f} {cx+w*0.5:.1f} {t+h*0.22:.1f}", s, mix(base, INK, 0.45), 1.6, 0.55)
         out += f'<path d="M {cx-w*0.10:.1f} {t-2*s:.1f} L {cx+w*0.10:.1f} {t-2*s:.1f} L {cx:.1f} {t+h*0.13:.1f} Z" fill="#efe9dd"/>'
         for side in (-1, 1):
@@ -433,22 +442,22 @@ def warmer_svg(x, y, s):
 GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24", "#b0582a"
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
-    dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
+    dict(id="farmer", rest=(0.30, 0.0), mouth="flat", look="unimpressed", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
          hat=HT.farmer_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
-         show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
-    dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
+         show="hips", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
+    dict(id="farmpj", rest=(0.30, 0.0), mouth="flat", look="alarmed", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
          hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
+    dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", look="smirk", acc=grey_moustache, seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
          hat=HT.grey_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
-         show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
-    dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
+         show="cross", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
+    dict(id="fr1", rest=(0.0, 0.0), mouth="flat", look="suspicious", show="both_up", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
          hat=HT.honey_bowl(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
+    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", look="oh", show="warmer", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
          hat=HT.ginger_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
+    dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", look="one_brow", show="wave", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
          hat=HT.dad_hair(), torso_extra=C.hood_jacket("#7b4fc2", "#e3a83b", -1), behind=C.hood_behind("#7b4fc2"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]

@@ -1,3 +1,4 @@
+import re
 """Hand-drawn cartoon cast: imperfect bean heads, stick limbs, variable-width plum ink.
 Run: python make_characters.py  ->  characters/*.png, *.svg
 PNG export needs cairosvg (pip install cairosvg) or rsvg-convert; SVGs are always written.
@@ -216,6 +217,33 @@ def bean_shape(cx, top, w, h, f, seed, egg=0.0):
 def stroke(d, s, w=8, color=INK):
     return f'<path d="{d}" stroke="{color}" stroke-width="{w*s}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
 
+def hand_line(d, amp, seed):
+    """a limb path (M / L / Q only) redrawn as a hand line: sampled every few px and pushed off its course by a slow
+    wobble of +-amp px along the normal (Rick's limbs are drawn by hand, never perfect vector curves)"""
+    tok = re.findall(r"[MLQ]|-?\d+\.?\d*", d); pts = []; i = 0; cur = None
+    while i < len(tok):
+        c = tok[i]
+        if c == "M": cur = (float(tok[i+1]), float(tok[i+2])); pts.append(cur); i += 3
+        elif c == "L":
+            p1 = (float(tok[i+1]), float(tok[i+2])); n = max(2, int(math.dist(cur, p1)/6))
+            pts += [(cur[0] + (p1[0]-cur[0])*k/n, cur[1] + (p1[1]-cur[1])*k/n) for k in range(1, n+1)]; cur = p1; i += 3
+        elif c == "Q":
+            q, p1 = (float(tok[i+1]), float(tok[i+2])), (float(tok[i+3]), float(tok[i+4]))
+            n = max(3, int((math.dist(cur, q) + math.dist(q, p1))/6))
+            for k in range(1, n+1):
+                t = k/n; pts.append(((1-t)**2*cur[0] + 2*(1-t)*t*q[0] + t*t*p1[0], (1-t)**2*cur[1] + 2*(1-t)*t*q[1] + t*t*p1[1]))
+            cur = p1; i += 5
+        else: i += 1
+    rnd = random.Random(seed); ph = [rnd.uniform(0, 6.28) for _ in range(2)]
+    L = 0.0; out = []
+    for j, (x, y) in enumerate(pts):
+        a, b = pts[max(0, j-1)], pts[min(len(pts)-1, j+1)]
+        tx, ty = b[0]-a[0], b[1]-a[1]; tl = math.hypot(tx, ty) or 1
+        if j: L += math.dist(pts[j-1], (x, y))
+        k = amp*(0.7*math.sin(L/38 + ph[0]) + 0.3*math.sin(L/13 + ph[1]))
+        out.append((x - ty/tl*k, y + tx/tl*k))
+    return "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in out)
+
 def mix(c1, c2, t):
     a = [int(c1[i:i+2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i+2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(a[i]+(b[i]-a[i])*t):02x}" for i in range(3))
@@ -336,7 +364,7 @@ def _character(c, ox, oy):
         r = 0.50*tl if hook else 0.0
         cosa = math.cos(ta - math.radians(15 if near else 22))      # a walk's toe angle turns the hook with the foot
         foot = (f" Q {ax + f*0.5*s:.1f} {ay + 2*s:.1f} {ax + f*0.62*tl*cosa:.1f} {ay + 3*s - 0.62*tl*(1-cosa):.1f}") if hook else ""
-        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", s, c.get("leg_w", 9), col))
+        g.append(stroke(hand_line(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", 1.3*s, seed + int(hx)), s, c.get("leg_w", 9), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
         elif c.get("shoes"):
@@ -415,7 +443,7 @@ def _character(c, ox, oy):
         # soft elbow: curve from the shoulder, using the elbow as the bend's control point
         m1x, m1y = (sx+elx)/2 + side*3*s, (sy+ely)/2
         m2x, m2y = (elx+hx)/2, (ely+hy)/2
-        g.append(stroke(f"M {sx:.1f} {sy:.1f} L {m1x:.1f} {m1y:.1f} Q {elx:.1f} {ely:.1f} {m2x:.1f} {m2y:.1f} L {hx:.1f} {hy:.1f}", s, ARM_W))
+        g.append(stroke(hand_line(f"M {sx:.1f} {sy:.1f} L {m1x:.1f} {m1y:.1f} Q {elx:.1f} {ely:.1f} {m2x:.1f} {m2y:.1f} L {hx:.1f} {hy:.1f}", 1.1*s, seed + 7*side), s, ARM_W))
         g.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{HAND_R*s:.1f}" fill="{INK}"/>')
         c.setdefault("_hands", {})["near" if side == f else "far"] = (hx, hy)
 
