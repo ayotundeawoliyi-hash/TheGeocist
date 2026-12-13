@@ -22,7 +22,7 @@ import { roundedBox } from "./kit/materials";
 import { inkOutline } from "./kit/ink";
 import { Ropes, ropeMat, ropeTime } from "./kit/rope";
 import { img, lathe, decal } from "./items";
-import { boiler2, stack, coalBunker, shovel2, crate2, barrel2 } from "./props2";
+import { boiler2, stack, coalBunker, shovel2, crate2, barrel2, BOILER_PLUG } from "./props2";
 import { DECK_Y } from "./river";
 
 type V3 = [number, number, number];
@@ -46,6 +46,7 @@ const DZ0 = -2.1, DZ1 = -10.6, DW = 3.95, PX = 3.72;      // the boiler deck end
 const STA = [-2.3, -4.35, -6.45, -8.4, -10.45];   // stanchion stations along each side
 const WY = 0.7, WZ = -17.0, WR = 1.9, WHW = 3.1;  // stern wheel centre, radius, bucket half width
 const CX = 3.62, CR = 0.5, LP = 5.4, CHY = 0.62, EX = 3.5;      // crank x, crank radius, pitman length, crosshead y, engine x
+const ESC = 7.35;                                   // escape-pipe tops
 const PHZ = -5.0, HOGX = 3.3, HOGZ = [-7.6, -10.2], BELLZ = -6.95;
 const SPIN = 1.5;                                   // wheel turn (rad/s)
 
@@ -65,8 +66,10 @@ export const WREN_MARK = {
   boilerDeck: BDT, hurricaneDeck: HDT,
   /** pilot house: inside floor centre (sill +0.95 above it, ceiling +2.0), the wheel hub, where the pilot stands */
   pilotHouse: [0, HDT + 0.12, PHZ] as V3, pilotWheel: [0, HDT + 0.86, PHZ + 0.55] as V3, pilotStand: [0, HDT + 0.12, PHZ - 0.05] as V3,
-  bell: [2.95, HDT + 0.65, -4.4] as V3,
-  whistle: [-0.25, HDT + 2.75, -2.85] as V3,
+  bell: [0, HDT + 0.65, BELLZ] as V3,
+  whistle: [-0.25, HDT + 2.15, -2.85] as V3,
+  /** steam sources: the two stack mouths and the two escape-pipe tops (for steam.ts emitters) */
+  smoke: [[BX, 2.12 + STK - 0.14, SZ], [-1.0, 2.12 + STK - 0.14, SZ]] as V3[], escape: [[1.35, ESC + 0.3, -2.95], [-1.85, ESC + 0.3, -2.95]] as V3[],
   /** stern wheel hub; radius */ wheel: [0, WY, WZ] as V3, wheelR: WR,
   stageFoot: STAGE.p, stageTip: stagePt(STAGE.L).toArray() as V3,
   bow: [0, 0, BOW] as V3, stern: STERN,
@@ -191,12 +194,20 @@ function balustrade(G: O, a: [number, number], b: [number, number], y: number, o
   bx(R, 0.11, 0.075, L + 0.06, m, 0, h - 0.075, L / 2);
   bx(R, 0.07, 0.05, L, m, 0, 0.1, L / 2);
   for (const z of [0, L]) { bx(R, 0.12, h + 0.05, 0.12, m, 0, 0, z); bx(R, 0.15, 0.05, 0.15, K.red(), 0, h + 0.05, z); }
-  if (o.balusters !== false) { const n = Math.max(2, Math.round(L / (o.step ?? 0.24))); for (let i = 1; i < n; i++) bx(R, 0.035, h - 0.225, 0.035, m, 0, 0.15, (L * i) / n); }
+  if (o.balusters !== false) { const n = Math.max(2, Math.round(L / (o.step ?? 0.36))); for (let i = 1; i < n; i++) bx(R, 0.035, h - 0.225, 0.035, m, 0, 0.15, (L * i) / n); }
   else { bx(R, 0.06, 0.045, L, m, 0, h * 0.5, L / 2); const n = Math.max(1, Math.round(L / 1.6)); for (let i = 1; i < n; i++) bx(R, 0.08, h, 0.08, m, 0, 0, (L * i) / n); }
   return R;
 }
 /** a simple rail (posts, top and middle rail) for the open foredeck and the roof */
 function lowRail(G: O, a: [number, number], b: [number, number], y: number, h = 0.75) { return balustrade(G, a, b, y, { h, balusters: false }); }
+/** a solid painted board bulwark: cream boards, a red stripe, an oak cap rail, end posts (a calm flat shape) */
+function bulwark(G: O, a: [number, number], b: [number, number], y: number, h = 0.62) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), R = at(G, a[0], y, a[1], Math.atan2(dx, dz));
+  bx(R, 0.07, h, L, C.siding(), 0, 0, L / 2); bx(R, 0.085, 0.09, L, K.red(), 0, h - 0.2, L / 2);
+  bx(R, 0.16, 0.07, L + 0.1, M.oak(), 0, h, L / 2, 0.01);
+  for (const z of [0, L]) bx(R, 0.13, h + 0.05, 0.13, C.white(), 0, 0, z, 0.01);
+  return R;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the hull
@@ -409,7 +420,14 @@ function flatten(root: O) {
 // ---------------------------------------------------------------------------------------------------------------
 /** the open foredeck: boiler, twin stack, coal, cargo, the stage and its derrick, capstan, bitts, jackstaff, rails */
 function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
-  const bo = boiler2({ stack: STK, light: o.fireLight !== false }); bo.position.set(BX, 0, BZ); B.add(bo);
+  const bo = boiler2({ stack: STK, light: o.fireLight !== false, plug: true }); bo.position.set(BX, 0, BZ); B.add(bo);
+  // the fusible plug (the story's payoff) gets a red tie ribbon and a hanging tag so it reads in the foredeck shots
+  { const px = BX + BOILER_PLUG.x, py = BOILER_PLUG.y, pz = BZ + 0.2;
+    const rb = mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 20), K.red()); rb.position.set(px, py, pz); B.add(rb);
+    for (const s of [-1, 1]) { const t = bx(B, 0.035, 0.2, 0.012, K.red(), px + s * 0.035, py - 0.22, pz + 0.01); t.rotation.z = s * 0.25; }
+    const tag = at(B, px + 0.02, py - 0.27, pz + 0.03, 0); tag.rotation.z = 0.12;
+    bx(tag, 0.34, 0.15, 0.012, flatPaint("#f6ecd2", 0.8), 0, -0.15, 0, 0.004);
+    decal(tag, once("plugTag", () => canvasTex(512, 224, (c) => { c.fillStyle = "#b8321f"; c.font = "bold 92px Georgia, serif"; c.textAlign = "center"; c.fillText("FUSIBLE", 256, 100); c.fillText("PLUG", 256, 200); }) as unknown as THREE.Material) as unknown as THREE.Texture, 0.3, 0.13, 0, -0.075, 0.008); }
   // the twin stack on its own uptake, joined to the boiler's smokebox by a breeching
   bx(B, 0.82, 2.12, 0.9, K.ironDk(), -1.0, 0, SZ, 0.03);
   bx(B, 1.2, 0.55, 0.7, K.ironDk(), -0.42, 1.5, SZ, 0.03);
@@ -423,7 +441,6 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
   // crates and barrels on the starboard side
   const c1 = crate2(0.72); c1.position.set(2.75, 0, 0.55); c1.rotation.y = -0.25; B.add(c1);
   const c2 = crate2(0.58); c2.position.set(2.78, 0.72, 0.58); c2.rotation.y = 0.05; B.add(c2);
-  const c3 = crate2(0.6); c3.position.set(2.95, 0, -0.45); c3.rotation.y = 0.2; B.add(c3);
   const b1 = barrel2(); b1.position.set(3.0, 0, 1.6); B.add(b1);
   const b2 = barrel2("#a8703c"); b2.position.set(2.3, 0, 1.75); b2.rotation.y = 1.2; B.add(b2);
   // the engineer's long-spouted oil can on the hearth
@@ -432,7 +449,7 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
   // rails round the bow and along the foredeck sides (a gap on the port bow where the stage swings out)
   const bow: [number, number][] = []; for (let k = 0; k <= 10; k++) { const t = k / 10, a = Math.PI * (1 - t); bow.push([Math.cos(a) * (HW - 0.12), BOWS + Math.sin(a) * 3.9]); }
   for (let k = 0; k < 10; k++) { if (k === 3) continue; lowRail(B, bow[k], bow[k + 1], 0); }
-  lowRail(B, [-(HW - 0.12), -1.9], [-(HW - 0.12), BOWS], 0); lowRail(B, [HW - 0.12, -1.9], [HW - 0.12, BOWS], 0);
+  bulwark(B, [-(HW - 0.12), -1.9], [-(HW - 0.12), BOWS], 0); bulwark(B, [HW - 0.12, -1.9], [HW - 0.12, BOWS], 0);
   // bitts, cleats, capstan
   bitts(B, 2.95, 6.15, 0.5); bitts(B, -2.95, 3.7, -0.2);
   for (const s of [-1, 1]) for (const z of [-0.6, -7.2, -13.9]) cleat(B, s * (HW - 0.22), 0, z);
@@ -469,7 +486,16 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
   ropes.rope(v3([bt.x, bt.y - 0.38, bt.z]), v3([mx + 0.15, 1.1, mz + 0.1]), { sag: 0.05, r: 0.018 });
   ropes.coil([0.0, 0, 5.6], 0.34, 5, 0.022);
   ropes.coil([2.05, 0, 5.55], 0.3, 5, 0.02);
-  ropes.coil([-2.6, 0, 4.4], 0.3, 4, 0.02);
+  // the engineer's lunch pail (tin, a lid and a wire bail) and a TOOLS chest, both off the engineer's spot
+  { const Lp = at(B, -1.95, 0, 4.0, 0.4); lathe(Lp, [[0, 0], [0.15, 0], [0.16, 0.22], [0.165, 0.24], [0, 0.24]], K.lead(), 24);
+    lathe(Lp, [[0, 0.24], [0.17, 0.24], [0.17, 0.27], [0.1, 0.3], [0.05, 0.34], [0, 0.34]], K.iron(), 24);
+    const bl = mesh(new THREE.TorusGeometry(0.16, 0.01, 6, 20, Math.PI), K.ironDk()); bl.position.y = 0.24; bl.rotation.z = 0.5; Lp.add(bl);
+    bx(Lp, 0.36, 0.035, 0.08, K.red(), 0, 0.1, 0.15).rotation.y = 0.0; }
+  { const T = at(B, 2.95, 0, -0.45, 0.2), s = 0.62; bx(T, 0.95, s, s, K.pine("#c99a5c"), 0, 0, 0, 0.015);
+    for (const y of [0.04, s - 0.1]) { bx(T, 0.97, 0.07, s + 0.02, M.oakDk(), 0, y, 0, 0.01); }
+    bx(T, 0.99, 0.06, s + 0.04, K.navy(), 0, s, 0, 0.01);
+    const tt = once("toolsTex", () => canvasTex(512, 160, (c) => { c.fillStyle = "#2a2a3a"; c.font = "bold 120px Georgia, serif"; c.textAlign = "center"; c.fillText("TOOLS", 256, 128); }) as unknown as THREE.Material) as unknown as THREE.Texture;
+    decal(T, tt, 0.7, 0.22, 0, s / 2 + 0.02, s / 2 + 0.012); decal(T, tt, 0.52, 0.16, 0.49, s / 2 + 0.02, 0, Math.PI / 2); }
   // two lanterns hanging under the boiler deck's front edge, a ring buoy on the front stanchions
   for (const s of [-1, 1]) { rod(B, [s * 2.95, BD, DZ0 - 0.15], [s * 2.95, BD - 0.35, DZ0 - 0.15], 0.012, K.ironDk(), 6); lantern(B, s * 2.95, BD - 0.78, DZ0 - 0.15); }
   // fire-bucket rack on the deckhouse front, starboard: a red board lettered FIRE, an oak rail, four red buckets
@@ -483,17 +509,33 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
 }
 
 /** the main deck under the boiler deck: deckhouse, stanchions, cargo on the guards, the two engines (static parts) */
-function mainDeck(B: O) {
-  const z0 = -3.4, z1 = -14.2, hx = 2.3;
+function mainDeck(B: O, ropes: Ropes) {
+  const z0 = -3.4, z1 = -10.2, hx = 2.3;
   bx(B, 2 * hx, BD, z0 - z1, C.siding(), 0, 0, (z0 + z1) / 2, 0.03);
   bx(B, 2 * hx + 0.08, 0.14, z0 - z1 + 0.08, K.red(), 0, 0, (z0 + z1) / 2, 0.01);
   for (const s of [-1, 1]) {
-    const W = at(B, s * (hx + 0.005), 0.14, -6.1, s * Math.PI / 2); freightDoor(W, 1.5, 1.95);
-    const W2 = at(B, s * (hx + 0.005), 0.14, -12.6, s * Math.PI / 2); freightDoor(W2, 1.3, 1.9);
-    for (const z of [-8.3, -10.4]) { const w = at(B, s * (hx + 0.005), 1.0, z, s * Math.PI / 2); archWindow(w, 0.5, 0.75, false); }
+    const W = at(B, s * (hx + 0.005), 0.14, -5.6, s * Math.PI / 2); freightDoor(W, 1.5, 1.95);
+    for (const z of [-7.6, -9.1]) { const w = at(B, s * (hx + 0.005), 1.0, z, s * Math.PI / 2); archWindow(w, 0.5, 0.75, false); }
   }
   { const D = at(B, -1.85, 0.14, z0 + 0.005); archDoor(D, 0.8, 1.65, K.green()); }
-  { const D = at(B, 0, 0.14, z1 - 0.005, Math.PI); archDoor(D, 1.1, 1.75, K.green(), true, false); }
+  { const D = at(B, 0.5, 0.14, z1 - 0.005, Math.PI); archDoor(D, 1.1, 1.75, K.green(), true, false); }
+  aoBox(B, hx, z0, z1, BD, 0.55);
+  // soot from the stacks streaked down the deckhouse front
+  filmPlane(B, sootMat(), 2.6, 1.1, -0.4, BD - 0.55, z0 + 0.02, 0);
+  // the open aft deck: a cordwood pile in a plank bin (long split logs lengthwise, two iron bands over them), a
+  // coiled hawser, a washtub hung on the deckhouse's aft wall, a mop
+  { const P = at(B, -0.75, 0, -12.0), Lg = 1.9, r = rng(9);
+    const split = new THREE.Shape(); split.moveTo(-0.13, 0); split.lineTo(0.13, 0); split.lineTo(0.1, 0.12); split.quadraticCurveTo(0, 0.2, -0.1, 0.12); split.lineTo(-0.13, 0);
+    const sg = new THREE.ExtrudeGeometry(split, { depth: Lg, bevelEnabled: false, curveSegments: 5 }); sg.translate(0, 0, -Lg / 2);
+    const bark = [K.oak("#7a5232"), K.oak("#8e6238"), K.oak("#6a4428")];
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 6 - row; i++) { const lg = mesh(sg, bark[(i + row) % 3]); lg.position.set(-0.65 + row * 0.13 + i * 0.26, row * 0.17, (r() - 0.5) * 0.12); lg.rotation.z = (r() - 0.5) * 0.3; P.add(lg); }
+    for (const z of [-Lg / 2 - 0.05, Lg / 2 + 0.05]) { bx(P, 1.75, 0.62, 0.08, K.board("#9a6a3c"), 0.0, 0, z, 0.01); bx(P, 1.8, 0.08, 0.1, M.oakDk(), 0, 0.62, z, 0.01); }
+    for (const z of [-0.45, 0.45]) { const bnd = mesh(new THREE.TorusGeometry(0.82, 0.03, 6, 24, Math.PI), K.ironDk()); bnd.scale.set(1, 0.62, 1); bnd.position.set(0.0, 0.05, z); P.add(bnd); } }
+  ropes.coil([1.55, 0, -11.6], 0.46, 6, 0.042);
+  { const T = at(B, -1.35, 1.05, z1 - 0.06, Math.PI); bx(T, 0.06, 0.06, 0.1, M.oakDk(), 0, 0.42, 0.0);
+    const tub = lathe(T, [[0, 0], [0.32, 0], [0.4, 0.3], [0.42, 0.32], [0.38, 0.31], [0, 0.29]], flatPaint("#aeb8c2", 0.5), 28); tub.scale.set(1, 0.6, 1); tub.rotation.x = -Math.PI / 2; tub.position.set(0, 0, 0.05);
+    for (const y of [0.1, 0.2]) { const b = mesh(new THREE.CylinderGeometry(0.33 + y * 0.27, 0.33 + y * 0.27, 0.025, 28, 1, true), K.iron()); b.rotation.x = Math.PI / 2; b.position.set(0, 0, 0.05 + y); T.add(b); } }
+  { const Mp = at(B, 1.95, 0, z1 - 0.12, Math.PI); const st = rod(Mp, [0, 0.1, 0], [0.05, 1.7, -0.25], 0.025, M.honey(), 6); void st; lathe(Mp, [[0, 0], [0.16, 0.0], [0.12, 0.22], [0.03, 0.3], [0, 0.3]], M.burlap(), 10, 0, 0, 0); }
   // stanchions with brackets carrying the boiler deck, front pair at x ±2.2
   for (const s of [-1, 1]) {
     for (const z of STA) { post(B, s * PX, 0, z, BD); sideBrackets(B, s * PX, BD, z); }
@@ -533,15 +575,18 @@ function boilerDeck(B: O) {
   for (const s of [-1, 1]) { bx(B, 0.06, 0.34, L, C.white(), s * (DW + 0.02), BD - 0.16, zc); bx(B, 0.03, 0.07, L, K.red(), s * (DW + 0.06), BD - 0.06, zc); valance(B, [s * (DW + 0.02), DZ1], [s * (DW + 0.02), DZ0], BD - 0.16); }
   for (const z of [DZ0 + 0.02, DZ1 - 0.02]) { const f = z > -5 ? 1 : -1; bx(B, 2 * DW + 0.1, 0.34, 0.06, C.white(), 0, BD - 0.16, z); bx(B, 2 * DW + 0.1, 0.07, 0.03, K.red(), 0, BD - 0.06, z + f * 0.04); valance(B, [-DW, z], [DW, z], BD - 0.16); }
   // the saloon
-  const cz0 = -4.0, cz1 = -13.8, cx = 2.9, ch = HD - BDT;
+  const cz0 = -4.0, cz1 = -9.9, cx = 2.9, ch = HD - BDT;
   bx(B, 2 * cx, ch, cz0 - cz1, C.siding(), 0, BDT, (cz0 + cz1) / 2, 0.03);
   bx(B, 2 * cx + 0.1, 0.1, cz0 - cz1 + 0.1, C.white(), 0, HD - 0.1, (cz0 + cz1) / 2, 0.01);
   bx(B, 2 * cx + 0.12, 0.05, cz0 - cz1 + 0.12, K.red(), 0, HD - 0.15, (cz0 + cz1) / 2, 0.005);
   bx(B, 2 * cx + 0.06, 0.12, cz0 - cz1 + 0.06, M.oakDk(), 0, BDT, (cz0 + cz1) / 2, 0.005);
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = cz0 - 0.7 - i * 1.4, w = at(B, s * (cx + 0.005), BDT + 0.38, z, s * Math.PI / 2); archWindow(w, 0.62, 0.95); }
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = cz0 - 0.75 - i * 1.45, w = at(B, s * (cx + 0.005), BDT + 0.38, z, s * Math.PI / 2); archWindow(w, 0.62, 0.95); }
   { const D = at(B, 0, BDT, cz0 + 0.005); archDoor(D, 1.15, 1.58, M.oak(), true, false); }
   for (const x of [-1.85, 1.85]) { const w = at(B, x, BDT + 0.38, cz0 + 0.005); archWindow(w, 0.62, 0.95); }
   for (const x of [-1.6, 1.6]) { const w = at(B, x, BDT + 0.38, cz1 - 0.005, Math.PI); archWindow(w, 0.62, 0.95); }
+  aoBox(B, cx, cz0, cz1, HD - 0.15, 0.5);
+  // soot streaks down the saloon front behind the stacks, and on the boiler-deck fascia over them
+  filmPlane(B, sootMat(), 3.4, 1.5, -0.25, HD - 0.15 - 0.75, cz0 + 0.03, 0);
   { const D = at(B, 0, BDT, cz1 - 0.005, Math.PI); archDoor(D, 0.85, 1.58, M.oak(), false, false); }
   // promenade stanchions (boiler deck to the roof) with brackets, and the balustrade
   for (const s of [-1, 1]) {
@@ -569,7 +614,7 @@ function hurricaneDeck(B: O, ropes: Ropes) {
   for (const s of [-1, 1]) lowRail(B, [s * 3.86, z0 - 0.05], [s * 3.86, z1 + 0.05], HDT, 0.55);
   lowRail(B, [-3.86, z1 + 0.05], [3.86, z1 + 0.05], HDT, 0.55);
   // the clerestory skylight down the middle of the saloon roof: a raised lantern with a band of panes and a red roof
-  const kz0 = -6.6, kz1 = -13.2, kL = kz0 - kz1, kzc = (kz0 + kz1) / 2;
+  const kz0 = -7.6, kz1 = -10.1, kL = kz0 - kz1, kzc = (kz0 + kz1) / 2;
   bx(B, 2.2, 0.5, kL, C.siding(), 0, HDT, kzc, 0.02);
   const panes = canvasTex(1024, 64, (c) => { c.fillStyle = "#f4efe4"; c.fillRect(0, 0, 1024, 64); const n = 8, w = 1024 / n;
     for (let i = 0; i < n; i++) { const g = c.createLinearGradient(i * w, 0, i * w + w, 64); g.addColorStop(0, "#5f9fd0"); g.addColorStop(1, "#24507c"); c.fillStyle = g; c.fillRect(i * w + 10, 9, w - 20, 46);
@@ -582,15 +627,25 @@ function hurricaneDeck(B: O, ropes: Ropes) {
   bx(B, 1.2, 0.12, kL + 0.1, K.red(), 0, HDT + 0.58, kzc, 0.03);
   bx(B, 2.3, 0.06, kL + 0.12, C.white(), 0, HDT + 0.46, kzc, 0.005);
   pilotHouse(B, ropes);
-  // the bell on its frame, starboard forward
-  bell(B, 2.95, HDT, -4.4, ropes);
+  aoBox(B, 1.25, PHZ + 1.25, PHZ - 1.25, HDT + 1.06, 0.3);
+  // the bell on its frame, on the centreline behind the pilot house (clear of it from the front)
+  bell(B, 0, HDT, BELLZ, ropes);
+  // the big name board across the front of the hurricane deck, where no stack can cover it: a navy board with a gilt
+  // edge and cream serif capitals, on two posts
+  { const N = at(B, 0, HDT, -2.12), w = 3.5, h = 0.66;
+    for (const x of [-1.2, 1.2]) bx(N, 0.1, 0.25, 0.1, M.oakDk(), x, 0, -0.06);
+    bx(N, w + 0.12, h + 0.12, 0.08, M.gilt(), 0, 0.16, 0, 0.02); bx(N, w, h, 0.1, K.navy(), 0, 0.22, 0, 0.02);
+    const nt = canvasTex(1024, 192, (c) => { c.fillStyle = "#f6ead0"; c.font = "bold 128px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("LITTLE WREN", 512, 104); });
+    decal(N, nt, w - 0.2, (w - 0.2) * 0.1875, 0, 0.22 + h / 2, 0.056);
+    decal(N, nt, w - 0.2, (w - 0.2) * 0.1875, 0, 0.22 + h / 2, -0.056, Math.PI);
+    bx(N, w + 0.2, 0.06, 0.16, K.red(), 0, 0.16 + h + 0.12, 0, 0.01); }
   // the whistle between the stacks, the escape pipes outside them, the stack brace and guys
   { const wx = -0.25, wz = -2.85;
-    cyl(B, 0.045, 0.045, 2.35, K.ironDk(), wx, HDT, wz, 10);
-    lathe(B, [[0.06, 0], [0.08, 0.05], [0.08, 0.09], [0.11, 0.11], [0.11, 0.52], [0.125, 0.54], [0.125, 0.6], [0.07, 0.66], [0.035, 0.74], [0, 0.76]], K.brass(), 28, wx, HDT + 2.35, wz);
-    bx(B, 0.3, 0.03, 0.03, K.brassDk(), wx + 0.12, HDT + 2.42, wz, 0.005);
-    ropes.line([v3([wx + 0.26, HDT + 2.42, wz]), v3([wx + 0.3, HDT + 2.1, wz - 0.6]), v3([0.3, HDT + 2.2, PHZ + 1.3])], 0.008); }
-  for (const [x, top] of [[1.35, 9.1], [-1.85, 9.1]] as [number, number][]) {
+    cyl(B, 0.045, 0.045, 1.75, K.ironDk(), wx, HDT, wz, 10);
+    lathe(B, [[0.06, 0], [0.08, 0.05], [0.08, 0.09], [0.11, 0.11], [0.11, 0.52], [0.125, 0.54], [0.125, 0.6], [0.07, 0.66], [0.035, 0.74], [0, 0.76]], K.brass(), 28, wx, HDT + 1.75, wz);
+    bx(B, 0.3, 0.03, 0.03, K.brassDk(), wx + 0.12, HDT + 1.82, wz, 0.005);
+    ropes.line([v3([wx + 0.26, HDT + 1.82, wz]), v3([wx + 0.3, HDT + 1.75, wz - 0.6]), v3([0.3, HDT + 2.1, PHZ + 1.3])], 0.008); }
+  for (const [x, top] of [[1.35, ESC], [-1.85, ESC]] as [number, number][]) {
     cyl(B, 0.085, 0.085, top - HDT, K.stack(), x, HDT, -2.95, 14);
     lathe(B, [[0.085, 0], [0.13, 0.22], [0.15, 0.3], [0.13, 0.3], [0.08, 0.04]], K.stack(), 16, x, top, -2.95);
     cyl(B, 0.1, 0.1, 0.08, K.brass(), x, top - 1.3, -2.95, 14);
@@ -614,7 +669,7 @@ function pilotHouse(B: O, ropes: Ropes) {
   for (const s of [-1, 1]) for (const z of [-0.55, 0.55]) { bx(P, 0.03, 0.5, 0.9, C.white(), s * (a + 0.005), 0.3, z, 0.005); bx(P, 0.03, 0.36, 0.76, K.red(), s * (a + 0.012), 0.37, z, 0.005); }
   { const z = -a - 0.005; bx(P, 2.0, 0.5, 0.03, C.white(), 0, 0.3, z, 0.005); bx(P, 1.86, 0.36, 0.03, K.red(), 0, 0.37, z - 0.008, 0.005); }
   // window band: four arch-pierced panels, clear glass, corner posts
-  const wh = 1.06, wy = 1.06;
+  const wh = 1.22, wy = 1.06;
   const panel = (n: number) => { const w = 2 * a, s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, wh); s.lineTo(-w / 2, wh); s.lineTo(-w / 2, 0);
     const ow = n === 3 ? 0.56 : 0.7, sp = wh - 0.1 - ow / 2;
     for (let i = 0; i < n; i++) { const cx = -w / 2 + ((i + 0.5) * w) / n, h = new THREE.Path(); h.moveTo(cx - ow / 2, 0.06); h.lineTo(cx + ow / 2, 0.06); h.lineTo(cx + ow / 2, sp); h.absarc(cx, sp, ow / 2, 0, Math.PI, false); h.lineTo(cx - ow / 2, 0.06); s.holes.push(h); }
@@ -658,7 +713,28 @@ function pilotHouse(B: O, ropes: Ropes) {
     const hd = lathe(W, [[0.028, 0], [0.04, 0.05], [0.03, 0.11], [0.036, 0.16], [0.02, 0.2], [0, 0.21]], M.oakDk(), 8); hd.position.set(c * 0.83, s * 0.83, 0); hd.rotation.z = ang - Math.PI / 2; }
   for (const z of [0.43, 0.67]) bx(P, 1.9, 0.22, 0.07, M.oakDk(), 0, 0.1, z, 0.01);
   bx(P, 1.4, 0.08, 0.48, M.oak(), -0.3, 0.52, -0.92); bx(P, 1.4, 0.4, 0.08, M.oak(), -0.3, 0.12, -0.7); bx(P, 1.4, 0.5, 0.06, M.oak(), -0.3, 0.6, -1.12);
-  for (const x of [-0.55, 0.62]) { ropes.rope(v3([x, HDT + ey - 0.12, PHZ + 0.15]), v3([x, HDT + 1.62, PHZ + 0.15]), { sag: 0, r: 0.012 }); bx(P, 0.12, 0.05, 0.05, M.oakDk(), x, 1.55, 0.15); }
+  for (const x of [-0.55, 0.62]) { ropes.rope(v3([x, HDT + ey - 0.12, PHZ + 0.15]), v3([x, HDT + 1.62, PHZ + 0.15]), { sag: 0, r: 0.012 });
+    const hd = mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 16), K.brass()); hd.position.set(x, 1.55, 0.15); P.add(hd); }
+  // the pilot's things: a brass speaking tube to the engine room with a flared mouth, a hanging lantern, a river chart
+  // pinned on the back wall, a stool, a race pennant
+  { const st = [[1.0, 0.1, 0.95], [1.0, 1.05, 0.95], [0.98, 1.22, 0.85], [0.9, 1.3, 0.7]].map((q) => v3(q as V3));
+    P.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(st), 16, 0.035, 8), K.brass()));
+    const mo = lathe(P, [[0.035, 0], [0.05, 0.06], [0.09, 0.12], [0.1, 0.14]], K.brass(), 20, 0.9, 1.3, 0.7); mo.rotation.x = -Math.PI / 2 - 0.4;
+    for (const y of [0.4, 0.8]) bx(P, 0.12, 0.04, 0.04, K.ironDk(), 1.0, y, 1.0); }
+  rod(P, [-0.75, ey - 0.06, -0.3], [-0.75, ey - 0.42, -0.3], 0.01, K.ironDk(), 6); lantern(P, -0.75, ey - 0.86, -0.3, M.lampWarm(), 1.0);
+  { const ct = canvasTex(256, 320, (c) => { c.fillStyle = "#efe0b8"; c.fillRect(0, 0, 256, 320); c.strokeStyle = "#7a5a34"; c.lineWidth = 6; c.strokeRect(8, 8, 240, 304);
+      c.strokeStyle = "#3f7fb8"; c.lineWidth = 18; c.lineCap = "round"; c.beginPath(); c.moveTo(70, 300); c.bezierCurveTo(220, 240, 20, 170, 150, 110); c.bezierCurveTo(230, 70, 120, 40, 170, 12); c.stroke();
+      c.fillStyle = "#5a3e22"; c.font = "bold 30px Georgia, serif"; c.textAlign = "center"; c.fillText("RIVER", 70, 60); c.fillStyle = "#b8321f"; c.beginPath(); c.moveTo(200, 250); c.lineTo(214, 290); c.lineTo(186, 290); c.fill(); });
+    bx(P, 0.5, 0.62, 0.015, flatPaint("#efe0b8", 0.9), 0, wy + 0.25, -a + 0.1); decal(P, ct, 0.48, 0.6, 0, wy + 0.56, -a + 0.11); }
+  { const S = at(P, 0.35, 0.12, -0.35); lathe(S, [[0, 0.55], [0.2, 0.55], [0.2, 0.6], [0, 0.62]], M.oak(), 18);
+    for (let k = 0; k < 3; k++) { const ang = (k / 3) * Math.PI * 2; rod(S, [Math.cos(ang) * 0.06, 0.55, Math.sin(ang) * 0.06], [Math.cos(ang) * 0.2, 0, Math.sin(ang) * 0.2], 0.022, M.oakDk(), 6); } }
+  { const pt = canvasTex(512, 256, (c) => { c.fillStyle = "#c8402e"; c.beginPath(); c.moveTo(0, 0); c.lineTo(512, 128); c.lineTo(0, 256); c.fill(); c.fillStyle = "#24365e"; c.fillRect(0, 0, 70, 256);
+      c.fillStyle = "#f6ead0"; c.font = "bold 82px Georgia, serif"; c.textBaseline = "middle"; c.fillText("WREN", 92, 130); });
+    decal(P, pt, 0.7, 0.35, -0.68, ey - 0.4, a - 0.12); }
+  // outside: a green stripe round the foot of the lower walls, and one coil of rope hung on a peg on the starboard side
+  for (const s of [-1, 1]) { bx(P, 2 * a + 0.04, 0.09, 0.03, K.green(), 0, 0.14, s * (a + 0.01)); bx(P, 0.03, 0.09, 2 * a + 0.04, K.green(), s * (a + 0.01), 0.14, 0); }
+  { const rc = flatPaint("#9a7448", 0.9); for (const [dx, dy] of [[0, 0], [0.02, -0.03], [-0.015, -0.05]]) { const t = mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 24), rc); t.scale.set(1, 1.25, 1); t.position.set(a + 0.06 + 0.02, 0.6 + dy, -0.62 + dx); t.rotation.y = Math.PI / 2; P.add(t); }
+    bx(P, 0.12, 0.05, 0.05, M.oakDk(), a + 0.05, 0.88, -0.62); }
   // side lights: red to port, green to starboard, on boards on the window band corners
   for (const s of [-1, 1]) { bx(P, 0.05, 0.36, 0.5, C.white(), s * (a + 0.1), wy + 0.2, a - 0.3, 0.01);
     const lx = s * (a + 0.23), lz = a - 0.22;
@@ -680,12 +756,12 @@ function bell(B: O, x: number, y: number, z: number, ropes: Ropes) {
   lathe(F, [[0, 0.4], [0.11, 0.39], [0.13, 0.3], [0.16, 0.18], [0.21, 0.07], [0.25, 0.01], [0.27, 0.0], [0.285, 0.03], [0.26, 0.07], [0.215, 0.14], [0.18, 0.26], [0.16, 0.38], [0.11, 0.45], [0, 0.47]], K.brass(), 32, 0, 0.45, 0);
   const cl = mesh(new THREE.SphereGeometry(0.05, 12, 10), K.ironDk()); cl.position.set(0, 0.5, 0); F.add(cl);
   bx(F, 0.04, 0.42, 0.04, K.ironDk(), 0.55, 0.97, 0, 0.005).rotation.x = 0.4;
-  ropes.line([v3([x + 0.55, y + 1.37, z + 0.08]), v3([x - 0.2, y + 1.7, z - 0.6]), v3([1.2, y + 2.0, PHZ + 0.3])], 0.008);
+  ropes.line([v3([x + 0.55, y + 1.37, z + 0.08]), v3([x + 0.5, y + 1.6, z + 0.5]), v3([0.55, y + 1.9, PHZ - 1.2])], 0.008);
 }
 
 /** on the roof: two cowl ventilators, a water cask on its chocks, a bench; the pilot-house stovepipe is in pilotHouse */
 function roofGear(B: O) {
-  for (const [x, z, ry] of [[1.95, -11.2, 0.25], [-1.95, -11.6, -0.3]] as [number, number, number][]) {
+  for (const [x, z, ry] of [[2.35, -9.4, 0.25]] as [number, number, number][]) {
     const V = at(B, x, HDT, z, ry);
     bx(V, 0.38, 0.06, 0.38, K.ironDk(), 0, 0, 0, 0.01);
     cyl(V, 0.12, 0.13, 0.62, C.white(), 0, 0.06, 0, 18);
@@ -696,18 +772,18 @@ function roofGear(B: O) {
   }
   { const C = at(B, -3.05, HDT, -6.9, 0.0); for (const z of [-0.25, 0.25]) bx(C, 0.5, 0.16, 0.1, M.oakDk(), 0, 0, z, 0.01);
     const bc = barrel2("#b98448"); bc.rotation.x = Math.PI / 2; bc.position.set(0, 0.42, -0.41); C.add(bc); }
-  { const S = at(B, 3.2, HDT, -9.6, Math.PI / 2); bx(S, 1.5, 0.06, 0.38, M.honey(), 0, 0.42, 0); for (const x of [-0.6, 0.6]) bx(S, 0.06, 0.42, 0.34, M.oakDk(), x, 0, 0); bx(S, 1.5, 0.3, 0.05, M.honey(), 0, 0.62, -0.18); }
+
 }
 
 /** hog chains: iron rods over three posts each side, from the bow down to the stern, with turnbuckles */
 function hogChains(B: O) {
   for (const s of [-1, 1]) {
-    const x = s * HOGX, pts: V3[] = [[x, 0.08, 4.75], [x, 7.15, -3.5], [x, 7.55, -8.6], [x, 7.1, -12.6], [x, 0.3, -14.9]];
+    const x = s * HOGX, pts: V3[] = [[x, 0.08, 4.75], [x, HDT + 1.75, HOGZ[0]], [x, HDT + 1.65, HOGZ[1]], [x, 0.3, -14.9]];
     for (let i = 0; i < pts.length - 1; i++) { const r = rod(B, pts[i], pts[i + 1], 0.032, K.iron(), 8); r.userData.noInk = true; }
-    for (const [i, t] of [[0, 0.33], [2, 0.5]] as [number, number][]) { const a = v3(pts[i]), b = v3(pts[i + 1]), c = a.clone().lerp(b, t), d = b.clone().sub(a).normalize();
+    for (const [i, t] of [[0, 0.33], [2, 0.55]] as [number, number][]) { const a = v3(pts[i]), b = v3(pts[i + 1]), c = a.clone().lerp(b, t), d = b.clone().sub(a).normalize();
       const tb = lathe(B, [[0.05, -0.3], [0.08, -0.24], [0.085, 0.24], [0.05, 0.3], [0, 0.3]], K.iron(), 12); tb.position.copy(c); tb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
       for (const e of [-0.25, 0.25]) { const r = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), K.ironDk()); r.position.copy(c).addScaledVector(d, e); r.quaternion.copy(tb.quaternion); B.add(r); } }
-    for (const p of pts.slice(1, 4)) { bx(B, 0.18, p[1] - HDT - 0.04, 0.18, C.white(), x, HDT, p[2], 0.02); bx(B, 0.22, 0.08, 0.22, K.red(), x, p[1] - 0.12, p[2], 0.01); bx(B, 0.12, 0.1, 0.26, K.ironDk(), x, p[1] - 0.06, p[2], 0.01); }
+    for (const p of pts.slice(1, 3)) { bx(B, 0.18, p[1] - HDT - 0.04, 0.18, C.white(), x, HDT, p[2], 0.02); bx(B, 0.22, 0.08, 0.22, K.red(), x, p[1] - 0.12, p[2], 0.01); bx(B, 0.12, 0.1, 0.26, K.ironDk(), x, p[1] - 0.06, p[2], 0.01); }
     bx(B, 0.3, 0.06, 0.4, K.ironDk(), x, 0, 4.72, 0.01); bx(B, 0.12, 0.2, 0.12, K.ironDk(), x, 0.04, 4.72, 0.01);
   }
 }
@@ -733,8 +809,8 @@ function sternWheel(B: O) {
   for (const s of [-1, 1]) {
     const x = s * 3.36;
     bx(B, 0.26, 0.6, 4.7, M.oak(), x, 0, -17.0, 0.02);
-    bx(B, 0.34, WY - 0.45, 0.5, K.ironDk(), x, 0.6, WZ, 0.02);
-    bx(B, 0.4, 0.12, 0.6, K.brass(), x, WY - 0.12, WZ, 0.01);
+    bx(B, 0.34, 0.3, 0.5, K.ironDk(), x, 0.55, WZ, 0.02);
+    bx(B, 0.4, 0.1, 0.6, K.brass(), x, 0.85, WZ, 0.01);
     for (const z of [-15.05, -19.0]) bx(B, 0.16, 3.05 - 0.0, 0.16, C.white(), x, 0, z, 0.02);
     beam(B, [x, 0.6, -18.2], [x, 2.7, -19.0], 0.1, 0.1, C.white());
     beam(B, [x, 0.6, -15.8], [x, 2.7, -15.05], 0.1, 0.1, C.white());
@@ -754,9 +830,47 @@ function sternWheel(B: O) {
   return W;
 }
 
+/** the wheel working the river: cartoon sheets of water pouring off the rising buckets aft and off the bucket ends,
+ *  and a big bright foam mound boiling up behind the wheel (solid lumps and ribbons, no droplet spray). Water level is
+ *  y = -DECK_Y in deck coordinates. Returns its tick. */
+function wheelWater(B: O) {
+  const G = at(B, 0, 0, 0); G.userData.noMerge = true; G.userData.noInk = true;
+  const wl = -DECK_Y;
+  // the sheet texture: long vertical streaks (lines, not dots), clear edges, fading out at the foot; scrolled downward
+  const tex = canvasTex(256, 256, (c) => { const r = rng(3); const g = c.createLinearGradient(0, 0, 256, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, i % 2 ? "rgba(255,255,255,0.92)" : `rgba(170,226,242,${0.62 + r() * 0.15})`);
+    c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const edge = canvasTex(64, 64, (c) => { const g = c.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, "#000"); g.addColorStop(0.2, "#fff"); g.addColorStop(0.8, "#fff"); g.addColorStop(1, "#000"); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    const v = c.createLinearGradient(0, 0, 0, 64); v.addColorStop(0, "rgba(0,0,0,0.85)"); v.addColorStop(0.18, "rgba(0,0,0,0)"); c.fillStyle = v; c.fillRect(0, 0, 64, 64); });
+  edge.colorSpace = THREE.NoColorSpace;
+  const sheetM = new THREE.MeshStandardMaterial({ color: "#ffffff", map: tex, alphaMap: edge, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.25, emissive: new THREE.Color("#9fd8ea"), emissiveIntensity: 0.35 });
+  sheetM.alphaMap!.wrapS = THREE.ClampToEdgeWrapping;
+  /** a sheet hanging from p0 (top) and arcing out along dir (unit [dx, dz] in plane) down to the water; width w along `across` */
+  const sheet = (x: number, z: number, w: number, out: [number, number], across: [number, number], top: number, reach: number) => {
+    const g = new THREE.PlaneGeometry(1, 1, 4, 12), P = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) { const u = P.getX(i) + 0.5, v = 0.5 - P.getY(i);    // v 0 top .. 1 foot
+      const h = top + (wl - 0.05 - top) * v, o = reach * Math.sin(v * Math.PI * 0.75) + 0.12 * Math.sin(u * 7 + x) * v;
+      const a = (u - 0.5) * w * (1 + 0.35 * v);
+      P.setXYZ(i, x + across[0] * a + out[0] * o, h, z + across[1] * a + out[1] * o); uv.setXY(i, u, 1 - v); }
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, sheetM); m.renderOrder = 3; m.castShadow = false; G.add(m); return m;
+  };
+  const back = WZ - Math.sqrt(WR * WR - (WY - 0.6) ** 2);
+  for (const [x, w, tp] of [[-2.05, 1.55, WY + 0.55], [0.05, 1.7, WY + 0.75], [2.1, 1.5, WY + 0.45]] as [number, number, number][]) sheet(x, back - 0.05 + (WY + 0.8 - tp) * 0.25, w, [0, -1], [1, 0], tp, 0.75);
+  for (const s of [-1, 1]) for (const [dz, tp] of [[-0.9, WY + 0.4], [0.5, WY - 0.1]] as [number, number][]) sheet(s * (WHW + 0.12), WZ + dz, 0.9, [s, 0], [0, 1], tp, 0.45);
+  // the foam mound: a few big soft lumps overlapping into one bright mass that trails off aft
+  const fm = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95, emissive: new THREE.Color("#cfeefa"), emissiveIntensity: 0.18 });
+  const lumps: { m: THREE.Mesh; y: number; k: number; s: THREE.Vector3 }[] = [], lg = new THREE.SphereGeometry(1, 20, 12);
+  const L: [number, number, number, number, number][] = [[-1.9, back - 0.6, 1.4, 1.0, 0.75], [0.1, back - 0.7, 1.7, 1.1, 0.9], [2.0, back - 0.55, 1.35, 1.0, 0.7], [-1.0, back - 2.0, 1.5, 1.3, 0.55], [1.2, back - 2.1, 1.4, 1.3, 0.5], [0.1, back - 3.4, 1.7, 1.6, 0.35], [-3.0, back + 0.6, 0.8, 1.1, 0.45], [3.05, back + 0.6, 0.8, 1.1, 0.45]];
+  L.forEach(([x, z, sx, sz, sy], i) => { const m = new THREE.Mesh(lg, fm); m.position.set(x, wl - sy * 0.25, z); m.scale.set(sx, sy, sz); m.castShadow = false; m.receiveShadow = true; G.add(m); lumps.push({ m, y: wl - sy * 0.25, k: i * 1.7, s: m.scale.clone() }); });
+  return (t: number) => {
+    tex.offset.y = t * 1.6;
+    for (const l of lumps) { const q = Math.sin(t * 3.1 + l.k), q2 = Math.sin(t * 2.3 + l.k * 1.3); l.m.scale.set(l.s.x * (1 + 0.06 * q2), l.s.y * (1 + 0.18 * q), l.s.z * (1 + 0.05 * q)); l.m.position.y = l.y + 0.04 * q; }
+  };
+}
+
 /** the skiff on its davits off the port side, aft: a green lapstrake boat with thwarts and oars */
 function skiff(B: O, ropes: Ropes) {
-  const x = -4.55, zc = -12.0, y = 3.62;
+  const x = -4.55, zc = -5.55, y = 3.62;
   const s = new THREE.Shape(); s.moveTo(-0.5, -1.7); s.lineTo(0.5, -1.7); s.quadraticCurveTo(0.62, 0.4, 0, 1.8); s.quadraticCurveTo(-0.62, 0.4, -0.5, -1.7);
   /** the hull narrows and shortens with depth; the sheer rises to both ends */
   const boatGeo = (depth: number, top: number, kx: number, kz: number) => { const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 16 }); g.rotateX(Math.PI / 2); g.scale(kx, 1, kz); g.translate(0, top, 0);
@@ -767,12 +881,33 @@ function skiff(B: O, ropes: Ropes) {
   for (const z of [-0.9, 0.0, 0.8]) bx(S, 0.95 - Math.abs(z) * 0.15, 0.05, 0.22, M.oak(), 0, 0.02, z);
   for (const sx of [-0.18, 0.18]) { const oar = at(S, sx, 0.1, 0.0); bx(oar, 0.05, 0.04, 2.6, M.honey(), 0, 0, 0); bx(oar, 0.12, 0.02, 0.5, M.honey(), 0, 0, 1.2); oar.rotation.z = sx * 0.4; }
   // davits: iron arms curving out over the side, blocks and falls
-  for (const z of [zc - 1.45, zc + 1.45]) {
+  for (const z of [zc - 1.35, zc + 1.35]) {
     const pts: V3[] = [[-3.7, HDT, z], [-3.75, HDT + 0.9, z], [-3.95, HDT + 1.35, z], [-4.35, HDT + 1.45, z], [x, HDT + 1.3, z]];
     const c = new THREE.CatmullRomCurve3(pts.map(v3)); B.add(mesh(new THREE.TubeGeometry(c, 20, 0.05, 8), K.ironDk()));
     const bk = mesh(roundedBox(0.1, 0.22, 0.1, 0.03), M.oakDk()); bk.position.set(x, HDT + 1.08, z); B.add(bk);
     ropes.rope(v3([x, HDT + 0.97, z]), v3([x, y + 0.1, z + (z < zc ? 0.2 : -0.2)]), { sag: 0, r: 0.015 });
   }
+}
+
+/** washing day: a line between the two starboard hog-chain posts with two shirts and a checked towel (cloth that
+ *  waves in update); returns the cloths */
+function laundry(B: O, ropes: Ropes) {
+  const x = HOGX, y = HDT + 1.45, z0 = HOGZ[0] - 0.1, z1 = HOGZ[1] + 0.1;
+  ropes.rope(v3([x, y, z0]), v3([x, y, z1]), { sag: 0.12, r: 0.012 });
+  const sagAt = (z: number) => { const u = (z - z0) / (z1 - z0); return y - 0.12 * 4 * u * (1 - u) - 0.02; };
+  /** draw upright in unit coordinates (sx across 0..1, sy down 0..1): the cloth's u runs down from the line */
+  const up = (f: (g: CanvasRenderingContext2D) => void, back = false): Draw => (g, W, H) => { if (back) g.setTransform(0, -H, -W, 0, W, H); else g.setTransform(0, -H, W, 0, 0, H); f(g); g.setTransform(1, 0, 0, 1, 0, 0); };
+  const shirtF = (body: string, trim: string) => (g: CanvasRenderingContext2D) => { g.fillStyle = body; g.beginPath(); g.moveTo(0.3, 0); g.lineTo(0.7, 0); g.lineTo(1, 0.08); g.lineTo(1, 0.42); g.lineTo(0.82, 0.42); g.lineTo(0.8, 1); g.lineTo(0.2, 1); g.lineTo(0.18, 0.42); g.lineTo(0, 0.42); g.lineTo(0, 0.08); g.closePath(); g.fill();
+    g.fillStyle = trim; g.fillRect(0.485, 0.04, 0.03, 0.96); g.beginPath(); g.moveTo(0.36, 0); g.lineTo(0.5, 0.12); g.lineTo(0.64, 0); g.closePath(); g.fill(); g.fillRect(0, 0.36, 0.18, 0.05); g.fillRect(0.82, 0.36, 0.18, 0.05); };
+  const towelF = (g: CanvasRenderingContext2D) => { g.fillStyle = "#f4ead6"; g.fillRect(0, 0, 1, 1); g.fillStyle = "rgba(196,58,44,0.8)"; for (let i = 0; i < 4; i++) { g.fillRect(i * 0.25 + 0.06, 0, 0.13, 1); g.fillRect(0, i * 0.25 + 0.06, 1, 0.13); } };
+  const out: Flag[] = [];
+  type DF = (g: CanvasRenderingContext2D) => void;
+  for (const [zc, w, h, d] of [[HOGZ[0] - 0.55, 0.78, 0.82, shirtF("#5f86b8", "#3d5f8e")], [HOGZ[0] - 1.35, 0.5, 0.62, towelF], [HOGZ[0] - 2.1, 0.8, 0.84, shirtF("#c0573a", "#8e3524")]] as [number, number, number, DF][]) {
+    const f = flag({ corners: [[0, 0], [0, -h], [w, -h], [w, 0]], px: [256, 256], belly: 0.08, wind: 0.35, cutout: true, draw: up(d), back: up(d, true) });
+    f.position.set(x + 0.03, sagAt(zc), zc + w / 2); f.rotation.y = Math.PI / 2; B.add(f); out.push(f);
+    for (const dz of [0.06, w - 0.06]) bx(B, 0.035, 0.1, 0.03, M.oak(), x, sagAt(zc + w / 2 - dz) - 0.05, zc + w / 2 - dz);
+  }
+  return out;
 }
 
 /** the moving engine parts (crosshead, piston rod, pitman) per side */
@@ -805,13 +940,15 @@ export function littleWren2(o: { ink?: boolean; fireLight?: boolean; spin?: numb
   const ropes = new Ropes();
   hull(B);
   foredeck(B, ropes, o);
-  mainDeck(B);
+  mainDeck(B, ropes);
   boilerDeck(B);
   hurricaneDeck(B, ropes);
   hogChains(B);
   roofGear(B);
   skiff(B, ropes);
   const W = sternWheel(B); flatten(W);
+  const water = wheelWater(B);
+  const wash = laundry(B, ropes);
   const mv = engineMovers(B);
   // flags: the name pennant on the jackstaff and the house flag at the stern (they stream aft)
   const penDraw = (back: boolean): Draw => (g, w, h) => {
@@ -820,11 +957,14 @@ export function littleWren2(o: { ink?: boolean; fireLight?: boolean; spin?: numb
     g.textAlign = back ? "right" : "left"; g.fillText("LITTLE WREN", back ? w * 0.76 : w * 0.24, h * 0.27); };
   const pen = flag({ corners: [[0, 0], [2.6, 0.17], [2.6, 0.27], [0, 0.46]], px: [1024, 192], belly: 0.05, wind: 1, draw: penDraw(false), back: penDraw(true) });
   pen.position.set(0, 4.15, 8.05); pen.rotation.y = Math.PI / 2; B.add(pen);
-  const hf = flag({ corners: [[0, 0], [1.5, 0], [1.5, 0.95], [0, 0.95]], px: [512, 324], belly: 0.12, wind: 0.8, cutout: true, draw: (g, w, h) => {
-    g.fillStyle = "#c8402e"; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w * 0.74, h / 2); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
-    g.fillStyle = "#f4efe4"; g.fillRect(0, h * 0.36, w * 0.86, h * 0.28);
-    g.fillStyle = "#24365e"; g.beginPath(); g.arc(w * 0.3, h / 2, h * 0.3, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#f6c23c"; g.font = `bold ${h * 0.42}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("W", w * 0.3, h * 0.52); } });
+  // the house flag: a swallowtail with a W on a navy disc; the back face has its own mirrored layout so that its
+  // texture (flipped for the back) shows the W the right way round from behind too
+  const hfDraw = (back: boolean): Draw => (g, w, h) => { const X = (x: number) => (back ? w - x : x);
+    g.fillStyle = "#c8402e"; g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(w), 0); g.lineTo(X(w * 0.74), h / 2); g.lineTo(X(w), h); g.lineTo(X(0), h); g.closePath(); g.fill();
+    g.fillStyle = "#f4efe4"; g.fillRect(back ? w * 0.14 : 0, h * 0.36, w * 0.86, h * 0.28);
+    g.fillStyle = "#24365e"; g.beginPath(); g.arc(X(w * 0.3), h / 2, h * 0.3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#f6c23c"; g.font = `bold ${h * 0.42}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("W", X(w * 0.3), h * 0.52); };
+  const hf = flag({ corners: [[0, 0], [1.5, 0], [1.5, 0.95], [0, 0.95]], px: [512, 324], belly: 0.12, wind: 0.8, cutout: true, draw: hfDraw(false), back: hfDraw(true) });
   hf.position.set(0, 5.35, -19.1); hf.rotation.y = Math.PI / 2; B.add(hf);
   const rm = ropes.mesh(ropeMat("#9a7448", { sway: 0.0 })); rm.userData.noMerge = true; B.add(rm);
   flatten(B);
@@ -832,7 +972,7 @@ export function littleWren2(o: { ink?: boolean; fireLight?: boolean; spin?: numb
   if (o.ink !== false) inkOutline(B, { width: 0.02, min: 3.2, max: 7 });
   const spin = o.spin ?? SPIN, P = new THREE.Vector3(), CH = new THREE.Vector3(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
   B.update = (t: number) => {
-    ropeTime.value = t; pen.tick(t); hf.tick(t);
+    ropeTime.value = t; pen.tick(t); hf.tick(t); water(t); for (const f of wash) f.tick(t);
     const a = spin * t; W.rotation.x = a;
     for (const m of mv) {
       const ph = a + (m.s > 0 ? 0 : Math.PI / 2);

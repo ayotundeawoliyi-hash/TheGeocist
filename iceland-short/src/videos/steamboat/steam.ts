@@ -122,7 +122,7 @@ const PAL = {
   steamLit: lin("#fff8ec"), steamShd: lin("#a9aacb"),
   chuffLit: lin("#fbf5ea"), chuffShd: lin("#a4a6c6"),
   smokeLit0: lin("#9e8c7e"), smokeShd0: lin("#4e4658"), smokeLit1: lin("#d8d0c6"), smokeShd1: lin("#8c8aa8"),
-  sootLit: lin("#6e5e66"), sootShd: lin("#3a2e3c"), flashLit: lin("#ffe27a"), flashShd: lin("#ff7a2a"),
+  sootLit: lin("#6e5e66"), sootShd: lin("#3a2e3c"), flashLit: lin("#ffd650"), flashShd: lin("#ff6a1e"),
   capLit: lin("#fff4e2"), capShd: lin("#8a9abd"), stemLit: lin("#ddd6cd"), stemShd: lin("#6e7591"), baseLit: lin("#cfc6bb"), baseShd: lin("#6d6b7c"),
 };
 
@@ -239,7 +239,7 @@ class Em {
     const e: V3 = [U[0] * Math.cos(eb) + W[0] * Math.sin(eb), U[1] * Math.cos(eb) + W[1] * Math.sin(eb), U[2] * Math.cos(eb) + W[2] * Math.sin(eb)];
     const u0 = a / L;
     // old puffs fade by shrinking as much as by alpha (ragged, wispy ends rather than see-through ghosts)
-    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a) * (1 - 0.55 * sst(P.fo, 1, u0)) * (1 - 0.35 * jet * Math.exp(-a / 0.2));
+    const size = this.size * sizeMul * (0.8 + 0.4 * h(8)) * (P.s0 + (P.s1 - P.s0) * (1 - Math.exp(-a / P.ts)) + P.sl * a) * (1 - 0.7 * sst(P.fo, 1, u0)) * (1 - 0.35 * jet * Math.exp(-a / 0.2));
     const wb = P.wob * size, wo1 = wb * Math.sin(1.7 * a + 6.28 * h(9)), wo2 = 0.6 * wb * Math.sin(1.3 * a + 6.28 * h(10));
     // heat shimmer: a small quick kink sideways right at the mouth of a jet
     const kink = jet * 0.12 * size * Math.sin(26 * a + 6.28 * h(16)) * sst(0, 0.04, a) * Math.exp(-a / 0.2);
@@ -248,7 +248,7 @@ class Em {
     const oz = d[2] * jE + w[2] * wE + sd[2] * (swE + wo1) + e[2] * eE;
     const vx = d[0] * jV + w[0] * wV + e[0] * eV, vy = d[1] * jV + rV + w[1] * wV + e[1] * eV, vz = d[2] * jV + w[2] * wV + e[2] * eV;
     const u = a / L;
-    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.6 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
+    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.75 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
     const rot = 6.2832 * h(12) + (h(13) - 0.5) * 0.8 * a;
     let fy = oy, fvy = vy;
     if (this.o.floor !== undefined) {   // ride over the floor: the puff's lowest lobe stays above it
@@ -277,43 +277,49 @@ class Em {
     if (tau < 0 || tau > this.life) return;
     const stL = this.cols ? this.cols[0] : PAL.steamLit, stS = this.cols ? this.cols[1] : PAL.steamShd;
     const fade = (1 - sst(this.life * 0.4, this.life, tau)) * sst(0, 0.05, tau), pull = this.o.pull ?? this.P.pull;
-    const flash = 1 - sst(0.18, 0.32, tau);   // the first 6..8 frames burn orange
-    const put = (i: number, x: number, y: number, z: number, size: number, alpha: number, lit: V3, shd: V3, vy: number) => {
+    const flash = 1 - sst(0.2, 0.36, tau);   // the first 6..8 frames burn orange
+    const put = (i: number, x: number, y: number, z: number, size: number, alpha: number, lit: V3, shd: V3, vy: number, glow = 0) => {
       const dr = tau * (0.2 + (0.8 * Math.max(0, y)) / H);
-      this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, 0, 6.2832 * hsh(s, i, 12) + 0.04 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
+      this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, glow, 6.2832 * hsh(s, i, 12) + 0.04 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
     };
-    const g = 1 - Math.exp(-tau / 0.55), Hd = H * (0.06 + 0.5 * g + 0.025 * tau), Wd = Hd * 0.82, lean = 0.28 * Math.min(1, tau / 3);
-    const gv = ((H * 0.5) / 0.55) * Math.exp(-tau / 0.55);
-    // the dome: puffs scattered through a flattened half-ellipsoid, the outer ones on its skin so the edge is lumpy
-    const ND = 46;
-    for (let i = 0; i < ND; i++) {
-      const th = 6.2832 * hsh(s, i, 1), cz = hsh(s, i, 2), el = Math.asin(Math.min(1, 0.12 + 0.88 * cz)), rr = 0.55 + 0.45 * Math.sqrt(hsh(s, i, 3));
-      const x = Math.cos(th) * Math.cos(el) * Wd * rr, z = Math.sin(th) * Math.cos(el) * Wd * rr, y = Math.sin(el) * Hd * rr * 0.9;
-      const soot = hsh(s, i, 5) < 0.42 - 0.25 * (y / Math.max(Hd, 1e-3)) ? 1 : 0;   // more soot low and inside
+    const g = 1 - Math.exp(-tau / 0.5), Hd = H * (0.08 + 0.55 * g + 0.02 * tau), Wd = Hd * 0.82, lean = 0.16 * Math.min(1, tau / 3);
+    const gv = ((H * 0.55) / 0.5) * Math.exp(-tau / 0.5);
+    // the dome: puffs spread evenly over a flattened half-ellipsoid's skin (a golden-angle spiral, jittered), big enough
+    // to overlap into one lumpy mass, plus a few inside. Soot is one coherent dark mass low on the upwind front, never
+    // dots scattered through the white.
+    const ND = 64, NI = 10;
+    for (let i = 0; i < ND + NI; i++) {
+      const inner = i >= ND, f = inner ? 0.2 + 0.5 * hsh(s, i, 2) : (i + 0.5) / ND;
+      const el = Math.asin(Math.min(0.98, inner ? f : 0.04 + 0.94 * f)), th = inner ? 6.2832 * hsh(s, i, 1) : i * 2.39996 + 0.5 * hsh(s, i, 1);
+      const rr = inner ? 0.45 : 0.86 + 0.2 * hsh(s, i, 3);
+      const x = Math.cos(th) * Math.cos(el) * Wd * rr, z = Math.sin(th) * Math.cos(el) * Wd * rr, y = Math.sin(el) * Hd * rr * 0.92;
+      const yr = y / Math.max(Hd, 1e-3), front = Math.sin(th) > -0.2 && Math.cos(th) < 0.55;
+      const soot = (front && yr < 0.42) || (inner && yr < 0.3) ? 1 : 0;
       let lit = soot ? PAL.sootLit : stL, shd = soot ? PAL.sootShd : stS;
-      const hot = flash * (1 - 0.6 * rr);
+      const hot = flash * (inner ? 1 : 1 - 0.25 * yr);
       if (hot > 0) { lit = mix3(lit, PAL.flashLit, hot); shd = mix3(shd, PAL.flashShd, hot); }
-      const sz = H * (0.13 + 0.1 * hsh(s, i, 4)) * (0.35 + 0.65 * g) * (1 - 0.25 * Math.sin(el));
-      put(i, x + lean * y, y, z, sz, 1 - 0.4 * soot * sst(4, 12, tau), lit, shd, gv * Math.sin(el));
+      const sz = Hd * (0.42 + 0.16 * hsh(s, i, 4)) * (1 - 0.2 * yr);
+      put(i, x + lean * y, y, z, sz, 1, lit, shd, gv * yr, 0.5 * Math.max(0, hot));
     }
-    // the flash core at the foot, burning out into soot
-    for (let i = 0; i < 6; i++) {
-      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = Wd * 0.3 * hsh(s, k, 2);
+    // the flash core at the foot: a fireball in the first frames, burning out into soot
+    const fg = 1 - Math.exp(-tau / 0.1);
+    for (let i = 0; i < 7; i++) {
+      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = H * 0.12 * fg * hsh(s, k, 2);
       const lit = mix3(PAL.sootLit, PAL.flashLit, flash), shd = mix3(PAL.sootShd, PAL.flashShd, flash);
-      put(k, Math.cos(th) * rr, Hd * 0.15, Math.sin(th) * rr, H * 0.2 * (0.4 + 0.6 * g) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.5, 6, tau), lit, shd, 0);
+      put(k, Math.cos(th) * rr, H * (0.04 + 0.1 * fg * hsh(s, k, 5)), Math.sin(th) * rr + H * 0.05, H * (0.12 + 0.12 * fg) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.0, 4, tau), lit, shd, 0, 0.8 * flash);
     }
-    // the spray ring: a low white band running out over the water and falling back
-    const rg = 1 - Math.exp(-tau / 0.9), Rr = H * (0.15 + 0.85 * rg), ra = 1 - sst(1.5, 4.5, tau);
-    for (let i = 0; i < 26; i++) {
-      const k = 200 + i, th = (6.2832 * (i + 0.4 * hsh(s, k, 1))) / 26;
-      put(k, Math.cos(th) * Rr, H * 0.015, Math.sin(th) * Rr, H * (0.05 + 0.04 * hsh(s, k, 2)) * (0.5 + 0.5 * rg), ra, stL, stS, 0);
+    // the spray ring: a low, continuous white band of overlapping puffs running out over the water and falling back
+    const rg = 1 - Math.exp(-tau / 0.9), Rr = H * (0.12 + 0.55 * rg), ra = 1 - sst(1.8, 5, tau);
+    for (let i = 0; i < 40; i++) {
+      const k = 200 + i, th = (6.2832 * (i + 0.3 * hsh(s, k, 1))) / 40;
+      put(k, Math.cos(th) * Rr, H * 0.02 * (1 + Math.sin(3.1416 * Math.min(1, tau / 2))), Math.sin(th) * Rr, H * (0.1 + 0.04 * hsh(s, k, 2)) * (0.5 + 0.5 * rg), ra, stL, stS, 0);
     }
   }
 
   /** the wreckage of the far blast (kind blast): planks, a bent stack section, paddle buckets, the pilot-house roof */
   private debris: { m: THREE.Object3D; v: V3; w: V3; p0: V3 }[] = [];
   private makeDebris() {
-    const H = this.size, k = (H / 100) * 1.7, s = this.seed;
+    const H = this.size, k = (H / 100) * 2.6, s = this.seed;
     const std = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
     const wood = std("#8a5a36"), woodDk = std("#5e3c26"), iron = std("#2c2a34"), red = std("#b8382c"), white = std("#efe6d6");
     const add = (o: THREE.Object3D) => { this.group.add(o); return o; };

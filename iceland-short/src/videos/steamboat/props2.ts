@@ -44,7 +44,9 @@ const M = {
   redIron: () => once("redIron", () => paintedMetal("#9c3426", { rough: 0.5, metal: 0.1 })),
   steel: () => once("steel", () => paintedMetal("#6f7a8a", { rough: 0.38, metal: 0.3 })),
   steelBright: () => once("steelB", () => paintedMetal("#d3d9e2", { rough: 0.28, metal: 0.5 })),
-  lead: () => once("lead2", () => std({ color: "#a9aeb8", roughness: 0.55, metalness: 0.3 })),
+  lead: () => once("lead3", () => std({ color: "#7c859c", roughness: 0.78, metalness: 0.12 })),
+  leadCut: () => once("leadCut", () => std({ color: "#7a8398", roughness: 0.75, metalness: 0.15, side: THREE.DoubleSide })),
+  join: () => once("joinM", () => new THREE.MeshBasicMaterial({ color: "#4a4660", side: THREE.DoubleSide })),
   molten: () => once("molten", () => std({ map: canvasTex(256, 256, (c) => {
     const gr = c.createRadialGradient(150, 110, 10, 128, 128, 128); gr.addColorStop(0, "#f4f6fa"); gr.addColorStop(0.55, "#b9c0cc"); gr.addColorStop(1, "#7d8594"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
     c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 12; c.lineCap = "round"; c.beginPath(); c.arc(128, 128, 92, Math.PI * 1.15, Math.PI * 1.45); c.stroke(); }), roughness: 0.3, metalness: 0.35 })),
@@ -115,24 +117,22 @@ const FIREFRONT = () => once("fireFrontT", () => canvasTex(664, 400, (c) => {
 }));
 /** the boiler's front head (flat middle, r 0.42, 600 px/m): soot gathered at the top, rust streaks run down from under
  *  the maker's plate, the handhole yoke and the plug */
-const HEADWEAR = () => once("headWearT", () => canvasTex(512, 512, (c) => {
+const HEADWEAR = () => once("headWearT2", () => canvasTex(512, 512, (c) => {
   const X = (x: number) => 256 + x * 600, Y = (y: number) => 256 - y * 600;
-  const gr = c.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, `rgba(${SOOTC},0.42)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 300);
-  for (const [x, y, l, w, sd] of [[-0.16, 0.06, 120, 9, 1], [0.15, 0.05, 90, 7, 2], [0.03, 0.04, 70, 6, 3], [-0.16, -0.25, 80, 8, 4], [0.17, -0.25, 70, 7, 5], [0.245, -0.33, 60, 7, 6]]) streak(c, X(x), Y(y), l, w, 0.5, sd);
-  // keep it inside the flat middle of the head
-  c.globalCompositeOperation = "destination-in"; const m = c.createRadialGradient(256, 256, 200, 256, 256, 252); m.addColorStop(0, "rgba(0,0,0,1)"); m.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = m; c.fillRect(0, 0, 512, 512);
+  c.save(); c.beginPath(); c.arc(256, 256, 246, 0, 7); c.clip();
+  const gr = c.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, `rgba(${SOOTC},0.6)`); gr.addColorStop(1, `rgba(${SOOTC},0)`); c.fillStyle = gr; c.fillRect(0, 0, 512, 300);
+  for (const [x, y, l, w, sd] of [[-0.16, 0.06, 120, 14, 1], [0.15, 0.05, 90, 12, 2], [0.03, 0.04, 70, 10, 3], [-0.16, -0.25, 80, 12, 4], [0.17, -0.25, 70, 11, 5], [0.245, -0.33, 60, 10, 6]]) streak(c, X(x), Y(y), l, w, 0.32, sd);
+  c.restore();
 }));
 /** the drum's top (wrapped round the lagging, u around, v along: v = 0 at the stack end): soot thick at the back and
  *  over the top, a few drips down the sides, rust streaks running down both sides from the steam dome */
-const DRUMWEAR = () => once("drumWearT", () => canvasTex(512, 1024, (c) => {
-  const gr = c.createLinearGradient(0, 1024, 0, 0); gr.addColorStop(0, `rgba(${SOOTC},0.5)`); gr.addColorStop(0.45, `rgba(${SOOTC},0.18)`); gr.addColorStop(1, `rgba(${SOOTC},0.05)`);
-  c.fillStyle = gr; c.fillRect(0, 0, 512, 1024);
-  c.globalCompositeOperation = "destination-in"; const side = c.createLinearGradient(0, 0, 512, 0); side.addColorStop(0, "rgba(0,0,0,0)"); side.addColorStop(0.3, "rgba(0,0,0,1)"); side.addColorStop(0.7, "rgba(0,0,0,1)"); side.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = side; c.fillRect(0, 0, 512, 1024);
-  c.globalCompositeOperation = "source-over";
-  const vy = (v: number) => (1 - v) * 1024, r = rng(8);
-  for (const v of [0.71, 0.74, 0.69]) for (const sx of [-1, 1]) { const y = vy(v) + (r() - 0.5) * 20; const g2 = c.createLinearGradient(256, 0, 256 + sx * 220, 0); g2.addColorStop(0, "rgba(150,72,34,0.55)"); g2.addColorStop(1, "rgba(150,72,34,0)");
-    c.strokeStyle = g2; c.lineWidth = 7 + r() * 6; c.lineCap = "round"; c.beginPath(); c.moveTo(256 + sx * 40, y); c.quadraticCurveTo(256 + sx * 130, y + (r() - 0.5) * 30, 256 + sx * 250, y + (r() - 0.5) * 40); c.stroke(); }
-  for (let k = 0; k < 7; k++) { const v = 0.05 + r() * 0.5, sx = r() < 0.5 ? -1 : 1; c.strokeStyle = `rgba(${SOOTC},0.25)`; c.lineWidth = 6; c.beginPath(); c.moveTo(256 + sx * 60, vy(v)); c.lineTo(256 + sx * 230, vy(v) + (r() - 0.5) * 20); c.stroke(); }
+const DRUMWEAR = () => once("drumWearT3", () => canvasTex(512, 512, (c) => {
+  const gr = c.createLinearGradient(0, 512, 0, 0); gr.addColorStop(0, `rgba(${SOOTC},0.75)`); gr.addColorStop(0.5, `rgba(${SOOTC},0.45)`); gr.addColorStop(1, `rgba(${SOOTC},0.26)`);
+  c.fillStyle = gr; c.fillRect(0, 0, 512, 512);
+  const vy = (v: number) => (1 - v) * 512, r = rng(8); c.lineCap = "round";
+  for (const v of [0.71, 0.74, 0.69]) for (const sx of [-1, 1]) { const y = vy(v) + (r() - 0.5) * 10;
+    c.strokeStyle = "rgba(150,72,34,0.5)"; c.lineWidth = 5 + r() * 4; c.beginPath(); c.moveTo(256 + sx * 40, y); c.quadraticCurveTo(256 + sx * 130, y + (r() - 0.5) * 16, 256 + sx * 230, y + (r() - 0.5) * 20); c.stroke(); }
+  for (let k = 0; k < 7; k++) { const v = 0.05 + r() * 0.5, sx = r() < 0.5 ? -1 : 1; c.strokeStyle = `rgba(${SOOTC},0.3)`; c.lineWidth = 5; c.beginPath(); c.moveTo(256 + sx * 60, vy(v)); c.lineTo(256 + sx * 230, vy(v) + (r() - 0.5) * 10); c.stroke(); }
 }));
 /** rust streaks running down the steam dome from under its brass cap band */
 const DOMEWEAR = () => once("domeWearT", () => canvasTex(512, 256, (c) => {
@@ -140,7 +140,7 @@ const DOMEWEAR = () => once("domeWearT", () => canvasTex(512, 256, (c) => {
   let sd = 20; for (const x of [70, 150, 205, 300, 370, 440]) streak(c, x, 8, 150 + (x % 70), 10, 0.55, sd++); }));
 /** grime on a crate face: darker scuffed corners and edges, a few scrapes */
 const CRATEWEAR = () => once("crateWearT", () => canvasTex(256, 256, (c) => {
-  for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) blob(c, x, y, 90, 90, "70,42,30", 0.45);
+  for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) blob(c, x, y, 110, 110, "70,42,30", 0.7);
   const gr = c.createLinearGradient(0, 256, 0, 170); gr.addColorStop(0, "rgba(70,42,30,0.35)"); gr.addColorStop(1, "rgba(70,42,30,0)"); c.fillStyle = gr; c.fillRect(0, 170, 256, 86);
   c.lineCap = "round"; for (const [x0, y0, x1, y1] of [[30, 200, 110, 190], [150, 40, 230, 52], [20, 120, 60, 104]]) { c.strokeStyle = "rgba(255,236,200,0.35)"; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = "rgba(70,42,30,0.3)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 + 4); c.lineTo(x1, y1 + 4); c.stroke(); } }));
 /** the coal dust ground into the deck in front of the bunker */
@@ -153,11 +153,11 @@ const RINGSTAIN = () => once("ringStainT", () => canvasTex(256, 256, (c) => {
   blob(c, 128, 128, 120, 112, "40,34,52", 0.18); c.strokeStyle = "rgba(40,34,52,0.25)"; c.lineWidth = 6; c.beginPath(); c.ellipse(138, 122, 112, 104, 0.2, 0.4, 2.2); c.stroke(); }));
 /** the warm spill of the fire on the deck and the hearth plate in front of the doors (added light) */
 const SPILL = () => once("spillT", () => canvasTex(256, 256, (c) => {
-  for (const sx of [-1, 1]) { const gr = c.createRadialGradient(128 + sx * 44, 0, 4, 128 + sx * 44, 0, 200); gr.addColorStop(0, "rgba(255,150,60,0.75)"); gr.addColorStop(0.35, "rgba(255,120,40,0.32)"); gr.addColorStop(1, "rgba(255,110,40,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); } }));
+  for (const sx of [-1, 1]) { const gr = c.createRadialGradient(128 + sx * 44, 0, 4, 128 + sx * 44, 0, 200); gr.addColorStop(0, "rgba(255,150,60,0.4)"); gr.addColorStop(0.35, "rgba(255,120,40,0.16)"); gr.addColorStop(1, "rgba(255,110,40,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); } }));
 const additive = (t: THREE.Texture) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
 /** a wrapped overlay: part of an open cylinder (radius r, height h, round y) carrying a transparent painted texture */
 const wrap = (p: THREE.Object3D, t: THREE.Texture, r: number, h: number, th0: number, thL: number) => {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, th0, thL), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); p.add(o); return o; };
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, th0, thL), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); o.renderOrder = 2; p.add(o); return o; };
 
 // ======================================================================================================
 // MOUNDS: the coin heap, the coal heap, gold dust (one smooth or faceted shell, a few big pieces on top)
@@ -196,32 +196,34 @@ function toonCoal(geo: THREE.BufferGeometry, seed: number) {
     nv.fromBufferAttribute(N, i); const d = nv.dot(L), rm = nv.dot(Rm), j = (r() - 0.5) * 0.06;
     c.copy(COAL_C.base);
     if (d > 0.25) c.lerp(COAL_C.lit, Math.min(1, (d - 0.25) / 0.35));
-    if (rm > 0.55) c.lerp(COAL_C.rim, Math.min(0.7, (rm - 0.55) / 0.3));
+    if (rm > 0.7) c.lerp(COAL_C.rim, Math.min(0.35, (rm - 0.7) / 0.3));
     if (nv.y < -0.2) c.lerp(COAL_C.bounce, Math.min(1, (-0.2 - nv.y) / 0.5));
     col[i * 3] = c.r + j; col[i * 3 + 1] = c.g + j; col[i * 3 + 2] = c.b + j;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); return geo;
 }
-const COALM = () => once("coalT", () => std({ vertexColors: true, roughness: 0.86, metalness: 0.0, emissive: new THREE.Color("#161828"), emissiveIntensity: 1 }));
+const COALM = () => once("coalT", () => std({ vertexColors: true, roughness: 0.9, metalness: 0.0, emissive: new THREE.Color("#0e0f1a"), emissiveIntensity: 1 }));
 const COALMOUND = COALM;
 /** one rounded coal lump (a subdivided, dented, slightly squashed boulder), centre at (x, y, z), radius about s */
 export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
-  const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 2); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
+  const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 1); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
   const k = [r() * 6, r() * 6, r() * 6, 0.85 + r() * 0.4, 0.62 + r() * 0.2], P = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i);
     const d = 1 + 0.16 * Math.sin(v.x * 2.1 + k[0]) * Math.sin(v.y * 2.4 + k[1]) + 0.12 * Math.sin(v.z * 2.9 + k[2]) * Math.sin(v.x * 1.7) - 0.18 * Math.max(0, v.dot(new THREE.Vector3(Math.cos(k[0]), 0.3, Math.sin(k[0])).normalize()) - 0.55);
-    P.setXYZ(i, v.x * d * k[3], v.y * d * k[4], v.z * d); }
+    // two flat cleavage faces cut it blocky (coal breaks in planes), then squash
+    let x = v.x * d, y = v.y * d, z = v.z * d; const cl = 0.72 + 0.1 * Math.sin(k[1]); x = Math.max(-cl, Math.min(cl, x)); z = Math.max(-0.85, Math.min(0.85, z)); y = Math.min(y, 0.7);
+    P.setXYZ(i, x * k[3], y * k[4], z); }
   geo.computeVertexNormals();
   const o = mesh(toonCoal(geo, seed + 3), COALM()); o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.set((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5); p.add(o); return o;
 }
 /** a heap of coal: a low rounded mound (lump-sized bumps, toon slate colour) covered with rounded lumps of 4 to 12 cm.
  *  lumps is a minimum count; bigger heaps get more. Returns the group (base y = 0) */
 export function coalHeap(rx = 0.5, rz = 0.4, h = 0.35, seed = 5, lumps = 10) {
-  const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h * 0.9, { seed, rings: 16, segs: 48, wob: 0.14, pow: 0.8, bump: Math.min(0.03, h * 0.08), freq: 30 });
+  const G = g(), r = rng(seed + 11), m = moundGeo(rx * 0.92, rz * 0.92, h * 0.82, { seed, rings: 12, segs: 36, wob: 0.14, pow: 0.8, jit: 0.15, bump: Math.min(0.03, h * 0.08), freq: 34 });
   toonCoal(m.geo, seed); G.add(mesh(m.geo, COALMOUND()));
-  const count = Math.max(lumps, Math.min(70, Math.round((rx * rz) / 0.0045)));
-  for (let i = 0; i < count; i++) { const u = Math.pow(r(), 0.7) * 0.95, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.022 + r() * r() * 0.04) * Math.min(1, h / 0.25 + 0.4);
-    coalLump(G, x, m.at(x, z) + s * 0.15, z, s, seed * 31 + i); }
+  const count = Math.max(lumps, Math.min(90, Math.round((rx * rz) / 0.0034)));
+  for (let i = 0; i < count; i++) { const u = Math.pow(r(), 0.75) * 0.97, a = r() * 6.28, x = rx * 0.92 * u * Math.cos(a), z = rz * 0.92 * u * Math.sin(a), s = (0.024 + r() * r() * 0.042) * Math.min(1, h / 0.25 + 0.45);
+    coalLump(G, x, m.at(x, z) + s * 0.1, z, s, seed * 31 + i); }
   return G;
 }
 
@@ -253,17 +255,24 @@ export function plug2(s = 1, o: { cut?: boolean } = {}) {
   // threaded body down to the tip, and the bore filled with lead
   const bodyP: P2 = [...body, [rcAt(top), top]];
   L(bodyP, brass, cut ? 32 : 48);
-  const leadP: P2 = [[0, -0.0006 * k], [rc0 * 0.7, -0.0005 * k], [rc0, 0], [rc1, top], [rc1 * 0.7, top + 0.0008 * k], [0, top + 0.001 * k]];
+  // the lead core: it sags out of the tip a little and slumps over the lip like a half-melted candle end
+  const leadP: P2 = [[0, -0.0006 * k], [rc0 * 0.7, -0.0005 * k], [rc0, 0], [rc1, top], [rc1 * 1.18, top + 0.0005 * k], [rc1 * 1.22, top + 0.0013 * k], [rc1 * 0.95, top + 0.0024 * k], [rc1 * 0.5, top + 0.0027 * k], [0, top + 0.0022 * k]];
   L(leadP, lead, cut ? 16 : 24);
+  if (!cut) { const dr = tube(I, [[rc1 * 1.1, top + 0.0012 * k, 0], [rc1 * 1.5, top - 0.0004 * k, 0.0004 * k], [0.0102 * k, top - 0.0035 * k, 0.0008 * k]], 0.0011 * k, lead, 10); dr.rotation.y = 0.6; }
   if (cut) {
     // section faces at phi = 0 and phi = 240°: brass (hex + body, outside the bore) and lead (the core)
     const brassSec: P2 = [[rcAt(0), 0], [R, 0], [R, Hh], ...body, [rcAt(top), top]];
-    const leadSec: P2 = [[0, -0.0006 * k], [rc0, 0], [rc1, top], [0, top + 0.001 * k]];
+    const leadSec: P2 = [[0, -0.0006 * k], [rc0, 0], ...leadP.slice(3)];
     const sec = (pts: P2, m: THREE.Material, phi: number, flip: boolean) => {
       const sh = new THREE.Shape(pts.map(([r, y]) => new THREE.Vector2(flip ? -r : r, y))), o2 = mesh(new THREE.ShapeGeometry(sh), m);
       o2.rotation.y = flip ? phi + Math.PI / 2 : phi - Math.PI / 2; I.add(o2);
     };
-    for (const [phi, flip] of [[0, false], [(Math.PI * 4) / 3, true]] as [number, boolean][]) { sec(brassSec, K.brassDk(), phi, flip); sec(leadSec, M.lead(), phi, flip); }
+    // the join between brass and lead: a thin dark tinning line along the bore
+    const jw = 0.00055 * k, joinSec: P2 = [[rc0 - jw, 0], [rc0 + jw, 0], [rc1 + jw, top], [rc1 - jw, top]];
+    for (const [phi, flip] of [[0, false], [(Math.PI * 4) / 3, true]] as [number, boolean][]) { sec(brassSec, K.brassDk(), phi, flip); sec(leadSec, M.leadCut(), phi, flip); }
+    const sj = (phi: number, flip: boolean) => { const sh = new THREE.Shape(joinSec.map(([r, y]) => new THREE.Vector2(flip ? -r : r, y))), o2 = new THREE.Mesh(new THREE.ShapeGeometry(sh), M.join());
+      o2.rotation.y = flip ? phi + Math.PI / 2 : phi - Math.PI / 2; o2.position.add(new THREE.Vector3(Math.cos(phi + (flip ? 0.02 : -0.02)), 0, -Math.sin(phi)).multiplyScalar(0)); o2.renderOrder = 1; (o2.material as THREE.Material).polygonOffset = true; (o2.material as THREE.Material).polygonOffsetFactor = -2; I.add(o2); };
+    sj(0, false); sj((Math.PI * 4) / 3, true);
   }
   return G;
 }
@@ -281,10 +290,19 @@ export function plugPlate(o: { plug?: boolean; w?: number; h?: number; s?: numbe
   const tint = once("tintT", () => canvasTex(256, 256, (c) => {
     const gr = c.createRadialGradient(128, 128, 6, 128, 128, 126); gr.addColorStop(0, "rgba(214,178,116,0.55)"); gr.addColorStop(0.35, "rgba(170,110,70,0.4)"); gr.addColorStop(0.6, "rgba(86,84,150,0.3)"); gr.addColorStop(1, "rgba(60,70,110,0)");
     c.fillStyle = gr; c.fillRect(0, 0, 256, 256); }));
-  overlay(G, tint, 0.2, 0.2, 0, cy, cz + 0.0015, 0, 0, false);
+  overlay(G, tint, 0.1, 0.1, 0, cy, cz + 0.0015, 0, 0, false);
+  // a scorch ring round the plug, the brass flange it screws through, and the lap seams of the plates (lines, no rivets)
+  overlay(G, once("scorchT", () => canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 40, 128, 128, 126); gr.addColorStop(0, "rgba(58,46,58,0)"); gr.addColorStop(0.45, "rgba(70,40,40,0.5)"); gr.addColorStop(0.7, "rgba(58,46,58,0.3)"); gr.addColorStop(1, "rgba(58,46,58,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); })), 0.16, 0.16, 0, cy, cz + 0.0012);
+  if (o.plug !== false) { const fl = lathe(G, [[0.0125 * s, 0], [0.025 * s, 0], [0.027 * s, 0.002 * s], [0.023 * s, 0.004 * s], [0.0125 * s, 0.004 * s]], K.brass(), 40); fl.rotation.x = Math.PI / 2; fl.position.set(0, cy, cz - 0.001); }
+  // soot gathered along the top of the plate and rust streaks bleeding down from the upper lap (bent to the plate's curve)
+  { const wv = overlay(G, DOMEWEAR(), w, h * 0.7, 0, h * 0.62, cz + 0.0012); const pg = new THREE.PlaneGeometry(w, h * 0.7, 18, 1), PP = pg.attributes.position;
+    for (let i = 0; i < PP.count; i++) { const x = PP.getX(i); PP.setZ(i, -(x * x) / (2 * Rb)); } wv.geometry = pg; }
+  box(G, w + 0.004, 0.024, 0.008, K.iron(), 0, h - 0.03, cz + 0.002, 0.003);   // upper plate's lap edge
+  box(G, 0.022, h - 0.08, 0.008, K.iron(), w * 0.32, 0.05, cz + 0.002, 0.003); // a vertical butt strap
+  box(G, 0.004, h - 0.08, 0.004, flatPaint("#2a2c3c", 0.9), w * 0.32 - 0.013, 0.05, cz + 0.0025, 0); // its caulked seam line
   if (o.plug !== false) { const pg = plug2(s); pg.rotation.x = -Math.PI / 2; pg.position.set(0, cy, cz + PLUG_HEX * s); G.add(pg); }
   else {
-    const bore = mesh(new THREE.CircleGeometry(0.0118 * s, 28), flatPaint("#0c0c10", 0.9)); bore.position.set(0, cy, cz + 0.0025); G.add(bore);
+    const bore = mesh(new THREE.CircleGeometry(0.0118 * s, 28), flatPaint("#1e1c2c", 0.9)); bore.position.set(0, cy, cz + 0.0025); G.add(bore);
     const lip = mesh(new THREE.RingGeometry(0.0118 * s, 0.0152 * s, 28), M.steelBright()); lip.position.set(0, cy, cz + 0.0027); G.add(lip);
   }
   // the lap seam: a second plate edge and a cover strap along the bottom
@@ -322,16 +340,19 @@ export const BOILER_Y = 1.42;
 /** where boiler2({ plug: true }) puts the fusible plug (local; it sticks out +z from the front head) */
 export const BOILER_PLUG = new THREE.Vector3(0.245, BOILER_Y - 0.31, 0.1);
 let FIRE: THREE.Texture | null = null;
+/** the fire seen through a door arch: dark violet-red firebox roof, flame tongues licking up from the fire bed, the
+ *  bed itself an ember gradient (#FFE07A at the heart, #FF6A1E, #B8321A at the back) with a jagged top of coals */
 const fireTex = () => FIRE ??= canvasTex(256, 256, (c) => {
-  const gr = c.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, "#ffd84e"); gr.addColorStop(0.3, "#ffa024"); gr.addColorStop(0.7, "#ea5a18"); gr.addColorStop(1, "#a0280e");
-  c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
-  for (const [x, h, w] of [[50, 150, 34], [104, 205, 40], [160, 178, 38], [212, 130, 30]]) {
-    c.fillStyle = "#ffcf3e"; c.beginPath(); c.moveTo(x - w, 256); c.quadraticCurveTo(x - w * 0.5, 256 - h * 0.55, x + 6, 256 - h); c.quadraticCurveTo(x + w * 0.45, 256 - h * 0.5, x + w, 256); c.fill();
-    c.fillStyle = "#fff2a8"; c.beginPath(); c.moveTo(x - w * 0.45, 256); c.quadraticCurveTo(x - w * 0.2, 256 - h * 0.4, x + 3, 256 - h * 0.62); c.quadraticCurveTo(x + w * 0.25, 256 - h * 0.35, x + w * 0.45, 256); c.fill(); }
-  // the bed of coals: big dark lumps with glowing tops
-  for (const [x, y, rx, ry] of [[30, 236, 44, 26], [100, 242, 50, 24], [172, 238, 46, 26], [236, 240, 40, 24], [66, 252, 42, 14], [140, 254, 48, 14], [206, 254, 44, 14]]) {
-    c.fillStyle = "#5c1a0c"; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill();
-    c.strokeStyle = "#ff8a2a"; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y, rx - 3, ry - 3, 0, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); }
+  const bg = c.createLinearGradient(0, 0, 0, 256); bg.addColorStop(0, "#3a1426"); bg.addColorStop(0.45, "#8a2a1c"); bg.addColorStop(1, "#d8501c"); c.fillStyle = bg; c.fillRect(0, 0, 256, 256);
+  const tongue = (x: number, h: number, w: number, lean: number, col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(x - w, 256);
+    c.bezierCurveTo(x - w * 0.9, 256 - h * 0.5, x + lean * 0.4 - w * 0.2, 256 - h * 0.75, x + lean, 256 - h); c.bezierCurveTo(x + lean * 0.3 + w * 0.3, 256 - h * 0.6, x + w, 256 - h * 0.35, x + w, 256); c.fill(); };
+  for (const [x, h, w, l] of [[40, 170, 36, -14], [96, 220, 42, 10], [150, 196, 40, -8], [206, 160, 36, 12], [128, 120, 60, 0]]) tongue(x, h, w, l, "#ff6a1e");
+  for (const [x, h, w, l] of [[44, 120, 22, -8], [98, 168, 26, 6], [152, 146, 24, -6], [204, 112, 22, 8]]) tongue(x, h, w, l, "#ffb23a");
+  for (const [x, h, w, l] of [[98, 104, 12, 4], [152, 90, 12, -3]]) tongue(x, h, w, l, "#ffe07a");
+  // the fire bed: a jagged band of glowing coal with an ember gradient
+  const bed = c.createLinearGradient(0, 256, 0, 190); bed.addColorStop(0, "#ffe07a"); bed.addColorStop(0.45, "#ff6a1e"); bed.addColorStop(1, "#b8321a");
+  c.fillStyle = bed; c.beginPath(); c.moveTo(0, 256); const r = rng(4); for (let x = 0; x <= 256; x += 16) c.lineTo(x, 200 + r() * 22); c.lineTo(256, 256); c.fill();
+  c.strokeStyle = "rgba(120,30,20,0.55)"; c.lineWidth = 5; c.lineCap = "round"; for (const [x0, x1, y] of [[14, 70, 236], [90, 150, 230], [170, 240, 238], [50, 110, 250], [140, 200, 250]]) { c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo((x0 + x1) / 2, y - 8, x1, y); c.stroke(); }
 });
 /** drum along z with the front head facing +z at z = 0, drum centre at y = 1.42: green lagging in brass bands with two
  *  lagging seam straps; a dished iron front head with the maker's plate, a handhole yoke, the water-gauge glass on its
@@ -353,6 +374,8 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   const head = lathe(G, HP, M.head(), 64); head.rotation.x = Math.PI / 2; head.position.set(0, Y, -0.03);
   const headZ = (r: number) => { for (let i = HP.length - 1; i > 3; i--) { const [r0, z0] = HP[i], [r1, z1] = HP[i - 1]; if (r >= r0 && r <= r1) return -0.03 + z0 + ((z1 - z0) * (r - r0)) / (r1 - r0); } return 0.0; };
   const ring = mesh(new THREE.TorusGeometry(R + 0.02, 0.026, 8, 64), K.brass()); ring.position.set(0, Y, 0.0); G.add(ring);
+  overlay(G, HEADWEAR(), 0.853, 0.853, 0, Y, 0.0662);
+  { const dw = wrap(G, DRUMWEAR(), R + 0.004, L - 0.2, Math.PI - 1.25, 2.5); dw.rotation.x = Math.PI / 2; dw.position.set(0, Y, -L / 2); }
   // the maker's plate on a brass oval backing
   { const ov = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.012, 48), K.brassDk()); ov.scale.set(1, 1, 0.56); ov.rotation.x = Math.PI / 2; ov.position.set(0, Y + 0.2, 0.071); G.add(ov);
     decal(G, img("maker_plate.png"), 0.56, 0.3, 0, Y + 0.2, 0.079, 0, 0, { metal: 0.6, rough: 0.35 }); }
@@ -396,6 +419,7 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   { const b = mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 48), K.brass()); b.position.set(0, Y + R - 0.06, dz); G.add(b);
     const b2 = mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.04, 48), K.brass()); b2.position.set(0, Y + R + 0.2, dz); G.add(b2); }
   lathe(G, [[0.14, 0], [0.14, 0.04], [0.06, 0.08], [0, 0.09]], K.brass(), 32, 0, Y + R + 0.38, dz);
+  { const w2 = wrap(G, DOMEWEAR(), 0.274, 0.2, -1.9, 3.8); w2.position.set(0, Y + R + 0.08, dz); }
   const sv = Y + R + 0.46;
   lathe(G, [[0.055, 0], [0.055, 0.12], [0.08, 0.14], [0.08, 0.18], [0.03, 0.2], [0, 0.2]], K.brass(), 24, 0, sv, dz);
   box(G, 0.026, 0.22, 0.026, K.ironDk(), 0, sv, dz - 0.24, 0.006);
@@ -440,8 +464,9 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   for (const sx of [-1, 1]) {
     const x = sx * 0.26;
     const op = new THREE.Mesh(new THREE.ShapeGeometry(arch, 16), fireM); op.position.set(x, 0.3, 0.104); G.add(op);
+    for (const gy of [0.05, 0.11]) box(G, 0.33, 0.016, 0.014, K.ironDk(), x, 0.3 + gy, 0.11, 0.004);   // grate bars across the fire bed
     const rim = mesh(new THREE.ShapeGeometry(arch, 16), K.brass()); rim.scale.setScalar(1.16); rim.position.set(x, 0.27, 0.102); G.add(rim);
-    overlay(G, SOOT(), 0.4, 0.3, x, 0.86, 0.1025);
+    overlay(G, SOOT(), 0.4, 0.3, x, 0.86, 0.1032);
     const d = new THREE.Group(); d.position.set(x + sx * 0.19, 0.3, 0.12); d.rotation.y = sx * 1.75; G.add(d);
     const dg = new THREE.ExtrudeGeometry(arch, { depth: 0.035, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1, curveSegments: 16 }); dg.translate(-sx * 0.17, 0, 0);
     const dm = mesh(dg, K.ironDk()); dm.position.z = -0.017; d.add(dm);
@@ -454,7 +479,11 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   box(G, 0.7, 0.18, 0.03, K.ironDk(), 0, 0.07, 0.11, 0.01);
   for (let i = 0; i < 3; i++) box(G, 0.17, 0.024, 0.01, flatPaint("#141418", 0.9), -0.19 + i * 0.19, 0.15, 0.127, 0, false);
   box(G, 0.62, 0.025, 0.025, K.brass(), 0, 0.2, 0.13, 0.006);
-  if (o.light !== false) { const f = new THREE.PointLight("#ff8a3a", 0.9, 3.2, 2); f.position.set(0, 0.45, 0.6); G.add(f); }
+  // painted wear on the red front: soot licking up round the doors, chipped paint along the edges, boot scuffs
+  overlay(G, FIREFRONT(), fw + 0.06, 1.0, 0, 0.5, 0.1018);
+  // the fire lights the stokehold: a warm point light just inside the doors and a painted warm spill on the floor
+  if (o.light !== false) { const f = new THREE.PointLight("#ff9a3a", 1.6, 2.0, 1.4); f.position.set(0, 0.32, 0.55); G.add(f); }
+  { const sp = new THREE.Mesh(new THREE.PlaneGeometry(fw + 0.6, 1.3), additive(SPILL())); sp.rotation.x = -Math.PI / 2; sp.position.set(0, 0.031, 0.75); sp.renderOrder = 2; G.add(sp); }
   // the stoker's things
   if (o.kit !== false) {
     box(G, fw + 0.5, 0.024, 0.8, K.ironDk(), 0, 0, 0.5, 0.008);
@@ -504,6 +533,7 @@ export function waterBucket() {
   const D = g(); D.position.set(-0.06, H - 0.085, 0.01); D.rotation.set(0, Math.PI / 2, 0.55, "ZYX"); G.add(D);
   lathe(D, [[0, 0], [0.045, 0], [0.05, 0.05], [0.046, 0.05], [0.041, 0.004], [0, 0.004]], M.galv(), 20);
   box(D, 0.018, 0.006, 0.3, M.galv(), 0, 0.04, 0.18, 0.002);
+  overlay(G, RINGSTAIN(), 0.36, 0.36, 0.05, 0.0012, 0.04, -Math.PI / 2, 0);   // where it stood before
   return G;
 }
 /** a galvanised coal pail heaped with faceted coal, iron bail */
@@ -538,8 +568,9 @@ export function rag(w = 0.22, len = 0.5, rr = 0.03, shift = 0.12) {
     P.setXYZ(i, x * flare, yc + ny * ty, zc + nz * ty);
   }
   geo.computeVertexNormals();
-  const t = once("ragT", () => canvasTex(128, 256, (c) => { c.fillStyle = "#f0e4c6"; c.fillRect(0, 0, 128, 256); c.fillStyle = "#c8402e"; for (const y of [20, 44, 206, 230]) c.fillRect(0, y, 128, 12);
-    c.strokeStyle = "rgba(120,96,60,0.25)"; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(20 + i * 22, 70); c.quadraticCurveTo(30 + i * 22, 128, 18 + i * 22, 190); c.stroke(); } }));
+  const t = once("ragT2", () => canvasTex(128, 256, (c) => { c.fillStyle = "#f0e4c6"; c.fillRect(0, 0, 128, 256); c.fillStyle = "#c8402e"; for (const y of [20, 44, 206, 230]) c.fillRect(0, y, 128, 12);
+    c.strokeStyle = "rgba(120,96,60,0.25)"; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(20 + i * 22, 70); c.quadraticCurveTo(30 + i * 22, 128, 18 + i * 22, 190); c.stroke(); }
+    blob(c, 70, 170, 60, 80, "96,80,70", 0.4, 0.3); blob(c, 40, 230, 40, 30, "58,46,58", 0.35); }));
   const G = g(); G.add(mesh(geo, once("ragM", () => std({ map: t, roughness: 0.95 })))); return G;
 }
 
@@ -589,7 +620,7 @@ export function coinHeap(rx = 0.25, rz = 0.2, h = 0.14, seed = 3, n = 12) {
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), z = P.getZ(i);
       nv.fromBufferAttribute(N, i); const lit = nv.dot(L), hol = Math.max(-1, Math.min(1, m.bumpAt(x, z) / (bp * 1.5 || 1)));
-      ramp(GOLD_RAMP, 0.3 + 0.3 * lit + 0.3 * hol + (r() - 0.5) * 0.12, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      ramp(GOLD_RAMP, 0.12 + 0.3 * lit + 0.36 * hol + (r() - 0.5) * 0.14, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     m.geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
   G.add(mesh(m.geo, HEAPM()));
   const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = new THREE.Vector3();
@@ -822,7 +853,7 @@ export function coalBunker(seed = 7) {
   box(G, W - 0.04, 0.12, 0.05, pl, 0, 0, D / 2, 0.01); box(G, W - 0.04, 0.11, 0.05, pl, 0, 0.12, D / 2, 0.01);   // two loose front boards
   for (const sx of [-1, 1]) box(G, 0.04, 0.34, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
   const hp = coalHeap(W * 0.47, D * 0.52, 0.44, seed, 18); hp.position.set(0, 0.01, -0.02); G.add(hp);
-  const sp = coalHeap(0.36, 0.2, 0.1, seed + 2, 4); sp.position.set(0.12, 0, D / 2 + 0.16); G.add(sp);
+  const sp = coalHeap(0.2, 0.13, 0.08, seed + 2, 9); sp.position.set(0.1, 0, D / 2 + 0.13); G.add(sp);
   for (const [x, z, s] of [[-0.42, 0.78, 0.045], [0.55, 0.84, 0.04], [-0.12, 0.98, 0.035], [0.32, 1.02, 0.028], [-0.3, 0.92, 0.025]]) coalLump(G, x, s * 0.45, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
   // coal dust ground into the deck in front of the bunker mouth
   overlay(G, COALDUST(), 1.5, 0.9, 0.05, 0.003, D / 2 + 0.42, -Math.PI / 2, 0);
@@ -888,6 +919,10 @@ export function crate2(s = 0.7) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, s - 0.06]) box(G, 0.07, 0.065, 0.07, K.ironDk(), x * (s / 2 - 0.025), y - 0.003, z * (s / 2 - 0.025), 0.01);
   for (const x of [-1, 1]) tube(G, [[x * (s / 2 + 0.01), s * 0.62, -0.1], [x * (s / 2 + 0.05), s * 0.55, 0], [x * (s / 2 + 0.01), s * 0.62, 0.1]], 0.013, K.rope(), 12);
   decal(G, crateL, 0.2, 0.15, s / 2 + 0.003, s * 0.32, 0.06, Math.PI / 2, 0, { rough: 0.9 }).rotation.z = 0.05;
+  // grime: scuffed, darker corners and bottom edge on every side, a worn top
+  for (const z of [-1, 1]) overlay(G, CRATEWEAR(), s + 0.02, s, 0, s / 2, z * (s / 2 + 0.0175), 0, z > 0 ? 0 : Math.PI);
+  for (const x of [-1, 1]) overlay(G, CRATEWEAR(), s, s, x * (s / 2 + 0.005), s / 2, 0, 0, x * Math.PI / 2);
+  overlay(G, CRATEWEAR(), s, s, 0, s + 0.002, 0, -Math.PI / 2, 0);
   return G;
 }
 let barrelT: THREE.Texture | null = null;
@@ -903,7 +938,7 @@ export function barrel2(col = "#c08440") {
   lathe(G, [[rad(H) - 0.018, H - 0.045], [rad(H) - 0.018, H - 0.002], [rad(H), H]].reverse() as P2, oak("#8a5a2c"), 40);
   const lid = mesh(new THREE.CylinderGeometry(rad(H) - 0.02, rad(H) - 0.02, 0.02, 28), oak("#b87c3c")); lid.position.y = H - 0.035; G.add(lid);
   box(G, 0.4, 0.008, 0.04, oak("#8a5a2c"), 0, H - 0.026, 0.06, 0.003);
-  const bung = mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.03, 12), oak("#5a3a22")); bung.rotation.x = Math.PI / 2; bung.position.set(0, H * 0.5, rad(H / 2) + 0.005); G.add(bung);
+  box(G, 0.075, 0.032, 0.02, oak("#b27a40"), 0, H * 0.5 - 0.016, rad(H / 2) - 0.002, 0.008);   // the bung: a flat oak plug driven into the bilge stave
   const lb = new THREE.Mesh(new THREE.CylinderGeometry(rad(H / 2) + 0.003, rad(H / 2) + 0.003, 0.22, 32, 1, true, -0.7, 1.4), std({ map: barrelT, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
   lb.position.y = H * 0.62; G.add(lb);
   return G;
@@ -935,6 +970,18 @@ export function ledger(p: THREE.Object3D, x: number, y: number, z: number, ry = 
   for (let i = 0; i < P.count; i++) { const u = Math.abs(P.getX(i)) / ((w - 0.02) / 2); P.setZ(i, 0.007 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.1)), 0.6)); }
   pg.computeVertexNormals(); const pm = new THREE.Mesh(pg, std({ map: tx, roughness: 0.85 })); pm.rotation.x = -Math.PI / 2; pm.position.y = 0.0225; pm.receiveShadow = true; L.add(pm);
   return L;
+}
+/** a flat ribbon (width w, a thin band, not a tube) along pts, twisting `twist` radians end to end, its far end cut
+ *  in a swallow-tail notch. Double-sided, so the ink pass leaves it alone */
+export function ribbonBand(p: THREE.Object3D, pts: V3[], w: number, m: THREE.Material, twist = 0, notch = true) {
+  const cv = new THREE.CatmullRomCurve3(pts.map(v3)), N = 40, pos: number[] = [], idx: number[] = [], up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), tg = new THREE.Vector3(), nrm = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) { const t = i / N, P0 = cv.getPointAt(t); cv.getTangentAt(t, tg); side.crossVectors(up, tg).normalize(); nrm.crossVectors(tg, side).normalize();
+    const a = twist * t; const sd = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(nrm, Math.sin(a));
+    const back = notch && i === N ? -w * 0.9 : 0; const C = P0.clone().addScaledVector(tg, back);
+    for (const k of [-1, 0, 1]) { const q = k === 0 ? C : P0.clone().addScaledVector(sd, (k * w) / 2); pos.push(q.x, q.y, q.z); } }
+  for (let i = 0; i < N; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k, b = a + 1, c = a + 3, d = a + 4; idx.push(a, c, b, b, c, d); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; p.add(o); return o;
 }
 /** a top hat (black silk, a dark ribbon band), base y = 0 */
 export function topHat() {
@@ -975,7 +1022,13 @@ export function desk2(light = true) {
   for (const sx of [-1, 1]) box(G, 0.06, 0.012, 0.47, M.ribbon(), 0.02 + sx * 0.3, T, 0.04, 0.003);
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), std({ map: img("contract.png"), roughness: 0.75 }));
   paper.rotation.set(-Math.PI / 2, 0, 0.06); paper.position.set(0.02, T + 0.011, 0.05); paper.receiveShadow = true; G.add(paper);
-  for (const pts of [[[0.12, 0.23], [0.19, 0.31], [0.17, 0.38]], [[0.12, 0.23], [0.08, 0.32], [0.03, 0.36]]]) { const rb = tube(G, pts.map(([x, z]) => [x, 0, z] as V3), 0.013, K.red(), 16); rb.scale.y = 0.2; rb.position.y = T + 0.014; }
+  // the red silk ribbon: two flat tails from the seal, one lying on the paper, one running off the paper and over the
+  // front edge of the desk, both cut in swallow tails; the red wax seal sits on their crossing
+  { const rm = once("ribbonM", () => { const m = flatPaint("#c0262e", 0.55); m.side = THREE.DoubleSide; return m; }), y0 = T + 0.0125;
+    ribbonBand(G, [[0.12, y0, 0.23], [0.16, y0, 0.28], [0.2, y0, 0.31], [0.24, y0 - 0.001, 0.34], [0.27, T + 0.003, 0.37]], 0.03, rm, 0.5);
+    ribbonBand(G, [[0.12, y0, 0.23], [0.08, y0, 0.28], [0.05, y0, 0.33], [0.03, T + 0.004, 0.38], [0.02, T + 0.002, 0.43], [0.018, T - 0.01, 0.452], [0.02, T - 0.07, 0.456]], 0.03, rm, -0.6);
+    lathe(G, [[0, 0], [0.034, 0], [0.038, 0.003], [0.032, 0.007], [0.022, 0.009], [0, 0.009]], M.wax(), 14, 0.12, y0 + 0.0005, 0.23).rotation.y = 0.4;
+    lathe(G, [[0, 0], [0.019, 0], [0.019, 0.002], [0, 0.002]], once("waxIn", () => flatPaint("#a81c24", 0.4)), 18, 0.12, y0 + 0.0095, 0.23); }
   // the ledger, open at the left
   ledger(G, -0.5, T, 0.04, 0.12, 0.44, 0.3);
   // a few loose papers under the lamp at the back left
@@ -991,7 +1044,7 @@ export function desk2(light = true) {
   // seal and a stick of sealing wax beside the contract
   lathe(G, [[0.02, 0], [0.02, 0.008], [0.012, 0.012], [0.009, 0.03], [0.015, 0.052], [0.019, 0.07], [0.013, 0.086], [0, 0.09]], M.rosewood(), 16, 0.34, T, 0.1);
   { const b = cyl(G, 0.021, 0.021, 0.008, K.brass(), 0.34, T, 0.1, 16); b.position.y = T + 0.004; }
-  box(G, 0.12, 0.016, 0.016, M.wax(), 0.31, T, 0.21, 0.003).rotation.y = 0.5;
+  box(G, 0.12, 0.016, 0.016, M.wax(), 0.2, T, -0.22, 0.003).rotation.y = 0.35;   // the stick of sealing wax beside the inkwell
   // the money pouch with a stack of coins
   pouch(G, 0.56, 0.2, 1.0, 2.4, "#8a5a32", T); coinStack(G, 0.44, 0.25, 7, 4, T); coin(G, 0.47, T + COIN_T / 2, 0.32, 0.03, 0.5, 0.02);
   // hand bell

@@ -22,6 +22,8 @@ import coats as C
 import ricks_eyes as R
 import hats as HT
 from make_characters import INK, mix, poly, catmull, ink_ring
+sys.path.insert(0, HERE)
+import sb_detail as SD
 
 MO.OUT = f"{HERE}/sprites"
 MO.MANIFEST = f"{HERE}/sprites.json"
@@ -43,83 +45,14 @@ MO.POSE.update({
     "fist_l":  (((0.66, 0.14), (0.78, -0.16)), DOWN),                             # a fist raised on the facing side (faces left)
 })
 
-# ---------------- garments ----------------
-def overalls(shirt, bib, f):
-    """bib overalls over a work shirt: the bib panel, two straps from the shoulders with brass buttons, a bib pocket
-    with a pencil, the shirt collar showing"""
-    def draw(cx, t, w, h, s):
-        out = ""
-        for side in (-1, 1):   # shirt collar points
-            out += f'<path d="M {cx+side*2*s:.1f} {t+2*s:.1f} L {cx+side*w*0.20:.1f} {t-5*s:.1f} L {cx+side*w*0.13:.1f} {t+h*0.14:.1f} Z" fill="{mix(shirt, INK, 0.18)}" {C._ol(s, 2.2)}/>'
-        bx0, bx1, by = cx - w*0.27, cx + w*0.27, t + h*0.34
-        pts = [(bx0, by), (bx1, by), (cx + w*0.30, t + h*0.70), (cx + w*0.62, t + h*1.10), (cx - w*0.62, t + h*1.10), (cx - w*0.30, t + h*0.70)]
-        out += f'<path d="{poly(pts + pts[:1])}" fill="{bib}" {C._ol(s, 2.6)}/>'
-        for side in (-1, 1):
-            sx0 = cx + side*w*0.36; sx1 = cx + side*w*0.24
-            d = f"M {sx0:.1f} {t-4*s:.1f} Q {cx+side*w*0.33:.1f} {t+h*0.18:.1f} {sx1:.1f} {by+2*s:.1f}"
-            out += f'<path d="{d}" stroke="{mix(bib, INK, 0.55)}" stroke-width="{15*s:.1f}" fill="none" stroke-linecap="round"/>'
-            out += f'<path d="{d}" stroke="{bib}" stroke-width="{10*s:.1f}" fill="none" stroke-linecap="round"/>'
-            out += C.button(sx1, by + 6*s, 6.5*s, C.GOLD, s, holes=False)
-        out += C.pocket(cx - w*0.12, t + h*0.42, w*0.24, h*0.16, bib, s, False)
-        out += C.pencil(cx + w*0.06, t + h*0.40, s, 10)
-        out += C.stitch(f"M {cx-w*0.25:.1f} {by+5*s:.1f} L {cx+w*0.25:.1f} {by+5*s:.1f}", s, "#e09a3e")
-        return out
-    return draw
-
-def suit(base, f, shirt="#f3efe6", tie="#e2b13c", chain=True):
-    """a buttoned suit with a waistcoat: lapels, the shirt V and a tie, a gold watch chain across the waistcoat"""
-    jacket = C.plain_jacket(base, f, shirt=shirt, tie=tie, btn=C.GOLD, n_btn=2)
-    def draw(cx, t, w, h, s):
-        out = jacket(cx, t, w, h, s)
-        if chain:
-            out += C.chain((cx - f*w*0.30, t + h*0.62), (cx + f*w*0.06, t + h*0.66), 14*s, s, C.GOLD)
-            out += f'<circle cx="{cx - f*w*0.32:.1f}" cy="{t + h*0.62:.1f}" r="{7*s:.1f}" fill="{C.GOLD}" {C._ol(s, 2.0)}/>'
-        return out
-    return draw
-
-def white_jacket(f):
-    """the rival captain: a crisp white double-breasted jacket, navy tie, gold buttons, gold cuff-like shoulder boards"""
-    jacket = C.plain_jacket("#eceae4", f, shirt="#ffffff", tie="#1d2a5c", btn=C.GOLD, n_btn=3)
-    def draw(cx, t, w, h, s):
-        out = jacket(cx, t, w, h, s)
-        for side in (-1, 1): out += C.epaulette(cx, t, w, h, s, side, "#1d2a5c", C.GOLD, 2)
-        return out
-    return draw
-
-def undershirt(base, f, braces="#5a3a26", soot="#3b3138"):
-    """a stoker's sooty undershirt with braces"""
-    def draw(cx, t, w, h, s):
-        out = f'<path d="M {cx-w*0.16:.1f} {t-2*s:.1f} Q {cx:.1f} {t+h*0.16:.1f} {cx+w*0.16:.1f} {t-2*s:.1f}" fill="{mix(base, INK, 0.25)}" {C._ol(s, 2.0)}/>'
-        for side in (-1, 1):
-            d = f"M {cx+side*w*0.30:.1f} {t-4*s:.1f} L {cx+side*w*0.26:.1f} {t+h*1.08:.1f}"
-            out += f'<path d="{d}" stroke="{INK}" stroke-width="{13*s:.1f}" fill="none"/><path d="{d}" stroke="{braces}" stroke-width="{8*s:.1f}" fill="none"/>'
-        out += C.stain(cx - f*w*0.12, t + h*0.55, 22*s, s, soot, 3)
-        out += C.stain(cx + f*w*0.20, t + h*0.80, 16*s, s, soot, 7)
-        return out
-    return draw
-
-def frock(base, f):
-    """the miner: a purple frock coat, a big gold bow tie, a gold chain and a gold nugget pin"""
-    def draw(cx, t, w, h, s):
-        out = C.shirt_v(cx, t, w, h, s, "#f6f1e4", None, 0.34, None)
-        out += C.lapels(cx, t, w, h, s, mix(base, INK, 0.25), 0.42, notch=True, edge_stitch=False)
-        bx, by = cx + f*w*0.01, t + h*0.05            # gold bow tie
-        for side in (-1, 1):
-            pts = [(bx, by), (bx + side*26*s, by - 14*s), (bx + side*30*s, by + 4*s), (bx + side*24*s, by + 16*s)]
-            out += f'<path d="{poly(pts + pts[:1])}" fill="{C.GOLD}" {C._ol(s, 2.4)}/>'
-        out += f'<rect x="{bx-7*s:.1f}" y="{by-6*s:.1f}" width="{14*s:.1f}" height="{13*s:.1f}" rx="{3*s:.1f}" fill="#c9952a" {C._ol(s, 2.2)}/>'
-        out += C.chain((cx - f*w*0.32, t + h*0.60), (cx + f*w*0.10, t + h*0.64), 16*s, s, C.GOLD)
-        nug = [(cx - f*w*0.30, t + h*0.30), (cx - f*w*0.22, t + h*0.27), (cx - f*w*0.18, t + h*0.33), (cx - f*w*0.25, t + h*0.38)]
-        out += f'<path d="{poly(nug + nug[:1])}" fill="#f2c94c" {C._ol(s, 2.0)}/>'
-        for i in range(2): out += C.button(cx + f*w*0.06, t + h*(0.52 + 0.2*i), 6.5*s, C.GOLD, s, holes=False)
-        return out
-    return draw
-
+# ---------------- garments: the detail pass lives in sb_detail.py (stitched straps and braces, flap pockets, seams,
+# collars and lapels, neckerchief, belts and buckles, cuffs, smooth watch chains with fobs, pins, folds) ----------------
 # ---------------- face extras ----------------
 def dark_moustache(x, y, W, H, s, f):
     """the owner's moustache, drawn like Rick's train passenger: a small dark handlebar between the eyes and the mouth,
-    two thin arms that dip a little and curl up into a hook at the tips. It sits 0.45 eye-gaps under the eye line;
-    the owner's mouths are lowered (mouth_drop) so the whole mouth shows under it."""
+    two arms that dip a little and curl up into a hook at the tips. It sits 0.45 eye-gaps under the eye line;
+    the owner's mouths are lowered (mouth_drop) so the whole mouth shows under it. Detail pass: bolder (the arms twice
+    as thick at the root, tapering into the curls) with two short darker hair strokes on each arm."""
     E = R.ES*W
     my = y + H*R.EYE_Y + 0.45*E; cx = x - f*R.MOUTH_DX*E; out = ""
     ctrl = [(0.000, -0.003), (0.030, 0.006), (0.064, 0.012), (0.096, 0.008), (0.120, -0.006), (0.131, -0.024), (0.124, -0.040), (0.108, -0.043), (0.099, -0.033)]
@@ -128,22 +61,33 @@ def dark_moustache(x, y, W, H, s, f):
         n = len(cl); left, right = [], []
         for i, (px, py) in enumerate(cl):
             t = i/(n - 1)
-            w = (0.027*(1 - t)**0.7 + 0.005)*W/2
+            w = (0.054*(1 - t)**0.85 + 0.007)*W/2
             qx, qy = cl[min(n - 1, i + 1)]; ox, oy = cl[max(0, i - 1)]
             dx, dy = qx - ox, qy - oy; L = math.hypot(dx, dy) or 1
             nx, ny = -dy/L, dx/L
             left.append((px + nx*w, py + ny*w)); right.append((px - nx*w, py - ny*w))
         pts = left + right[::-1]
-        out += f'<path d="{poly(pts + pts[:1])}" fill="#2b1d22" stroke="{INK}" stroke-width="{2.2*s:.1f}" stroke-linejoin="round"/>'
+        out += f'<path d="{poly(pts + pts[:1])}" fill="#2b1d22" stroke="{INK}" stroke-width="{2.4*s:.1f}" stroke-linejoin="round"/>'
+        for a, b in ((0.10, 0.34), (0.30, 0.55)):             # two short strand strokes along the arm, a shade lighter
+            i0, i1 = int(a*(n - 1)), int(b*(n - 1))
+            out += f'<path d="M {cl[i0][0]:.1f} {cl[i0][1] - 0.004*W:.1f} L {cl[i1][0]:.1f} {cl[i1][1] - 0.003*W:.1f}" stroke="#5a4450" stroke-width="{1.8*s:.1f}" stroke-linecap="round" opacity="0.85"/>'
     return out
 
 def miner_goatee(x, y, W, H, s, f):
-    """the miner's grey goatee: a pointed tuft hanging from the chin, well below the mouth (never mistaken for a tongue)"""
+    """the miner's grey goatee: a pointed tuft hanging from the chin, well below the mouth (never mistaken for a tongue).
+    Detail pass: shaped like a combed goatee: full cheeks of beard under the lip that narrow into a point with a little
+    twist toward the facing side; a lighter grey on the lit side, darker strand lines running down to the tip"""
     gx, gy = x + f*W*0.01, y + H*0.335
-    pts = catmull([(gx - 20*s, gy), (gx + 20*s, gy), (gx + 13*s, gy + 24*s), (gx + 2*s, gy + 40*s), (gx - 12*s, gy + 24*s)], 8)
-    out = f'<path d="{poly(pts)}" fill="#8f8a99"/>' + ink_ring(pts, 4.2*s, 0.3)
-    for k in (-8, 0, 8): out += f'<path d="M {gx+k*s:.1f} {gy+6*s:.1f} L {gx+k*0.6*s:.1f} {gy+24*s:.1f}" stroke="#6b6676" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>'
-    return out
+    ctrl = [(-21, -1), (-8, 2), (8, 2), (21, -1), (19, 12), (11, 24), (5, 33), (9*1.0, 40), (-1, 37), (-6, 27), (-15, 16)]
+    pts = catmull([(gx + f*u*s, gy + v*s) for u, v in ctrl], 8)
+    if f < 0: pts = pts[::-1]
+    out = f'<path d="{poly(pts)}" fill="#a29dae"/>'
+    cid = f"gt{int(gx)}{int(gy)}"
+    det = f'<path d="M {gx - f*16*s:.1f} {gy + 2*s:.1f} Q {gx - f*12*s:.1f} {gy + 20*s:.1f} {gx + f*1*s:.1f} {gy + 34*s:.1f}" stroke="#cdc9d6" stroke-width="{6*s:.1f}" fill="none" stroke-linecap="round" opacity="0.8"/>'
+    for a, b, q in ((-9, 2, 0.5), (0, 8, 0.6), (9, 13, 0.55)):
+        det += f'<path d="M {gx + f*a*s:.1f} {gy + 5*s:.1f} Q {gx + f*(a*0.6 + 1)*s:.1f} {gy + 20*s:.1f} {gx + f*(b*q + 3)*s:.1f} {gy + 31*s:.1f}" stroke="#6f6a7b" stroke-width="{2.2*s:.1f}" fill="none" stroke-linecap="round"/>'
+    out += f'<clipPath id="{cid}"><path d="{poly(pts)}"/></clipPath><g clip-path="url(#{cid})">{det}</g>'
+    return out + ink_ring(pts, 4.2*s, 0.3)
 
 # ---------------- props in the hands ----------------
 def drill_svg(hl, hr, s, f):
@@ -212,6 +156,7 @@ REAL = set(os.environ.get("REAL_PROPS", "plug").split(","))
 HANDS = {}
 def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     body, g = _ORIG(c, pose, cx, oy, face, hat)
+    body = SD.dress(c, pose, cx, oy, body)          # cuffs / rolled sleeves, trouser stripes, the rag
     seat = pose.startswith("seat_"); arm = pose[5:] if seat else pose
     if arm not in ("drill", "plug", "shovel", "contract"): return body, g
     cc = dict(c); cc["leg_len"] = MO.same_height(c, seat)
@@ -231,27 +176,30 @@ FACES = MO.ALL_FACES
 BASIC = ["rest", "point", "cross", "hips", "both_up", "shrug", "present", "wave"]
 CAST = [
     dict(id="eng", rest=(0.0, 0.0), mouth="flat", look="determined", seed=511, face_dir=1, torso="#5b8fd0", pants="#2f3d5c", build="slim", scale=S,
-         hat=HT.quiff_hair("#7a4a2c"), torso_extra=overalls("#5b8fd0", "#34507e", 1), eyes=MO.eyes_round,
+         hat=SD.eng_hair("#7a4a2c"), torso_extra=SD.overalls("#5b8fd0", "#34507e", 1), eyes=MO.eyes_round, sleeves=("wrist", "#5b8fd0", None),
          show="plug", poses=BASIC + ["drill", "plug", "pointup"] + MO.WALK, faces=FACES, talk=False),
     dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
-         hat=HT.slick_hair("#3a2730"), torso_extra=suit("#7a2f45", -1), eyes=MO.eyes_stern,
+         hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="point_l", poses=BASIC + ["point_l", "fist_l"] + MO.WALK, faces=FACES + ["rage"], talk=True),
     # the owner gone purple with rage (Rick's boss on "You're wrecking my railroad": the whole head violet, brows down,
     # the mouth flapping, white steam puffs popping off his head (the puffs are added by sb_plan.py))
     dict(id="ownerp", rest=(0.25, 0.0), mouth="flat", look="rage", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
-         skin="#8f47c6", hat=HT.slick_hair("#3a2730"), torso_extra=suit("#7a2f45", -1), eyes=MO.eyes_stern,
+         skin="#8f47c6", hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="fist_l", poses=["rest", "point_l", "fist_l", "hips"], faces=["rage", "angry", "stern", "neutral"], talk=True),
     dict(id="rival", rest=(0.2, 0.0), mouth="smirk", look="smug", seed=513, face_dir=-1, torso="#eceae4", pants="#1d2a5c", build="regular", scale=S,
-         hat=HT.slick_hair("#2a2430"), torso_extra=white_jacket(-1), eyes=MO.eyes_plain,
+         hat=SD.rival_hair("#2a2430"), torso_extra=SD.captain_jacket("#eceae4", -1), eyes=MO.eyes_plain,
+         sleeves=("wrist", "#f1efe9", "#ffffff", SD.GOLD, 2), stripe=SD.GOLD,
          show="cross", poses=BASIC + ["point_l"] + MO.WALK, faces=FACES, talk=False),
     dict(id="stoker1", rest=(0.0, 0.0), mouth="flat", look="content", seed=514, face_dir=1, torso="#d8cfbd", pants="#3b3038", build="stocky", scale=S,
-         hat=HT.spiky_hair("#c4622d"), torso_extra=undershirt("#d8cfbd", 1), eyes=MO.eyes_plain,
+         hat=SD.stoker_spiky("#c4622d"), torso_extra=SD.stoker_shirt("#d8cfbd", 1, "#5a3a26", "#3b3038", seed=0), eyes=MO.eyes_plain,
+         sleeves=("rolled", "#d8cfbd"),
          show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
     dict(id="stoker2", rest=(0.0, 0.0), mouth="flat", look="blissful", seed=515, face_dir=1, torso="#8c6f58", pants="#2e2a33", build="regular", scale=S,
-         hat=HT.bowl_hair("#3e2c24"), torso_extra=undershirt("#8c6f58", 1, braces="#2a3b5c"), eyes=MO.eyes_plain,
+         hat=SD.stoker_bowl("#3e2c24"), torso_extra=SD.stoker_shirt("#8c6f58", 1, "#2a3b5c", "#2e2a33", belt="#2c211c", seed=1), eyes=MO.eyes_plain,
+         sleeves=("rolled", "#8c6f58"), rag=True,
          show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
     dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=miner_goatee, seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
-         hat=HT.grey_hair(), torso_extra=frock("#6a3fa0", -1), eyes=MO.eyes_plain,
+         hat=SD.miner_hair(), torso_extra=SD.miner_coat("#6a3fa0", -1), eyes=MO.eyes_plain, sleeves=("wrist", "#4a2b7a", "#f4efe4"),
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
 ]
 # Rick's railroad legs: thin sticks close at the hip, a soft forward knee, and a short flat foot on the ground
