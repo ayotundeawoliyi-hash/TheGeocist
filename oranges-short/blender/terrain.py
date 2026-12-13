@@ -215,14 +215,16 @@ def up_normal(nt, x=0, y=0):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # palettes (sRGB hex, day albedo); the night colours come from night_grade tints
+# Rick's day ground: clean yellow-green grass, warm clean tan dirt, big soft colour areas (no grime, no scan noise)
 PAL = dict(
-    grass_dark="#4f8e1e", grass_mid="#86c23a", grass_light="#ace05a", grass_warm="#a6b848", grass_dry="#b8b060",
-    earth_a="#94704c", earth_b="#c09a6e", lane_a="#8a6a4a", lane_b="#cea87c", track="#7a5f46",
-    blade_base="#3a7020", blade_mid="#78b436", blade_tip="#cce47a",
+    grass_dark="#5f9e2a", grass_mid="#84bf38", grass_light="#a2d24a", grass_warm="#b2c444", grass_dry="#c8b878",
+    grass_lush="#4f9126",
+    earth_a="#b88c5c", earth_b="#d0a874", lane_a="#c49c6c", lane_b="#dcbc8c", track="#b08a60",
+    blade_base="#3f7c1c", blade_mid="#7cb834", blade_tip="#c2e05e",
 )
-T_GRASS = (0.30, 0.62, 1.0)      # night tint of grass (teal-blue, hue ~205)
-T_EARTH = (0.52, 0.52, 1.0)      # bare earth at night (violet-blue)
-T_HILL = (0.34, 0.56, 1.0)
+T_GRASS = (0.26, 0.5, 1.0)       # night tint of grass (blue with a hint of teal, hue ~210)
+T_EARTH = (0.62, 0.62, 1.0)      # bare earth / lane at night (soft violet blue-grey, lighter than the grass)
+T_HILL = (0.36, 0.52, 1.0)
 
 
 def C(k):
@@ -231,7 +233,8 @@ def C(k):
 
 # ---------------------------------------------------------------------------------------------------------------------
 def mat_ground():
-    """the near ground: masks (terrain_mask.png) + the painted tile (terrain_paint.png) + palette colours"""
+    """the near ground: masks (terrain_mask.png) + palette colours in big soft areas. Rick's ground is clean painted
+    colour: the only texture is a very faint stroke hint in the grass; variation comes from broad 5-15 m patches"""
     m, nt = new_mat("GroveGround")
     m.shadow_method = 'NONE'
     tc = N(nt, "ShaderNodeTexCoord", -2600, 0)
@@ -251,58 +254,61 @@ def mat_ground():
     pt = teximg(nt, "terrain_paint.png", mp.outputs[0], -2200, -200)
     sp = N(nt, "ShaderNodeSeparateColor", -1950, -200)
     L(nt, pt.outputs["Color"], sp.inputs[0])
-    pG, pE, pL = sp.outputs[0], sp.outputs[1], sp.outputs[2]
-    # a second, slow colour wobble (hue) so the grass is never one flat green
+    pG = sp.outputs[0]
+    # a slow colour wobble (about 15 m) so the grass is never one flat green
     nz = N(nt, "ShaderNodeTexNoise", -2200, -600)
-    nz.inputs["Scale"].default_value = 0.045
-    nz.inputs["Detail"].default_value = 1.0
+    nz.inputs["Scale"].default_value = 0.06
+    nz.inputs["Detail"].default_value = 0.0
     L(nt, obc, nz.inputs["Vector"])
-    hue = maprange(nt, nz.outputs["Fac"], 0.35, 0.65, x=-1950, y=-600)
-    # grass: strokes + broad patches between dark / mid / light, with a warm yellow-green wobble
-    gv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pG, 0.8, x=-1700, y=-150), mth(nt, 'MULTIPLY', broad, 0.65, x=-1700, y=-300), x=-1500, y=-200)
-    gv = mth(nt, 'SUBTRACT', gv, 0.42, x=-1350, y=-200, clamp=True)
-    g1 = mix(nt, maprange(nt, gv, 0.0, 0.5, smooth=False, x=-1200, y=-400), C("grass_dark"), C("grass_mid"), x=-1050, y=-300)
-    grass = mix(nt, maprange(nt, gv, 0.45, 0.95, smooth=False, x=-1050, y=-500), g1, C("grass_light"), x=-900, y=-300)
-    grass = mix(nt, mth(nt, 'MULTIPLY', hue, 0.55, x=-900, y=-500), grass, C("grass_warm"), x=-750, y=-300)
-    # bare earth strips: soft mottling, a hint of grass near their edges
-    ev = mth(nt, 'MULTIPLY_ADD', pE, 1.1, mth(nt, 'MULTIPLY', broad, 0.3, x=-1500, y=100), x=-1350, y=100)
-    earth = mix(nt, mth(nt, 'SUBTRACT', ev, 0.3, x=-1200, y=100, clamp=True), C("earth_a"), C("earth_b"), x=-1050, y=100)
-    # the lane: streaky packed dirt, broad lighter / darker patches along its length, darker smoother wheel tracks
-    # (soft dusty / damp patches about a metre across so a low camera sees painted ground, not speed streaks)
+    hue = maprange(nt, nz.outputs["Fac"], 0.38, 0.62, x=-1950, y=-600)
+    sep = N(nt, "ShaderNodeSeparateXYZ", -2200, -900)
+    L(nt, obc, sep.inputs[0])
+    X, Y = sep.outputs[0], sep.outputs[1]
+    # grass: broad patches between dark / mid / light, a warm yellow-green wobble, a faint stroke hint
+    gv = mth(nt, 'MULTIPLY_ADD', broad, 0.8, mth(nt, 'MULTIPLY', hue, 0.35, x=-1700, y=-400), x=-1500, y=-200)
+    gv = mth(nt, 'MULTIPLY_ADD', mth(nt, 'SUBTRACT', pG, 0.5, x=-1700, y=-150), 0.12, gv, x=-1350, y=-200)
+    g1 = mix(nt, maprange(nt, gv, 0.2, 0.6, x=-1200, y=-400), C("grass_dark"), C("grass_mid"), x=-1050, y=-300)
+    grass = mix(nt, maprange(nt, gv, 0.6, 1.05, x=-1050, y=-500), g1, C("grass_light"), x=-900, y=-300)
+    grass = mix(nt, mth(nt, 'MULTIPLY', hue, 0.4, x=-900, y=-500), grass, C("grass_warm"), x=-750, y=-300)
+    # the strip along the fence (x = 0, from the lane into the orchard): lusher, darker grass, so the fence reads
+    # as a field boundary with its own grass verge rather than a lone line of posts
+    fz = mth(nt, 'MULTIPLY', maprange(nt, mth(nt, 'ABSOLUTE', mth(nt, 'SUBTRACT', X, FENCE_X, x=-1900, y=-900), x=-1750, y=-900), 0.45, 1.1, 1.0, 0.0, x=-1600, y=-900),
+             maprange(nt, Y, -7.9, -7.2, x=-1600, y=-1050), x=-1450, y=-950)
+    fence_strip = mth(nt, 'MULTIPLY', fz, maprange(nt, Y, 40.0, 42.0, 1.0, 0.0, x=-1450, y=-1150), x=-1300, y=-1000)
+    grass = mix(nt, mth(nt, 'MULTIPLY', fence_strip, 0.75, x=-750, y=-700), grass, C("grass_lush"), x=-600, y=-300)
+    # bare earth strips: clean warm tan, two tones in broad patches
+    earth = mix(nt, maprange(nt, mth(nt, 'MULTIPLY_ADD', broad, 0.7, mth(nt, 'MULTIPLY', hue, 0.3, x=-1500, y=150), x=-1350, y=100), 0.3, 0.8, x=-1200, y=100),
+                C("earth_a"), C("earth_b"), x=-1050, y=100)
+    # the lane: clean tan, lighter on the hump and in long soft patches along its length, the two worn wheel
+    # tracks a little darker (no streaks, no blotches)
     lz = N(nt, "ShaderNodeTexNoise", -1700, 750)
-    lz.inputs["Scale"].default_value = 0.7
-    lz.inputs["Detail"].default_value = 2.0
+    lz.inputs["Scale"].default_value = 0.12
+    lz.inputs["Detail"].default_value = 0.0
     L(nt, obc, lz.inputs["Vector"])
-    lp = maprange(nt, lz.outputs["Fac"], 0.32, 0.68, x=-1500, y=700)
-    lv = mth(nt, 'ADD', mth(nt, 'MULTIPLY', pL, 0.4, x=-1500, y=400), mth(nt, 'MULTIPLY', broad, 0.8, x=-1500, y=500), x=-1350, y=450)
-    lv = mth(nt, 'MULTIPLY_ADD', lp, 0.9, mth(nt, 'ADD', lv, 0.1, x=-1350, y=600), x=-1250, y=550)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', lv, 0.75, x=-1200, y=450), 0.85, x=-1100, y=450, clamp=True), C("lane_a"), C("lane_b"), x=-1050, y=450)
-    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.3, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
+    lv = mth(nt, 'MULTIPLY_ADD', maprange(nt, lz.outputs["Fac"], 0.35, 0.65, x=-1500, y=700), 0.5, mth(nt, 'MULTIPLY', broad, 0.5, x=-1500, y=500), x=-1350, y=550)
+    lanec = mix(nt, maprange(nt, lv, 0.15, 0.85, x=-1200, y=450), C("lane_a"), C("lane_b"), x=-1050, y=450)
+    lanec = mix(nt, mth(nt, 'MULTIPLY', track, 0.7, x=-1050, y=650), lanec, C("track"), x=-900, y=450)
     col = mix(nt, soil, grass, earth, x=-600, y=0)
     col = mix(nt, lane, col, lanec, x=-450, y=100)
-    # night: grass to teal-blue, earth and lane to violet-blue
+    # night: grass to blue (a hint of teal), earth and lane to a lighter soft violet blue-grey
     grassness = mth(nt, 'MULTIPLY', mth(nt, 'SUBTRACT', 1.0, soil, x=-450, y=-500), mth(nt, 'SUBTRACT', 1.0, lane, x=-450, y=-650), x=-300, y=-550)
     tint = mix(nt, grassness, vmath(nt, 'SCALE', T_EARTH, x=-450, y=-350, scale=0.5), vmath(nt, 'SCALE', T_GRASS, x=-450, y=-250, scale=0.5), x=-300, y=-350)
-    col = night_grade(nt, col, tint, 1.0, x=-250, y=0)
+    col = night_grade(nt, col, tint, 1.0, x=-250, y=0, keep=0.06)
     # frost crust (mostly on the grass), from the shared ground-frost value
     gf = group_out(nt, "GroveGroundFrost", 300, 900, 0.08)
     where = mth(nt, 'MULTIPLY_ADD', grassness, 0.65, 0.15, x=300, y=750)
-    frg = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, mth(nt, 'MULTIPLY_ADD', pG, 0.9, 0.3, x=300, y=1050), x=450, y=950), where, x=600, y=900, clamp=True)
+    frg = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, mth(nt, 'MULTIPLY_ADD', broad, 0.6, 0.5, x=300, y=1050), x=450, y=950), where, x=600, y=900, clamp=True)
     bw = N(nt, "ShaderNodeRGBToBW", 450, 600)
     L(nt, col, bw.inputs[0])
     frost_col = mix(nt, 1.0, (0.62, 0.7, 0.85), mth(nt, 'MULTIPLY_ADD', bw.outputs[0], 1.6, 0.35, x=600, y=650), 'MULTIPLY', x=750, y=650)
     col = mix(nt, mth(nt, 'MULTIPLY', frg, 0.5, x=750, y=850), col, frost_col, x=900, y=500)
     # the farmer's ground goes dark and glossy under ice (x < -1 inside the grove rows' y range)
     ice = group_out(nt, "GroveIce", 300, 1400, 0.0)
-    sep = N(nt, "ShaderNodeSeparateXYZ", 100, 1500)
-    L(nt, obc, sep.inputs[0])
-    X, Y = sep.outputs[0], sep.outputs[1]
     farm = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', maprange(nt, X, -1.6, -0.9, 1.0, 0.0, x=300, y=1650), maprange(nt, X, -37.0, -36.0, x=300, y=1800), x=450, y=1700),
                mth(nt, 'MULTIPLY', maprange(nt, Y, -6.6, -5.7, x=300, y=1950), maprange(nt, Y, 41.2, 42.6, 1.0, 0.0, x=300, y=2100), x=450, y=1950), x=600, y=1800)
     wet = mth(nt, 'MULTIPLY', ice, farm, x=750, y=1500)
     col = mix(nt, mth(nt, 'MULTIPLY', wet, 0.45, x=900, y=1500), col, (0.6, 0.7, 0.85), 'MULTIPLY', x=1050, y=500)
-    rough = mth(nt, 'MULTIPLY_ADD', track, -0.2, 0.92, x=900, y=200)
-    rough = mth(nt, 'MULTIPLY_ADD', wet, -0.7, rough, x=1050, y=200)
+    rough = mth(nt, 'MULTIPLY_ADD', wet, -0.7, 0.95, x=1050, y=200)
     sh = principled(nt, col, rough, 0.0, x=1250, y=300)      # matte (grazing specular greys the ground out) unless wet
     setin(nt, sh.node.inputs["Specular IOR Level"], mth(nt, 'MULTIPLY', wet, 0.5, x=1050, y=0))
     finish(nt, sh, x=1500)
@@ -310,34 +316,27 @@ def mat_ground():
 
 
 def mat_far():
-    """fields and hills: broad painted patches (greens, a straw field here and there), soft stroke texture,
-    night grade; the haze does the layering"""
+    """fields and hills: big clean painted patches (greens, a wheat field here and there), night grade; the haze
+    does the layering (no texture: far ground is simple colour in Rick's frames)"""
     m, nt = new_mat("GroveFarGround")
     m.shadow_method = 'NONE'
     tc = N(nt, "ShaderNodeTexCoord", -1800, 0)
     obc = tc.outputs["Object"]
     n1 = N(nt, "ShaderNodeTexNoise", -1500, 200)
     n1.inputs["Scale"].default_value = 0.012
-    n1.inputs["Detail"].default_value = 2.0
+    n1.inputs["Detail"].default_value = 1.0
     L(nt, obc, n1.inputs["Vector"])
     n2 = N(nt, "ShaderNodeTexNoise", -1500, -100)
-    n2.inputs["Scale"].default_value = 0.05
-    n2.inputs["Detail"].default_value = 1.0
+    n2.inputs["Scale"].default_value = 0.035
+    n2.inputs["Detail"].default_value = 0.0
     L(nt, obc, n2.inputs["Vector"])
-    mp = N(nt, "ShaderNodeMapping", -1500, -400)
-    mp.inputs["Scale"].default_value = (1 / 6.0, 1 / 6.0, 1)
-    L(nt, obc, mp.inputs[0])
-    pt = teximg(nt, "terrain_paint.png", mp.outputs[0], -1300, -400)
-    sp = N(nt, "ShaderNodeSeparateColor", -1100, -400)
-    L(nt, pt.outputs["Color"], sp.inputs[0])
     a = maprange(nt, n1.outputs["Fac"], 0.38, 0.62, x=-1200, y=200)
     b = maprange(nt, n2.outputs["Fac"], 0.3, 0.7, x=-1200, y=-100)
     c1 = mix(nt, a, C("grass_mid"), C("grass_dark"), x=-1000, y=200)
     c1 = mix(nt, mth(nt, 'MULTIPLY', b, 0.6, x=-1000, y=0), c1, C("grass_light"), x=-850, y=150)
-    straw = maprange(nt, n1.outputs["Fac"], 0.62, 0.66, x=-1000, y=-150)
-    c1 = mix(nt, mth(nt, 'MULTIPLY', straw, 0.8, x=-850, y=-100), c1, C("grass_dry"), x=-700, y=150)
-    c1 = mix(nt, mth(nt, 'MULTIPLY', sp.outputs[0], 0.35, x=-850, y=-350), c1, C("grass_light"), 'OVERLAY', x=-550, y=150)
-    col = night_grade(nt, c1, T_HILL, 0.5, x=-400, y=0, keep=0.1)
+    straw = maprange(nt, n1.outputs["Fac"], 0.62, 0.65, x=-1000, y=-150)
+    c1 = mix(nt, mth(nt, 'MULTIPLY', straw, 0.85, x=-850, y=-100), c1, C("grass_dry"), x=-700, y=150)
+    col = night_grade(nt, c1, T_HILL, 0.55, x=-400, y=0, keep=0.06)
     gf = group_out(nt, "GroveGroundFrost", -100, 400, 0.08)
     col = mix(nt, mth(nt, 'MULTIPLY', gf, 0.6, x=100, y=400), col, (0.42, 0.47, 0.58), x=250, y=100)
     sh = principled(nt, col, 0.95, 0.0, x=450, y=0)
@@ -360,7 +359,7 @@ def mat_blades():
     c = mix(nt, maprange(nt, t, 0.45, 1.0, smooth=False, x=-850, y=300), c, C("blade_tip"), x=-700, y=100)
     c = mix(nt, mth(nt, 'MULTIPLY', rnd, 0.5, x=-700, y=-100), c, C("grass_warm"), x=-550, y=100)
     c = vmath(nt, 'SCALE', c, x=-400, y=-50, scale=mth(nt, 'MULTIPLY_ADD', rnd, 0.3, 0.85, x=-550, y=-250))
-    col = night_grade(nt, c, (0.3, 0.6, 1.0), 0.78, x=-250, y=0)
+    col = night_grade(nt, c, (0.24, 0.5, 1.0), 0.5, x=-250, y=0, keep=0.05)     # night: dark tufts on the moonlit ground
     gf = group_out(nt, "GroveGroundFrost", 100, 400, 0.08)
     fr = mth(nt, 'MULTIPLY', mth(nt, 'MULTIPLY', gf, 1.1, x=250, y=400), maprange(nt, t, 0.4, 1.0, x=250, y=250), x=400, y=350, clamp=True)
     col = mix(nt, fr, col, (0.62, 0.7, 0.82), x=550, y=100)
@@ -394,24 +393,16 @@ def mat_hill_trees():
 
 
 def mat_post():
-    """stylised weathered fence-post wood: grey-brown with soft vertical grain, lighter top, darker damp foot"""
+    """fence-post wood, Rick style: one clean grey-brown with a soft lighter top and a darker foot (no grain noise)"""
     m, nt = new_mat("GroveFenceWood")
     tc = N(nt, "ShaderNodeTexCoord", -1400, 0)
-    mp = N(nt, "ShaderNodeMapping", -1200, 0)
-    mp.inputs["Scale"].default_value = (18.0, 18.0, 1.2)
-    L(nt, tc.outputs["Object"], mp.inputs[0])
-    nz = N(nt, "ShaderNodeTexNoise", -1000, 0)
-    nz.inputs["Scale"].default_value = 1.0
-    nz.inputs["Detail"].default_value = 3.0
-    L(nt, mp.outputs[0], nz.inputs["Vector"])
     sep = N(nt, "ShaderNodeSeparateXYZ", -1000, -300)
     L(nt, tc.outputs["Object"], sep.inputs[0])
     z = sep.outputs[2]
-    c = mix(nt, maprange(nt, nz.outputs["Fac"], 0.3, 0.7, x=-800, y=0), srgb("#6b5c4c"), srgb("#9a8a76"), x=-600, y=0)
-    c = mix(nt, maprange(nt, z, 0.25, -0.05, 0.0, 0.55, x=-800, y=-300), c, srgb("#3f3a34"), x=-450, y=0)
-    c = mix(nt, maprange(nt, z, 1.1, 1.45, 0.0, 0.35, x=-800, y=-500), c, srgb("#b9ab96"), x=-300, y=0)
-    col = night_grade(nt, c, (0.5, 0.56, 1.0), 1.15, x=-150, y=0, keep=0.18)
-    sh = principled(nt, col, 0.85, 0.3, x=450, y=0)
+    c = mix(nt, maprange(nt, z, 0.3, -0.05, 0.0, 0.6, x=-800, y=-300), srgb("#7a6650"), srgb("#4a3e33"), x=-450, y=0)
+    c = mix(nt, maprange(nt, z, 1.0, 1.45, 0.0, 0.4, x=-800, y=-500), c, srgb("#a08a70"), x=-300, y=0)
+    col = night_grade(nt, c, (0.5, 0.56, 1.0), 1.0, x=-150, y=0, keep=0.12)
+    sh = principled(nt, col, 0.75, 0.25, x=450, y=0)
     finish(nt, sh, x=700)
     return m
 
@@ -449,12 +440,14 @@ def build_grass(root, M):
     mxy = MARKS
     tufts = []
     # candidate points: the orchard band beside the lane and the field across it
-    zones = ((-44, 44, -8.4, -5.6, 16.0),      # the north verge (between the lane and the first trees)
-             (-44, 44, -5.6, 4.0, 7.0),        # the aisles near the lane
-             (-44, 44, 4.0, 17.0, 3.5),        # the aisles further in (fading out)
-             (-44, 44, -11.2, -8.4, 3.0),      # the lane's grassy hump
-             (-44, 44, -13.8, -11.2, 14.0),    # the south verge
-             (-44, 44, -24.0, -13.8, 4.5))     # the field across the lane
+    # Rick's grass at this scale: a few chunky tufts, not a carpet of fine blades
+    zones = ((-44, 44, -8.4, -5.6, 5.0),       # the north verge (between the lane and the first trees)
+             (-44, 44, -5.6, 4.0, 2.2),        # the aisles near the lane
+             (-44, 44, 4.0, 17.0, 1.1),        # the aisles further in (fading out)
+             (-44, 44, -11.2, -8.4, 0.8),      # the lane's grassy hump
+             (-44, 44, -13.8, -11.2, 4.5),     # the south verge
+             (-44, 44, -24.0, -13.8, 1.5),     # the field across the lane
+             (FENCE_X - 0.55, FENCE_X + 0.55, 17.0, 40.5, 4.0))   # the fence's grass strip further in
     for (x0, x1, y0, y1, dens) in zones:
         for _ in range(int((x1 - x0) * (y1 - y0) * dens)):
             X, Y = U(x0, x1), U(y0, y1)
@@ -477,9 +470,9 @@ def build_grass(root, M):
                 p = max(p, 0.75 * far)
             if dt < 0.2:
                 p = 0.0
-            fence = abs(X - FENCE_X) < 0.35 and -7.6 < Y < 16
+            fence = abs(X - FENCE_X) < 0.45 and -7.6 < Y < 40.5
             if fence:
-                p = max(p, 0.8)
+                p = max(p, 0.85 if Y < 17 else 0.6)
             if any(math.hypot(X - kx, Y - ky) < kr for kx, ky, kr in KEEP_OUT):
                 p = 0.0
             if abs(X - TRUCK[0]) < 3.0 and abs(Y - TRUCK[1]) < 1.4:
@@ -504,8 +497,8 @@ def build_grass(root, M):
     verts, cols = [], []
     tv = (0.0, 0.0, 0.5, 0.5, 1.0)
     for (X, Y, H) in tufts:
-        nb = min(18, max(5, int(7 + H * 22 + U(-2, 2))))
-        rad = 0.05 + H * 0.28
+        nb = min(9, max(4, int(4 + H * 12 + U(-1, 1.5))))
+        rad = 0.04 + H * 0.22
         rt = rng.random()
         for _ in range(nb):
             ang = U(0, TAU)
@@ -515,7 +508,7 @@ def build_grass(root, M):
             hb = H * U(0.55, 1.15)
             th1 = math.radians(U(4, 22)) * (0.4 + f)
             th2 = th1 + math.radians(U(8, 38))
-            w0 = min(0.022, max(0.006, hb * 0.07)) * U(0.8, 1.3)
+            w0 = min(0.05, max(0.02, hb * 0.12)) * U(0.85, 1.2)          # chunky blades
             dx, dy = math.cos(ld), math.sin(ld)
             tw = ld + math.pi / 2 + rng.gauss(0, 0.35)
             sx, sy = math.cos(tw) * w0 * 0.5, math.sin(tw) * w0 * 0.5
@@ -771,7 +764,7 @@ def build_fence(root):
         lean = Vector((math.radians(r.uniform(-3, 3)), math.radians(r.uniform(-3, 3)), 1)).normalized()
         h = 1.42 * r.uniform(0.95, 1.05)
         b = Vector((FENCE_X + r.uniform(-0.03, 0.03), y + r.uniform(-0.1, 0.1), -0.15))
-        rad = r.uniform(0.055, 0.07)
+        rad = r.uniform(0.065, 0.08)
         tube(pv, pf, [b, b + lean * (h * 0.5), b + lean * (h + 0.15)], [rad * 1.05, rad, rad * 0.92])
         tops.append((b, lean, h))
     me = bpy.data.meshes.new("GroveFencePosts")
@@ -789,7 +782,7 @@ def build_fence(root):
             c = b1 + l1 * (hz + 0.15) + Vector((0.07, 0, 0))
             sag = 0.035 + r.uniform(0, 0.025)
             pts = [a.lerp(c, t) - Vector((0, 0, sag * 4 * t * (1 - t))) for t in (0, 0.25, 0.5, 0.75, 1)]
-            tube(wv, wf, pts, [0.0035] * 5, seg=4)
+            tube(wv, wf, pts, [0.005] * 5, seg=4)
     me = bpy.data.meshes.new("GroveFenceWire")
     me.from_pydata(wv, [], wf)
     me.update()

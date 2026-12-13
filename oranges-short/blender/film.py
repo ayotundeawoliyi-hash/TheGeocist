@@ -2,7 +2,7 @@
 usage: xvfb-run -a -s "-screen 0 1280x1024x24" blender -b --python film.py -- <plan_dir> <out_dir>
           [--frames a:b] [--stills f1,f2,...] [--pct 100] [--samples 8] [--main-only]
 The flat character cards are unlit (emission) planes that turn to face the camera, like Rick's figures: flat
-drawings standing in a lit 3D set. Captions, watermark and dissolves are added afterwards by post.py."""
+drawings standing in a lit 3D set. Captions and dissolves are added afterwards by post.py (no watermark, like Rick)."""
 import bpy, json, math, os, sys, time
 from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)

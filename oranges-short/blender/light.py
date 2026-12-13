@@ -28,13 +28,13 @@ RIGS = {
     # key: direction the light comes FROM, colour, strength, angle (deg); fill: from, colour, strength
     # ambient: sky, ground; haze: colour, start, distance, amount; night: grade 0..1; lamps: porch lamp scale
     "night": dict(
-        sky=(_c("#2a4ba3"), _c("#2b438c"), _c("#202c63")), mid_pos=0.2,
-        glow=((0.12, 0.97, 0.235), (0.55, 0.7, 1.0), (0.2, 1.5, 0.145, 5.5)), disc=(_c("#c4cfe8"), 1.9),
-        clouds=(1.0, 0.95, _c("#2a4290"), _c("#16224f"), (0.26, 0.36, 0.8), 0.3),
+        sky=(_c("#355ac4"), _c("#2846a6"), _c("#1c2d85")), mid_pos=0.22,
+        glow=((0.12, 0.97, 0.235), (0.55, 0.7, 1.0), (0.35, 1.6, 0.17, 6.0)), disc=(_c("#d2dcf2"), 1.9),
+        clouds=(1.0, 1.0, _c("#3a56aa"), _c("#1e2c6c"), (0.3, 0.42, 0.95), 0.45),
         key=((-0.3, -0.78, 0.56), (0.55, 0.68, 1.0), 3.4, 4.0),
         fill=((0.45, 0.8, 0.35), (0.25, 0.42, 0.95), 0.7),
         ambient=((0.05, 0.09, 0.3), (0.02, 0.035, 0.09)),
-        haze=(_c("#2d4790"), 8.0, 150.0, 0.8), night=1.0, lamps=1.0),
+        haze=(_c("#3050a6"), 8.0, 150.0, 0.8), night=1.0, lamps=1.0),
     "late": dict(
         sky=(_c("#243f8c"), _c("#233a7a"), _c("#1a2556")), mid_pos=0.2,
         glow=((-0.35, 0.92, 0.19), (0.5, 0.64, 1.0), (0.18, 1.5, 0.12, 5.5)), disc=(_c("#b8c4e2"), 1.8),

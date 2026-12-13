@@ -32,6 +32,10 @@ NAVY, NAVY_D, GOLD = "#26386e", "#1c2550", "#e9b949"
 # "regular" figure's, standing or seated. The project's "thin" build is a head taller, so narrow people use "slim":
 # narrow but no taller (added here, the generator file stays as it is).
 M.BUILDS.setdefault("slim", dict(w=0.78, h=0.96, legs=0.76, egg=0.0))
+# his torso widths (with the ink): the dad 0.78 W, the bowler man 0.66, the cop 0.80 -> slim ~0.70, regular ~0.76,
+# stocky and chubby capped at 0.85 (chubby was 0.89, regular 0.78)
+M.BUILDS["chubby"] = dict(M.BUILDS["chubby"], w=0.955)
+M.BUILDS["regular"] = dict(M.BUILDS["regular"], w=0.86)
 # Their figures, measured on the coaster kid, the captain and the chef (full-body frames): the torso is an egg-shaped
 # bean, narrower at the round shoulders and widest low down, with a round bottom; the legs are near-black sticks,
 # straight, with only a stub of a foot; no shine line on the legs. Proportions (3.5 heads tall, torso ~1 head, legs
@@ -39,8 +43,8 @@ M.BUILDS.setdefault("slim", dict(w=0.78, h=0.96, legs=0.76, egg=0.0))
 def rick_bean(cx, top, w, h, f, seed, egg=0.0):
     # his pill (the dad, the bowler man, the cop): narrow round shoulders (just under the chin 0.84 of the widest),
     # widest at 60-80 % of the height, the bottom fifth a half-ellipse
-    ctrl = [(0.00, 0.00), (0.27, 0.02), (0.36, 0.12), (0.44, 0.35), (0.505, 0.62), (0.50, 0.80), (0.42, 0.93), (0.24, 1.00),
-            (0.00, 1.02), (-0.24, 1.00), (-0.42, 0.93), (-0.50, 0.80), (-0.505, 0.62), (-0.44, 0.35), (-0.36, 0.12), (-0.27, 0.02)]
+    ctrl = [(0.00, 0.00), (0.28, 0.02), (0.39, 0.12), (0.46, 0.35), (0.505, 0.62), (0.50, 0.80), (0.42, 0.93), (0.24, 1.00),
+            (0.00, 1.02), (-0.24, 1.00), (-0.42, 0.93), (-0.50, 0.80), (-0.505, 0.62), (-0.46, 0.35), (-0.39, 0.12), (-0.28, 0.02)]
     pts = [(cx + x*w*(1 + egg*0.35*math.sin(math.pi*y))*f + f*(y - 0.5)*w*-0.04, top + y*h) for x, y in ctrl]
     if f < 0: pts = pts[::-1]
     return M.wobble(M.catmull(pts), w*0.010, seed)
@@ -68,13 +72,17 @@ def arms_for(c, pose):
     left, right = POSE[pose]
     return {"near": right, "far": left} if c.get("face_dir", 1) > 0 else {"near": left, "far": right}
 
-DOWN = M.POSES["down"]
+# a hanging arm (his): hand at hem level with a soft elbow that stands 0.03-0.06 W off the torso outline, so arm and
+# outline never fuse into one dark band (the kit's "down" elbow sat on the outline)
+DOWN = ((0.535, 0.55), (0.50, 0.96))
 POSE = {
     "rest":   (DOWN, DOWN),
     "point":  (DOWN, ((0.74, 0.16), (1.12, 0.02))),          # screen-right arm straight out, finger forward
     "pointup": (DOWN, ((0.70, 0.04), (1.02, -0.30))),        # pointing up at a signal
     "front":  (M.POSES["front"], M.POSES["front"]),        # hands together over the belly (proud, waiting)
-    "both_up": (M.POSES["both_up"], M.POSES["both_up"]),
+    # a startle flinch (P090 "arms up", body in place): elbows jump out low, hands up beside the jaw, palms out; not a
+    # hands-up surrender over the head (the user: "this part ain't Rick's Clips")
+    "both_up": (((0.70, 0.36), (0.74, -0.04)), ((0.70, 0.36), (0.74, -0.04))),
     "half_up": (M.POSES["half_up"], M.POSES["half_up"]),
     "phone":  (((0.46, 0.55), (0.12, 0.30)), ((0.46, 0.55), (0.16, 0.26))),   # phone held up at the chest, filming
     "clip":   (((0.46, 0.60), (0.06, 0.52)), DOWN),       # clipboard against the chest
@@ -82,8 +90,10 @@ POSE = {
     # acting poses (the user: lively, never just standing there bored)
     "point_h": (DOWN, ((0.58, 0.40), (0.84, 0.30))),           # in-between: the arm on its way up to a point
     "cross":  (((0.44, 0.58), (-0.16, 0.40)), ((0.44, 0.52), (-0.18, 0.46))),   # arms folded across the chest (smug, proud)
-    "hips":   (((0.64, 0.42), (0.34, 0.78)), ((0.64, 0.42), (0.34, 0.78))),     # hands on hips
-    "shrug":  (((0.46, 0.52), (0.78, 0.22)), ((0.46, 0.52), (0.78, 0.22))),     # palms out, "what?"
+    # hands on hips, his way: elbows well out (0.15-0.30 W past the torso edge), hands at the side at 0.8 of the torso
+    "hips":   (((0.80, 0.42), (0.36, 0.80)), ((0.80, 0.42), (0.36, 0.80))),
+    # his wide two-arm shrug ("Not really."): hands at shoulder height about 0.9 W out
+    "shrug":  (((0.58, 0.50), (0.90, 0.16)), ((0.58, 0.50), (0.90, 0.16))),
     "wave":   (DOWN, ((0.66, -0.02), (0.80, -0.52))),           # one hand up high
     "present": (((0.50, 0.40), (0.66, 0.12)), ((0.50, 0.40), (0.66, 0.12))),    # both hands up and out ("ta-da")
     # a four-frame walk: contact, passing, contact, passing (legs from STRIDE), the arms swinging a little
@@ -335,22 +345,22 @@ GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24",
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
     dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
-         hat=HT.slick_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.farmer_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
          show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
     dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
-         hat=HT.slick_hair(), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
+         hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
-         hat=HT.quiff_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
+         hat=HT.grey_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
          show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
     dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
-         hat=HT.bowl_hair(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
+         hat=HT.honey_bowl(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
-         hat=HT.spiky_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
+         hat=HT.ginger_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#8e5bd0", pants="#2f4c8a", build="slim", scale=S,
-         hat=HT.short_hair("#7a5232"), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
+         hat=HT.dad_hair(), torso_extra=parka("#8e5bd0", -1, "#f2c230"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]
 for _c in CAST: _c.update(LEGS)
