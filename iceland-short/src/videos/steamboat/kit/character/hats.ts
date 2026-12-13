@@ -7,8 +7,21 @@ import type { V3 } from "./skeleton";
 export type Hat =
   | { t: "straw"; color: string; band: string }
   | { t: "tricorn"; color: string; trim: string };
-/** Hair: a cap that reaches `theta` at the front (rad from the crown) with a spiky fringe and covers down to the nape at the back; `tufts` = spikes with volume; `fall` = long lock that drops over one eye. */
-export interface Hair { color: string; theta: number; amp?: number; spikes?: number; tufts?: number; vol?: number; fall?: { phi: number; width: number; length: number } }
+/** Hair: a cap that reaches `theta` at the front (rad from the crown) with a spiky fringe and covers down to the nape at the back; `tufts` = spikes with volume; `fall` = long lock that drops over one eye.
+ *  With `style` the hair is built from LOCKS instead: tapered clumps with volume lying over a dark under-cap, each with its own ink shell,
+ *  painted in 2-3 tones with strand strokes and a highlight streak (see makeLockHair). */
+export interface Hair {
+  color: string; theta: number; amp?: number; spikes?: number; tufts?: number; vol?: number; fall?: { phi: number; width: number; length: number };
+  style?: HairStyle;
+  dark?: string; light?: string;   // under-tone and highlight streak (derived from color when missing)
+  part?: number;                   // the parting's phi (rad, + = the character's left); side-part styles
+  sideburns?: number;              // how far down the sideburns reach (theta from the crown, ~1.9-2.2)
+  quiff?: number;                  // quiff height (D)
+  temple?: number;                 // hairline theta at the temples (default theta + 0.55)
+  lift?: number;                   // overall volume scale of the locks (1 = default)
+  seed?: number;
+}
+export type HairStyle = "quiff" | "side" | "slick" | "wild" | "crop" | "tousled";
 
 const cache = new Map<string, THREE.Object3D>();
 type P2 = [number, number];
@@ -95,6 +108,7 @@ const HAIR_R = 0.513, HAIR_RY = 0.479, HAIR_NAPE = 2.9;
 /** Hair: painted cap that leaves the face free at the front (hairline at `theta`, with spikes) and covers the whole head down to the nape at the back;
  *  at 90° half the head shows hair and, with a hat, it peeks out underneath at the back. */
 export function makeHair(p: Hair, light: V3): THREE.Object3D {
+  if (p.style) return makeLockHair(p, light);
   const k = JSON.stringify([p, light]); const y = cache.get(k); if (y) return y.clone();
   const vol = p.vol ?? 0, g = new THREE.Group();
   const lim = (phi: number) => {

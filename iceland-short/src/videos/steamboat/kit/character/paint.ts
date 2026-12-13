@@ -138,46 +138,273 @@ export function bandanaTex(color: string, dotColor: string, radius: number, thet
   return canvasTex(c);
 }
 
-/** Clothes in layers over the torso of revolution (sheet §7: 2-4 big shapes): ang = around in rad (0 = front, + = the character's left), s = height in D from the hem. */
+/** Clothes in layers over the torso of revolution (sheet §7: 2-4 big shapes): ang = around in rad (0 = front, + = the character's left), s = height in D from the hem.
+ *  Detail layers (strap, pocket, badge, collar, belt, tie, chain, seam, folds, plaid, lapels, vest, coat, smudge, placket, zip) draw the
+ *  small parts of a garment as painted shapes with ink edges; stitching is always DASHES along a line (never rows of dots). */
+export type AS = [number, number];   // [ang, s]
 export type Layer =
   | { t: "plain"; color: string }
   | { t: "stripes"; a: string; b: string }
-  | { t: "band"; s0: number; s1: number; color: string }
+  | { t: "band"; s0: number; s1: number; color: string; stitch?: string }
   | { t: "open"; s0: number; s1: number; a0: number; a1: number; inner: string }   // garment open at the front: gap of half-width a0 at the bottom and a1 at the top
-  | { t: "panel"; s0: number; s1: number; a: number; color: string }                   // cloth panel at the front (apron)
+  | { t: "panel"; s0: number; s1: number; a: number; color: string; stitch?: string }  // cloth panel at the front (apron, overall bib)
   | { t: "tail"; ang: number; s0: number; s1: number; width: number; color: string }   // hanging end of a sash
   | { t: "buttons"; ang: number; s0: number; s1: number; n: number; r: number; color: string }
-  | { t: "ribs"; s0: number; s1: number; n: number; color: string };              // small curved lines on the sides (skinny body)
+  | { t: "ribs"; s0: number; s1: number; n: number; color: string }               // small curved lines on the sides (skinny body)
+  /** band along a path (suspenders, harness, braid, trim): ink edges and a dashed stitch inset on both sides; `pts` are [ang, s] (s may pass the top: it goes over the shoulder) */
+  | { t: "strap"; pts: AS[]; w: number; color: string; stitch?: string; ink?: boolean }
+  /** zip: tape, a zig-zag of teeth (one line, not a row of dots) and a pull tab */
+  | { t: "zip"; ang: number; s0: number; s1: number; tape?: string; metal?: string }
+  /** patch pocket: top edge centred at (ang, s), w × h D; optional flap (with a button) and a pencil standing in it */
+  | { t: "pocket"; ang: number; s: number; w: number; h: number; color: string; flap?: string; button?: string; stitch?: string; pencil?: string; tilt?: number }
+  | { t: "badge"; kind: "star" | "round" | "shield"; ang: number; s: number; r: number; color: string; rim?: string }
+  /** shirt collar at the neck (the points come out under the chin) */
+  | { t: "collar"; kind: "pointed" | "round" | "wing" | "stand"; color: string; s: number; w?: number; len?: number; trim?: string }
+  | { t: "belt"; s0: number; s1: number; color: string; buckle?: string; bw?: number; stitch?: string; loops?: string }
+  /** neckerchief (a triangle hanging from a knot), bow tie or cravat; s = height of the knot */
+  | { t: "tie"; kind: "neckerchief" | "bowtie" | "cravat"; color: string; s: number; w?: number; len?: number; shade?: string; pin?: string }
+  | { t: "chain"; a0: number; s0: number; a1: number; s1: number; sag: number; color: string }
+  | { t: "seam"; pts: AS[]; ink?: boolean; stitch?: string; off?: number }
+  /** fold / wrinkle strokes: [ang, s, dAng, dS, bend] each, tapered at both ends */
+  | { t: "folds"; strokes: [number, number, number, number, number][]; color?: string; w?: number }
+  /** plaid with LINES only: broad translucent bands of `a` both ways and thin lines of `b` */
+  | { t: "plaid"; base: string; a: string; b?: string; size?: number; s0?: number; s1?: number }
+  /** coat over the shirt: everything from s0 to s1 except the opening (closed below sV, a V up to half-width a1 at s1); lapels, trim and a hem */
+  | { t: "coat"; color: string; s0: number; s1: number; sV: number; a1: number; aV?: number; lapel?: { w: number; color?: string; notch?: boolean }; trim?: string; shade?: string; cut?: number }
+  /** waistcoat: around the torso from s0 to s1, a V neck down to sV (half-width a at s1), two points at the front hem, welt pockets */
+  | { t: "vest"; color: string; s0: number; s1: number; a: number; sV: number; points?: number; buttons?: string; n?: number; pockets?: boolean; trim?: string; trimW?: number; stitch?: string }
+  /** lapels on an opening (coat that is open at the front): from the neck (half-gap a1 at s1) down to the roll point (half-gap a0 at s0) */
+  | { t: "lapels"; color: string; s0: number; s1: number; a0: number; a1: number; w: number; notch?: boolean; trim?: string }
+  /** soot / dirt smear: a soft brushed patch */
+  | { t: "smudge"; ang: number; s: number; r: number; color?: string; alpha?: number; rot?: number; stretch?: number }
+  /** button placket down the front (henley, shirt): a strip with an ink edge and up to 3 buttons */
+  | { t: "placket"; ang: number; s0: number; s1: number; w: number; color: string; buttons?: string; n?: number };
+
 export function clothesTex(layers: Layer[], len: number): THREE.Texture {
-  const W = 1024, H = 640, c = canvas2d(W, H), x = c.getContext("2d")!;
-  const X = (a: number) => W * (a / (2 * Math.PI) + 0.5), Y = (s: number) => H * (1 - s / len), T = (0.027 * H) / len, PX = W / (2 * Math.PI * 0.35);
+  const W = 2048, H = 1280, c = canvas2d(W, H), x = c.getContext("2d")!;
+  const X = (a: number) => W * (a / (2 * Math.PI) + 0.5), Y = (s: number) => H * (1 - s / len), T = (0.027 * H) / len, PX = W / (2 * Math.PI * 0.35), PY = H / len, PD = (PX + PY) / 2;
+  const P = (q: AS): [number, number] => [X(q[0]), Y(q[1])];
   x.lineJoin = "round"; x.lineCap = "round"; x.strokeStyle = INK; x.lineWidth = T;
-  for (const k of layers) {
-    if (k.t === "plain") { x.fillStyle = k.color; x.fillRect(0, 0, W, H); }
+  // dense pixel polyline through [ang, s] points (Catmull-Rom)
+  const poly = (pts: AS[], n = 14): [number, number][] => {
+    const q = pts.map(P), out: [number, number][] = [];
+    if (q.length < 3) { for (let i = 0; i <= n; i++) { const t = i / n; out.push([q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t]); } return out; }
+    for (let i = 0; i < q.length - 1; i++) {
+      const p0 = q[Math.max(0, i - 1)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(q.length - 1, i + 2)];
+      for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)) as [number, number]); }
+    }
+    return out;
+  };
+  const offset = (pl: [number, number][], d: number): [number, number][] => pl.map((p, i) => {
+    const a = pl[Math.max(0, i - 1)], b = pl[Math.min(pl.length - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    return [p[0] - ty * d, p[1] + tx * d];
+  });
+  const trace = (pl: [number, number][]) => { x.beginPath(); x.moveTo(pl[0][0], pl[0][1]); for (let i = 1; i < pl.length; i++) x.lineTo(pl[i][0], pl[i][1]); };
+  const shapeAS = (pts: AS[], close = true) => { x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1])))); if (close) x.closePath(); };
+  /** stitching: dashes along a line (thread colour), never dots */
+  const stitch = (pl: [number, number][], color: string, lw = T * 0.42) => {
+    x.save(); x.strokeStyle = color; x.lineWidth = lw; x.lineCap = "butt"; x.setLineDash([PD * 0.034, PD * 0.022]); trace(pl); x.stroke(); x.restore();
+  };
+  /** a band of width w (D) along a pixel polyline: ink edge, fill, stitches inset on both sides */
+  const band = (pl: [number, number][], w: number, fill: string, st?: string, ink = true) => {
+    x.save(); if (ink) { x.strokeStyle = INK; x.lineWidth = w * PD + 2 * T * 0.8; trace(pl); x.stroke(); }
+    x.strokeStyle = fill; x.lineWidth = w * PD; trace(pl); x.stroke(); x.restore();
+    if (st) { const d = w * PD * 0.5 - PD * 0.022; stitch(offset(pl, d), st); stitch(offset(pl, -d), st); }
+  };
+  /** button: a disc with an ink rim, a darker inner ring line and a highlight arc (no holes) */
+  const button = (cx: number, cy: number, r: number, color: string) => {
+    x.save(); x.fillStyle = color; x.lineWidth = T * 0.6; x.beginPath(); x.ellipse(cx, cy, r * PX, r * PY, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.strokeStyle = "rgba(60,30,10,0.35)"; x.lineWidth = T * 0.35; x.beginPath(); x.ellipse(cx, cy, r * PX * 0.62, r * PY * 0.62, 0, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = "rgba(255,255,240,0.7)"; x.lineWidth = T * 0.4; x.beginPath(); x.ellipse(cx, cy, r * PX * 0.7, r * PY * 0.7, 0, Math.PI * 1.05, Math.PI * 1.45); x.stroke(); x.restore();
+  };
+  /** tapered brush stroke (folds): thick in the middle, thin ends */
+  const taper = (ax: number, ay: number, cx: number, cy: number, bx: number, by: number, w: number) => {
+    let nx = -(by - ay), ny = bx - ax; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    x.beginPath(); x.moveTo(ax, ay); x.quadraticCurveTo(cx + nx * w, cy + ny * w, bx, by); x.quadraticCurveTo(cx - nx * w, cy - ny * w, ax, ay); x.closePath(); x.fill();
+  };
+  const star = (cx: number, cy: number, r: number, k = 0.45, rot = -Math.PI / 2) => { x.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * k : r, a = rot + (i * Math.PI) / 5; x.lineTo(cx + Math.cos(a) * rr * PX, cy + Math.sin(a) * rr * PY); } x.closePath(); };
+  const draw = (k: Layer) => {
+    if (k.t === "plain") { x.fillStyle = k.color; x.fillRect(-W, 0, 3 * W, H); }
     else if (k.t === "stripes") {
-      x.fillStyle = k.b; x.fillRect(0, 0, W, H); x.fillStyle = k.a;
-      for (let s = -0.045; s < len; s += 0.215) x.fillRect(0, Y(s + 0.116), W, Y(s) - Y(s + 0.116));
+      x.fillStyle = k.b; x.fillRect(-W, 0, 3 * W, H); x.fillStyle = k.a;
+      for (let s = -0.045; s < len; s += 0.215) x.fillRect(-W, Y(s + 0.116), 3 * W, Y(s) - Y(s + 0.116));
     } else if (k.t === "band") {
-      x.fillStyle = k.color; x.fillRect(0, Y(k.s1), W, Y(k.s0) - Y(k.s1));
-      for (const s of [k.s0, k.s1]) if (s > 0.02 && s < len - 0.02) { x.beginPath(); x.moveTo(-9, Y(s)); x.lineTo(W + 9, Y(s)); x.stroke(); }
+      x.fillStyle = k.color; x.fillRect(-W, Y(k.s1), 3 * W, Y(k.s0) - Y(k.s1));
+      for (const s of [k.s0, k.s1]) if (s > 0.02 && s < len - 0.02) { x.beginPath(); x.moveTo(-W, Y(s)); x.lineTo(2 * W, Y(s)); x.stroke(); if (k.stitch) stitch([[-W, Y(s) + (s === k.s0 ? -1 : 1) * PD * 0.035], [2 * W, Y(s) + (s === k.s0 ? -1 : 1) * PD * 0.035]], k.stitch); }
     } else if (k.t === "open") {
       const am = (k.a0 + k.a1) / 2 + 0.05, sm = (k.s0 + k.s1) / 2;
       x.fillStyle = k.inner; x.beginPath(); x.moveTo(X(-k.a0), Y(k.s0)); x.quadraticCurveTo(X(-am), Y(sm), X(-k.a1), Y(k.s1)); x.lineTo(X(k.a1), Y(k.s1)); x.quadraticCurveTo(X(am), Y(sm), X(k.a0), Y(k.s0)); x.closePath(); x.fill(); x.stroke();
     } else if (k.t === "panel") {
-      x.fillStyle = k.color; x.beginPath(); x.moveTo(X(-k.a), Y(k.s1)); x.lineTo(X(k.a), Y(k.s1)); x.quadraticCurveTo(X(k.a * 1.08), Y((k.s0 + k.s1) / 2), X(k.a * 0.9), Y(k.s0) + 20); x.lineTo(X(-k.a * 0.9), Y(k.s0) + 20); x.quadraticCurveTo(X(-k.a * 1.08), Y((k.s0 + k.s1) / 2), X(-k.a), Y(k.s1)); x.closePath(); x.fill(); x.stroke();
+      const sh = PD * 0.03;
+      const path = () => { x.beginPath(); x.moveTo(X(-k.a), Y(k.s1)); x.lineTo(X(k.a), Y(k.s1)); x.quadraticCurveTo(X(k.a * 1.08), Y((k.s0 + k.s1) / 2), X(k.a * 0.9), Y(k.s0) + sh); x.lineTo(X(-k.a * 0.9), Y(k.s0) + sh); x.quadraticCurveTo(X(-k.a * 1.08), Y((k.s0 + k.s1) / 2), X(-k.a), Y(k.s1)); x.closePath(); };
+      x.fillStyle = k.color; path(); x.fill(); x.stroke();
+      if (k.stitch) { const i = 0.045; stitch(poly([[-k.a + i, k.s0 + 0.02], [-k.a * 1.0 + i, (k.s0 + k.s1) / 2], [-k.a + i, k.s1 - i], [k.a - i, k.s1 - i], [k.a - i, (k.s0 + k.s1) / 2], [k.a - i, k.s0 + 0.02]], 6), k.stitch); }
     } else if (k.t === "tail") {
       const x0 = X(k.ang), w = k.width * PX, y1 = Y(k.s1), y0 = Y(k.s0);
       x.fillStyle = k.color; x.beginPath(); x.moveTo(x0 - w * 0.5, y1 - 4); x.lineTo(x0 + w * 0.5, y1 - 4); x.quadraticCurveTo(x0 + w * 0.95, (y0 + y1) / 2, x0 + w * 0.7, y0); x.quadraticCurveTo(x0 + w * 0.1, y0 - w * 0.35, x0 - w * 0.45, y0 - w * 0.1); x.quadraticCurveTo(x0 - w * 0.75, (y0 + y1) / 2, x0 - w * 0.5, y1 - 4); x.closePath(); x.fill(); x.stroke();
     } else if (k.t === "buttons") {
-      x.fillStyle = k.color; x.lineWidth = T * 0.6;
-      for (let i = 0; i < k.n; i++) { const s = k.n > 1 ? k.s0 + ((k.s1 - k.s0) * i) / (k.n - 1) : k.s0; x.beginPath(); x.ellipse(X(k.ang), Y(s), k.r * PX, (k.r * H) / len, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
-      x.lineWidth = T;
+      for (let i = 0; i < k.n; i++) { const s = k.n > 1 ? k.s0 + ((k.s1 - k.s0) * i) / (k.n - 1) : k.s0; button(X(k.ang), Y(s), k.r, k.color); }
     } else if (k.t === "ribs") {
       x.save(); x.strokeStyle = k.color; x.lineWidth = T * 0.7;
       for (let i = 0; i < k.n; i++) { const s = k.s0 + ((k.s1 - k.s0) * i) / Math.max(1, k.n - 1); for (const sg of [-1, 1]) { x.beginPath(); x.moveTo(X(sg * 0.12), Y(s)); x.quadraticCurveTo(X(sg * 0.5), Y(s - 0.05), X(sg * 0.95), Y(s + 0.01)); x.stroke(); } }
       x.restore();
+    } else if (k.t === "strap") {
+      band(poly(k.pts), k.w, k.color, k.stitch, k.ink ?? true);
+    } else if (k.t === "zip") {
+      const pl = poly([[k.ang, k.s0], [k.ang, k.s1]], 4); band(pl, 0.06, k.tape ?? "#3a3a48");
+      x.save(); x.strokeStyle = k.metal ?? "#d9d2c0"; x.lineWidth = T * 0.5; x.beginPath(); const x0 = X(k.ang), n = Math.round((k.s1 - k.s0) / 0.03);
+      for (let i = 0; i <= n; i++) { const yy = Y(k.s0 + (i * (k.s1 - k.s0)) / n); x.lineTo(x0 + (i % 2 ? 1 : -1) * PD * 0.016, yy); } x.stroke(); x.restore();
+      x.fillStyle = k.metal ?? "#d9d2c0"; x.beginPath(); x.roundRect(x0 - PD * 0.03, Y(k.s1 - 0.02), PD * 0.06, PD * 0.11, PD * 0.02); x.fill(); x.lineWidth = T * 0.6; x.stroke(); x.lineWidth = T;
+    } else if (k.t === "pocket") {
+      const cx = X(k.ang), top = Y(k.s), w = k.w * PX, h = k.h * PY, r = Math.min(w, h) * 0.22;
+      x.save(); x.translate(cx, top); x.rotate(k.tilt ?? 0);
+      if (k.pencil) {   // pencil standing in the pocket: wood body, sharpened tip with a graphite point
+        x.save(); x.rotate(0.12); const pw = PD * 0.032, ph = PD * 0.2; x.fillStyle = k.pencil; x.fillRect(w * 0.16 - pw / 2, -ph, pw, ph + h * 0.4); x.lineWidth = T * 0.55; x.strokeRect(w * 0.16 - pw / 2, -ph, pw, ph + h * 0.4);
+        x.fillStyle = "#F2D3A0"; x.beginPath(); x.moveTo(w * 0.16 - pw / 2, -ph); x.lineTo(w * 0.16, -ph - PD * 0.06); x.lineTo(w * 0.16 + pw / 2, -ph); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = "#3a3440"; x.beginPath(); x.moveTo(w * 0.16 - pw * 0.18, -ph - PD * 0.045); x.lineTo(w * 0.16, -ph - PD * 0.062); x.lineTo(w * 0.16 + pw * 0.18, -ph - PD * 0.045); x.closePath(); x.fill(); x.restore();
+      }
+      const body = () => { x.beginPath(); x.moveTo(-w / 2, 0); x.lineTo(w / 2, 0); x.lineTo(w / 2, h - r); x.quadraticCurveTo(w / 2, h, w / 2 - r, h); x.lineTo(-w / 2 + r, h); x.quadraticCurveTo(-w / 2, h, -w / 2, h - r); x.closePath(); };
+      x.fillStyle = k.color; body(); x.fill(); x.lineWidth = T * 0.8; x.stroke();
+      x.fillStyle = "rgba(20,10,30,0.18)"; x.fillRect(-w / 2 + T, T * 0.5, w - 2 * T, PD * 0.03);   // the shadow of the opening
+      if (k.stitch) { const i = PD * 0.026; stitch([[-w / 2 + i, i * 1.6], [-w / 2 + i, h - i], [w / 2 - i, h - i], [w / 2 - i, i * 1.6]], k.stitch); }
+      if (k.flap) {   // flap: a bit wider than the pocket, a pointed bottom, stitched, with the button on the point
+        const fh = h * 0.42, fw = w * 0.56;
+        const flap = () => { x.beginPath(); x.moveTo(-fw, -PD * 0.012); x.lineTo(fw, -PD * 0.012); x.lineTo(fw * 0.98, fh * 0.62); x.quadraticCurveTo(fw * 0.5, fh * 0.8, 0, fh); x.quadraticCurveTo(-fw * 0.5, fh * 0.8, -fw * 0.98, fh * 0.62); x.closePath(); };
+        x.fillStyle = "rgba(20,10,30,0.22)"; x.save(); x.translate(0, PD * 0.018); flap(); x.fill(); x.restore();   // its shadow under it
+        x.fillStyle = k.flap; flap(); x.fill(); x.lineWidth = T * 0.8; x.stroke();
+        if (k.stitch) { const i = PD * 0.024; stitch([[-fw + i, 0], [-fw + i, fh * 0.58], [0, fh - i * 1.2], [fw - i, fh * 0.58], [fw - i, 0]], k.stitch); }
+        if (k.button) button(0, fh - PD * 0.035, 0.032, k.button);
+      } else if (k.button) button(0, PD * 0.05, 0.03, k.button);
+      x.restore();
+    } else if (k.t === "badge") {
+      const cx = X(k.ang), cy = Y(k.s); x.save(); x.lineWidth = T * 0.7; x.fillStyle = k.color;
+      if (k.kind === "star") { star(cx, cy, k.r); x.fill(); x.stroke(); x.fillStyle = "rgba(255,255,230,0.55)"; star(cx - k.r * PX * 0.12, cy - k.r * PY * 0.12, k.r * 0.45); x.fill(); }
+      else if (k.kind === "round") { x.beginPath(); x.ellipse(cx, cy, k.r * PX, k.r * PY, 0, 0, Math.PI * 2); x.fill(); x.stroke(); x.fillStyle = k.rim ?? "rgba(90,50,10,0.35)"; star(cx, cy, k.r * 0.6); x.fill(); }
+      else { x.beginPath(); x.moveTo(cx - k.r * PX, cy - k.r * PY * 0.8); x.quadraticCurveTo(cx, cy - k.r * PY * 1.05, cx + k.r * PX, cy - k.r * PY * 0.8); x.quadraticCurveTo(cx + k.r * PX, cy + k.r * PY * 0.5, cx, cy + k.r * PY * 1.1); x.quadraticCurveTo(cx - k.r * PX, cy + k.r * PY * 0.5, cx - k.r * PX, cy - k.r * PY * 0.8); x.closePath(); x.fill(); x.stroke(); x.fillStyle = k.rim ?? "rgba(90,50,10,0.35)"; star(cx, cy, k.r * 0.5); x.fill(); }
+      x.restore();
+    } else if (k.t === "collar") {
+      const w = k.w ?? 0.42, L = k.len ?? 0.16, s = k.s; x.save(); x.fillStyle = k.color; x.lineWidth = T * 0.8;
+      if (k.kind === "stand") { x.fillRect(-W, Y(s + 0.12), 3 * W, Y(s) - Y(s + 0.12)); x.beginPath(); x.moveTo(-W, Y(s)); x.lineTo(2 * W, Y(s)); x.stroke(); if (k.trim) band([[-W, Y(s) - PD * 0.03], [2 * W, Y(s) - PD * 0.03]], 0.035, k.trim, undefined, false); }
+      else for (const sg of [-1, 1]) {
+        if (k.kind === "pointed") shapeAS([[sg * 0.03, s + 0.03], [sg * w, s + 0.08], [sg * w * 0.62, s - L], [sg * 0.05, s - 0.03]]);
+        else if (k.kind === "wing") shapeAS([[sg * 0.03, s + 0.02], [sg * w * 0.7, s + 0.06], [sg * w * 0.62, s - L * 0.3], [sg * w * 0.3, s - L * 0.5], [sg * 0.06, s - 0.02]]);
+        else { x.beginPath(); x.moveTo(X(sg * 0.03), Y(s + 0.03)); x.lineTo(X(sg * w), Y(s + 0.08)); x.quadraticCurveTo(X(sg * w * 1.05), Y(s - L), X(sg * w * 0.45), Y(s - L * 0.9)); x.quadraticCurveTo(X(sg * 0.1), Y(s - L * 0.8), X(sg * 0.04), Y(s - 0.03)); x.closePath(); }
+        x.fill(); x.stroke();
+        if (k.trim) { x.save(); x.strokeStyle = k.trim; x.lineWidth = T * 0.7; x.setLineDash([PD * 0.03, PD * 0.02]); x.stroke(); x.restore(); }
+      }
+      x.restore();
+    } else if (k.t === "belt") {
+      x.fillStyle = k.color; x.fillRect(-W, Y(k.s1), 3 * W, Y(k.s0) - Y(k.s1));
+      for (const s of [k.s0, k.s1]) { x.beginPath(); x.moveTo(-W, Y(s)); x.lineTo(2 * W, Y(s)); x.stroke(); }
+      if (k.stitch) for (const s of [k.s0 + 0.022, k.s1 - 0.022]) stitch([[-W, Y(s)], [2 * W, Y(s)]], k.stitch);
+      if (k.loops) for (const a of [-1.15, 1.15, Math.PI, -Math.PI]) { x.fillStyle = k.loops; x.fillRect(X(a) - PD * 0.025, Y(k.s1 + 0.015), PD * 0.05, Y(k.s0 - 0.015) - Y(k.s1 + 0.015)); x.lineWidth = T * 0.6; x.strokeRect(X(a) - PD * 0.025, Y(k.s1 + 0.015), PD * 0.05, Y(k.s0 - 0.015) - Y(k.s1 + 0.015)); x.lineWidth = T; }
+      if (k.buckle) {   // tongue end past the buckle, then a buckle frame with its prong
+        const bw = (k.bw ?? 0.2) * PX, bh = Y(k.s0 - 0.03) - Y(k.s1 + 0.03), cx = X(0), cy = (Y(k.s0) + Y(k.s1)) / 2;
+        x.fillStyle = k.color; x.beginPath(); x.roundRect(cx, Y(k.s1) + T * 0.6, bw * 1.15, Y(k.s0) - Y(k.s1) - T * 1.2, PD * 0.04); x.fill(); x.lineWidth = T * 0.6; x.stroke();
+        x.fillStyle = k.buckle; x.lineWidth = T * 0.8; x.beginPath(); x.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, PD * 0.025); x.fill(); x.stroke();
+        x.fillStyle = k.color; x.beginPath(); x.roundRect(cx - bw * 0.28, cy - bh * 0.26, bw * 0.56, bh * 0.52, PD * 0.012); x.fill(); x.stroke();
+        x.strokeStyle = k.buckle; x.lineWidth = T * 0.9; x.beginPath(); x.moveTo(cx - bw * 0.28, cy); x.lineTo(cx + bw * 0.2, cy); x.stroke(); x.strokeStyle = INK; x.lineWidth = T;
+        x.strokeStyle = "rgba(255,250,220,0.75)"; x.lineWidth = T * 0.5; x.beginPath(); x.moveTo(cx - bw * 0.4, cy - bh * 0.38); x.lineTo(cx + bw * 0.1, cy - bh * 0.38); x.stroke(); x.strokeStyle = INK; x.lineWidth = T;
+      }
+    } else if (k.t === "tie") {
+      const s = k.s, w = k.w ?? 0.5, L = k.len ?? 0.4, sh = k.shade ?? "rgba(60,0,20,0.28)"; x.save(); x.fillStyle = k.color; x.lineWidth = T * 0.8;
+      if (k.kind === "neckerchief") {   // the cloth around the neck, the knot and a triangle hanging with two folds
+        x.fillRect(-W, Y(s + 0.1), 3 * W, Y(s - 0.02) - Y(s + 0.1)); x.beginPath(); x.moveTo(-W, Y(s - 0.02)); x.lineTo(2 * W, Y(s - 0.02)); x.stroke();
+        shapeAS([[-w, s + 0.02], [w, s + 0.02], [w * 0.55, s - L * 0.45], [0.06, s - L], [-w * 0.5, s - L * 0.42]]); x.fill(); x.stroke();
+        x.fillStyle = sh; taper(X(-w * 0.55), Y(s - 0.02), X(-0.2), Y(s - L * 0.4), X(0.03), Y(s - L * 0.92), PD * 0.02); taper(X(w * 0.5), Y(s - 0.01), X(0.25), Y(s - L * 0.35), X(0.1), Y(s - L * 0.7), PD * 0.016);
+        x.strokeStyle = "rgba(255,240,220,0.55)"; x.lineWidth = T * 0.5; x.beginPath(); x.moveTo(X(-w * 0.8), Y(s + 0.005)); x.lineTo(X(w * 0.8), Y(s + 0.005)); x.stroke();
+      } else if (k.kind === "bowtie") {
+        for (const sg of [-1, 1]) { shapeAS([[0, s + 0.02], [sg * w * 0.5, s + 0.07], [sg * w * 0.55, s - 0.07], [0, s - 0.02]]); x.fill(); x.stroke(); }
+        x.beginPath(); x.ellipse(X(0), Y(s), PD * 0.035, PD * 0.04, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+      } else {   // cravat: puffed cloth under the chin, falling in two wide ends, with a gold pin
+        shapeAS([[-w * 0.6, s + 0.06], [w * 0.6, s + 0.06], [w * 0.45, s - L * 0.5], [w * 0.2, s - L], [-w * 0.25, s - L * 0.95], [-w * 0.48, s - L * 0.45]]); x.fill(); x.stroke();
+        x.fillStyle = sh; taper(X(-w * 0.3), Y(s + 0.03), X(-w * 0.1), Y(s - L * 0.4), X(-w * 0.05), Y(s - L * 0.9), PD * 0.02); taper(X(w * 0.3), Y(s + 0.03), X(w * 0.25), Y(s - L * 0.4), X(w * 0.12), Y(s - L * 0.8), PD * 0.016);
+        if (k.pin) { x.fillStyle = k.pin; x.beginPath(); x.ellipse(X(0.02), Y(s - L * 0.35), PD * 0.03, PD * 0.03, 0, 0, Math.PI * 2); x.fill(); x.lineWidth = T * 0.5; x.stroke(); }
+      }
+      x.restore();
+    } else if (k.t === "chain") {   // watch chain: a gold cord with ink edges and long dashes for the links
+      const mid: AS = [(k.a0 + k.a1) / 2, (k.s0 + k.s1) / 2 - k.sag], pl = poly([[k.a0, k.s0], mid, [k.a1, k.s1]], 18);
+      x.save(); x.strokeStyle = INK; x.lineWidth = PD * 0.032; trace(pl); x.stroke(); x.strokeStyle = k.color; x.lineWidth = PD * 0.018; trace(pl); x.stroke();
+      x.strokeStyle = "rgba(255,250,210,0.9)"; x.lineWidth = PD * 0.007; x.setLineDash([PD * 0.03, PD * 0.02]); trace(pl); x.stroke(); x.restore();
+    } else if (k.t === "seam") {
+      const pl = poly(k.pts); if (k.ink ?? true) { x.save(); x.lineWidth = T * 0.6; trace(pl); x.stroke(); x.restore(); }
+      if (k.stitch) stitch(offset(pl, (k.off ?? 0.03) * PD), k.stitch);
+    } else if (k.t === "folds") {
+      x.save(); x.fillStyle = k.color ?? "rgba(30,10,50,0.25)";
+      for (const [a, s, da, ds, b] of k.strokes) { const ax = X(a), ay = Y(s), bx = X(a + da), by = Y(s + ds), mx = (ax + bx) / 2, my = (ay + by) / 2, l = Math.hypot(bx - ax, by - ay) || 1; taper(ax, ay, mx - ((by - ay) / l) * b * PD, my + ((bx - ax) / l) * b * PD, bx, by, (k.w ?? 0.016) * PD); }
+      x.restore();
+    } else if (k.t === "plaid") {
+      const sz = k.size ?? 0.22, y0 = k.s1 !== undefined ? Y(k.s1) : 0, y1 = k.s0 !== undefined ? Y(k.s0) : H, n = Math.max(4, Math.round((2 * Math.PI * 0.35) / sz)), pw = W / n, ph = sz * PY;
+      x.save(); x.beginPath(); x.rect(-W, y0, 3 * W, y1 - y0); x.clip();
+      x.fillStyle = k.base; x.fillRect(-W, y0, 3 * W, y1 - y0);
+      x.fillStyle = k.a; x.globalAlpha = 0.55;
+      for (let i = -n; i < 2 * n; i++) x.fillRect(i * pw, 0, pw * 0.36, H);
+      for (let yy = H; yy > -ph; yy -= ph) x.fillRect(-W, yy - ph * 0.36, 3 * W, ph * 0.36);
+      x.globalAlpha = 1;
+      if (k.b) { x.strokeStyle = k.b; x.lineWidth = PD * 0.012; x.lineCap = "butt";
+        for (let i = -n; i < 2 * n; i++) { x.beginPath(); x.moveTo(i * pw + pw * 0.68, 0); x.lineTo(i * pw + pw * 0.68, H); x.stroke(); }
+        for (let yy = H; yy > -ph; yy -= ph) { x.beginPath(); x.moveTo(-W, yy - ph * 0.68); x.lineTo(2 * W, yy - ph * 0.68); x.stroke(); } }
+      x.restore(); x.strokeStyle = INK; x.lineWidth = T;
+    } else if (k.t === "coat") {   // the coat: everything between s0 and s1 except the opening, ink along the opening and the hem
+      const aV = k.aV ?? 0, sm = (k.sV + k.s1) / 2, am = (aV + k.a1) / 2 + (k.cut ?? 0.04);
+      const opening = (sg: number) => { x.moveTo(X(sg * aV), Y(k.sV)); x.quadraticCurveTo(X(sg * am), Y(sm), X(sg * k.a1), Y(k.s1)); };
+      x.save(); x.fillStyle = k.color; x.beginPath();
+      x.moveTo(X(-Math.PI) - 4, Y(k.s1)); x.lineTo(X(-k.a1), Y(k.s1)); x.quadraticCurveTo(X(-am), Y(sm), X(-aV), Y(k.sV)); x.lineTo(X(-aV), Y(k.s0)); x.lineTo(X(-Math.PI) - 4, Y(k.s0)); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(X(Math.PI) + 4, Y(k.s1)); x.lineTo(X(k.a1), Y(k.s1)); x.quadraticCurveTo(X(am), Y(sm), X(aV), Y(k.sV)); x.lineTo(X(aV), Y(k.s0)); x.lineTo(X(Math.PI) + 4, Y(k.s0)); x.closePath(); x.fill();
+      if (aV <= 0.001) x.fillRect(X(-0.02), Y(k.sV), X(0.02) - X(-0.02), Y(k.s0) - Y(k.sV));
+      x.lineWidth = T * 0.9; for (const sg of [-1, 1]) { x.beginPath(); opening(sg); if (aV > 0.001) x.lineTo(X(sg * aV), Y(k.s0)); x.stroke(); }
+      x.beginPath(); x.moveTo(-W, Y(k.s0)); x.lineTo(2 * W, Y(k.s0)); x.stroke();
+      if (k.shade) { x.fillStyle = k.shade; for (const sg of [-1, 1]) taper(X(sg * (k.a1 + 0.02)), Y(k.s1 - 0.02), X(sg * (am + 0.12)), Y(sm), X(sg * (aV + 0.08)), Y(k.sV - 0.05), PD * 0.02); }
+      if (k.lapel) {
+        const lw = k.lapel.w, lc = k.lapel.color ?? k.color;
+        for (const sg of [-1, 1]) {
+          const pts: AS[] = k.lapel.notch
+            ? [[sg * k.a1, k.s1], [sg * (k.a1 + lw), k.s1 - 0.01], [sg * (k.a1 + lw * 0.92), k.s1 - 0.12], [sg * (k.a1 + lw * 1.3), k.s1 - 0.15], [sg * (aV + 0.05), k.sV + 0.02], [sg * aV, k.sV]]
+            : [[sg * k.a1, k.s1], [sg * (k.a1 + lw), k.s1 - 0.01], [sg * (k.a1 + lw * 1.15), k.s1 - 0.2], [sg * (aV + 0.05), k.sV + 0.02], [sg * aV, k.sV]];
+          x.fillStyle = lc; x.lineWidth = T * 0.85; x.beginPath(); x.moveTo(X(pts[0][0]), Y(pts[0][1])); for (const q of pts.slice(1, -1)) x.lineTo(X(q[0]), Y(q[1])); x.quadraticCurveTo(X(sg * am), Y(sm), X(sg * k.a1), Y(k.s1)); x.closePath(); x.fill(); x.stroke();
+          x.fillStyle = "rgba(20,0,30,0.2)"; taper(X(pts[1][0]), Y(pts[1][1]), X(pts[2][0] + sg * 0.03), Y(pts[2][1] - 0.1), X(pts[pts.length - 2][0] + sg * 0.02), Y(pts[pts.length - 2][1] + 0.02), PD * 0.016);
+          if (k.trim) band(poly(pts.slice(1, -1), 8), 0.028, k.trim, undefined, false);
+        }
+      }
+      if (k.trim) { for (const sg of [-1, 1]) { const pl: [number, number][] = []; for (let i = 0; i <= 16; i++) { const t = i / 16, u = 1 - t; pl.push([u * u * X(sg * aV) + 2 * u * t * X(sg * am) + t * t * X(sg * k.a1), u * u * Y(k.sV) + 2 * u * t * Y(sm) + t * t * Y(k.s1)]); } band(pl, 0.03, k.trim, undefined, false); }
+        band([[-W, Y(k.s0) - PD * 0.03], [2 * W, Y(k.s0) - PD * 0.03]], 0.035, k.trim, undefined, false); }
+      x.restore();
+    } else if (k.t === "vest") {
+      const pt = k.points ?? 0.07, sh = (s: number) => Y(s);
+      x.save(); x.fillStyle = k.color; x.beginPath();
+      x.moveTo(-W, sh(k.s1)); x.lineTo(X(-k.a), sh(k.s1)); x.quadraticCurveTo(X(-k.a * 0.35), sh((k.s1 + k.sV) / 2 - 0.05), X(0), sh(k.sV)); x.quadraticCurveTo(X(k.a * 0.35), sh((k.s1 + k.sV) / 2 - 0.05), X(k.a), sh(k.s1));
+      x.lineTo(2 * W, sh(k.s1)); x.lineTo(2 * W, sh(k.s0)); x.lineTo(X(0.75), sh(k.s0)); x.lineTo(X(0.08), sh(k.s0 - pt)); x.lineTo(X(0.0), sh(k.s0 - pt * 0.35)); x.lineTo(X(-0.08), sh(k.s0 - pt)); x.lineTo(X(-0.75), sh(k.s0)); x.lineTo(-W, sh(k.s0)); x.closePath(); x.fill();
+      x.lineWidth = T * 0.9; x.stroke();
+      x.beginPath(); x.moveTo(X(0), sh(k.sV)); x.lineTo(X(0), sh(k.s0 - pt * 0.35)); x.stroke();   // where the two fronts meet
+      if (k.trim) { band(poly([[-k.a, k.s1], [-k.a * 0.35, (k.s1 + k.sV) / 2 - 0.05], [0, k.sV]], 10), k.trimW ?? 0.05, k.trim, undefined, false); band(poly([[k.a, k.s1], [k.a * 0.35, (k.s1 + k.sV) / 2 - 0.05], [0, k.sV]], 10), k.trimW ?? 0.05, k.trim, undefined, false);
+        band(poly([[0.75, k.s0], [0.08, k.s0 - pt]], 4), (k.trimW ?? 0.05) * 0.8, k.trim, undefined, false); band(poly([[-0.75, k.s0], [-0.08, k.s0 - pt]], 4), (k.trimW ?? 0.05) * 0.8, k.trim, undefined, false); }
+      if (k.stitch) for (const sg of [-1, 1]) stitch(poly([[sg * (k.a + 0.06), k.s1], [sg * (k.a * 0.35 + 0.06), (k.s1 + k.sV) / 2 - 0.05], [sg * 0.06, k.sV - 0.06], [sg * 0.06, k.s0 - pt * 0.3]], 8), k.stitch);
+      if (k.pockets) for (const sg of [-1, 1]) { const a = sg * 0.42, s = k.s0 + 0.13; x.fillStyle = "rgba(20,0,20,0.25)"; x.fillRect(X(a) - PD * 0.075, sh(s), PD * 0.15, PD * 0.02); x.lineWidth = T * 0.6; x.beginPath(); x.moveTo(X(a) - PD * 0.075, sh(s)); x.lineTo(X(a) + PD * 0.075, sh(s)); x.stroke(); }
+      if (k.buttons) { const n = Math.min(3, k.n ?? 3); for (let i = 0; i < n; i++) { const s = k.sV - 0.06 - i * ((k.sV - 0.06 - (k.s0 + 0.06)) / Math.max(1, n - 1)); button(X(0.035), sh(s), 0.034, k.buttons); } }
+      x.restore();
+    } else if (k.t === "lapels") {
+      for (const sg of [-1, 1]) {
+        const pts: AS[] = k.notch
+          ? [[sg * k.a1, k.s1], [sg * (k.a1 + k.w), k.s1 - 0.01], [sg * (k.a1 + k.w * 0.9), k.s1 - 0.12], [sg * (k.a1 + k.w * 1.3), k.s1 - 0.15], [sg * (k.a0 + 0.05), k.s0 + 0.02], [sg * k.a0, k.s0]]
+          : [[sg * k.a1, k.s1], [sg * (k.a1 + k.w), k.s1 - 0.01], [sg * (k.a1 + k.w * 1.15), k.s1 - 0.2], [sg * (k.a0 + 0.05), k.s0 + 0.02], [sg * k.a0, k.s0]];
+        x.fillStyle = k.color; x.lineWidth = T * 0.85; shapeAS(pts); x.fill(); x.stroke();
+        if (k.trim) band(poly(pts.slice(1, -1), 8), 0.028, k.trim, undefined, false);
+      }
+    } else if (k.t === "smudge") {   // soft smear: a few translucent tapered brush strokes with blurred edges
+      x.save(); x.filter = `blur(${Math.round(PD * 0.012)}px)`; x.globalAlpha = k.alpha ?? 0.35; x.fillStyle = k.color ?? "#3a3036";
+      const cx = X(k.ang), cy = Y(k.s), r = k.r * PD, ro = k.rot ?? 0.3, st = k.stretch ?? 1.6;
+      for (let i = 0; i < 3; i++) { const a = ro + (i - 1) * 0.25, l = r * st * (1 - 0.18 * i), oy = (i - 1) * r * 0.32; taper(cx - Math.cos(a) * l, cy - Math.sin(a) * l + oy, cx + r * 0.1, cy + oy - r * 0.2 * (i - 1), cx + Math.cos(a) * l * 0.9, cy + Math.sin(a) * l * 0.9 + oy, r * (0.55 - 0.1 * i)); }
+      x.restore();
+    } else if (k.t === "placket") {
+      const pl = poly([[k.ang, k.s0], [k.ang, k.s1]], 4); band(pl, k.w, k.color);
+      if (k.buttons) { const n = Math.min(3, k.n ?? 2); for (let i = 0; i < n; i++) button(X(k.ang), Y(k.s1 - 0.07 - i * ((k.s1 - k.s0 - 0.12) / Math.max(1, n - 1))), 0.03, k.buttons); }
     }
-  }
+  };
+  // every layer is drawn three times, one canvas width apart: shapes that cross the back seam wrap around
+  // (layers that already span the whole width are drawn once: translucent bands and dashed stitches must not pile up)
+  const FULL = new Set(["plain", "stripes", "band", "plaid", "belt"]);
+  for (const k of layers) for (const dx of FULL.has(k.t) ? [0] : [-W, 0, W]) { x.save(); x.translate(dx, 0); draw(k); x.restore(); }
   return canvasTex(c);
 }
 
@@ -219,6 +446,31 @@ function cigarGeo(face: Face, dx: number, dy: number, comp: number) {
 /** Tip of the cigar (D, on the face canvas: x to the right of the image, y down): the smoke comes out of here. */
 export function cigarTip(face: Face, dx: number, dy: number, comp: number): [number, number] { const q = cigarGeo(face, dx, dy, comp); return [q.bx + Math.cos(q.ang) * q.L, q.by + Math.sin(q.ang) * q.L]; }
 
+/** Mustache over the mouth (in the mouth's frame: origin at the mouth centre, y down, D). Fill + ink outline + a few strand strokes. */
+function drawStache(x: Ctx, st: NonNullable<Face["stache"]>) {
+  const k = st.size ?? 1, fill = st.color ?? FACE_INK, dark = st.dark ?? "rgba(30,15,25,0.55)";
+  x.save(); x.scale(k, k); x.lineJoin = "round"; x.lineCap = "round"; x.fillStyle = fill; x.strokeStyle = FACE_INK; x.lineWidth = 0.016;
+  const strands = (pts: [number, number, number, number][]) => { x.save(); x.strokeStyle = dark; x.lineWidth = 0.008; for (const [a, b, c, d] of pts) { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + c) / 2 + 0.004, (b + d) / 2, c, d); x.stroke(); } x.restore(); };
+  if (st.kind === "handlebar") {   // full in the middle, thinning out to ends that curl up
+    x.beginPath(); x.moveTo(0, -0.098);
+    for (const sg of [1, -1]) { x.bezierCurveTo(sg * 0.07, -0.118, sg * 0.15, -0.07, sg * 0.21, -0.088); x.bezierCurveTo(sg * 0.255, -0.1, sg * 0.262, -0.146, sg * 0.232, -0.156); x.bezierCurveTo(sg * 0.25, -0.12, sg * 0.22, -0.1, sg * 0.19, -0.06); x.bezierCurveTo(sg * 0.13, -0.028, sg * 0.05, -0.04, 0, -0.05); if (sg === 1) x.moveTo(0, -0.098); }
+    x.fill(); x.stroke();
+    strands([[0.03, -0.09, 0.09, -0.07], [0.07, -0.088, 0.15, -0.07], [-0.03, -0.09, -0.09, -0.07], [-0.07, -0.088, -0.15, -0.07]]);
+  } else if (st.kind === "walrus") {   // big and bushy: covers the upper lip and droops past the mouth corners, a wavy bottom edge
+    x.beginPath(); x.moveTo(0, -0.11); x.bezierCurveTo(0.08, -0.13, 0.17, -0.1, 0.2, -0.04); x.quadraticCurveTo(0.23, 0.02, 0.2, 0.065);
+    x.quadraticCurveTo(0.175, 0.03, 0.15, 0.03); x.quadraticCurveTo(0.12, 0.0, 0.085, 0.02); x.quadraticCurveTo(0.045, -0.005, 0, 0.012);
+    x.quadraticCurveTo(-0.045, -0.005, -0.085, 0.02); x.quadraticCurveTo(-0.12, 0.0, -0.15, 0.03); x.quadraticCurveTo(-0.175, 0.03, -0.2, 0.065);
+    x.quadraticCurveTo(-0.23, 0.02, -0.2, -0.04); x.bezierCurveTo(-0.17, -0.1, -0.08, -0.13, 0, -0.11); x.closePath(); x.fill(); x.stroke();
+    strands([[0.02, -0.095, 0.035, -0.01], [0.07, -0.1, 0.1, -0.01], [0.12, -0.08, 0.16, 0.01], [-0.02, -0.095, -0.035, -0.01], [-0.07, -0.1, -0.1, -0.01], [-0.12, -0.08, -0.16, 0.01]]);
+  } else if (st.kind === "brush") {   // short and thick, a slightly rounded bar under the nose
+    x.beginPath(); x.moveTo(-0.11, -0.04); x.quadraticCurveTo(-0.12, -0.085, -0.07, -0.1); x.quadraticCurveTo(0, -0.115, 0.07, -0.1); x.quadraticCurveTo(0.12, -0.085, 0.11, -0.04); x.quadraticCurveTo(0, -0.025, -0.11, -0.04); x.closePath(); x.fill(); x.stroke();
+    strands([[-0.06, -0.09, -0.065, -0.045], [0, -0.098, 0, -0.04], [0.06, -0.09, 0.065, -0.045]]);
+  } else {   // chevron: a thick upside-down V
+    x.beginPath(); x.moveTo(0, -0.115); x.quadraticCurveTo(0.12, -0.1, 0.17, -0.02); x.quadraticCurveTo(0.1, -0.035, 0, -0.055); x.quadraticCurveTo(-0.1, -0.035, -0.17, -0.02); x.quadraticCurveTo(-0.12, -0.1, 0, -0.115); x.closePath(); x.fill(); x.stroke();
+  }
+  x.restore();
+}
+
 /** The face: few ink features, thin and clean (sheet §6). The canvas covers 1.05 D; dx, dy = eye slide in D; comp = compression when turning. */
 export function drawFace(face: Face, dx: number, dy: number, comp: number, skin: string, mark?: Mark): HTMLCanvasElement {
   const N = 512, c = canvas2d(N, N), x = c.getContext("2d")!;
@@ -238,8 +490,15 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     const ab = 1 - blink;
     if (m === "slashV") { slashEye(x, face, side); x.restore(); continue; }
     if (face.brows && m !== "slash") { // no brow over the slash: brow + lid + scar read as a double cross
-      x.save(); x.translate(0, -0.118 - face.brows.height); x.rotate(side * face.brows.ang);
-      penStroke(x, -0.085, 0.004, 0, -0.014, 0.085, 0.004, 0.027); x.restore();
+      // brows read at a medium shot: 0.19 D long and 0.04 D thick by default (the kit's were 0.027), a soft arch
+      const b = face.brows, bw = b.w ?? 1, L = 0.095 * (b.len ?? 1);
+      x.save(); x.translate(0, -0.122 - b.height); x.rotate(side * b.ang);
+      if (b.kind === "bushy") {   // bushy: a fat stroke and three short hairs flicking up and out (strokes, not dots)
+        penStroke(x, -L * 1.08, 0.012, 0, -0.026, L * 1.08, 0.004, 0.056 * bw);
+        for (const [x0, h] of [[-0.05, 0.03], [0.0, 0.036], [0.05, 0.03]]) penStroke(x, x0 - side * 0.012, -0.004, x0 + side * 0.006, -0.03, x0 + side * 0.028, -0.024 - h, 0.013);
+      } else if (b.kind === "arch") penStroke(x, -L, 0.016, -0.01, -0.036, L, 0.01, 0.04 * bw);
+      else penStroke(x, -L, 0.008, 0, -0.02, L, 0.006, 0.04 * bw);
+      x.restore();
     }
     const kind = m === "slash" ? "slash" : blink > 0.92 ? "line" : face.eyes;
     if (kind === "slash") {
@@ -291,6 +550,13 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     penStroke(x, dx + 0.16 * comp, -0.5, dx + 0.31 * comp, -0.33, dx + 0.235 * comp, ey - 0.14, 0.052);
     penStroke(x, dx + 0.02 * comp, -0.5, dx + 0.07 * comp, -0.36, dx + 0.035 * comp, ey - 0.225, 0.04);
     penStroke(x, dx - 0.36 * comp - 0.1, -0.36, dx - 0.4 * comp - 0.08, -0.12, dx - 0.36 * comp - 0.085, ey + 0.035, 0.046);
+    x.restore();
+  }
+  if (face.smudge) {   // soot smear on the cheek: soft translucent brush strokes with a blurred edge (never dots)
+    const q = face.smudge, cx = dx + q.side * 0.215 * comp, cy = ey + 0.135, a = q.amt ?? 1;
+    x.save(); x.filter = "blur(3px)"; x.fillStyle = q.color ?? "#4A3B44";
+    x.globalAlpha = 0.34 * a; penStroke(x, cx - 0.085 * comp, cy + 0.012, cx, cy - 0.028, cx + 0.08 * comp, cy - 0.006, 0.05);
+    x.globalAlpha = 0.24 * a; penStroke(x, cx - 0.06 * comp, cy + 0.04, cx + 0.01 * comp, cy + 0.012, cx + 0.07 * comp, cy + 0.03, 0.03);
     x.restore();
   }
   if (mark && mark.t === "stitched") {   // horizontal stitched scar from side to side under the eyes; it slides with the face
@@ -348,6 +614,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     x.restore();
     x.lineWidth = 0.024; shape(); x.stroke();
   }
+  if (face.stache) drawStache(x, face.stache);
   x.restore();
   x.restore();   // outside the head clip: the cigar may stick out of the outline
   if (face.cigar) {   // fat cigar or cigarette BITTEN in the mouth corner: shaded cylinder, detailed leaf/paper, ember and ash, and the lips on top

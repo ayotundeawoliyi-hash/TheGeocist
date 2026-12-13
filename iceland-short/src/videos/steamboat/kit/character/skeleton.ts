@@ -21,7 +21,12 @@ export interface Face {
   mouthTilt?: number;  // rad
   mouthX?: number;     // D, the mouth's own sideways offset
   mouthOpen?: number;  // 0..1
-  brows?: { ang: number; height: number } | null;
+  /** brows: ang (rad, − = determined/angry, + = worried), height (D, + = raised); w = thickness scale (1 = 0.04 D), len = length scale, kind "bushy" = thick with a few hairs up */
+  brows?: { ang: number; height: number; w?: number; len?: number; kind?: "bushy" | "arch" } | null;
+  /** mustache drawn over the mouth: handlebar (curled ends), walrus (bushy, drooping over the mouth corners), brush (short thick bar), chevron */
+  stache?: { kind: "handlebar" | "walrus" | "brush" | "chevron"; color?: string; size?: number; dark?: string };
+  /** soot / dirt smear on one cheek (side +1 = right of the image) */
+  smudge?: { side: 1 | -1; color?: string; amt?: number };
   eyesY?: number;      // D, + is down
   talk?: MouthShape;   // with mouth "talk"
   // --- optional face pieces; when missing the face is the standard one ---
