@@ -19,7 +19,13 @@ const { chromium } = require("playwright"); const fs = require("fs");
       const fn = probe ? `${out}/probe/p${String(s.i).padStart(2, "0")}.jpg` : `${out}/${g < s.f1 ? "main" : "tail"}/f${String(g).padStart(5, "0")}.jpg`;
       if (!probe && fs.existsSync(fn)) continue;
       const u = (g - s.f0) / Math.max(1, N - 1), e = u <= 1 ? 1 - Math.pow(1 - u, 2.2) : 1 + (u - 1) * 0.15;
-      const c = s.c0.map((v, j) => v + (s.c1[j] - v) * e);
+      let c = s.c0.map((v, j) => v + (s.c1[j] - v) * e);
+      if (s.arc) {   // Rick's orbit: the camera swings round what it looks at (angle, distance and height lerped about the target)
+        const pol = (q) => { const dx = q[0] - q[3], dz = q[2] - q[5]; return [Math.atan2(dz, dx), Math.hypot(dx, dz)]; };
+        const [a0, r0] = pol(s.c0), [a1raw, r1] = pol(s.c1); let a1 = a1raw; while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI; while (a1 - a0 < -Math.PI) a1 += 2 * Math.PI;
+        const a = a0 + (a1 - a0) * e, r = r0 + (r1 - r0) * e;
+        c = [c[3] + r * Math.cos(a), c[1], c[5] + r * Math.sin(a), c[3], c[4], c[5], c[6]];
+      }
       await p.evaluate((a) => window.cam(...a), [...c, g / 30]);
       await p.screenshot({ path: fn, type: "jpeg", quality: 93 });
     }

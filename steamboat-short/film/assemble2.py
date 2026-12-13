@@ -74,6 +74,14 @@ def put(x, t):
 put(drill(2.6), 0.15); put(whistle(0.9), 4.45); put(whistle(1.1), 34.85); put(clink(0.6), 9.9); put(clink(0.6), 11.3)
 for t, d in [(29.3, 2.8), (38.2, 1.6), (59.0, 3.2)]: put(hiss(d), t)
 put(boom(2.4), 66.4)
+# Rick puts a sound on every action: footsteps on the walks, coal hitting the fire, the quill, the paper
+def step(d=0.09): n = int(d * SR); tt = np.arange(n) / SR; x = lp(rng.standard_normal(n), 30) * 2 + np.sin(2 * np.pi * 95 * tt); return x * np.exp(-tt * 45) * 0.05
+def coal(d=0.35): n = int(d * SR); tt = np.arange(n) / SR; return (rng.standard_normal(n) - lp(rng.standard_normal(n), 4)) * np.exp(-tt * 12) * 0.1
+def scratch(d=1.0): n = int(d * SR); tt = np.arange(n) / SR; x = rng.standard_normal(n); x = x - lp(x, 3); return x * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 7 * tt))) * env(n, 0.03, 0.15) * 0.05
+def rustle(d=0.5): n = int(d * SR); x = rng.standard_normal(n); x = lp(x - lp(x, 12), 2); return x * env(n, 0.02, 0.3) * 0.12
+SND = {"step": step, "coal": coal, "quill": scratch, "paper": rustle}
+for t, k in json.load(open(SP + "film/events.json")) if os.path.exists(SP + "film/events.json") else []:
+    if k in SND: put(SND[k](), t)
 for s in shots[1:]:
     if not s["hard"]: put(whoosh(0.35), s["f0"] / 30 - 0.12)
 voice = load(SP + "steam/voice/voice_raw.wav"); vo = np.zeros(L); vo[:min(L, len(voice))] = voice[:L]

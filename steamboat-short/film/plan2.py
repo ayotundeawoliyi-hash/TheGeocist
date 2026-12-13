@@ -37,6 +37,14 @@ S = [
  (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")] + [(69.45 + 0.17 * k, f"sign{k}", "smile") for k in range(6)] + [(70.5, "contract_s", "big_laugh")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
  (71.10, 73.00, R+"wreck=1", (-14,6,30,14,2,0,52), (-12,5.5,26,14,2,0,52), [C(EN, [(0, "plug", "smirk")]), C(PO, [(0, "hips", "smile")])]),
 ]
+# Rick's camera never sits still: every shot swings round what it looks at (film2 arcs between c0 and c1)
+SWING = [30, -35, 15, -30, 20, -20, 30, 40, -30, 35, -25, 0, 30, -20, 25, -30, 25, -20, 30, -35, 25, -15, 35]
+for i, sh in enumerate(S):
+    a, b, sc, c0, c1, cast = sh
+    if not SWING[i]: continue
+    ang0 = math.atan2(c0[2] - c1[5], c0[0] - c1[3]) + math.radians(SWING[i]); r1 = math.hypot(c1[0] - c1[3], c1[2] - c1[5])
+    S[i] = (a, b, sc, c0, (c1[3] + r1 * math.cos(ang0), c1[1], c1[5] + r1 * math.sin(ang0), c1[3], c1[4], c1[5], c1[6]), cast)
+EV = []   # sound events for the mix: (time, kind)
 # more walking (Rick's people are always on the move): (shot, card) -> (t0, t1, from); they walk to their mark
 ADD = {(0, 1): (0.3, 1.8, (3.4, 3.41, -3.0)), (4, 0): (17.7, 18.5, (-0.7, 0.75, 4.9)), (7, 0): (22.75, 24.2, (19.2, 4.0, 5.0)),
        (9, 0): (26.6, 28.0, (-0.8, 0.75, 1.0)), (10, 1): (28.3, 29.2, (3.3, 3.41, -3.0)), (11, 0): (33.9, 35.2, (-17.6, 0.75, 272.0)),
@@ -125,16 +133,21 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             key = [kk for kk in c["keys"] if kk[0] <= t or kk is c["keys"][0]][-1]
             pose, face, pur = key[1], key[2], (key[3] if len(key) > 3 else 0)
             if isinstance(pur, tuple): pur = math.ceil(max(0.0, min(1.0, (t - pur[0]) / (pur[1] - pur[0]))) * 5) / 5   # the flush climbs in fifths
-            if pose == "shovel" and i != 17: pose = f"shovel{(f // 4 + 3 * k) % 6}"                                     # shovelling coal, out of step
+            if pose == "shovel" and i != 17:
+                pose = f"shovel{(f // 4 + 3 * k) % 6}"
+                if f % 24 == (12 - 12 * k) % 24 and f < f1: EV.append((round(t, 3), "coal"))                                     # shovelling coal, out of step
             x, y, z = c["pos"]; fl = walk_flip(cid, c["walk"], c0) if c["walk"] else c["flip"]
             w = c["walk"]
             if w and t < w[1]:
                 q = max(0.0, (t - w[0]) / (w[1] - w[0])); q = q * q * (3 - 2 * q) * 0.35 + q * 0.65
                 x, y, z = [w[2][j] + (w[3][j] - w[2][j]) * q for j in range(3)]
-                cyc = WALK[cid]; pose = cyc[(f // 4) % len(cyc)]; y += 0.035 * abs(math.sin(math.pi * f / 8))
+                cyc = WALK[cid]; pose = cyc[(f // 4) % len(cyc)]
+                if f % 8 == 0 and f < f1: EV.append((round(t, 3), "step"))
+                 y += 0.035 * abs(math.sin(math.pi * f / 8))
             else:
                 y += 0.012 * math.sin(2 * math.pi * t / 1.7 + k * 1.3)          # idle breathing bob
                 if c.get("laugh"): y += 0.035 * abs(math.sin(math.pi * f / 5))      # bouncing with laughter
+            if pose.startswith("sign") and pose == "sign0" and f < f1 and (not EV or EV[-1] != (round(t, 3), "quill")) and all(e[1] != "quill" for e in EV): EV.append((round(t, 3), "quill"))
             if pose == "drill":                                                 # cranking: the brace spins, he shakes with it
                 pose = f"drill{(f // 2) % 6}"; y += 0.01 * math.sin(f * 2.3); x += 0.006 * math.sin(f * 3.1)
             tk = next((tt for tt in c["talk"] if tt[0] <= t < tt[1]), None)
@@ -150,5 +163,8 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
     json.dump(dict(cards=cards), open(SP + f"sbweb/cards/anim_{i}.json", "w"))
     shots.append(dict(i=i, scene=sc.rstrip("|") + ("|" if sc.rstrip("|") != sc.split("|")[0] or "|" in sc.rstrip("|") else "|") + f"t0={a:.3f}|anim={i}", f0=f0, f1=f1, tail=TAIL, hard=i in HARD, c0=c0, c1=c1))
 for s in shots: s["scene"] = s["scene"].replace("||", "|")
+for sh in shots: sh["arc"] = True
+EV.append((33.95, "paper")); EV.append((34.75, "laugh"))
+json.dump(sorted(set(EV)), open(SP + "film/events.json", "w"))
 json.dump(shots, open(SP + "film/shots2.json", "w"))
 print(len(shots), "shots;", len(made), "card images")
