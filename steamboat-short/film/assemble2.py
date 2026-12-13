@@ -48,17 +48,11 @@ def boom_fx(im, n, f0=1992):
     if not 0 <= d < 26: return im
     A = 30 * math.exp(-d / 7); dx, dy = int(A * math.sin(d * 2.7)), int(A * math.cos(d * 3.9))
     im = im.resize((1134, 2016)).crop((27 + dx, 48 + dy, 27 + dx + 1080, 48 + dy + 1920))
-    # Rick's blast is white-hot: the fire blooms over the whole frame (white core, yellow, an orange rim), then eases off
-    k = 1.0 if d < 4 else 0.2 + 0.8 * math.exp(-(d - 4) / 9)
-    a = np.asarray(im).astype(np.float32); b = HOT * k
-    return Image.fromarray((255 - (255 - a) * (255 - b) / 255).clip(0, 255).astype(np.uint8))
-def _hot():
-    yy, xx = np.mgrid[0:1920, 0:1080].astype(np.float32); r = np.sqrt((xx - 540) ** 2 + ((yy - 1180) * 0.8) ** 2) / 1250
-    stops = [(0, (255, 253, 240)), (0.35, (255, 236, 150)), (0.7, (255, 170, 60)), (1.2, (230, 90, 30))]
-    out = np.zeros((1920, 1080, 3), np.float32)
-    for c in range(3): out[..., c] = np.interp(r, [p_ for p_, _ in stops], [col[c] for _, col in stops])
-    return out
-HOT = _hot()
+    # a real billowing fireball (fireball.py) swallows the frame, with a white flash in the first frames
+    im = fireball(im, d)
+    if d < 3: im = Image.blend(im, Image.new("RGB", im.size, (255, 252, 238)), [0.75, 0.45, 0.2][d])
+    return im
+from fireball import fireball
 for n in range(N):
     fn = OUT + f"f{n:05d}.jpg"
     caption(boom_fx(frame(n), n), n / 30).save(fn, quality=94)
