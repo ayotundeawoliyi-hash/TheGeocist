@@ -513,13 +513,13 @@ function ramHead(withRibbon = true) {
   const H = g(); H.position.set(0, 0.02, 0.0); H.rotation.x = 0.18; R.add(H);
   { const geo = new THREE.SphereGeometry(0.2, 36, 28), P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const t = Math.min(1, Math.max(0, (y + 0.2) / 0.4));
-      x *= 0.5 + 0.5 * Math.pow(t, 0.8); z *= 0.62 + 0.3 * t; z += 0.06 * (1 - t) * (z > 0 ? 1 : 0.3); y *= 1.5; P.setXYZ(i, x, y, z); }
+      x *= 0.64 + 0.36 * Math.pow(t, 0.8); z *= 0.62 + 0.3 * t; z += 0.06 * (1 - t) * (z > 0 ? 1 : 0.3); y *= 1.5; P.setXYZ(i, x, y, z); }
     geo.computeVertexNormals(); const hd = mesh(geo, m); hd.position.set(0, -0.05, 0.04); H.add(hd); }
-  { const mz = mesh(new THREE.SphereGeometry(0.075, 24, 16), m); mz.scale.set(1.15, 0.85, 0.95); mz.position.set(0, -0.32, 0.12); H.add(mz); }
+  { const mz = mesh(new THREE.SphereGeometry(0.075, 24, 16), m); mz.scale.set(1.45, 1.0, 1.05); mz.position.set(0, -0.29, 0.1); H.add(mz); }
   for (const sx of [-1, 1]) {
-    const ey = mesh(new THREE.SphereGeometry(0.028, 16, 10), M.navy()); ey.scale.set(1.5, 0.72, 0.6); ey.position.set(sx * 0.082, -0.01, 0.15); ey.rotation.z = sx * -0.35; H.add(ey);
-    tube(H, [[sx * 0.04, 0.012, 0.155], [sx * 0.08, 0.03, 0.162], [sx * 0.125, 0.008, 0.14]], 0.014, m, 12);
-    const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.8, 0.45, 0.8); ear.position.set(sx * 0.2, -0.1, 0.02); ear.rotation.z = sx * -0.55; H.add(ear);
+    const ey = mesh(new THREE.SphereGeometry(0.03, 16, 10), M.navy()); ey.scale.set(1.5, 0.75, 0.55); ey.position.set(sx * 0.085, 0.0, 0.192); ey.rotation.z = sx * -0.35; H.add(ey);
+    tube(H, [[sx * 0.035, 0.022, 0.2], [sx * 0.085, 0.042, 0.205], [sx * 0.135, 0.018, 0.185]], 0.015, m, 12);
+    const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.6, 0.5, 0.7); ear.position.set(sx * 0.2, -0.13, 0.0); ear.rotation.z = sx * -0.85; H.add(ear);
     horn(H, sx, m);
   }
   // forelock: three soft curls of fleece over the brow (big lumps, not dots)
@@ -931,12 +931,19 @@ export function goldenFleeceVault() {
     desk: { pos: [A - 1.15, 0, -1.6], ry: Math.PI / 2 }, // at the ledger desk, facing the ledger (+x)
     clerk: { pos: [A - 1.15, 0, -1.6], ry: Math.PI / 2 },
     cams: {
-      reveal: [-0.55, 1.55, 6.4, 0.15, 1.45, -3.0, 52],
-      wide: [1.6, 1.7, -0.9, -0.6, 1.4, -6.5, 62],
-      bars: [-1.2, 1.25, -4.6, -A + 0.4, 1.05, -6.3, 40],
-      sacks: [-0.7, 1.1, -0.4, -2.3, 0.45, -1.7, 45],
-      wheel: [4.2, 1.45, 1.1, 1.98, 1.32, 1.92, 42],
-      hero: [0.35, 0.42, -1.35, 0.0, 1.55, -5.5, 55],
+      reveal: [-0.8, 1.2, 7.0, 0.45, 1.85, -1.0, 56],    // lobby, through the open round door (door swung to the right)
+      wide: [1.6, 1.7, -0.9, -0.6, 1.4, -6.5, 62],       // inside, from beside the doorway: shelves, heaps, ram, gasolier
+      bars: [-0.5, 1.8, -5.0, 0.5, 1.15, -7.1, 44],      // close on the back bay of stacked bars
+      bars2: [-1.15, 1.6, -3.6, -3.0, 1.05, -4.3, 42],   // close on the left-wall shelves
+      sacks: [-0.4, 1.3, -0.95, -2.3, 0.45, -1.8, 48],   // the heap of GOLDEN FLEECE GOLD DUST sacks
+      wheel: [4.7, 1.42, 1.4, 1.65, 1.32, 1.96, 64],     // the door face: handwheel, dial, ring lettering, plate
+      inner: [-0.6, 1.4, 3.4, 1.6, 1.35, 1.9, 44],       // the door's inner face: bolt bars and time lock
+      hero: [0.9, 0.42, -1.2, -0.35, 1.5, -5.8, 60],     // low angle up at the miner on marks.miner
+      desk: [1.2, 1.75, -0.95, 2.85, 0.9, -1.6, 48],     // the ledger desk
+      reverse: [0.6, 1.6, -5.6, 0.0, 1.25, 0.5, 60],     // from the back of the vault out to the lobby
+      side: [-1.4, 1.65, -1.2, 1.8, 1.4, -5.2, 60],      // inside, looking to the right wall (strongbox, specimen case)
+      lobby: [3.6, 2.2, 7.4, -0.5, 1.6, 0.0, 66],        // the banking hall: teller cages, facade, vault door
+      ram: [0.3, 2.6, -5.2, 0.0, 3.1, -7.4, 40],         // the gold ram's head over the back shelves
     },
   };
   const door = { pivot: P, set: (a: number) => { P.rotation.y = a; } };

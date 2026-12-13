@@ -53,7 +53,7 @@ export const QUEEN_MARK = {
   /** the pilot's spot behind the wheel, facing +z */
   pilotHouse: [0, QUEEN_DECK + TXT, PH.z - 0.45] as V3,
   /** the gilt crown between the stacks, the stack tops (for smoke), the paddle wheel hubs */
-  crown: [0, QUEEN_DECK + 13.5, STK.z] as V3,
+  crown: [0, QUEEN_DECK + 13.1, STK.z] as V3,
   stackTops: [[-STK.x, QUEEN_DECK + STK.top + 0.9, STK.z], [STK.x, QUEEN_DECK + STK.top + 0.9, STK.z]] as V3[],
   wheels: [[-6.32, QUEEN_DECK + PB.hub, PB.z], [6.32, QUEEN_DECK + PB.hub, PB.z]] as V3[],
   /** the saloon promenade (boiler deck), forward, port and starboard */
@@ -350,7 +350,7 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   B.flush(G);
   if (!wreck) {
     const fl = new THREE.PointLight("#ff8a3a", 2.2, 6, 2); fl.position.set(0, 0.55, BF + 0.9); G.add(fl);
-    const hl = new THREE.PointLight("#ff2a10", 0, 7, 2); hl.position.set(0, 1.15, BF + 0.7); G.add(hl);
+    const hl = new THREE.PointLight("#ff1e08", 0, 8, 2); hl.position.set(0, 1.0, BF + 1.4); G.add(hl);
     return { fireM, heatLight: hl };
   }
   return { fireM, heatLight: null as THREE.PointLight | null };
@@ -476,17 +476,18 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   B.bc(1.9, 0.07, 0.07, K.oak("#8a5530"), 0, 0.8, 13.4, undefined, 0, 0.5); B.bc(1.9, 0.07, 0.07, K.oak("#8a5530"), 0, 0.8, 13.4, undefined, 0, 0.5 + Math.PI / 2);
   for (const sx of [-1, 1]) for (const dz of [-0.35, 0.35]) { B.c(0.17, 0.17, 0.62, Q.ironDk(), sx * 3.2, 0, 11.2 + dz, 16); B.c(0.21, 0.21, 0.07, Q.brass(), sx * 3.2, 0.62, 11.2 + dz, 16); }
   for (const sx of [-1, 1]) B.bc(0.12, 0.12, 0.7, Q.ironDk(), sx * 3.2, 0.42, 11.2);
-  { const S = new THREE.Group(); S.position.set(-3.3, 0.05, 9.2); S.rotation.set(-0.42, -0.28, 0, "YXZ"); G.add(S);
+  { const S = new THREE.Group(); S.position.set(-4.1, 0.05, 9.0); S.rotation.set(-0.45, -0.12, 0, "YXZ"); G.add(S);
     const sb = new Bag(), Ls = 10.2;
     sb.b(1.5, 0.1, Ls, Q.deck(), 0, 0, Ls / 2, 0.02);
     for (const s of [-1, 1]) { sb.b(0.12, 0.22, Ls, Q.navy(), s * 0.78, -0.05, Ls / 2, 0.02); for (let i = 0; i <= 6; i++) sb.b(0.06, 0.9, 0.06, Q.ironDk(), s * 0.78, 0.15, 0.6 + (i * (Ls - 1.2)) / 6); sb.rod([s * 0.78, 1.05, 0.6], [s * 0.78, 1.05, Ls - 0.6], 0.03, K.rope(), 6); }
     for (let i = 0; i < 22; i++) sb.b(1.5, 0.03, 0.06, Q.navyDk(), 0, 0.1, 0.3 + i * 0.45);
     sb.flush(S);
-    B.c(0.16, 0.12, 9.6, K.oak("#9a6236"), -3.2, 0, 12.2, 14); B.c(0.2, 0.2, 0.12, Q.gold(), -3.2, 9.55, 12.2, 14);
-    B.b(0.8, 0.5, 0.8, Q.navy(), -3.2, 0, 12.2, 0.04);
-    const tip = new THREE.Vector3(0, 0.1, Ls).applyEuler(S.rotation).add(S.position);
-    for (const s of [-0.7, 0.7]) B.rod([-3.2, 9.3, 12.2], [tip.x + s * Math.cos(0.28), tip.y + 0.1, tip.z - s * Math.sin(0.28)], 0.025, K.rope(), 5);
-    B.rod([-3.2, 8.6, 12.2], [-2.6, 0.6, 14.8], 0.02, K.rope(), 5); }
+    // the derrick mast stands inboard of the stage, which hangs swung out over the port bow, clear of the boiler fronts
+    const mx = -3.15, mz = 12.4;
+    B.c(0.16, 0.12, 9.6, K.oak("#9a6236"), mx, 0, mz, 14); B.c(0.2, 0.2, 0.12, Q.gold(), mx, 9.55, mz, 14);
+    B.b(0.8, 0.5, 0.8, Q.navy(), mx, 0, mz, 0.04);
+    for (const s of [-0.7, 0.7]) { const t = new THREE.Vector3(s, 0.2, Ls - 0.4).applyEuler(S.rotation).add(S.position); B.rod([mx, 9.3, mz], [t.x, t.y, t.z], 0.025, K.rope(), 5); }
+    B.rod([mx, 8.6, mz], [-2.5, 0.6, 14.8], 0.02, K.rope(), 5); }
   // ---- the stokers' floor: iron plates in front of the furnace; coal bunkers either side, shovels, barrow, bucket ----
   B.b(6.2, 0.03, 2.3, Q.navyDk(), 0, 0, BF + 1.3, 0.01);
   for (const x of [-1.4, 0, 1.4]) B.b(0.025, 0.035, 2.3, Q.ironDk(), x, 0, BF + 1.3);
@@ -733,7 +734,7 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   // ---- the glow ----
   root.setGlow = (v: number) => {
     const g = THREE.MathUtils.clamp(v, 0, 1); HEAT.value = wreck ? 0 : g;
-    if (fire.heatLight) fire.heatLight.intensity = 14 * g * g;
+    if (fire.heatLight) fire.heatLight.intensity = 9 * g * g;
     fire.fireM.emissiveIntensity = 0.85 + 0.3 * g;
   };
   root.setGlow(o.glow ?? 0);

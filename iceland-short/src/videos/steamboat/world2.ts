@@ -926,21 +926,28 @@ function cornfield() {
   return instanced(cornGeo(), facet("#ffffff", 0.85), pts, 40);
 }
 
-/** split cordwood: a rank's faces painted as a mosaic of split wedges (no rounds, no rings) and bark along the sides */
+/** cordwood ranks: long faces painted as stacked round logs (bands, no end rings), short ends as split wedges */
 const cordMats = () => once("cord", () => {
   const end = canvasTex(512, 512, (g) => { g.fillStyle = "#5a3a22"; g.fillRect(0, 0, 512, 512); const R = rng(7);
     for (let row = 0; row < 5; row++) { let x = -20 + R() * 20; while (x < 512) { const w = 70 + R() * 50, y0 = row * 102 + 6, h = 90; const c = ["#e2b27a", "#d49a5e", "#ecc48c", "#c98a50"][Math.floor(R() * 4)];
       g.fillStyle = c; g.beginPath(); const tri = R() < 0.5; if (tri) { g.moveTo(x + 4, y0 + h); g.lineTo(x + w / 2 + (R() - 0.5) * 20, y0 + 4); g.lineTo(x + w - 4, y0 + h); } else { g.moveTo(x + 4, y0 + 8); g.lineTo(x + w - 6, y0 + 4); g.lineTo(x + w - 10, y0 + h); g.lineTo(x + 10, y0 + h - 4); } g.closePath(); g.fill();
       g.fillStyle = "rgba(255,240,210,0.25)"; g.fillRect(x + 10, y0 + 14, w * 0.3, 6); x += w + 4; } } });
-  const side = canvasTex(512, 512, (g) => { const R = rng(9); for (let row = 0; row < 10; row++) { g.fillStyle = ["#7a5236", "#6a4630", "#866044", "#5e3e28"][row % 4]; g.fillRect(0, row * 51.2, 512, 51.2); g.fillStyle = "rgba(255,230,200,0.18)"; g.fillRect(0, row * 51.2 + 6, 512, 5); g.fillStyle = "rgba(30,15,5,0.5)"; g.fillRect(0, row * 51.2 + 46, 512, 5); void R; } });
+  // the long faces: round logs lying along the rank, each a band shaded light on top and dark underneath, with a few
+  // butt joints (short vertical seams) so it reads as stacked lengths of wood
+  const side = canvasTex(512, 512, (g) => { const R = rng(9), n = 6, bh = 512 / n;
+    for (let row = 0; row < n; row++) { const y0 = row * bh, c = ["#8a5a36", "#7a4e30", "#946640", "#6e4628", "#86583a", "#7e5232"][row];
+      const gr = g.createLinearGradient(0, y0, 0, y0 + bh); gr.addColorStop(0, "#4a2e1a"); gr.addColorStop(0.12, c); gr.addColorStop(0.35, "#b0804e"); gr.addColorStop(0.6, c); gr.addColorStop(0.92, "#4a2e1a"); gr.addColorStop(1, "#2e1c10");
+      g.fillStyle = gr; g.fillRect(0, y0, 512, bh);
+      g.strokeStyle = "rgba(40,22,10,0.35)"; g.lineWidth = 3; for (let k = 0; k < 3; k++) { const yy = y0 + bh * (0.3 + 0.2 * k) + (R() - 0.5) * 6; g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= 512; x += 64) g.lineTo(x, yy + Math.sin(x * 0.02 + row) * 3); g.stroke(); }
+      let x = R() * 200; while (x < 512) { g.fillStyle = "#2e1c10"; g.fillRect(x, y0 + 4, 6, bh - 8); g.fillStyle = "#d8a870"; g.fillRect(x + 6, y0 + 8, 5, bh - 16); x += 180 + R() * 220; } } });
   for (const t of [end, side]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   return { end: new THREE.MeshStandardMaterial({ map: end, roughness: 0.9 }), side: new THREE.MeshStandardMaterial({ map: side, roughness: 0.9 }), top: flat("#6e4a30", 0.9) };
 });
 function cordRank(p: O3, x: number, y: number, z: number, len: number, h = 1.25, ry = 0) {
   const M = cordMats(), g = new THREE.BoxGeometry(1.2, h, len), uv = g.attributes.uv;
-  // uv in metres so the wedges keep their size: faces 0,1 (±x) are the ends of the logs... logs lie along x here
-  for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); const sx = f < 2 ? len : f < 4 ? 1.2 : 1.2, sy = f < 2 ? h : f < 4 ? len : h; uv.setXY(i, uv.getX(i) * sx / 1.3, uv.getY(i) * sy / 1.3); }
-  const o = mesh(g, [M.end, M.end, M.top, M.top, M.side, M.side]); o.position.set(x, y + h / 2, z); o.rotation.y = ry; p.add(o);
+  // uv in metres: the long faces (±x) show round logs lying along the rank, the short ends (±z) the split wedges
+  for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); const sx = f < 2 ? len : f < 4 ? 1.2 : 1.2, sy = f < 2 ? h : f < 4 ? len : h; uv.setXY(i, uv.getX(i) * sx / (f < 2 ? 2.4 : 1.6), uv.getY(i) * sy / (f < 2 ? 1.3 : 1.6)); }
+  const o = mesh(g, [M.side, M.side, M.top, M.top, M.end, M.end]); o.position.set(x, y + h / 2, z); o.rotation.y = ry; p.add(o);
   for (const s of [-1, 1]) for (const dx of [-0.5, 0.5]) { const st = mesh(new THREE.BoxGeometry(0.12, h + 0.4, 0.12), K.oak("#6a4a30")); st.position.set(x + dx * Math.cos(ry) + s * (len / 2 + 0.07) * Math.sin(ry), y + (h + 0.4) / 2, z - dx * Math.sin(ry) + s * (len / 2 + 0.07) * Math.cos(ry)); st.rotation.y = ry; p.add(st); }
 }
 function woodyard(F: O3, ropes: Ropes) {
@@ -950,8 +957,8 @@ function woodyard(F: O3, ropes: Ropes) {
   box(G, 6.0, 0.2, 9.0, dk, 38.5, 1.15, 8);
   for (const z of [4, 8, 12]) for (const x of [36, 39, 41.4]) cyl(G, 0.16, 0.18, 3.2, pile, x, -1.9, z, 7);
   box(G, 0.26, 0.3, 9.2, K.oak("#5e4027"), 35.5, 0.95, 8);
-  // cordwood ranks (logs lie along x: from the river you see their sides, the ends face along the bank)
-  for (const [x, z, len] of [[46.5, -6, 6], [46.5, 2.0, 6], [48.2, 12, 7], [49.8, 22, 6], [52.2, -2, 5]] as V3[]) cordRank(G, x, groundY(x, z), z, len, 1.7, Math.PI / 2);
+  // cordwood ranks along the bank (long faces to the river, so the boats see stacked logs)
+  for (const [x, z, len] of [[46.0, -6, 6], [46.0, 1.5, 6], [47.6, 13, 7], [49.0, 22, 6], [49.6, -2.5, 5]] as V3[]) cordRank(G, x, groundY(x, z), z, len, 1.7, 0);
   // the woodcutter's shack, a sawbuck, a chopping block with an axe, a wheelbarrow
   const S = new THREE.Group(); S.position.set(58, groundY(58, 6), 6); S.rotation.y = 0.15; G.add(S);
   box(S, 4.5, 2.8, 4.0, boards("#a07048", 30), 0, 0, 0); const r = mesh(new THREE.BoxGeometry(5.2, 0.14, 4.8), shingle("#6e5a4c")); r.position.set(0, 3.15, 0); r.rotation.z = 0.18; S.add(r);
@@ -1073,7 +1080,7 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     if (barK(s, z) > 0.3 && d < 26) return false;
     return true;
   };
-  const lodOf = (d: number, z: number) => (d < 42 && z > -620 && z < 640 ? 0 : d < 210 && Math.abs(z) < 950 ? 1 : 2);
+  const lodOf = (d: number, z: number) => (d < 30 && z > -620 && z < 640 ? 0 : d < 210 && Math.abs(z) < 950 ? 1 : 2);
   const add = (k: TreeKind, s: number, d: number, z: number, sc: number) => { const x = shoreAt(z)[s < 0 ? 0 : 1] + s * d; if (!free(s, d, x, z)) return;
     trees.push({ k, x, y: groundY(x, z) - 0.25, z, s: sc, ry: R() * TAU, c: R() < 0.04 && k === "cotton" ? "#d8b040" : pick(LEAF[k]), lod: lodOf(d, z) }); };
   for (const s of [-1, 1]) {
