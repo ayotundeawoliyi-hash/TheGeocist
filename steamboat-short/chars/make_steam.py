@@ -48,46 +48,148 @@ MO.POSE.update({
 # ---------------- garments: the detail pass lives in sb_detail.py (stitched straps and braces, flap pockets, seams,
 # collars and lapels, neckerchief, belts and buckles, cuffs, smooth watch chains with fobs, pins, folds) ----------------
 # ---------------- face extras ----------------
-def dark_moustache(x, y, W, H, s, f):
+# A face accessory marked face_aware gets the face it sits on (its drawn eyes and mouth) so it can keep clear of them:
+# make_characters.with_overlay is wrapped here at run time (the shared library file is not edited)
+_with_overlay = M.with_overlay
+def _with_overlay_fa(face_fn, overlay):
+    if not getattr(overlay, "face_aware", False): return _with_overlay(face_fn, overlay)
+    def face(x, y, W, H, s, f):
+        return overlay(x, y, W, H, s, f, face_fn=face_fn)       # returns the face AND the accessory
+    return face
+M.with_overlay = _with_overlay_fa
+
+def _feature_rows(svg, x, y, W, H, band=0.34, k=1.0):
+    """rasterise a face drawing alone and return (top px, rows): rows[i] = True where any feature ink lies within
+    `band` W of the face's centre line, at y = top + i/k"""
+    import cairosvg, io
+    from PIL import Image
+    import numpy as np
+    x0, y0, w, h = x - 0.6*W, y - 0.7*H, 1.2*W, 1.4*H
+    doc = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w*k:.0f}" height="{h*k:.0f}" viewBox="{x0:.1f} {y0:.1f} {w:.1f} {h:.1f}">'
+           f'{svg}</svg>')
+    a = np.asarray(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=doc.encode()))).convert("RGBA"))[..., 3]
+    c0, c1 = int((0.6 - band)*W*k), int((0.6 + band)*W*k)
+    return y0, (a[:, c0:c1] > 40).any(axis=1), k
+
+def _eye_bottom_mouth_top(svg, x, y, W, H):
+    """(lowest eye ink, top of the mouth ink) in px from the face drawing: scanning down from the eye line, the eyes'
+    ink cluster ends at the first empty row; the mouth is the next ink below it"""
+    y0, rows, k = _feature_rows(svg, x, y, W, H)
+    ye = y + H*R.EYE_Y
+    n = len(rows); i0, i1 = int((ye - 0.07*W - y0)*k), int((ye + 0.07*W - y0)*k)
+    hits = [j for j in range(max(0, i0), min(n, i1)) if rows[j]]
+    i = hits[0] if hits else int((ye - y0)*k)                    # the eyes' ink nearest the eye line
+    while i < n and rows[i]: i += 1
+    eb = y0 + i/k
+    while i < n and not rows[i]: i += 1
+    mt = y0 + i/k if i < n else None
+    j = i
+    while j < n and rows[j]: j += 1
+    mb = y0 + j/k if i < n else None
+    return eb, mt, mb
+
+def _moustache_pts(cx, my, W, side, ctrl, root=0.040, tip=0.007):
+    cl = catmull([(cx + side*u*W, my + v*W) for u, v in ctrl], 6)
+    n = len(cl); left, right = [], []
+    for i, (px, py) in enumerate(cl):
+        t = i/(n - 1)
+        w = (root*(1 - t)**0.85 + tip)*W/2
+        qx, qy = cl[min(n - 1, i + 1)]; ox, oy = cl[max(0, i - 1)]
+        dx, dy = qx - ox, qy - oy; L = math.hypot(dx, dy) or 1
+        nx, ny = -dy/L, dx/L
+        left.append((px + nx*w, py + ny*w)); right.append((px - nx*w, py - ny*w))
+    return cl, left + right[::-1]
+
+def dark_moustache(x, y, W, H, s, f, face_fn=None):
     """the owner's moustache, drawn like Rick's train passenger: a small dark handlebar between the eyes and the mouth,
-    two arms that dip a little and curl up into a hook at the tips. It sits 0.45 eye-gaps under the eye line;
-    the owner's mouths are lowered (mouth_drop) so the whole mouth shows under it. Detail pass: bolder (the arms twice
-    as thick at the root, tapering into the curls) with two short darker hair strokes on each arm."""
+    two arms that dip a little and curl up into a small hook at the tips, 0.040 W thick at the root. It sits at least
+    0.75 eye-gaps under the eye line AND always leaves a clear skin gap of 0.15 eye-gaps under the eyes as this face
+    draws them (big ring eyes push it lower); the owner's mouths are lowered (mouth_drop 0.30) so the mouth shows
+    under it, and a face whose mouth would still touch it is redrawn with that mouth lowered just enough (at most
+    0.40 eye-gaps more) for a clear gap. Two short lighter hair strokes along each arm. Returns face + moustache."""
     E = R.ES*W
-    my = y + H*R.EYE_Y + 0.45*E; cx = x - f*R.MOUTH_DX*E; out = ""
-    ctrl = [(0.000, -0.003), (0.030, 0.006), (0.064, 0.012), (0.096, 0.008), (0.120, -0.006), (0.131, -0.024), (0.124, -0.040), (0.108, -0.043), (0.099, -0.033)]
+    ye = y + H*R.EYE_Y; cx = x - f*R.MOUTH_DX*E; out = ""
+    ctrl = [(0.000, -0.003), (0.030, 0.005), (0.062, 0.010), (0.092, 0.007), (0.113, -0.004), (0.122, -0.017), (0.117, -0.028), (0.105, -0.030), (0.097, -0.022)]
+    _, pts0 = _moustache_pts(0.0, 0.0, W, 1, ctrl)
+    top = min(p[1] for p in pts0)                   # the drawing's top edge relative to its line (negative: above)
+    bot = max(p[1] for p in pts0)
+    my = ye + 0.75*E
+    face_svg = face_fn(x, y, W, H, s, f) if face_fn else ""
+    if face_fn:
+        eb, mt, mb = _eye_bottom_mouth_top(face_svg, x, y, W, H)
+        my = max(my, eb + 0.15*E - top)
+        need = my + bot + 0.035*W
+        if mt is not None and mt < need:                        # lower this face's mouth to clear the moustache,
+            keep = R.MOUTH_DROP                                 # never closer than 0.07 W to the chin's ink
+            room = (_chin_y(512, x, y, W, H, f) - 0.07*W - mb)/E
+            R.MOUTH_DROP = keep + max(0.0, min(0.40, (need - mt)/E + 0.01, room))
+            try: face_svg = face_fn(x, y, W, H, s, f)
+            finally: R.MOUTH_DROP = keep
+    out = face_svg
     for side in (-1, 1):
-        cl = catmull([(cx + side*u*W, my + v*W) for u, v in ctrl], 6)
-        n = len(cl); left, right = [], []
-        for i, (px, py) in enumerate(cl):
-            t = i/(n - 1)
-            w = (0.054*(1 - t)**0.85 + 0.007)*W/2
-            qx, qy = cl[min(n - 1, i + 1)]; ox, oy = cl[max(0, i - 1)]
-            dx, dy = qx - ox, qy - oy; L = math.hypot(dx, dy) or 1
-            nx, ny = -dy/L, dx/L
-            left.append((px + nx*w, py + ny*w)); right.append((px - nx*w, py - ny*w))
-        pts = left + right[::-1]
+        cl, pts = _moustache_pts(cx, my, W, side, ctrl)
+        n = len(cl)
         out += f'<path d="{poly(pts + pts[:1])}" fill="#2b1d22" stroke="{INK}" stroke-width="{2.4*s:.1f}" stroke-linejoin="round"/>'
         for a, b in ((0.10, 0.34), (0.30, 0.55)):             # two short strand strokes along the arm, a shade lighter
             i0, i1 = int(a*(n - 1)), int(b*(n - 1))
-            out += f'<path d="M {cl[i0][0]:.1f} {cl[i0][1] - 0.004*W:.1f} L {cl[i1][0]:.1f} {cl[i1][1] - 0.003*W:.1f}" stroke="#5a4450" stroke-width="{1.8*s:.1f}" stroke-linecap="round" opacity="0.85"/>'
+            out += f'<path d="M {cl[i0][0]:.1f} {cl[i0][1] - 0.003*W:.1f} L {cl[i1][0]:.1f} {cl[i1][1] - 0.002*W:.1f}" stroke="#5a4450" stroke-width="{1.8*s:.1f}" stroke-linecap="round" opacity="0.85"/>'
     return out
+dark_moustache.face_aware = True
 
-def miner_goatee(x, y, W, H, s, f):
-    """the miner's grey goatee: a pointed tuft hanging from the chin, well below the mouth (never mistaken for a tongue).
-    Detail pass: shaped like a combed goatee: full cheeks of beard under the lip that narrow into a point with a little
-    twist toward the facing side; a lighter grey on the lit side, darker strand lines running down to the tip"""
-    gx, gy = x + f*W*0.01, y + H*0.335
-    ctrl = [(-21, -1), (-8, 2), (8, 2), (21, -1), (19, 12), (11, 24), (5, 33), (9*1.0, 40), (-1, 37), (-6, 27), (-15, 16)]
-    pts = catmull([(gx + f*u*s, gy + v*s) for u, v in ctrl], 8)
+_CHIN = {}
+def _chin_y(seed, x, y, W, H, f):
+    """the lowest point of the head's outline (its chin) under the face point (x, y), cached per seed"""
+    key = (seed, round(W, 1))
+    if key not in _CHIN:
+        hx, hy = x - f*W*M.FACE_DX, y - 0.08*H
+        hp = M.head_shape(hx, hy, W, f, seed)
+        _CHIN[key] = max(p[1] for p in hp) - y
+    return y + _CHIN[key]
+
+def miner_goatee(x, y, W, H, s, f, face_fn=None):
+    """the miner's grey goatee: a combed chin tuft that sits ON the chin: about 70 % of it inside the face, its top a
+    clear gap under the lower lip, its rounded point ending just over the chin's ink line (never on the chest or the
+    bow tie). It narrows from full cheeks of beard into the point with a little twist toward the facing side; lighter
+    grey on the lit side, darker strand lines running down to the tip. Faces with a big open mouth shorten it from
+    the top so it never touches the mouth."""
+    chin = _chin_y(516, x, y, W, H, f)
+    tipy = chin + 0.03*H
+    gtop = chin - 0.165*W
+    face_svg = face_fn(x, y, W, H, s, f) if face_fn else ""
+    if face_fn:
+        eb, mt, mb = _eye_bottom_mouth_top(face_svg, x, y, W, H)
+        if mb is not None: gtop = max(gtop, mb + 0.035*W)
+    hgt = max(0.06*W, tipy - gtop)
+    gx = x + f*W*0.005
+    sy = hgt/(40.0*s)                                   # the drawing below is 40 s tall
+    ctrl = [(-21, -1), (-8, 2), (8, 2), (21, -1), (19, 12), (12, 24), (6, 33), (5, 40), (-2, 38), (-7, 28), (-16, 15)]
+    pts = catmull([(gx + f*u*s*0.92, gtop + v*s*sy) for u, v in ctrl], 8)
     if f < 0: pts = pts[::-1]
-    out = f'<path d="{poly(pts)}" fill="#a29dae"/>'
-    cid = f"gt{int(gx)}{int(gy)}"
-    det = f'<path d="M {gx - f*16*s:.1f} {gy + 2*s:.1f} Q {gx - f*12*s:.1f} {gy + 20*s:.1f} {gx + f*1*s:.1f} {gy + 34*s:.1f}" stroke="#cdc9d6" stroke-width="{6*s:.1f}" fill="none" stroke-linecap="round" opacity="0.8"/>'
+    out = face_svg + f'<path d="{poly(pts)}" fill="#a29dae"/>'
+    cid = f"gt{int(gx)}{int(gtop)}"
+    Y = lambda v: gtop + v*s*sy
+    det = f'<path d="M {gx - f*15*s:.1f} {Y(2):.1f} Q {gx - f*11*s:.1f} {Y(20):.1f} {gx + f*1*s:.1f} {Y(34):.1f}" stroke="#cdc9d6" stroke-width="{6*s:.1f}" fill="none" stroke-linecap="round" opacity="0.8"/>'
     for a, b, q in ((-9, 2, 0.5), (0, 8, 0.6), (9, 13, 0.55)):
-        det += f'<path d="M {gx + f*a*s:.1f} {gy + 5*s:.1f} Q {gx + f*(a*0.6 + 1)*s:.1f} {gy + 20*s:.1f} {gx + f*(b*q + 3)*s:.1f} {gy + 31*s:.1f}" stroke="#6f6a7b" stroke-width="{2.2*s:.1f}" fill="none" stroke-linecap="round"/>'
+        det += f'<path d="M {gx + f*a*s:.1f} {Y(5):.1f} Q {gx + f*(a*0.6 + 1)*s:.1f} {Y(20):.1f} {gx + f*(b*q + 3)*s*0.92:.1f} {Y(31):.1f}" stroke="#6f6a7b" stroke-width="{2.2*s:.1f}" fill="none" stroke-linecap="round"/>'
     out += f'<clipPath id="{cid}"><path d="{poly(pts)}"/></clipPath><g clip-path="url(#{cid})">{det}</g>'
     return out + ink_ring(pts, 4.2*s, 0.3)
+miner_goatee.face_aware = True
+
+def lineup(path, chars):
+    """the check sheet (make_oranges.lineup's layout) showing the REAL faces: each figure's face with its accessory
+    (moustache, goatee) and its own mouth_drop, as the face sprites draw them"""
+    parts = []
+    for i, c in enumerate(chars):
+        x = 300 + i*420
+        R.MOUTH_DROP = c.get("mouth_drop", 0.0)
+        fc = R.face(c["faces"][0], *c.get("rest", (0.0, 0.0)), c.get("mouth", "flat"))
+        if c.get("acc"): fc = M.with_overlay(fc, c["acc"])
+        pose = c.get("show", c["poses"][0] if not c["poses"][0].startswith("seat") else "rest")
+        parts.append(MO.body_inner(c, pose, x, 1030, fc, True)[0])
+        R.MOUTH_DROP = 0.0
+        parts.append(f'<text x="{x}" y="1100" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="34" fill="{INK}">{c["id"]}</text>')
+    svg = M.svg_doc("".join(parts), 300*2 + 420*(len(chars)-1), 1150, bg="#f3f0ea")
+    import cairosvg; cairosvg.svg2png(bytestring=svg.encode(), write_to=path, output_width=1800)
 
 # ---------------- props in the hands ----------------
 def drill_svg(hl, hr, s, f):
@@ -178,25 +280,25 @@ CAST = [
     dict(id="eng", rest=(0.0, 0.0), mouth="flat", look="determined", seed=511, face_dir=1, torso="#5b8fd0", pants="#2f3d5c", build="slim", scale=S,
          hat=SD.eng_hair("#7a4a2c"), torso_extra=SD.overalls("#5b8fd0", "#34507e", 1), eyes=MO.eyes_round, sleeves=("wrist", "#5b8fd0", None),
          show="plug", poses=BASIC + ["drill", "plug", "pointup"] + MO.WALK, faces=FACES, talk=False),
-    dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
+    dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, mouth_drop=0.30, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
          hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="point_l", poses=BASIC + ["point_l", "fist_l"] + MO.WALK, faces=FACES + ["rage"], talk=True),
     # the owner gone purple with rage (Rick's boss on "You're wrecking my railroad": the whole head violet, brows down,
     # the mouth flapping, white steam puffs popping off his head (the puffs are added by sb_plan.py))
-    dict(id="ownerp", rest=(0.25, 0.0), mouth="flat", look="rage", acc=dark_moustache, mouth_drop=0.22, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
+    dict(id="ownerp", rest=(0.25, 0.0), mouth="flat", look="rage", acc=dark_moustache, mouth_drop=0.30, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
          skin="#8f47c6", hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="fist_l", poses=["rest", "point_l", "fist_l", "hips"], faces=["rage", "angry", "stern", "neutral"], talk=True),
     dict(id="rival", rest=(0.2, 0.0), mouth="smirk", look="smug", seed=513, face_dir=-1, torso="#eceae4", pants="#1d2a5c", build="regular", scale=S,
          hat=SD.rival_hair("#2a2430"), torso_extra=SD.captain_jacket("#eceae4", -1), eyes=MO.eyes_plain,
-         sleeves=("wrist", "#f1efe9", "#ffffff", SD.GOLD, 2), stripe=SD.GOLD,
+         sleeves=("wrist", "#f1efe9", "#ffffff", SD.GOLD, 2),
          show="cross", poses=BASIC + ["point_l"] + MO.WALK, faces=FACES, talk=False),
     dict(id="stoker1", rest=(0.0, 0.0), mouth="flat", look="content", seed=514, face_dir=1, torso="#d8cfbd", pants="#3b3038", build="stocky", scale=S,
-         hat=SD.stoker_spiky("#c4622d"), torso_extra=SD.stoker_shirt("#d8cfbd", 1, "#5a3a26", "#3b3038", seed=0), eyes=MO.eyes_plain,
+         hat=SD.stoker_spiky("#c4622d"), torso_extra=SD.stoker_shirt("#d8cfbd", 1, "#5a3a26", "#3b3038", seed=0, style="henley"), eyes=MO.eyes_plain,
          sleeves=("rolled", "#d8cfbd"),
          show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
     dict(id="stoker2", rest=(0.0, 0.0), mouth="flat", look="blissful", seed=515, face_dir=1, torso="#8c6f58", pants="#2e2a33", build="regular", scale=S,
-         hat=SD.stoker_bowl("#3e2c24"), torso_extra=SD.stoker_shirt("#8c6f58", 1, "#2a3b5c", "#2e2a33", belt="#2c211c", seed=1), eyes=MO.eyes_plain,
-         sleeves=("rolled", "#8c6f58"), rag=True,
+         hat=SD.stoker_bowl("#3e2c24"), torso_extra=SD.stoker_shirt("#8c6f58", 1, "#2a3b5c", "#2e2a33", belt="#2c211c", seed=1, style="collar", rag=True), eyes=MO.eyes_plain,
+         sleeves=("rolled", "#8c6f58"),
          show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
     dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=miner_goatee, seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
          hat=SD.miner_hair(), torso_extra=SD.miner_coat("#6a3fa0", -1), eyes=MO.eyes_plain, sleeves=("wrist", "#4a2b7a", "#f4efe4"),
@@ -211,7 +313,7 @@ if __name__ == "__main__":
     only = sys.argv[1:]
     man = json.load(open(MO.MANIFEST)) if os.path.exists(MO.MANIFEST) and only else {}
     if "lineup" in only:
-        MO.lineup(f"{HERE}/lineup.png", CAST); print("lineup"); sys.exit()
+        lineup(f"{HERE}/lineup.png", CAST); print("lineup"); sys.exit()
     for c in CAST:
         if only and not any(c["id"].startswith(p) for p in only): continue
         R.MOUTH_DROP = c.get("mouth_drop", 0.0)
@@ -220,5 +322,5 @@ if __name__ == "__main__":
             if pose in man[c["id"]]["bodies"]: man[c["id"]]["bodies"][pose].update(hd)
         R.MOUTH_DROP = 0.0
     json.dump(dict(sorted(man.items())), open(MO.MANIFEST, "w"), indent=1)
-    MO.lineup(f"{HERE}/lineup.png", CAST)
+    lineup(f"{HERE}/lineup.png", CAST)
     print("done")

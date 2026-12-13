@@ -48,9 +48,16 @@ def line(pts, s, col, w=2.0, op=0.7, cap="round"):
             f'stroke-linejoin="round" opacity="{op}"/>')
 
 def stitch(pts, s, col, w=1.8, on=6.0, off=4.2, op=0.9):
-    """a row of stitches: short straight dashes with square ends (never round dots)"""
+    """a row of stitches: LONG straight dashes with square ends and short gaps (dash >= 3x gap, never round dots, so a
+    row can never read as a row of dots even when the figure is small in frame)"""
+    off = 3.0; on = max(9.0, on*1.6); w = max(w, 1.7)
     return (f'<path d="{P(pts)}" stroke="{col}" stroke-width="{w*s:.1f}" stroke-dasharray="{on*s:.1f} {off*s:.1f}" '
             f'fill="none" stroke-linecap="butt" stroke-linejoin="round" opacity="{op}"/>')
+
+def topline(pts, s, col, w=1.5, op=0.7):
+    """topstitching on edges (lapels, fronts, hems, flaps) drawn as ONE thin continuous lighter line: it stays a line
+    at any size (dashed edge stitching turns into rows of dots in wide shots)"""
+    return line(pts, s, col, w, op)
 
 def shape(pts, fill, s, olw=2.4, ol=INK, close=True, extra=""):
     return (f'<path d="{P(pts, close)}" fill="{fill}" stroke="{ol}" stroke-width="{olw*s:.1f}" stroke-linejoin="round" '
@@ -143,25 +150,15 @@ def seal_fob(x, y, s, col=GOLD):
     out += line([(x - 4.5*s, y0 + 2*s), (x - 3.5*s, y0 + 7*s)], s, "#fff4c8", 1.3, 0.9)
     return out
 
-def smear(pts, s, col, w=9.0, op=0.55):
-    """soot: one soft smear stroke (three soft layers, wide and faint to narrow and darker), long, never a spot"""
-    d = P(cr(pts, 8))
-    out = ""
-    for k, o in ((1.7, 0.10), (1.15, 0.16), (0.62, 0.22)):
-        out += (f'<path d="{d}" stroke="{col}" stroke-width="{w*k*s:.1f}" fill="none" stroke-linecap="round" '
-                f'stroke-linejoin="round" opacity="{o*op/0.55:.2f}"/>')
-    return out
-
-def fingers(x, y, s, col, ang=-20, ln=34, gap=7.0, op=0.55, n=3):
-    """a hand-wipe of soot: n parallel soft streaks"""
-    a = math.radians(ang); ux, uy = math.cos(a), math.sin(a); nx, ny = -uy, ux
-    out = ""
-    for k in range(n):
-        o = (k - (n - 1)/2)*gap*s; L = ln*s*(1 - 0.18*abs(k - (n - 1)/2))
-        p0 = (x + nx*o, y + ny*o); p2 = (p0[0] + ux*L, p0[1] + uy*L)
-        p1 = ((p0[0] + p2[0])/2 + nx*2*s, (p0[1] + p2[1])/2 + ny*2*s)
-        out += smear([p0, p1, p2], s, col, 4.2, op)
-    return out
+def smudge(pts, s, col, w=12.0, op=0.35, skew=0.35):
+    """soot: ONE flat smudge shape, a single tapered closed path in one flat colour (no layered blur, never a spot):
+    widest a little before the middle, tapering to soft points at both ends"""
+    cl = cr(pts, 10); n = len(cl)
+    wd = lambda t: w*s*0.5*(math.sin(math.pi*t)**0.75)*(1 + skew*(0.5 - t))
+    a = offset(cl, 1.0); b = offset(cl, -1.0)
+    left = [(x + (ax - x)*wd(i/(n - 1)), y + (ay - y)*wd(i/(n - 1))) for i, ((x, y), (ax, ay)) in enumerate(zip(cl, a))]
+    right = [(x + (bx - x)*wd(i/(n - 1)), y + (by - y)*wd(i/(n - 1))) for i, ((x, y), (bx, by)) in enumerate(zip(cl, b))]
+    return f'<path d="{P(left + right[::-1], True)}" fill="{col}" opacity="{op}"/>'
 
 def flap_pocket(x0, y0, pw, ph, base, s, thread, btn=BRASS, item="", flap_h=None, olw=2.2):
     """a patch pocket: body, a row of stitches round its inside, a pointed flap with stitching and a big button"""
@@ -199,7 +196,7 @@ def hem_stitch(X, V, s, col, u0=0.48, u1=0.0, v0=0.885, op=0.85):
     for side in (-1, 1):
         pts = cr([(X(side*u0), V(v0)), (X(side*(u0*0.80 + u1*0.20)), V(v0 + 0.065)), (X(side*(u0*0.45 + u1*0.55)), V(v0 + 0.095)),
                   (X(side*u1), V(v0 + 0.105))], 8)
-        out += stitch(pts, s, col, 1.7, 6.0, 4.2, op)
+        out += topline(pts, s, col, 1.6, op*0.8)
     return out
 
 # ---------------------------------------------------------------- eng: bib overalls
@@ -292,11 +289,17 @@ def _open_coat(cx, t, w, h, s, f, base, *, waist, pants, shirt=SHIRT, lapel=None
     out += panel([(X(-0.40), V(0.78)), (X(0.40), V(0.78)), (X(0.40), V(1.12)), (X(-0.40), V(1.12))], mix(pants, INK, 0.15), cx, w, f, s, 0)
     out += line([(X(0.0), V(0.86)), (X(0.0), V(1.05))], s, mix(pants, INK, 0.5), 2.0, 0.7)
     # the waistcoat: from the neck to its two points, its V-neck open on the shirt
-    vests = [(X(-0.24), V(-0.06)), (X(0.24), V(-0.06)), (X(0.30), V(0.84)), (X(0.14), V(0.905)), (X(0.0), V(0.835)),
-             (X(-0.14), V(0.905)), (X(-0.30), V(0.84))]
+    # its outline follows the lapels (neck -> under the lapel -> the roll point) and then the coat's front edge, so no
+    # square corner of it ever shows at the shoulders beside the lapels
+    def vside(side):
+        top = [(X(side*0.14), V(-0.06)), (X(side*0.24), V(0.10)), (X(side*0.29), V(0.215)), (X(side*0.13), V(roll))]
+        down = [(edge(v, side) + side*0.03*w, V(v)) for v in [roll + 0.05 + k*(0.84 - roll - 0.05)/6 for k in range(7)]]
+        return top + down
+    r_, l_ = vside(1), vside(-1)
+    vests = r_ + [(X(0.14), V(0.905)), (X(0.0), V(0.835)), (X(-0.14), V(0.905))] + l_[::-1]
     out += panel(vests, waist, cx, w, f, s, 2.2, op_dark=0.22)
     wl = mix(waist, "#ffffff", 0.28)
-    out += stitch([(X(-0.27), V(0.83)), (X(-0.14), V(0.885)), (X(0.0), V(0.82)), (X(0.14), V(0.885)), (X(0.27), V(0.83))], s, wl, 1.5, 4.6, 3.4, 0.8)
+    out += topline([(X(-0.27), V(0.83)), (X(-0.14), V(0.885)), (X(0.0), V(0.82)), (X(0.14), V(0.885)), (X(0.27), V(0.83))], s, wl, 1.5, 0.6)
     out += line([(X(f*0.012), V(0.33)), (X(f*0.012), V(0.835))], s, mix(waist, INK, 0.5), 2.2, 0.85)
     for side in (-1, 1):   # pull creases from the buttons
         out += line(cr([(X(side*0.04), V(0.47)), (X(side*0.12), V(0.45)), (X(side*0.20), V(0.47))], 6), s, mix(waist, INK, 0.45), 1.8, 0.5)
@@ -309,8 +312,9 @@ def _open_coat(cx, t, w, h, s, f, base, *, waist, pants, shirt=SHIRT, lapel=None
     return out, X, V, edge, lap, ln, lt
 
 def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GOLD, lapel_kind="notch", velvet=False,
-                hip=True, roll=0.40):
-    """lapels and the coat's front edges, drawn over the waistcoat"""
+                hip=True, roll=0.40, frock=False):
+    """lapels and the coat's front edges, drawn over the waistcoat. frock: a frock coat's waist seam across the
+    coat at the waistcoat's bottom, the skirts flaring a little below it and the back vent's stroke"""
     out = ""
     for side in (-1, 1):
         # the coat front below the roll point covers the waistcoat outside its edge
@@ -324,7 +328,7 @@ def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GO
         out += (f'<defs><linearGradient id="{cg}" gradientUnits="userSpaceOnUse" x1="{xa:.1f}" y1="0" x2="{xb:.1f}" y2="0">{st}'
                 f'</linearGradient></defs><path d="{P(cov, True)}" fill="url(#{cg})"/>')
         out += line(ed, s, INK, 2.4, 1.0)
-        out += stitch(offset(ed, -side*4.4*s), s, lt, 1.5, 5.0, 3.6, 0.85)
+        out += topline(offset(ed, -side*4.4*s), s, lt, 1.5, 0.6)
         # lapel: neck -> roll point -> outer point -> notch -> collar
         lp = [(X(side*0.135), V(-0.04)), (X(side*0.11), V(roll)), (X(side*0.315), V(0.215)), (X(side*0.315), V(0.13)),
               (X(side*0.245), V(0.118)), (X(side*0.295), V(0.03)), (X(side*0.23), V(-0.05))]
@@ -334,13 +338,14 @@ def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GO
         if velvet:   # velvet: a soft glow down the lapel and a darker roll
             out += line(cr([(X(side*0.20), V(0.12)), (X(side*0.20), V(0.22)), (X(side*0.15), V(0.33))], 6), s,
                         mix(lap, "#d6b8ff", 0.35), 7.0, 0.40)
-        out += stitch([(X(side*0.292), V(0.215)), (X(side*0.125), V(roll - 0.035))], s, lt, 1.5, 4.6, 3.4, 0.9)    # lapel edge stitches
+        out += topline([(X(side*0.292), V(0.215)), (X(side*0.125), V(roll - 0.035))], s, lt, 1.5, 0.6)    # lapel edge topstitch
         out += line([(X(side*0.140), V(0.0)), (X(side*0.118), V(roll - 0.06))], s, mix(lap, INK, 0.45), 1.8, 0.7)   # the roll
         if hip:     # flapped hip pockets
             fx0, fx1 = sorted((X(side*0.30), X(side*0.50)))
-            fl = [(fx0, V(0.735)), (fx1, V(0.725)), (fx1, V(0.785)), (fx0, V(0.795))]
+            dv = 0.085 if frock else 0.0          # a frock coat's pockets sit in the skirt, under the waist seam
+            fl = [(fx0, V(0.735 + dv)), (fx1, V(0.725 + dv)), (fx1, V(0.785 + dv)), (fx0, V(0.795 + dv))]
             out += shape(fl, mix(base, INK, 0.12), s, 2.0)
-            out += stitch([(fx0 + 3*s, V(0.775)), (fx1 - 3*s, V(0.766))], s, lt, 1.4, 4.4, 3.2, 0.8)
+            out += topline([(fx0 + 3*s, V(0.775 + dv)), (fx1 - 3*s, V(0.766 + dv))], s, lt, 1.4, 0.6)
     out += line([(X(f*0.20), V(0.16)), (X(f*0.255), V(0.175))], s, mix(lap, INK, 0.55), 2.2, 0.9)   # the lapel's buttonhole
     # the coat's buttons on the facing front, buttonholes on the other
     for v in (0.56, 0.71):
@@ -351,7 +356,16 @@ def _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, *, coat_btn=GO
     out += side_folds(X, V, s, ln, (0.42,), op=0.45)
     for side in (-1, 1):
         hm = cr([(X(side*0.47), V(0.885)), (X(side*0.41), V(0.955)), (edge(1.0, side) + side*4*s, V(0.99))], 8)
-        out += stitch(hm, s, lt, 1.5, 5.0, 3.6, 0.8)
+        out += topline(hm, s, lt, 1.5, 0.55)
+    if frock:
+        sd = mix(base, INK, 0.45)
+        for side in (-1, 1):
+            # the waist seam from the front edge round to the side, a soft flare stroke down each skirt, the vent
+            sm = cr([(edge(0.80, side) + side*2*s, V(0.80)), (X(side*0.40), V(0.815)), (X(side*0.62), V(0.80))], 8)
+            out += line(sm, s, sd, 2.4, 0.9)
+            out += topline(offset(sm, -4*s), s, lt, 1.4, 0.5)
+            out += line(cr([(X(side*0.40), V(0.83)), (X(side*0.43), V(0.93)), (X(side*0.48), V(1.04))], 6), s, sd, 2.0, 0.55)
+        out += line(cr([(X(-f*0.50), V(0.83)), (X(-f*0.52), V(0.95)), (X(-f*0.55), V(1.06))], 6), s, sd, 2.2, 0.75)
     return out
 
 def owner_suit(base, f, waist="#4a1f33", pants="#3a2732", tie="#e2b13c"):
@@ -424,7 +438,7 @@ def miner_coat(base, f, waist="#3b2a4f", pants="#2f2540", velvet="#3f2270", fur=
         out += f'<path d="M {bx:.1f} {by:.1f} L {bx:.1f} {by + 9*s:.1f}" stroke="{GOLD}" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>'
         out += nugget(bx, by + 16*s, 8.5*s, s, 5)
         # the coat with velvet lapels (only below the collar: the fur makes the collar)
-        out += _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, coat_btn=GOLD, velvet=True)
+        out += _coat_front(cx, t, w, h, s, f, base, X, V, edge, lap, ln, lt, coat_btn=GOLD, velvet=True, frock=True)
         # the sheepskin collar round the shoulders: one band per side from the lapel notch up over the shoulder, its
         # lower edge one continuous scalloped line
         for side in (-1, 1):
@@ -458,8 +472,7 @@ def miner_coat(base, f, waist="#3b2a4f", pants="#2f2540", velvet="#3f2270", fur=
             out += line(cr([(bx + side*9*s, by + 3*s), (bx + side*19*s, by + 6*s), (bx + side*26*s, by + 6*s)], 5), s, GOLD_D, 1.7, 0.9)
         out += f'<rect x="{bx - 7*s:.1f}" y="{by - 8*s:.1f}" width="{14*s:.1f}" height="{16*s:.1f}" rx="{4*s:.1f}" fill="#d9a53a" stroke="{INK}" stroke-width="{2.2*s:.1f}"/>'
         out += line([(bx - 3*s, by - 4*s), (bx + 2*s, by - 5*s)], s, GOLD_L, 1.6, 0.9)
-        out += line([(X(f*0.215), V(0.34)), (X(f*0.235), V(0.29))], s, "#c9ced6", 1.8, 1.0)
-        out += nugget(X(f*0.235), V(0.285), 6.5*s, s, 11)
+        out += nugget(X(f*0.225), V(0.30), 7.5*s, s, 11)          # a plain gold nugget pinned on the lapel
         return out
     return draw
 
@@ -472,13 +485,16 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
         X = lambda u: cx + u*w; V = lambda v: t + v*h
         ln = mix(base, "#5a6270", 0.55); thread = mix(base, "#5a6270", 0.40)
         n, fa = f, -f
-        out = side_folds(X, V, s, ln, (0.41,), op=0.45)
+        # the whole jacket re-laid in its white with a light shadow side, so it stays crisp white (not grey plastic)
+        out = panel([(X(-0.8), V(-0.3)), (X(0.8), V(-0.3)), (X(0.8), V(1.3)), (X(-0.8), V(1.3))], base, cx, w, f, s, 0,
+                    op_dark=0.13, op_lit=0.10)
+        out += side_folds(X, V, s, ln, (0.41,), op=0.45)
         for side in (-1, 1):
             out += line(cr([(X(side*0.20), V(0.86)), (X(side*0.12), V(0.92)), (X(side*0.05), V(0.95))], 6), s, ln, 2.0, 0.4)
         # the front edge (the jacket closes over to the facing side) and its buttons
         fe = cr([(X(n*0.05), V(0.19)), (X(n*0.06), V(0.50)), (X(n*0.075), V(1.06))], 8)
         out += line(fe, s, INK, 2.2, 0.9)
-        out += stitch(offset(fe, n*4.4*s), s, thread, 1.4, 5.0, 3.6, 0.8)
+        out += topline(offset(fe, n*4.4*s), s, thread, 1.5, 0.7)
         for k in range(4):
             v = 0.28 + 0.155*k
             out += button(X(n*0.06) - n*11*s, V(v), 6.6*s, btn, s)
@@ -486,9 +502,12 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
         px0 = X(fa*0.30) - 0.10*w
         out += flap_pocket(px0, V(0.33), 0.20*w, 0.13*h, base, s, thread, btn)
         for side in (-1, 1):
+            # hip pockets: a flap with a pointed middle and a gold button, like the breast pocket's
             fx0, fx1 = sorted((X(side*0.20), X(side*0.44)))
-            out += shape([(fx0, V(0.71)), (fx1, V(0.705)), (fx1, V(0.765)), (fx0, V(0.77))], mix(base, "#8a93a4", 0.10), s, 2.0)
-            out += stitch([(fx0 + 3*s, V(0.752)), (fx1 - 3*s, V(0.748))], s, thread, 1.4, 4.4, 3.2, 0.8)
+            fl = [(fx0, V(0.705)), (fx1, V(0.70)), (fx1, V(0.75)), ((fx0 + fx1)/2, V(0.79)), (fx0, V(0.755))]
+            out += shape(fl, mix(base, "#8a93a4", 0.16), s, 2.0)
+            out += topline([(fx0 + 3*s, V(0.742)), ((fx0 + fx1)/2, V(0.775)), (fx1 - 3*s, V(0.737))], s, thread, 1.4, 0.7)
+            out += button((fx0 + fx1)/2, V(0.765), 5.0*s, btn, s, 1.8)
         # the gold anchor pin on the facing side of the chest
         ax, ay = X(n*0.27), V(0.30)
         anc = (f'<path d="M {ax:.1f} {ay - 8*s:.1f} L {ax:.1f} {ay + 9*s:.1f} M {ax - 6*s:.1f} {ay - 3*s:.1f} L {ax + 6*s:.1f} {ay - 3*s:.1f} '
@@ -505,9 +524,10 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
             out += shape(col, mix(base, "#ffffff", 0.4), s, 2.3)
             out += line(offset(lo, side*3.8*s), s, INK, 4.4, 1.0)
             out += line(offset(lo, side*3.8*s), s, braid, 2.6, 1.0)
-        # navy shoulder boards: gold edging, two gold bars at the outer end, a gold button at the inner end
+        # navy shoulder boards out on the shoulder line (on the torso's edge where the arm joins), sloping down
+        # with the shoulder: flat dark-blue boards with gold edging and two gold stripes, a gold button inboard
         for side in (-1, 1):
-            a, b = (X(side*0.20), V(0.105)), (X(side*0.43), V(0.14))
+            a, b = (X(side*0.30), V(0.125)), (X(side*0.50), V(0.185))
             L = math.hypot(b[0] - a[0], b[1] - a[1]); ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
             mx, my = (a[0] + b[0])/2, (a[1] + b[1])/2
             body = (f'<rect x="{mx - L/2:.1f}" y="{my - 8*s:.1f}" width="{L:.1f}" height="{16*s:.1f}" rx="{7*s:.1f}" fill="{board}" '
@@ -524,51 +544,74 @@ def captain_jacket(base, f, board="#1d2a5c", braid=GOLD, btn=GOLD):
     return draw
 
 # ---------------------------------------------------------------- stokers: sooty undershirt, braces, belt
-def stoker_shirt(base, f, braces, pants, belt="#3b2a22", soot="#2e2630", buttons="#e8dcc4", seed=0):
-    """a stoker: a henley undershirt (a ribbed round neck, a short button placket), braces stitched down both edges
-    with a metal slider and a leather tab buttoned to the waistband, a leather belt with stitched edges and an iron
-    buckle, the shirt bloused over the belt, soft folds, and soot as soft smears and finger streaks (never spots)"""
+def stoker_shirt(base, f, braces, pants, belt="#3b2a22", soot="#2e2630", buttons="#e8dcc4", seed=0, style="henley", rag=False):
+    """a stoker: style "henley" = an undershirt with a ribbed round neck and a short button placket; style "collar" = a
+    work shirt with open collar points, a button placket and one chest pocket with a flap and button. Braces stitched
+    down both edges with a metal slider and a leather tab buttoned to the waistband, a leather belt with one row of
+    long stitches and an iron buckle, the shirt bloused over the belt (two or three long soft folds), and soot as one
+    or two FLAT smudge shapes plus one streak (no layered blur, no sets of parallel marks, never spots).
+    rag: a dull red cloth tucked into the front hip pocket on the back side, square top, rounded hanging end"""
     def draw(cx, t, w, h, s):
         X = lambda u: cx + u*w; V = lambda v: t + v*h
         ln = C.shade_line(base); dk = mix(base, INK, 0.18)
         out = side_folds(X, V, s, ln, (0.40,), op=0.5)
         # soot first (the braces and belt lie over it)
         if seed == 0:
-            out += smear([(X(-0.20), V(0.36)), (X(-0.10), V(0.41)), (X(0.02), V(0.44))], s, soot, 9.0, 0.6)
-            out += fingers(X(0.05), V(0.56), s, soot, -12, 30, 6.5, 0.55)
-            out += smear([(X(0.30), V(0.20)), (X(0.36), V(0.25)), (X(0.40), V(0.31))], s, soot, 8.0, 0.5)
-            out += smear([(X(-0.34), V(0.60)), (X(-0.30), V(0.66))], s, soot, 7.0, 0.45)
+            out += smudge([(X(-0.22), V(0.40)), (X(-0.10), V(0.44)), (X(0.04), V(0.43)), (X(0.12), V(0.47))], s, soot, 15.0, 0.30)
+            out += smudge([(X(0.30), V(0.52)), (X(0.35), V(0.60))], s, soot, 9.0, 0.28)
+            out += smudge([(X(0.02), V(0.56)), (X(0.10), V(0.60)), (X(0.21), V(0.61))], s, soot, 4.5, 0.32, 0.0)
         else:
-            out += fingers(X(-0.16), V(0.40), s, soot, 18, 32, 6.5, 0.6)
-            out += smear([(X(0.06), V(0.52)), (X(0.14), V(0.50)), (X(0.22), V(0.53))], s, soot, 8.0, 0.55)
-            out += smear([(X(-0.36), V(0.20)), (X(-0.40), V(0.27))], s, soot, 7.5, 0.45)
+            out += smudge([(X(0.04), V(0.50)), (X(0.14), V(0.47)), (X(0.24), V(0.50))], s, soot, 13.0, 0.30)
+            out += smudge([(X(-0.20), V(0.56)), (X(-0.12), V(0.61)), (X(-0.06), V(0.66))], s, soot, 4.5, 0.32, 0.0)
         # trousers below the waist, the belt
         wv = V(0.725)
         out += panel([(X(-0.75), wv), (X(0.75), wv), (X(0.75), V(1.15)), (X(-0.75), V(1.15))], mix(pants, INK, 0.12), cx, w, f, s, 2.4)
         out += line([(X(f*0.03), V(0.80)), (X(f*0.03), V(1.02))], s, mix(pants, INK, 0.5), 2.0, 0.7)
         for side in (-1, 1):
             out += line(cr([(X(side*0.16), V(0.80)), (X(side*0.22), V(0.88)), (X(side*0.38), V(0.92))], 6), s, mix(pants, INK, 0.5), 2.2, 0.75)
-        # bloused shirt over the belt
-        for u in (-0.20, -0.05, 0.12, 0.26):
-            out += line(cr([(X(u), V(0.72)), (X(u + 0.015), V(0.67)), (X(u + 0.005), V(0.63))], 5), s, ln, 2.0, 0.5)
+        if rag:      # the rag tucked in the back-side front pocket: square top above the pocket line, rounded end
+            rx = X(-f*0.30); rt = V(0.80); rw = 0.11*w
+            rc = "#9c3a2c"
+            cloth = [(rx - rw/2, rt - 0.035*h), (rx + rw/2, rt - 0.040*h), (rx + rw/2 + 1*s, rt + 0.10*h),
+                     (rx + rw*0.30, rt + 0.155*h), (rx - rw*0.05, rt + 0.165*h), (rx - rw*0.40, rt + 0.140*h), (rx - rw/2 - 1*s, rt + 0.08*h)]
+            out += shape(cr(cloth + cloth[:1], 4)[:-1], rc, s, 2.2)
+            out += line([(rx - rw*0.05, rt - 0.03*h), (rx + rw*0.05, rt + 0.12*h)], s, mix(rc, INK, 0.40), 2.0, 0.85)   # one fold
+            out += line([(rx - rw/2 + 2*s, rt - 0.028*h), (rx + rw/2 - 2*s, rt - 0.032*h)], s, mix(rc, "#ffffff", 0.35), 1.8, 0.8)
+            out += line(cr([(X(-f*0.16), V(0.80)), (X(-f*0.22), V(0.88)), (X(-f*0.38), V(0.92))], 6), s, mix(pants, INK, 0.5), 2.2, 0.75)
+        # bloused shirt over the belt: two or three long soft folds
+        for u0, u1, v0 in ((-0.24, -0.14, 0.60), (0.06, 0.16, 0.62), (0.26, 0.33, 0.58)):
+            out += line(cr([(X(u0), V(v0)), (X((u0 + u1)/2 + 0.02), V((v0 + 0.725)/2)), (X(u1), V(0.725))], 6), s, ln, 2.2, 0.45)
         bh = 0.062*h
         out += shape([(X(-0.75), V(0.745)), (X(0.75), V(0.745)), (X(0.75), V(0.745) + bh), (X(-0.75), V(0.745) + bh)], belt, s, 2.2)
         bl = mix(belt, "#ffffff", 0.35)
-        out += stitch([(X(-0.75), V(0.745) + 3.4*s), (X(0.75), V(0.745) + 3.4*s)], s, bl, 1.4, 4.6, 3.4, 0.8)
-        out += stitch([(X(-0.75), V(0.745) + bh - 3.4*s), (X(0.75), V(0.745) + bh - 3.4*s)], s, bl, 1.4, 4.6, 3.4, 0.8)
+        out += stitch([(X(-0.75), V(0.745) + bh/2), (X(0.75), V(0.745) + bh/2)], s, bl, 1.7, 9.0, 3.0, 0.75)
         for side in (-1, 1):
             lx = X(side*0.36)
             out += f'<rect x="{lx - 4*s:.1f}" y="{V(0.745) - 3*s:.1f}" width="{8*s:.1f}" height="{bh + 6*s:.1f}" rx="{1.5*s:.1f}" fill="{mix(pants, INK, 0.05)}" stroke="{INK}" stroke-width="{1.8*s:.1f}"/>'
         out += buckle(X(f*0.05), V(0.745) + bh/2, 24*s, bh + 7*s, s, "#a9adb4", 0, slot=belt)
-        # the henley: a ribbed round neck, a short placket with two buttons
-        nk = cr([(X(-0.26), V(-0.03)), (X(-0.12), V(0.12)), (X(0.0), V(0.165)), (X(0.12), V(0.12)), (X(0.26), V(-0.03))], 8)
-        out += f'<path d="{P(nk)}" stroke="{INK}" stroke-width="{12.5*s:.1f}" fill="none" stroke-linecap="round"/>'
-        out += f'<path d="{P(nk)}" stroke="{dk}" stroke-width="{8.2*s:.1f}" fill="none" stroke-linecap="round"/>'
-        px = X(f*0.025)
-        pl = [(px - 6*s, V(0.17)), (px + 6*s, V(0.17)), (px + 6*s, V(0.36)), (px - 6*s, V(0.36))]
-        out += shape(pl, mix(base, "#ffffff", 0.08), s, 1.8, ol=ln)
-        for v in (0.225, 0.305):
-            out += button(px, V(v), 4.0*s, buttons, s, 1.6, shine=False)
+        if style == "henley":   # a ribbed round neck, a short placket with two buttons
+            nk = cr([(X(-0.26), V(-0.03)), (X(-0.12), V(0.12)), (X(0.0), V(0.165)), (X(0.12), V(0.12)), (X(0.26), V(-0.03))], 8)
+            out += f'<path d="{P(nk)}" stroke="{INK}" stroke-width="{12.5*s:.1f}" fill="none" stroke-linecap="round"/>'
+            out += f'<path d="{P(nk)}" stroke="{dk}" stroke-width="{8.2*s:.1f}" fill="none" stroke-linecap="round"/>'
+            px = X(f*0.025)
+            pl = [(px - 6*s, V(0.17)), (px + 6*s, V(0.17)), (px + 6*s, V(0.36)), (px - 6*s, V(0.36))]
+            out += shape(pl, mix(base, "#ffffff", 0.08), s, 1.8, ol=ln)
+            for v in (0.225, 0.305):
+                out += button(px, V(v), 4.0*s, buttons, s, 1.6, shine=False)
+        else:                   # a collared work shirt: placket and buttons, one flapped chest pocket, open collar
+            px = X(f*0.02)
+            out += line([(px, V(0.16)), (px, V(0.72))], s, mix(base, INK, 0.45), 2.0, 0.8)
+            out += line([(px + f*7*s, V(0.17)), (px + f*7*s, V(0.72))], s, mix(base, INK, 0.30), 1.5, 0.55)
+            for v in (0.30, 0.46, 0.62):
+                out += button(px + f*3.5*s, V(v), 4.2*s, buttons, s, 1.6, shine=False)
+            qx0, qx1 = sorted((X(f*0.07), X(f*0.25)))
+            out += flap_pocket(qx0, V(0.36), qx1 - qx0, 0.15*h, base, s, mix(base, "#ffffff", 0.35), buttons)
+            sv = [(X(-0.12), V(-0.06)), (X(0.12), V(-0.06)), (X(0.0), V(0.17))]
+            out += f'<path d="{P(sv, True)}" fill="{mix(base, INK, 0.30)}"/>'
+            for side in (-1, 1):
+                cp = [(X(side*0.02), V(0.15)), (X(side*0.13), V(0.02)), (X(side*0.27), V(-0.02)), (X(side*0.17), V(0.23))]
+                out += shape(cp, mix(base, "#ffffff", 0.12), s, 2.1)
+                out += line([(X(side*0.06), V(0.15)), (X(side*0.15), V(0.06))], s, mix(base, INK, 0.30), 1.5, 0.6)
         # braces: stitched edges, a slider, a leather tab buttoned to the waistband
         for side in (-1, 1):
             bp = cr([(X(side*0.31), V(-0.06)), (X(side*0.30), V(0.25)), (X(side*0.275), V(0.50)), (X(side*0.26), V(0.64))], 8)
@@ -801,46 +844,83 @@ def _band_on(p, u, hw, ln, fill, s, olw=2.1, rx=2.6):
             f'stroke="{INK}" stroke-width="{olw*s:.1f}"/>')
     return rot(p[0], p[1], ang, body)
 
+def _arm_path(sh, m1, el, m2, hd, n=24):
+    """the arm's centre line as the generator draws it: shoulder -> m1 straight, a quadratic over the elbow to m2,
+    m2 -> hand straight; returned from the HAND back to the shoulder with the arc length of each point"""
+    pts = [sh, m1] + [((1-q)**2*m1[0] + 2*(1-q)*q*el[0] + q*q*m2[0], (1-q)**2*m1[1] + 2*(1-q)*q*el[1] + q*q*m2[1])
+                      for q in [k/n for k in range(1, n + 1)]] + [hd]
+    pts = pts[::-1]; acc = [0.0]
+    for p0, p1 in zip(pts, pts[1:]): acc.append(acc[-1] + math.dist(p0, p1))
+    return pts, acc
+
+def _at(path, d):
+    """(point, unit direction toward the hand) at arc length d from the hand"""
+    pts, acc = path
+    for i in range(1, len(pts)):
+        if acc[i] >= d or i == len(pts) - 1:
+            q = (d - acc[i-1])/max(1e-6, acc[i] - acc[i-1]); q = min(1.0, max(0.0, q))
+            x = pts[i-1][0] + (pts[i][0] - pts[i-1][0])*q; y = pts[i-1][1] + (pts[i][1] - pts[i-1][1])*q
+            dx, dy = pts[i-1][0] - pts[i][0], pts[i-1][1] - pts[i][1]; L = math.hypot(dx, dy) or 1
+            return (x, y), (dx/L, dy/L)
+    return pts[0], (0.0, 1.0)
+
+def _hand_key(hd, s):
+    return f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/>'
+
 def wrist_cuffs(c, pose, cx, oy, sleeve, cuff=SHIRT, trim=None, rings=0):
     """at each wrist of the line arm: the sleeve's end (a short band a little wider than the arm) and the shirt cuff
-    peeking out under it, the ball hand redrawn over its edge; trim = gold braid rings on the sleeve end"""
+    peeking out under it, each band laid ACROSS the arm at a fixed distance up the arm's own path from the hand (so it
+    wraps the arm in every pose), the ball hand redrawn over its edge; trim = gold braid rings on the sleeve end.
+    Returns [(hand key, svg)] per arm, to go right after that arm's own hand (the arm in front covers the other cuff)"""
     arms, s, f, g = _arms(c, pose, cx, oy)
-    out = ""
+    res = []
     for side, sh, m1, el, m2, hd in arms:
-        dx, dy = hd[0] - m2[0], hd[1] - m2[1]; L = math.hypot(dx, dy) or 1
-        u = (dx/L, dy/L)
+        path = _arm_path(sh, m1, el, m2, hd)
         hr = M.HAND_R*s
-        pc = (hd[0] - u[0]*(hr + 3.2*s), hd[1] - u[1]*(hr + 3.2*s))
-        ps = (hd[0] - u[0]*(hr + 11.5*s), hd[1] - u[1]*(hr + 11.5*s))
-        if cuff: out += _band_on(pc, u, 9.6*s, 7.0*s, cuff, s, 1.9, 2.0)
-        out += _band_on(ps, u, 11.6*s, 12.0*s, sleeve, s, 2.1, 3.0)
+        pc, uc = _at(path, hr + 3.2*s)
+        ps, us = _at(path, hr + 11.5*s)
+        out = ""
+        if cuff: out += _band_on(pc, uc, 9.6*s, 7.0*s, cuff, s, 1.9, 2.0)
+        out += _band_on(ps, us, 11.6*s, 12.0*s, sleeve, s, 2.1, 3.0)
         if trim:
             for k in range(rings):
-                q = (ps[0] + u[0]*(2.6 - 5.2*k)*s, ps[1] + u[1]*(2.6 - 5.2*k)*s)
+                q, u = _at(path, hr + (11.5 - 2.6 + 5.2*k)*s)
                 a = (q[0] - u[1]*10.2*s, q[1] + u[0]*10.2*s); b = (q[0] + u[1]*10.2*s, q[1] - u[0]*10.2*s)
                 out += f'<path d="M {a[0]:.1f} {a[1]:.1f} L {b[0]:.1f} {b[1]:.1f}" stroke="{trim}" stroke-width="{2.4*s:.1f}" stroke-linecap="butt"/>'
         else:
-            q = (ps[0] - u[0]*2.5*s, ps[1] - u[1]*2.5*s)
+            q, u = _at(path, hr + 14.0*s)
             a = (q[0] - u[1]*9.5*s, q[1] + u[0]*9.5*s); b = (q[0] + u[1]*9.5*s, q[1] - u[0]*9.5*s)
             out += f'<path d="M {a[0]:.1f} {a[1]:.1f} L {b[0]:.1f} {b[1]:.1f}" stroke="{mix(sleeve, INK, 0.45)}" stroke-width="{1.6*s:.1f}" opacity="0.8"/>'
-        out += f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{hr:.1f}" fill="{INK}"/>'
-    return out
+        out += _hand_key(hd, s)
+        res.append((_hand_key(hd, s), out))
+    return res
 
 def rolled_sleeves(c, pose, cx, oy, sleeve):
-    """a stoker's undershirt sleeves: a short sleeve over the top of each line arm, rolled up into a band"""
+    """a stoker's short sleeve rolled up: a short tube round the ROOT of each line arm (centred on the arm's first
+    segment, its top tucked into the shoulder), the arm line coming out of its open end, and the rolled band drawn
+    ACROSS the arm at the end. Returns [(hand key, svg)] per arm"""
     arms, s, f, g = _arms(c, pose, cx, oy)
-    out = ""
-    dk = mix(sleeve, INK, 0.25)
+    res = []
+    dk = mix(sleeve, INK, 0.25); lt = mix(sleeve, "#ffffff", 0.12)
     for side, sh, m1, el, m2, hd in arms:
-        dx, dy = m1[0] - sh[0], m1[1] - sh[1]; L = math.hypot(dx, dy) or 1
-        u = (dx/L, dy/L); nrm = (-u[1], u[0])
-        p = lambda d, o: (sh[0] + u[0]*d + nrm[0]*o, sh[1] + u[1]*d + nrm[1]*o)
-        body = [p(-10*s, -13*s), p(18*s, -11.5*s), p(18*s, 11.5*s), p(-10*s, 13*s)]
-        out += f'<path d="{P(body, True)}" fill="{sleeve}"/>'
-        out += line([p(-4*s, -12.6*s), p(18*s, -11.5*s)], s, INK, 2.2, 1.0) + line([p(-4*s, 12.6*s), p(18*s, 11.5*s)], s, INK, 2.2, 1.0)
-        out += _band_on(p(20*s, 0), u, 13.2*s, 10*s, mix(sleeve, "#ffffff", 0.10), s, 2.1, 3.5)
-        out += line([p(20*s, -11*s), p(20*s, 11*s)], s, dk, 1.6, 0.8)
-    return out
+        path = _arm_path(sh, m1, el, m2, hd)
+        total = path[1][-1]
+        q0, u0 = _at(path, total - 0.5*s)         # at the shoulder
+        L = 24*s
+        q1, u1 = _at(path, max(0.0, total - L))    # the sleeve's open end
+        n0 = (-u0[1], u0[0]); n1 = (-u1[1], u1[0])
+        r0, r1 = 10.5*s, 9.6*s
+        back = (q0[0] - u0[0]*7*s, q0[1] - u0[1]*7*s)
+        tube = [(back[0] + n0[0]*r0*0.8, back[1] + n0[1]*r0*0.8), (q0[0] + n0[0]*r0, q0[1] + n0[1]*r0),
+                (q1[0] + n1[0]*r1, q1[1] + n1[1]*r1), (q1[0] - n1[0]*r1, q1[1] - n1[1]*r1),
+                (q0[0] - n0[0]*r0, q0[1] - n0[1]*r0), (back[0] - n0[0]*r0*0.8, back[1] - n0[1]*r0*0.8)]
+        out = shape(tube, sleeve, s, 2.1)
+        out += line([(q0[0] + n0[0]*r0*0.3, q0[1] + n0[1]*r0*0.3), (q1[0] + n1[0]*r1*0.4, q1[1] + n1[1]*r1*0.4)], s, dk, 1.6, 0.5)
+        out += _band_on(q1, u1, 11.4*s, 9.0*s, lt, s, 2.1, 3.0)          # the roll, across the arm
+        qa, ua = _at(path, max(0.0, total - L - 1.5*s))
+        out += line([(qa[0] - ua[1]*9*s, qa[1] + ua[0]*9*s), (qa[0] + ua[1]*9*s, qa[1] - ua[0]*9*s)], s, dk, 1.5, 0.7)
+        res.append((_hand_key(hd, s), out))
+    return res
 
 def _legs(c, pose, cx, oy):
     """each stick leg's hip->ankle line exactly as make_characters draws it (rick_feet legs): (near, leg d, full d)"""
@@ -894,31 +974,20 @@ def trouser_stripes(c, pose, cx, oy, body, col=GOLD):
         body = body[:j] + stp + body[j:]
     return body
 
-def rag(c, pose, cx, oy, col="#b8432f", stripe="#efe3c8"):
-    """a red rag stuffed in the back pocket, hanging out past the back hip (drawn behind the torso)"""
-    cc = dict(c); seat = pose.startswith("seat_"); cc["leg_len"] = MO.same_height(c, seat)
-    g = MO.geom(cc, oy, cx); s = g["s"]; f = c.get("face_dir", 1); w, h, t = g["tw"], g["th"], g["top"]
-    bx, by = cx - f*w*0.44, t + h*0.80
-    pts = [(bx + f*6*s, by - 4*s), (bx - f*14*s, by - 6*s), (bx - f*22*s, by + 10*s), (bx - f*26*s, by + 30*s), (bx - f*18*s, by + 26*s),
-           (bx - f*15*s, by + 38*s), (bx - f*6*s, by + 30*s), (bx + f*2*s, by + 34*s), (bx + f*4*s, by + 12*s)]
-    out = shape(pts, col, s, 2.4)
-    out += line([(bx - f*12*s, by - 3*s), (bx - f*19*s, by + 24*s)], s, stripe, 2.6, 0.9)
-    out += line([(bx - f*4*s, by - 2*s), (bx - f*8*s, by + 26*s)], s, mix(col, INK, 0.4), 1.8, 0.8)
-    return out
-
 def dress(c, pose, cx, oy, body):
     """add what lies outside the torso: c["sleeves"] = ("wrist", sleeve, cuff, trim, rings) or ("rolled", sleeve);
-    c["stripe"] = a trouser stripe colour; c["rag"] = True. Cuffs and sleeves go in just before the head (so the head
-    still covers a hand raised beside it), the rag just before the torso"""
+    c["stripe"] = a trouser stripe colour. Each arm's cuff or sleeve goes in right after that arm's own hand (so the
+    arm drawn in front covers the other arm's cuff, and the head still covers a hand raised beside it)"""
     sl = c.get("sleeves")
     if sl:
-        if sl[0] == "wrist": svg = wrist_cuffs(c, pose, cx, oy, sl[1], sl[2], sl[3] if len(sl) > 3 else None, sl[4] if len(sl) > 4 else 0)
-        else: svg = rolled_sleeves(c, pose, cx, oy, sl[1])
-        k = body.find('<defs><radialGradient id="hg')
-        body = body[:k] + svg + body[k:] if k >= 0 else body + svg
-    if c.get("rag"):
-        k = body.find('<clipPath id="tc')
-        if k >= 0: body = body[:k] + rag(c, pose, cx, oy) + body[k:]
+        if sl[0] == "wrist": parts = wrist_cuffs(c, pose, cx, oy, sl[1], sl[2], sl[3] if len(sl) > 3 else None, sl[4] if len(sl) > 4 else 0)
+        else: parts = rolled_sleeves(c, pose, cx, oy, sl[1])
+        for key, svg in parts:
+            k = body.find(key)
+            if k >= 0: body = body[:k + len(key)] + svg + body[k + len(key):]
+            else:
+                k = body.find('<defs><radialGradient id="hg')
+                body = body[:k] + svg + body[k:] if k >= 0 else body + svg
     if c.get("stripe"):
         body = trouser_stripes(c, pose, cx, oy, body, c["stripe"])
     return body

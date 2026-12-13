@@ -169,7 +169,7 @@ const M = {
   goldHeap: () => once("goldHeap", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
   goldBar: () => once("goldBar", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 }))),
   // a big coin: less mirror than the bars, more glow, so its rim never goes dark and its face stays within about 10 %
-  coin: () => once("coin", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f6c236", metalness: 0.55, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.75, emissive: new THREE.Color("#a86a00"), emissiveIntensity: 0.32 }))),
+  coin: () => once("coin", () => goldShader(new THREE.MeshStandardMaterial({ color: "#d8981e", metalness: 0.85, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.9, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
   brass: () => once("brass", () => new THREE.MeshStandardMaterial({ color: "#d09a3e", metalness: 0.75, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.85 })),
   brassDk: () => once("brassDk", () => new THREE.MeshStandardMaterial({ color: "#9c6c2a", metalness: 0.65, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.7 })),
   steel: () => once("steel", () => new THREE.MeshStandardMaterial({ color: "#a9bad0", metalness: 0.82, roughness: 0.26, envMap: coolEnv(), envMapIntensity: 1.0 })),
@@ -259,11 +259,11 @@ const brushedTex = () => once("brushed", () => texOf(cvs(512, 512, (q) => {
 const SACK_V = { neck: 0.775, creaseBot: 0.68, belly: 0.385 };
 const sackTex = (variant: number) => once(`sackTex${variant}`, () => texOf(cvs(1536, 768, (q) => {
   const W = 1536, H = 768, R = rnd(variant * 97 + 13), Y = (v: number) => (1 - v) * H;
-  const base = new THREE.Color(["#e6c08a", "#dfb67e", "#e9c590", "#dcb07a"][variant % 4]);
+  const base = new THREE.Color(["#d9ac6c", "#d2a262", "#dcb274", "#cf9e5e"][variant % 4]);
   q.fillStyle = `#${base.getHexString()}`; q.fillRect(0, 0, W, H);
   // weave: long crossing lines, faint
-  q.lineWidth = 3; for (let y = 0; y < H; y += 22) { q.strokeStyle = `rgba(120,80,40,${0.07 + R() * 0.04})`; q.beginPath(); q.moveTo(0, y + R() * 3); q.lineTo(W, y + R() * 3); q.stroke(); }
-  for (let x = 0; x < W; x += 22) { q.strokeStyle = `rgba(255,240,210,${0.08 + R() * 0.05})`; q.beginPath(); q.moveTo(x + R() * 3, 0); q.lineTo(x + R() * 3, H); q.stroke(); }
+  q.lineWidth = 2; for (let y = 0; y < H; y += 26) { q.strokeStyle = `rgba(120,80,40,${0.035 + R() * 0.025})`; q.beginPath(); q.moveTo(0, y + R() * 3); q.lineTo(W, y + R() * 3); q.stroke(); }
+  for (let x = 0; x < W; x += 26) { q.strokeStyle = `rgba(255,240,210,${0.04 + R() * 0.03})`; q.beginPath(); q.moveTo(x + R() * 3, 0); q.lineTo(x + R() * 3, H); q.stroke(); }
   // gathered folds running down from the neck, fading out over the belly
   for (let i = 0; i < 16; i++) { const x = (i + R() * 0.6) * (W / 16), yb = Y(SACK_V.belly + 0.05 + R() * 0.1);
     const gr = q.createLinearGradient(0, Y(SACK_V.neck), 0, yb); gr.addColorStop(0, "rgba(110,66,30,0.32)"); gr.addColorStop(1, "rgba(110,66,30,0)");
@@ -284,16 +284,21 @@ const sackTex = (variant: number) => once(`sackTex${variant}`, () => texOf(cvs(1
 /** the red runner: red pile with a worn, paler walking path down the middle, threadbare patches along the edges and a
  *  grubby foot at the door end (u across, v along; v = 0 at the door end) */
 const runnerTex = () => once("runner", () => texOf(cvs(256, 1024, (q) => {
-  const R = rnd(55); q.fillStyle = "#b31f30"; q.fillRect(0, 0, 256, 1024);
-  for (let i = 0; i < 26; i++) { const y = R() * 1024, h = 20 + R() * 60; q.fillStyle = R() < 0.5 ? "rgba(140,14,30,0.25)" : "rgba(210,60,70,0.16)"; q.fillRect(0, y, 256, h); }
-  // the walking path: a soft pale band, wider and paler near the door end
-  for (let y = 0; y < 1024; y += 8) { const t = y / 1024, w = 70 + 30 * t + Math.sin(y * 0.02) * 10, a = 0.12 + 0.12 * t;
-    const gr = q.createLinearGradient(128 - w, 0, 128 + w, 0); gr.addColorStop(0, "rgba(236,150,140,0)"); gr.addColorStop(0.5, `rgba(236,150,140,${a})`); gr.addColorStop(1, "rgba(236,150,140,0)"); q.fillStyle = gr; q.fillRect(128 - w, y, 2 * w, 8); }
-  // threadbare edges: long irregular pale strips hugging both edges
-  for (const side of [0, 1]) for (let i = 0; i < 6; i++) { const y = R() * 960, h = 60 + R() * 140, w = 10 + R() * 16, x = side ? 256 - w : 0;
-    const gr = q.createLinearGradient(side ? 256 : 0, 0, side ? 256 - w * 1.6 : w * 1.6, 0); gr.addColorStop(0, "rgba(226,176,150,0.55)"); gr.addColorStop(1, "rgba(226,176,150,0)"); q.fillStyle = gr; q.fillRect(side ? x - w * 0.6 : 0, y, w * 1.6, h); }
+  const R = rnd(55); q.fillStyle = "#b01e2f"; q.fillRect(0, 0, 256, 1024);
+  // pile: a few big soft tone patches (no stripes)
+  for (let i = 0; i < 10; i++) { const x = R() * 256, y = R() * 1024, rr = 60 + R() * 90; const gr = q.createRadialGradient(x, y, 0, x, y, rr);
+    const c = R() < 0.5 ? "120,10,26" : "214,64,72"; gr.addColorStop(0, `rgba(${c},0.22)`); gr.addColorStop(1, `rgba(${c},0)`); q.fillStyle = gr; q.fillRect(x - rr, y - rr, 2 * rr, 2 * rr); }
+  // dark edges (pile flattened less at the sides)
+  { const gr = q.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, "rgba(70,0,14,0.35)"); gr.addColorStop(0.16, "rgba(70,0,14,0)"); gr.addColorStop(0.84, "rgba(70,0,14,0)"); gr.addColorStop(1, "rgba(70,0,14,0.35)"); q.fillStyle = gr; q.fillRect(0, 0, 256, 1024); }
+  // the walking path: a soft pale wavering band, paler towards the door end (canvas bottom)
+  for (let y = 0; y < 1024; y += 4) { const t = y / 1024, cx = 128 + Math.sin(y * 0.006) * 14, w = 58 + 22 * t, a = 0.2 + 0.2 * t;
+    const gr = q.createLinearGradient(cx - w, 0, cx + w, 0); gr.addColorStop(0, "rgba(232,140,128,0)"); gr.addColorStop(0.5, `rgba(232,140,128,${a})`); gr.addColorStop(1, "rgba(232,140,128,0)"); q.fillStyle = gr; q.fillRect(cx - w, y, 2 * w, 4); }
+  // threadbare edges: long irregular pale wedges biting in from both edges
+  for (const side of [0, 1]) for (let i = 0; i < 5; i++) { const y = 60 + R() * 880, h = 90 + R() * 150, d = 16 + R() * 20;
+    q.fillStyle = "rgba(230,170,140,0.45)"; q.beginPath(); const e = side ? 256 : 0, sgn = side ? -1 : 1;
+    q.moveTo(e, y); q.quadraticCurveTo(e + sgn * d, y + h * 0.3, e + sgn * d * 0.6, y + h * 0.6); q.quadraticCurveTo(e + sgn * d * 0.3, y + h * 0.85, e, y + h); q.closePath(); q.fill(); }
   // grubby door end
-  { const gr = q.createLinearGradient(0, 1024, 0, 820); gr.addColorStop(0, "rgba(70,30,24,0.42)"); gr.addColorStop(1, "rgba(70,30,24,0)"); q.fillStyle = gr; q.fillRect(0, 820, 256, 204); }
+  { const gr = q.createLinearGradient(0, 1024, 0, 800); gr.addColorStop(0, "rgba(60,24,20,0.45)"); gr.addColorStop(1, "rgba(60,24,20,0)"); q.fillStyle = gr; q.fillRect(0, 800, 256, 224); }
 }), true, false));
 /** the end panel of a shelf: painted iron with the clerk's chalk tally (long strokes in fives) and a chalked word */
 const tallyTex = (seed: number, word: string) => once(`tally${seed}${word}`, () => texOf(cvs(256, 1024, (q) => {
@@ -316,20 +321,20 @@ const ledgerTex = () => once("ledger", () => texOf(cvs(1024, 640, (q) => {
   // three columns per page (date | name | ounces) with a ruled gap between the date and the name
   const pg = [{ x0: 48, x1: 452 }, { x0: 586, x1: 976 }];
   q.strokeStyle = "rgba(70,110,190,0.45)"; q.lineWidth = 2;
-  for (const p of pg) for (let y = 120; y < 600; y += 38) { q.beginPath(); q.moveTo(p.x0 - 8, y); q.lineTo(p.x1 + 8, y); q.stroke(); }
+  for (const p of pg) for (let y = 160; y < 600; y += 40) { q.beginPath(); q.moveTo(p.x0 - 8, y); q.lineTo(p.x1 + 8, y); q.stroke(); }
   q.strokeStyle = "rgba(200,40,40,0.7)"; q.lineWidth = 3;
   for (const x of [134, 139, 588 + 88, 593 + 88]) { q.beginPath(); q.moveTo(x, 76); q.lineTo(x, 596); q.stroke(); }
   q.fillStyle = "#3a2414"; q.textBaseline = "alphabetic"; q.font = `bold 30px ${SERIF}`; q.textAlign = "center";
   q.fillText("GOLDEN FLEECE BANK", 250, 58, 380); q.fillText("DEPOSITS  1871", 781, 58, 360);
-  q.font = `italic 23px ${SERIF}`; q.fillStyle = "#2a1d40";
-  const row = (p: { x0: number; x1: number }, i: number, d: string, w: string, oz: string, dateW: number) => { const y = 150 + i * 38;
+  q.font = `italic 27px ${SERIF}`; q.fillStyle = "#2a1d40";
+  const row = (p: { x0: number; x1: number }, i: number, d: string, w: string, oz: string, dateW: number) => { const y = 152 + i * 40;
     q.textAlign = "left"; if (d) q.fillText(d, p.x0, y, dateW - 14); q.fillText(w, p.x0 + dateW, y, (oz ? p.x1 - 108 : p.x1) - (p.x0 + dateW));
     if (oz) { q.textAlign = "right"; q.fillText(oz, p.x1, y, 100); } };
   const L: [string, string, string][] = [["June 2", "Whitmore, S. P.", "1,240 oz"], ["June 3", "Whitmore, S. P.", "980 oz"], ["June 5", "Whitmore, S. P.", "2,115 oz"], ["June 7", "Whitmore, S. P.", "1,760 oz"], ["June 9", "Gold dust, 40 sacks", "3,200 oz"], ["June 10", "Bars, 60", "24,000 oz"], ["June 12", "Nuggets, case", "412 oz"]];
   L.forEach(([d, w, oz], i) => row(pg[0], i, d, w, oz, 98));
   const R: [string, string, string][] = [["June 13", "Whitmore, S. P.", "2,030 oz"], ["June 14", "Contract of Carriage", ""], ["", "Fastest boat to the Mint", ""], ["", "$500 the trip", ""], ["", "$100 bonus each trip", ""], ["", "Total in vault", "41,640 oz"]];
   R.forEach(([d, w, oz], i) => row(pg[1], i, d, w, oz, 102));
-  q.strokeStyle = "#2a1d40"; q.lineWidth = 3; q.beginPath(); q.moveTo(870, 356); q.lineTo(976, 356); q.moveTo(870, 362); q.lineTo(976, 362); q.stroke();
+  q.strokeStyle = "#2a1d40"; q.lineWidth = 3; q.beginPath(); q.moveTo(856, 366); q.lineTo(976, 366); q.moveTo(856, 372); q.lineTo(976, 372); q.stroke();
 }), true, false));
 /** a 4-point star glint (additive) */
 const glintTex = () => once("glint", () => { const t = texOf(cvs(128, 128, (q) => {
@@ -417,7 +422,7 @@ function barGeo() {
   });
 }
 /** a big cartoon coin (about 2.5 x a real double eagle): a solid disc with a rounded edge */
-const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.118, 0], [0.128, 0.006], [0.13, 0.013], [0.128, 0.02], [0.118, 0.026], [0.0001, 0.026]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
+const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.118, 0], [0.128, 0.006], [0.13, 0.013], [0.128, 0.02], [0.116, 0.026], [0.08, 0.029], [0.0001, 0.03]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
 
 /** a smooth gold nugget (props2's lumpy ball, in the vault's gold) */
 function nug(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
@@ -455,11 +460,9 @@ function vaultDoor() {
   // the polished face inside the band: brushed steel, long straight horizontal streaks (no rings anywhere)
   { const f = new THREE.Mesh(new THREE.CircleGeometry(0.85, 72), new THREE.MeshStandardMaterial({ map: brushedTex(), color: "#ffffff", metalness: 0.7, roughness: 0.32, envMap: coolEnv(), envMapIntensity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 }));
     f.position.z = 0.1356; f.userData.noInk = true; D.add(f); }
-  // one smooth low boss under the wheel (a single soft dome, so the ink draws one outline, not a ring of steps)
-  { const b = lathe(faceZ(D, 0, 0, 0.13), [[0.3, 0], [0.29, 0.02], [0.25, 0.045], [0.18, 0.062], [0.09, 0.07], [0, 0.072]], S, 48); b.userData.noInk = true; }
   // the handwheel
   const W = g(); W.position.z = 0.2; D.add(W);
-  { const h = lathe(faceZ(W, 0, 0, 0), [[0, 0], [0.17, 0], [0.165, 0.04], [0.15, 0.08], [0.125, 0.13], [0.09, 0.17], [0.045, 0.195], [0, 0.2]], B, 40); h.userData.noInk = true; }
+  { const h = lathe(faceZ(W, 0, 0, -0.065), [[0, 0], [0.2, 0], [0.195, 0.05], [0.175, 0.11], [0.14, 0.17], [0.09, 0.215], [0.045, 0.24], [0, 0.245]], B, 48); h.userData.noInk = true; }
   const rim = mesh(new THREE.TorusGeometry(0.52, 0.042, 14, 72), B); rim.position.z = 0.16; W.add(rim);
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2;
     const sp = mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.56, 12), B); sp.position.set(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.16); sp.rotation.z = a - Math.PI / 2; W.add(sp);
@@ -521,7 +524,7 @@ function barPile(G: Gold, p: THREE.Object3D, x0: number, x1: number, y: number, 
       for (let i = 0; i < m; i++) G.bars.add(p, x0 + (x1 - x0 - w) / 2 + 0.155 + i * 0.31 + (r() - 0.5) * 0.01, y + l * 0.086, z + (r() - 0.5) * 0.008, 0, (r() - 0.5) * 0.03, 0); } });
 }
 /** a heap of coins in the cartoon manner: ONE smooth sculpted gold mound (a main hump and two soft lobes), with only a
- *  handful (5-8) of big coins lying on its slopes, one or two standing on edge, and two or three loose ones on the floor.
+ *  handful (5-8) of big coins lying flush on its slopes and two loose ones on the floor.
  *  The coins are not inked and their faces sit within about 10 % of their rims: the heap reads as one shining mass with
  *  a few solid discs on it, never as a pattern of rings */
 function coinHeap(G: Gold, p: THREE.Object3D, x: number, z: number, R: number, H: number, seed: number, nCoins = 7) {
@@ -540,7 +543,7 @@ function coinHeap(G: Gold, p: THREE.Object3D, x: number, z: number, R: number, H
     if (y < 0.03 || placed.some(([pu, pv]) => Math.hypot(pu - u, pv - v) < 0.3)) continue;
     placed.push([u, v]); i++;
     const n = new THREE.Vector3(-(h(u + e, v) - h(u - e, v)) / (2 * e), 1, -(h(u, v + e) - h(u, v - e)) / (2 * e)).normalize();
-    const stand = i % 4 === 1, q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(stand ? 1.3 : (r() - 0.5) * 0.3, r() * 6, 0)));
+    const stand = false, q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * 6, 0)));
     G.coins.addQ(p, new THREE.Vector3(x + u, y - (stand ? 0.05 : 0.008), z + v), q, 1); }
   for (let i = 0; i < 2; i++) { const a = seed * 1.3 + i * 2.4, d = R * (1.08 + 0.12 * i); G.coins.add(p, x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, r() * 6, 0, 0.9); }
   G.glints.push(new THREE.Vector3(x - R * 0.1, H * 1.0, z + R * 0.15), new THREE.Vector3(x + R * 0.45, H * 0.55, z + R * 0.45));
@@ -595,52 +598,48 @@ function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], 
  *  hoof bands, a curl of tail. Long carved lines suggest the locks of wool. In the x-y plane facing +z, about 1.15 wide */
 function fleeceEmblem() {
   const F = g(), m = M.gold(), m2 = M.goldHeap(), TAU = Math.PI * 2;
-  const ex = (sh: THREE.Shape, d: number, mat: THREE.Material = m, bv = 0.022, bend = 0) => {
+  const ex = (par: THREE.Object3D, sh: THREE.Shape, d: number, mat: THREE.Material = m, bv = 0.022, bend = 0) => {
     const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 3, curveSegments: 14 }); geo.translate(0, 0, -d / 2);
     if (bend) { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i); P.setZ(i, P.getZ(i) - bend * x * x); } geo.computeVertexNormals(); }
-    const o = mesh(geo, mat); F.add(o); return o; };
-  // the bar, its finials and the brackets that hold it off the cartouche
+    const o = mesh(geo, mat); par.add(o); return o; };
+  // the bar, its finials
   { const b = mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.0, 18), m2); b.rotation.z = Math.PI / 2; b.position.set(0, 0.27, 0.03); F.add(b);
     for (const sx of [-1, 1]) { const f = mesh(new THREE.SphereGeometry(0.05, 18, 12), m2); f.scale.set(1.2, 0.9, 0.9); f.position.set(sx * 0.53, 0.27, 0.03); F.add(f); } }
-  // the body: a sagging hide with a big-lobed fleece edge, bent back at both ends as if wrapped round
-  { const sh = new THREE.Shape(), N = 90;
-    for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, k = 1 + 0.07 * Math.max(0, Math.sin(a * 8 + 0.4)), px = Math.cos(a) * 0.42 * k, py = Math.sin(a) * 0.15 * k - 0.07 * Math.cos(a) ** 2 + 0.03;
+  // the body: a fat bean of fleece with a big-lobed edge, lifted in the middle by the sling so both ends droop
+  const sag = (x: number) => -0.11 * (x / 0.4) ** 2;
+  { const sh = new THREE.Shape(), N = 120;
+    for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, k = 1 + 0.16 * Math.abs(Math.sin(a * 6)), px = Math.cos(a) * 0.38 * (1 + 0.07 * Math.abs(Math.sin(a * 6))), py = Math.sin(a) * 0.13 * k + sag(px) + 0.02;
       if (i) sh.lineTo(px, py); else sh.moveTo(px, py); }
-    const o = ex(sh, 0.07, m, 0.03, 0.25); o.position.set(0.02, 0, 0); }
-  // locks of wool: long carved curving lines over the body (lines, never dots)
-  for (let i = 0; i < 5; i++) { const x0 = -0.3 + i * 0.15, pts: V3[] = [];
-    for (let k = 0; k <= 8; k++) { const t = k / 8, y = 0.1 - t * 0.2, x = x0 + 0.04 * Math.sin(t * 5 + i); pts.push([x, y, 0.072 - 0.25 * x * x]); }
-    tube(F, pts, 0.008, m2, 20); }
-  // the sling round its middle up over the bar
-  { const sh = new THREE.Shape(); sh.moveTo(-0.075, -0.17); sh.lineTo(0.075, -0.17); sh.lineTo(0.05, 0.3); sh.lineTo(-0.05, 0.3); sh.closePath(); const o = ex(sh, 0.035, m2, 0.012); o.position.z = 0.09; }
-  // four hanging legs (front pair under the head side, hind pair to the right), each with a hoof band
-  for (const [lx, ang, len] of [[-0.27, 0.12, 0.3], [-0.15, -0.04, 0.27], [0.17, 0.05, 0.28], [0.3, -0.13, 0.31]] as [number, number, number][]) {
-    const L = new THREE.Shape(); L.moveTo(-0.05, 0); L.lineTo(0.05, 0); L.quadraticCurveTo(0.035, -len * 0.5, 0.032, -len * 0.82); L.lineTo(0.045, -len); L.lineTo(-0.04, -len); L.lineTo(-0.032, -len * 0.82); L.quadraticCurveTo(-0.035, -len * 0.5, -0.05, 0); L.closePath();
-    const o = ex(L, 0.05, m, 0.014); o.position.set(lx, -0.06, 0.0 - 0.25 * lx * lx); o.rotation.z = ang;
-    const hf = mesh(new THREE.BoxGeometry(0.085, 0.022, 0.07), m2); hf.position.set(0, -len * 0.82 - 0.01, 0); o.add(hf); }
-  // the tail: one fat curl at the right
-  { const t = new THREE.Shape(); t.moveTo(0.38, 0.06); t.quadraticCurveTo(0.56, 0.08, 0.55, -0.1); t.quadraticCurveTo(0.54, -0.2, 0.47, -0.17); t.quadraticCurveTo(0.5, -0.06, 0.38, -0.05); t.closePath(); const o = ex(t, 0.05, m, 0.018); o.position.z = -0.03; }
-  // the head, hanging down at the left: broad brow, a short blunt wedge of a muzzle
-  const Hd = g(); Hd.position.set(-0.43, 0.0, 0.04); Hd.rotation.z = -0.25; F.add(Hd);
-  { const sh = new THREE.Shape(); sh.moveTo(0.06, 0.1); sh.quadraticCurveTo(-0.08, 0.14, -0.12, 0.02); sh.quadraticCurveTo(-0.15, -0.12, -0.12, -0.2); sh.quadraticCurveTo(-0.08, -0.26, -0.0, -0.25); sh.quadraticCurveTo(0.06, -0.22, 0.07, -0.12); sh.quadraticCurveTo(0.1, 0.0, 0.06, 0.1); sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 4, curveSegments: 14 }); geo.translate(0, 0, -0.04); Hd.add(mesh(geo, m)); }
-  // a blunt muzzle pad (a soft wedge), a mouth line, a closed-lid eye (a single arc), a leaf ear
-  { const mz = mesh(new THREE.SphereGeometry(0.075, 20, 14), m); mz.scale.set(1.05, 0.7, 0.75); mz.position.set(-0.04, -0.2, 0.05); Hd.add(mz); }
-  tube(Hd, [[-0.08, -0.235, 0.1], [-0.04, -0.25, 0.105], [0.0, -0.235, 0.1]], 0.007, M.brassDk(), 8);
-  tube(Hd, [[-0.095, -0.06, 0.085], [-0.065, -0.08, 0.095], [-0.03, -0.065, 0.088]], 0.009, M.navy(), 10);
-  tube(Hd, [[-0.1, -0.035, 0.08], [-0.065, -0.045, 0.09], [-0.025, -0.038, 0.084]], 0.006, M.brassDk(), 10);
-  { const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.5, 0.55, 0.5); ear.position.set(0.1, -0.02, 0.02); ear.rotation.z = -0.6; Hd.add(ear); }
-  // forelock: three big lobes of fleece over the brow
-  for (const [fx, fy, fs] of [[-0.07, 0.08, 0.05], [-0.0, 0.11, 0.055], [-0.11, 0.03, 0.042]] as V3[]) { const c = mesh(new THREE.SphereGeometry(fs, 16, 12), m2); c.scale.set(1.1, 0.85, 0.8); c.position.set(fx, fy, 0.05); Hd.add(c); }
-  // the horn: a tight spiral whose turns overlap (no open hole) over a solid boss, wrapped against the side of the head
-  { const pts: THREE.Vector3[] = [], n = 40;
-    for (let i = 0; i <= n; i++) { const t = i / n, a = 1.9 - t * TAU * 1.15, rr = 0.085 * (1 - 0.72 * t); pts.push(new THREE.Vector3(0.045 + Math.cos(a) * rr, 0.0 + Math.sin(a) * rr, 0.08 + 0.02 * t)); }
+    ex(F, sh, 0.09, m, 0.035, 0.22); }
+  // one long fold line along the hide (a line, never dots)
+  { const pts: V3[] = []; for (let k = 0; k <= 16; k++) { const x = -0.28 + (k / 16) * 0.56; pts.push([x, sag(x) + 0.0 + 0.01 * Math.sin(k * 1.3), 0.085 - 0.22 * x * x]); } tube(F, pts, 0.008, m2, 40); }
+  // the sling: a narrow strap round the hide's middle up to the bar
+  { const sh = new THREE.Shape(); sh.moveTo(-0.03, -0.12); sh.lineTo(0.03, -0.12); sh.lineTo(0.024, 0.29); sh.lineTo(-0.024, 0.29); sh.closePath(); const o = ex(F, sh, 0.02, M.brassDk(), 0.01); o.position.z = 0.1; }
+  // four limp legs dangling (front pair near the head, hind pair at the right): slim, a knee, a dark hoof band
+  for (const [lx, ang, len] of [[-0.27, 0.32, 0.27], [-0.16, 0.1, 0.25], [0.17, -0.12, 0.25], [0.28, -0.34, 0.28]] as [number, number, number][]) {
+    const L = new THREE.Shape(); L.moveTo(-0.04, 0.03); L.lineTo(0.04, 0.03); L.quadraticCurveTo(0.03, -len * 0.4, 0.022, -len * 0.55); L.lineTo(0.03, -len * 0.86); L.lineTo(0.034, -len);
+    L.lineTo(-0.024, -len); L.lineTo(-0.02, -len * 0.86); L.lineTo(-0.026, -len * 0.55); L.quadraticCurveTo(-0.035, -len * 0.4, -0.04, 0.03); L.closePath();
+    const o = ex(F, L, 0.035, m, 0.012); o.position.set(lx, sag(lx) - 0.07, -0.22 * lx * lx); o.rotation.z = ang;
+    const hf = mesh(new THREE.BoxGeometry(0.066, 0.03, 0.06), M.brassDk()); hf.position.set(0.005, -len * 0.93, 0); o.add(hf); }
+  // the tail: one fat lobe at the right end
+  { const t = new THREE.Shape(); t.moveTo(0.33, -0.02); t.quadraticCurveTo(0.5, -0.04, 0.47, -0.19); t.quadraticCurveTo(0.44, -0.27, 0.39, -0.22); t.quadraticCurveTo(0.42, -0.12, 0.32, -0.1); t.closePath(); const o = ex(F, t, 0.05, m, 0.018); o.position.z = -0.04; }
+  // the head in profile, hanging down at the left: rounded brow, a Roman nose to a short blunt muzzle, a closed eye,
+  // a hanging ear, two big lobes of forelock and the horn curled tight round the ear (a solid spiral over a boss)
+  const Hd = g(); Hd.position.set(-0.43, -0.1, 0.02); Hd.rotation.z = 0.95; F.add(Hd);
+  { const sh = new THREE.Shape(); sh.moveTo(0.09, 0.07); sh.quadraticCurveTo(0.0, 0.13, -0.1, 0.07); sh.quadraticCurveTo(-0.19, 0.03, -0.215, -0.05); sh.quadraticCurveTo(-0.22, -0.11, -0.17, -0.115);
+    sh.quadraticCurveTo(-0.1, -0.12, -0.04, -0.09); sh.quadraticCurveTo(0.06, -0.08, 0.1, -0.03); sh.quadraticCurveTo(0.12, 0.03, 0.09, 0.07); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.025, bevelSegments: 4, curveSegments: 16 }); geo.translate(0, 0, -0.035); Hd.add(mesh(geo, m)); }
+  tube(Hd, [[-0.11, 0.0, 0.075], [-0.085, -0.02, 0.08], [-0.055, -0.005, 0.076]], 0.01, M.navy(), 10);
+  tube(Hd, [[-0.2, -0.095, 0.06], [-0.17, -0.1, 0.066], [-0.14, -0.09, 0.064]], 0.006, M.brassDk(), 8);
+  { const ear = mesh(new THREE.SphereGeometry(0.055, 16, 12), m); ear.scale.set(1.5, 0.5, 0.45); ear.position.set(0.06, -0.075, 0.05); ear.rotation.z = 0.5; Hd.add(ear); }
+  for (const [fx, fy, fs] of [[-0.05, 0.09, 0.048], [0.01, 0.105, 0.052]] as V3[]) { const c = mesh(new THREE.SphereGeometry(fs, 16, 12), m2); c.scale.set(1.15, 0.8, 0.75); c.position.set(fx, fy, 0.03); Hd.add(c); }
+  { const pts: THREE.Vector3[] = [], n = 40, cx = 0.045, cy = 0.0;
+    for (let i = 0; i <= n; i++) { const t = i / n, a = 2.2 - t * TAU * 1.1, rr = 0.075 * (1 - 0.7 * t); pts.push(new THREE.Vector3(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 0.075 + 0.015 * t)); }
     const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 60, 1, 12, false), P = geo.attributes.position;
-    for (let i = 0; i <= 60; i++) { const t = i / 60, c = curve.getPointAt(t), rad = 0.042 * (1 - t) + 0.022 * t;
+    for (let i = 0; i <= 60; i++) { const t = i / 60, c = curve.getPointAt(t), rad = 0.036 * (1 - t) + 0.02 * t;
       for (let j = 0; j <= 12; j++) { const k = i * 13 + j, v = new THREE.Vector3().fromBufferAttribute(P, k).sub(c).multiplyScalar(rad); P.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z); } }
     geo.computeVertexNormals(); Hd.add(mesh(geo, m2));
-    const boss = mesh(new THREE.SphereGeometry(0.05, 16, 12), m2); boss.scale.set(1, 1, 0.6); boss.position.set(0.045, 0.0, 0.09); Hd.add(boss);
-    const tip = mesh(new THREE.SphereGeometry(0.022, 10, 8), m2); tip.position.copy(curve.getPointAt(1)); Hd.add(tip); }
+    const boss = mesh(new THREE.SphereGeometry(0.042, 16, 12), m2); boss.scale.set(1, 1, 0.6); boss.position.set(cx, cy, 0.08); Hd.add(boss); }
   return F;
 }
 function ramHead(withRibbon = true) {
@@ -727,7 +726,7 @@ function ledgerDesk(lights: THREE.PointLight[], flames: THREE.Mesh[]) {
   for (const sx of [-1, 1]) box(Lg, 0.37, 0.036, 0.46, M.paper(), sx * 0.225, 0.016, 0, 0.006);
   const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.46, 32, 1), new THREE.MeshStandardMaterial({ map: ledgerTex(), roughness: 0.85 }));
   { const P = sp.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const u = Math.abs(P.getX(i)) / 0.41; P.setZ(i, -0.012 * Math.exp(-u * u * 60) + 0.006 * Math.min(1, u * 1.5)); } sp.geometry.computeVertexNormals(); }
-  sp.rotation.x = -Math.PI / 2; sp.position.y = 0.062; Lg.add(sp);
+  sp.rotation.x = -Math.PI / 2; sp.position.y = 0.062; sp.userData.noInk = true; Lg.add(sp);
   tube(Lg, [[0.0, 0.07, -0.22], [0.02, 0.06, 0.0], [0.05, 0.02, 0.27], [0.06, -0.08, 0.3]], 0.008, M.velvet(), 12);
   // gallery shelf at the back with inkwell, quill and lamp
   box(G, 1.5, 0.05, 0.2, oak, 0, 1.0, -0.22, 0.01); box(G, 1.5, 0.12, 0.03, dk, 0, 1.05, -0.315, 0.008);
@@ -1214,10 +1213,10 @@ export function goldenFleeceVault() {
     // violet shade pooled between and under the sacks
     floorDecal(H, softTex(), -2.3, -1.6, 2.2, 1.9, "#3b2d63", 0.5);
     spilledSack(H, -1.45, -1.35, -0.35);
-    hangingLantern(V, -2.6, 1.55, -2.43, lights, flames, 1.8); }
+    hangingLantern(V, -2.6, 1.55, -2.43, lights, flames, 2.6); }
   // a broom leaning on the right-hand pilaster, a coat on its peg over the desk, the ledger trolley and the nugget cage
   { const b = broom(); b.position.set(2.62, 0, -5.28); b.rotation.set(0.0, -Math.PI / 2 + 0.3, 0.0, "YXZ"); b.rotation.x = 0; b.rotation.z = 0; const tilt = g(); tilt.position.copy(b.position); tilt.rotation.z = -0.2; V.add(tilt); b.position.set(0, 0, 0); tilt.add(b); }
-  { const c = coatOnPeg(); c.position.set(A - 0.01, 2.22, -2.08); c.rotation.y = -Math.PI / 2; V.add(c); }
+  { const c = coatOnPeg(); c.position.set(A - 0.01, 2.3, -2.28); c.rotation.y = -Math.PI / 2; V.add(c); }
   { const t = ledgerTrolley(); t.position.set(1.95, 0, -2.85); t.rotation.y = Math.PI / 2 + 0.35; V.add(t); }
   { const c = nuggetCage(); c.position.set(A - 0.3, 0, -4.38); c.rotation.y = -Math.PI / 2; V.add(c); }
 
