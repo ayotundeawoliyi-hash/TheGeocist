@@ -308,6 +308,26 @@ CAST = [
          hat=SD.miner_hair(), torso_extra=SD.miner_coat("#6a3fa0", -1), eyes=MO.eyes_plain, sleeves=("wrist", "#4a2b7a", "#f4efe4"),
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
 ]
+# ---------------- extras: passengers, deckhands and townsmen (more people about, like Rick's busy scenes) ----------------
+XF = ["neutral", "smile", "oh", "content", "big_laugh", "wow"]
+XP = ["rest", "wave", "cross", "hips", "point"] + MO.WALK
+CAST += [
+    dict(id="x1", rest=(0.0, 0.0), mouth="flat", look="content", seed=521, face_dir=1, torso="#2f4f7a", pants="#2a2f3f", build="regular", scale=S,
+         hat=SD.rival_hair("#7a4a2c"), torso_extra=SD.owner_suit("#2f4f7a", 1, waist="#22344f", pants="#2a2f3f", tie="#c8392b"), eyes=MO.eyes_plain,
+         sleeves=("wrist", "#2f4f7a", "#f4efe4"), show="wave", poses=XP, faces=XF, talk=False),
+    dict(id="x2", rest=(0.0, 0.0), mouth="flat", look="smile", seed=522, face_dir=1, torso="#3f8f6a", pants="#33303a", build="slim", scale=S,
+         hat=SD.stoker_spiky("#2a2430"), torso_extra=SD.stoker_shirt("#3f8f6a", 1, "#5a3a26", "#33303a", seed=2, style="henley"), eyes=MO.eyes_round,
+         sleeves=("rolled", "#3f8f6a"), show="wave", poses=XP, faces=XF, talk=False),
+    dict(id="x3", rest=(0.0, 0.0), mouth="flat", look="content", seed=523, face_dir=-1, torso="#4f6b3a", pants="#2f3328", build="chubby", scale=S,
+         hat=SD.eng_hair("#c4622d"), torso_extra=SD.owner_suit("#4f6b3a", -1, waist="#3a4f2a", pants="#2f3328", tie="#e2b13c"), eyes=MO.eyes_plain,
+         sleeves=("wrist", "#4f6b3a", "#f4efe4"), show="hips", poses=XP, faces=XF, talk=False),
+    dict(id="x4", rest=(0.0, 0.0), mouth="flat", look="smile", seed=524, face_dir=-1, torso="#d9b44a", pants="#3e5f8a", build="stocky", scale=S,
+         hat=SD.stoker_bowl("#d9b860"), torso_extra=SD.overalls("#d9b44a", "#3e5f8a", -1), eyes=MO.eyes_round,
+         sleeves=("wrist", "#d9b44a", None), show="cross", poses=XP, faces=XF, talk=False),
+    dict(id="x5", rest=(0.0, 0.0), mouth="flat", look="content", seed=525, face_dir=1, torso="#b0503a", pants="#2e2a33", build="regular", scale=S,
+         hat=SD.owner_hair("#6a6a72"), torso_extra=SD.stoker_shirt("#b0503a", 1, "#2a3b5c", "#2e2a33", belt="#2c211c", seed=3, style="collar"), eyes=MO.eyes_plain,
+         sleeves=("rolled", "#b0503a"), show="point", poses=XP, faces=XF, talk=False),
+]
 # Rick's railroad legs: thin sticks close at the hip, a soft forward knee, and a short flat foot on the ground
 # (the user: flat and short, about an eighth of a head width, a small round heel)
 for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.13, toe_down=0, heel_r=0.45, hip=0.11, ankle=0.17, knee_bow=7, leg_w=11.0)
