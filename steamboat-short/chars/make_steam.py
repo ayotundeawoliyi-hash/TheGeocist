@@ -78,7 +78,8 @@ def _eye_bottom_mouth_top(svg, x, y, W, H):
     ye = y + H*R.EYE_Y
     n = len(rows); i0, i1 = int((ye - 0.07*W - y0)*k), int((ye + 0.07*W - y0)*k)
     hits = [j for j in range(max(0, i0), min(n, i1)) if rows[j]]
-    i = hits[0] if hits else int((ye - y0)*k)                    # the eyes' ink nearest the eye line
+    yi = int((ye - y0)*k)
+    i = min(hits, key=lambda j: abs(j - yi)) if hits else yi    # the eyes' ink nearest the eye line
     while i < n and rows[i]: i += 1
     eb = y0 + i/k
     while i < n and not rows[i]: i += 1
@@ -119,10 +120,13 @@ def dark_moustache(x, y, W, H, s, f, face_fn=None):
         eb, mt, mb = _eye_bottom_mouth_top(face_svg, x, y, W, H)
         my = max(my, eb + 0.15*E - top)
         need = my + bot + 0.035*W
-        if mt is not None and mt < need:                        # lower this face's mouth to clear the moustache,
-            keep = R.MOUTH_DROP                                 # never closer than 0.07 W to the chin's ink
-            room = (_chin_y(512, x, y, W, H, f) - 0.07*W - mb)/E
-            R.MOUTH_DROP = keep + max(0.0, min(0.40, (need - mt)/E + 0.01, room))
+        if mt is not None:                                      # lower this face's mouth to clear the moustache,
+            keep = R.MOUTH_DROP                                 # but never closer than 0.07 W to the chin's ink
+            room = (_chin_y(512, x, y, W, H, f) - 0.07*W - mb)/E   # (a big open mouth that would be is raised)
+            want = max(0.0, (need - mt)/E + 0.01) if mt < need else 0.0
+            delta = max(-keep, min(0.40, want, room))
+        if mt is not None and abs(delta) > 0.005:
+            R.MOUTH_DROP = keep + delta
             try: face_svg = face_fn(x, y, W, H, s, f)
             finally: R.MOUTH_DROP = keep
     out = face_svg

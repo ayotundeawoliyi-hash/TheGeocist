@@ -11,7 +11,8 @@ const put = (ctx: Ctx, o: { glow?: number; wreck?: boolean }) => {
   console.log(`queen ${o.wreck ? "wreck" : "intact"}: ${meshes} meshes, ${Math.round(tri / 1000)}k triangles (ink doubles them)`);
   if (/tris=1/.test(location.search)) { const L: [number, string][] = []; q.traverse((m) => { const g = (m as THREE.Mesh).geometry; if ((m as THREE.Mesh).isMesh && g && !m.userData.isInk) { const mt = (m as THREE.Mesh).material as THREE.MeshStandardMaterial; L.push([(g.index ? g.index.count : g.attributes.position.count) / 3, `${m.parent?.type}/${(mt.color ? "#" + mt.color.getHexString() : "?")}/${g.type}`]); } });
     L.sort((x, y) => y[0] - x[0]); for (const [n, s] of L.slice(0, 30)) console.log(`tri ${Math.round(n)} ${s}`);
-    const by = new Map<string, number>(); for (const [n, s] of L) by.set(s.split("/")[1], (by.get(s.split("/")[1]) ?? 0) + n); console.log("bycol " + [...by].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ":" + Math.round(v / 1000)).join(" ")); }
+    const by = new Map<string, number>(); for (const [n, s] of L) by.set(s.split("/")[1], (by.get(s.split("/")[1]) ?? 0) + n); const G0 = q.children[0]; for (const top of [...G0.children, ...q.children.slice(1)]) { let n = 0; top.traverse((m) => { const g = (m as THREE.Mesh).geometry; if ((m as THREE.Mesh).isMesh && g && !m.userData.isInk) n += (g.index ? g.index.count : g.attributes.position.count) / 3; }); if (n > 2500 && top.type !== "Mesh") console.log(`grp ${Math.round(n)} ${top.children.length} at ${top.position.toArray().map((v) => v.toFixed(1))}`); }
+    console.log("bycol " + [...by].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ":" + Math.round(v / 1000)).join(" ")); }
   ctx.onFrame((_c, t) => q.update(t));
   return q;
 };

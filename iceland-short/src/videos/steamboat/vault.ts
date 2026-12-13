@@ -169,7 +169,7 @@ const M = {
   goldHeap: () => once("goldHeap", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
   goldBar: () => once("goldBar", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 }))),
   // a big coin: less mirror than the bars, more glow, so its rim never goes dark and its face stays within about 10 %
-  coin: () => once("coin", () => goldShader(new THREE.MeshStandardMaterial({ color: "#d8981e", metalness: 0.85, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.9, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
+  coin: () => once("coin", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f7c232", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#8a5600"), emissiveIntensity: 0.3 }))),
   brass: () => once("brass", () => new THREE.MeshStandardMaterial({ color: "#d09a3e", metalness: 0.75, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.85 })),
   brassDk: () => once("brassDk", () => new THREE.MeshStandardMaterial({ color: "#9c6c2a", metalness: 0.65, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.7 })),
   steel: () => once("steel", () => new THREE.MeshStandardMaterial({ color: "#a9bad0", metalness: 0.82, roughness: 0.26, envMap: coolEnv(), envMapIntensity: 1.0 })),
@@ -323,17 +323,17 @@ const ledgerTex = () => once("ledger", () => texOf(cvs(1024, 640, (q) => {
   q.strokeStyle = "rgba(70,110,190,0.45)"; q.lineWidth = 2;
   for (const p of pg) for (let y = 160; y < 600; y += 40) { q.beginPath(); q.moveTo(p.x0 - 8, y); q.lineTo(p.x1 + 8, y); q.stroke(); }
   q.strokeStyle = "rgba(200,40,40,0.7)"; q.lineWidth = 3;
-  for (const x of [134, 139, 588 + 88, 593 + 88]) { q.beginPath(); q.moveTo(x, 76); q.lineTo(x, 596); q.stroke(); }
+  for (const x of [48 + 92, 48 + 97, 586 + 92, 586 + 97]) { q.beginPath(); q.moveTo(x, 76); q.lineTo(x, 596); q.stroke(); }
   q.fillStyle = "#3a2414"; q.textBaseline = "alphabetic"; q.font = `bold 30px ${SERIF}`; q.textAlign = "center";
   q.fillText("GOLDEN FLEECE BANK", 250, 58, 380); q.fillText("DEPOSITS  1871", 781, 58, 360);
   q.font = `italic 27px ${SERIF}`; q.fillStyle = "#2a1d40";
   const row = (p: { x0: number; x1: number }, i: number, d: string, w: string, oz: string, dateW: number) => { const y = 152 + i * 40;
-    q.textAlign = "left"; if (d) q.fillText(d, p.x0, y, dateW - 14); q.fillText(w, p.x0 + dateW, y, (oz ? p.x1 - 108 : p.x1) - (p.x0 + dateW));
+    q.textAlign = "left"; if (d) { q.font = `italic 22px ${SERIF}`; q.fillText(d, p.x0, y, 84); q.font = `italic 27px ${SERIF}`; } q.fillText(w, p.x0 + dateW, y, (oz ? p.x1 - 108 : p.x1) - (p.x0 + dateW));
     if (oz) { q.textAlign = "right"; q.fillText(oz, p.x1, y, 100); } };
   const L: [string, string, string][] = [["June 2", "Whitmore, S. P.", "1,240 oz"], ["June 3", "Whitmore, S. P.", "980 oz"], ["June 5", "Whitmore, S. P.", "2,115 oz"], ["June 7", "Whitmore, S. P.", "1,760 oz"], ["June 9", "Gold dust, 40 sacks", "3,200 oz"], ["June 10", "Bars, 60", "24,000 oz"], ["June 12", "Nuggets, case", "412 oz"]];
-  L.forEach(([d, w, oz], i) => row(pg[0], i, d, w, oz, 98));
+  L.forEach(([d, w, oz], i) => row(pg[0], i, d, w, oz, 110));
   const R: [string, string, string][] = [["June 13", "Whitmore, S. P.", "2,030 oz"], ["June 14", "Contract of Carriage", ""], ["", "Fastest boat to the Mint", ""], ["", "$500 the trip", ""], ["", "$100 bonus each trip", ""], ["", "Total in vault", "41,640 oz"]];
-  R.forEach(([d, w, oz], i) => row(pg[1], i, d, w, oz, 102));
+  R.forEach(([d, w, oz], i) => row(pg[1], i, d, w, oz, 110));
   q.strokeStyle = "#2a1d40"; q.lineWidth = 3; q.beginPath(); q.moveTo(856, 366); q.lineTo(976, 366); q.moveTo(856, 372); q.lineTo(976, 372); q.stroke();
 }), true, false));
 /** a 4-point star glint (additive) */
@@ -422,7 +422,7 @@ function barGeo() {
   });
 }
 /** a big cartoon coin (about 2.5 x a real double eagle): a solid disc with a rounded edge */
-const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.118, 0], [0.128, 0.006], [0.13, 0.013], [0.128, 0.02], [0.116, 0.026], [0.08, 0.029], [0.0001, 0.03]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
+const coinGeo = () => once("coinGeo", () => new THREE.LatheGeometry([[0.0001, 0], [0.118, 0], [0.128, 0.008], [0.13, 0.018], [0.127, 0.028], [0.116, 0.035], [0.08, 0.038], [0.0001, 0.039]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
 
 /** a smooth gold nugget (props2's lumpy ball, in the vault's gold) */
 function nug(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
@@ -544,7 +544,7 @@ function coinHeap(G: Gold, p: THREE.Object3D, x: number, z: number, R: number, H
     placed.push([u, v]); i++;
     const n = new THREE.Vector3(-(h(u + e, v) - h(u - e, v)) / (2 * e), 1, -(h(u, v + e) - h(u, v - e)) / (2 * e)).normalize();
     const stand = false, q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * 6, 0)));
-    G.coins.addQ(p, new THREE.Vector3(x + u, y - (stand ? 0.05 : 0.008), z + v), q, 1); }
+    G.coins.addQ(p, new THREE.Vector3(x + u, y + (stand ? -0.05 : 0.004), z + v), q, 1); }
   for (let i = 0; i < 2; i++) { const a = seed * 1.3 + i * 2.4, d = R * (1.08 + 0.12 * i); G.coins.add(p, x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, r() * 6, 0, 0.9); }
   G.glints.push(new THREE.Vector3(x - R * 0.1, H * 1.0, z + R * 0.15), new THREE.Vector3(x + R * 0.45, H * 0.55, z + R * 0.45));
   return h;
@@ -829,7 +829,7 @@ function vaultSack(p: THREE.Object3D, x: number, z: number, s = 1, ry = 0, seed 
   for (const [y, r] of [[0.38, 0.06], [0.395, 0.062]]) { const tie = mesh(new THREE.TorusGeometry(r, 0.012, 8, 28), K.rope()); tie.rotation.x = Math.PI / 2; tie.position.y = y; S.add(tie); }
   tube(S, [[0.05, 0.385, 0.035], [0.09, 0.35, 0.09], [0.11, 0.28, 0.13], [0.115, 0.22, 0.155]], 0.009, K.rope(), 16);
   tube(S, [[0.035, 0.385, 0.05], [0.04, 0.33, 0.12], [0.02, 0.27, 0.165]], 0.009, K.rope(), 16);
-  const seal = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 20), paintedMetal("#8d929c", { rough: 0.5, metal: 0.4 })); seal.position.set(0.118, 0.2, 0.16); seal.rotation.set(Math.PI / 2 - 0.5, 0, 0.3); S.add(seal);
+  const seal = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.012), paintedMetal("#8d929c", { rough: 0.5, metal: 0.4 })); seal.position.set(0.118, 0.195, 0.158); seal.rotation.set(-0.45, 0.3, 0.12); S.add(seal);
   return S;
 }
 /** a sack tipped on its side with its mouth open, gold dust run out across the floor in a fan, a few nuggets in it */
@@ -848,7 +848,7 @@ function spilledSack(p: THREE.Object3D, x: number, z: number, ry: number) {
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const d = mesh(geo, M.goldHeap()); d.position.set(0.34, 0, 0); S.add(d); }
-  nug(S, 0.62, 0, 0.12, 0.032, 91); nug(S, 0.5, 0.02, -0.1, 0.028, 92); nug(S, 0.82, 0, -0.04, 0.026, 93);
+  nug(S, 0.6, 0.01, 0.06, 0.05, 91);
   // its cinch rope lying loose
   tube(S, [[0.36, 0.02, 0.18], [0.5, 0.01, 0.3], [0.66, 0.01, 0.28], [0.74, 0.01, 0.36]], 0.009, K.rope(), 16);
   return S;
@@ -910,7 +910,7 @@ function broom() {
 }
 /** the clerk's frock coat hung by its collar on a brass peg (a peg board on the wall); facing +z, top of the peg at y=0 */
 function coatOnPeg() {
-  const G = g(), cloth = flatPaint("#3b4258", 0.85), dk = flatPaint("#262b3c", 0.85);
+  const G = g(), cloth = flatPaint("#6e4a32", 0.85), dk = flatPaint("#4a2e1e", 0.85);
   box(G, 0.34, 0.09, 0.025, M.oakDk(), 0, -0.06, -0.012, 0.008);
   { const pg = mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.11, 12), M.brass()); pg.rotation.x = Math.PI / 2 - 0.25; pg.position.set(0, -0.02, 0.05); G.add(pg); }
   // the body: narrow at the hung collar, wide at the skirt, a little sway
@@ -1186,10 +1186,10 @@ export function goldenFleeceVault() {
     for (const z of [-0.35, 0, 0.35]) box(pal, 1.56, 0.07, 0.1, M.oakDk(), 0, 0, z, 0.008);
     barPile(G, pal, -0.75, 0.75, 0.11, [-0.3, -0.15, 0.0, 0.15, 0.3], [5, 5, 5, 4, 3], rng(31));
     G.glints.push(new THREE.Vector3(0.1, 0.55, ZB + 1.1)); }
-  const hA = coinHeap(G, V, -1.35, -5.75, 0.85, 0.52, 3, 8);
+  const hA = coinHeap(G, V, -1.35, -5.75, 0.85, 0.52, 3, 6);
   coinHeap(G, V, 0.95, -5.2, 0.5, 0.28, 8, 5);
   { const sb = regild(strongbox2()); sb.position.set(1.55, 0, -5.95); sb.rotation.y = -0.55; V.add(sb);
-    const sb2 = regild(strongbox2()); sb2.position.set(2.6, 0, -3.35); sb2.rotation.y = -1.45; V.add(sb2); }
+  }
   // the brass platform scale by the gold (two bars and a poke on it)
   { const sc = platformScale(G); sc.position.set(0.78, 0, -4.55); sc.rotation.y = -0.5; V.add(sc); }
   // gold pan of nuggets
@@ -1217,7 +1217,7 @@ export function goldenFleeceVault() {
   // a broom leaning on the right-hand pilaster, a coat on its peg over the desk, the ledger trolley and the nugget cage
   { const b = broom(); b.position.set(2.62, 0, -5.28); b.rotation.set(0.0, -Math.PI / 2 + 0.3, 0.0, "YXZ"); b.rotation.x = 0; b.rotation.z = 0; const tilt = g(); tilt.position.copy(b.position); tilt.rotation.z = -0.2; V.add(tilt); b.position.set(0, 0, 0); tilt.add(b); }
   { const c = coatOnPeg(); c.position.set(A - 0.01, 2.3, -2.28); c.rotation.y = -Math.PI / 2; V.add(c); }
-  { const t = ledgerTrolley(); t.position.set(1.95, 0, -2.85); t.rotation.y = Math.PI / 2 + 0.35; V.add(t); }
+  { const t = ledgerTrolley(); t.position.set(2.15, 0, -3.0); t.rotation.y = Math.PI / 2 + 0.25; V.add(t); }
   { const c = nuggetCage(); c.position.set(A - 0.3, 0, -4.38); c.rotation.y = -Math.PI / 2; V.add(c); }
 
   // ---------------- the floor's paint: a warm pool under the gasolier, violet shade in the corners, scuffs ----------------
