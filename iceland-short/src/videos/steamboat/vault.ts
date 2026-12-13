@@ -491,13 +491,13 @@ function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], 
 /** tapered spiral horn: a tube along a spiral that shrinks its radius toward the tip */
 function horn(p: THREE.Object3D, sx: number, m: THREE.Material) {
   const pts: THREE.Vector3[] = [], n = 40;
-  for (let i = 0; i <= n; i++) { const t = i / n, a = 2.55 - t * 5.4, rr = 0.21 * (1 - 0.62 * t); pts.push(new THREE.Vector3(sx * (0.25 + Math.cos(a) * rr), 0.02 + Math.sin(a) * rr, -0.06 + 0.17 * t + 0.04 * Math.sin(t * 3))); }
+  for (let i = 0; i <= n; i++) { const t = i / n, a = 2.4 - t * 5.6, rr = 0.17 * (1 - 0.6 * t); pts.push(new THREE.Vector3(sx * (0.22 + Math.cos(a) * rr), 0.06 + Math.sin(a) * rr, -0.05 + 0.16 * t)); }
   const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 80, 1, 14, false), P = geo.attributes.position;
-  for (let i = 0; i <= 80; i++) { const t = i / 80, c = curve.getPointAt(t), rad = 0.075 * (1 - t) + 0.016 * t;
+  for (let i = 0; i <= 80; i++) { const t = i / 80, c = curve.getPointAt(t), rad = 0.068 * (1 - t) + 0.017 * t;
     for (let j = 0; j <= 14; j++) { const k = i * 15 + j, v = new THREE.Vector3().fromBufferAttribute(P, k).sub(c).multiplyScalar(rad); P.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z); } }
-  geo.computeVertexNormals(); const o = mesh(geo, m); p.add(o);
-  // three growth bands round the base of the horn (bands, not dots)
-  for (const t of [0.12, 0.24, 0.36]) { const c = curve.getPointAt(t), tg = curve.getTangentAt(t), b = mesh(new THREE.TorusGeometry(0.075 * (1 - t) + 0.016 * t + 0.004, 0.012, 8, 24), m); b.position.copy(c); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tg); p.add(b); }
+  geo.computeVertexNormals(); p.add(mesh(geo, m));
+  // a rounded tip cap
+  const tip = mesh(new THREE.SphereGeometry(0.017, 10, 8), m); tip.position.copy(curve.getPointAt(1)); p.add(tip);
 }
 function ramHead(withRibbon = true) {
   const R = g(), m = M.gold(), m2 = M.goldHeap();
@@ -508,19 +508,22 @@ function ramHead(withRibbon = true) {
   { const sh = new THREE.Shape(); sh.absellipse(0, 0, 0.52, 0.44, 0, Math.PI * 2, false, 0);
     const c = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 3, curveSegments: 48 }), M.navy()); c.position.z = -0.12; R.add(c);
     const rim = mesh(new THREE.TorusGeometry(1, 0.035, 10, 72), m2); rim.scale.set(0.55, 0.47, 1); rim.position.z = -0.06; R.add(rim); }
-  // the head: skull, long face, muzzle, brow, ears
-  const H = g(); H.position.set(0, 0.04, 0.0); H.rotation.x = 0.25; R.add(H);
-  const sk = mesh(new THREE.SphereGeometry(0.19, 28, 20), m); sk.scale.set(1.0, 1.0, 0.95); sk.position.set(0, 0.05, 0.02); H.add(sk);
-  const fc = mesh(new THREE.SphereGeometry(0.13, 24, 18), m); fc.scale.set(0.95, 1.5, 1.0); fc.position.set(0, -0.12, 0.09); H.add(fc);
-  const mz = mesh(new THREE.SphereGeometry(0.1, 24, 16), m); mz.scale.set(1.05, 0.9, 1.0); mz.position.set(0, -0.28, 0.13); H.add(mz);
+  // the head: one long tapering face (a wide brow between the horns narrowing to a rounded muzzle), almond eyes under
+  // heavy lids, leaf ears under the horns, the spiral horns
+  const H = g(); H.position.set(0, 0.02, 0.0); H.rotation.x = 0.18; R.add(H);
+  { const geo = new THREE.SphereGeometry(0.2, 36, 28), P = geo.attributes.position;
+    for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const t = Math.min(1, Math.max(0, (y + 0.2) / 0.4));
+      x *= 0.5 + 0.5 * Math.pow(t, 0.8); z *= 0.62 + 0.3 * t; z += 0.06 * (1 - t) * (z > 0 ? 1 : 0.3); y *= 1.5; P.setXYZ(i, x, y, z); }
+    geo.computeVertexNormals(); const hd = mesh(geo, m); hd.position.set(0, -0.05, 0.04); H.add(hd); }
+  { const mz = mesh(new THREE.SphereGeometry(0.075, 24, 16), m); mz.scale.set(1.15, 0.85, 0.95); mz.position.set(0, -0.32, 0.12); H.add(mz); }
   for (const sx of [-1, 1]) {
-    const br = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); br.scale.set(1.3, 0.55, 0.8); br.position.set(sx * 0.08, 0.02, 0.16); H.add(br);
-    const ey = mesh(new THREE.SphereGeometry(0.035, 14, 10), m2); ey.scale.set(1.3, 0.75, 0.6); ey.position.set(sx * 0.085, -0.02, 0.17); H.add(ey);
-    const ear = mesh(new THREE.SphereGeometry(0.07, 16, 12), m); ear.scale.set(1.7, 0.5, 0.75); ear.position.set(sx * 0.23, -0.06, 0.02); ear.rotation.z = sx * -0.5; H.add(ear);
+    const ey = mesh(new THREE.SphereGeometry(0.028, 16, 10), M.navy()); ey.scale.set(1.5, 0.72, 0.6); ey.position.set(sx * 0.082, -0.01, 0.15); ey.rotation.z = sx * -0.35; H.add(ey);
+    tube(H, [[sx * 0.04, 0.012, 0.155], [sx * 0.08, 0.03, 0.162], [sx * 0.125, 0.008, 0.14]], 0.014, m, 12);
+    const ear = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); ear.scale.set(1.8, 0.45, 0.8); ear.position.set(sx * 0.2, -0.1, 0.02); ear.rotation.z = sx * -0.55; H.add(ear);
     horn(H, sx, m);
   }
   // forelock: three soft curls of fleece over the brow (big lumps, not dots)
-  for (let i = 0; i < 3; i++) { const c = mesh(new THREE.SphereGeometry(0.06, 16, 12), m); c.scale.set(1, 0.7, 0.8); c.position.set((i - 1) * 0.075, 0.15 + (i === 1 ? 0.03 : 0), 0.13); H.add(c); }
+  for (let i = 0; i < 3; i++) { const c = mesh(new THREE.SphereGeometry(0.055, 16, 12), m); c.scale.set(1, 0.7, 0.8); c.position.set((i - 1) * 0.07, 0.17 + (i === 1 ? 0.025 : 0), 0.1); H.add(c); }
   if (withRibbon) {
     const geo = new THREE.PlaneGeometry(1.5, 0.22, 30, 1), P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), u = x / 0.75; P.setXYZ(i, x, P.getY(i) + 0.08 * u * u, 0.08 - 0.16 * u * u); }
