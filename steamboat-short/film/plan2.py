@@ -37,7 +37,19 @@ S = [
  (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
  (71.10, 73.00, R+"wreck=1", (-14,6,30,14,2,0,52), (-12,5.5,26,14,2,0,52), [C(EN, [(0, "plug", "smirk")]), C(PO, [(0, "hips", "smile")])]),
 ]
+# more walking (Rick's people are always on the move): (shot, card) -> (t0, t1, from); they walk to their mark
+ADD = {(0, 1): (0.3, 1.8, (3.4, 3.41, -3.0)), (4, 0): (17.7, 18.5, (-0.7, 0.75, 4.9)), (7, 0): (22.75, 24.2, (19.2, 4.0, 5.0)),
+       (9, 0): (26.6, 28.0, (-0.8, 0.75, 1.0)), (10, 1): (28.3, 29.2, (3.3, 3.41, -3.0)), (11, 0): (33.9, 35.2, (-17.6, 0.75, 272.0)),
+       (12, 0): (35.8, 37.2, (-0.8, 0.75, 5.2)), (18, 1): (55.4, 57.0, (19.3, 4.0, 5.0)), (19, 1): (58.6, 59.5, (0.6, 3.41, -3.0)),
+       (22, 0): (71.1, 72.6, (-0.8, 0.75, 0.8))}
+for (i, k), (t0, t1, fr) in ADD.items(): S[i][5][k]["walk"] = (t0, t1, fr, S[i][5][k]["pos"])
 CID = {EN: "eng", PO: "owner", OD: "owner", RV: "rival", S1: "stoker1", S2: "stoker2", TE: "eng", TM: "miner", VM: "miner", VE: "eng"}
+FACE = {"eng": 1, "owner": -1, "rival": -1, "stoker1": 1, "stoker2": 1, "miner": 1}
+def walk_flip(cid, w, cam):
+    """mirror the card when the walk goes the other way on screen from where the sprite faces"""
+    fx, fz = cam[3] - cam[0], cam[5] - cam[2]; rx, rz = -fz, fx                 # camera right = forward x up
+    dx = (w[3][0] - w[2][0]) * rx + (w[3][2] - w[2][2]) * rz
+    return (1 if dx > 0 else -1) != FACE[cid]
 HT = {"eng": 1.75, "owner": 1.8, "rival": 1.85, "stoker1": 1.75, "stoker2": 1.75, "miner": 1.8}
 WALK = {"eng": ["walk1", "walk2", "walk3", "walk2"], "owner": ["walk1", "walk2", "walk3", "walk4"], "rival": ["walk1", "walk2", "walk3", "walk4"]}
 have = lambda cid, face, p=0: os.path.exists(f"{CH}{cid}{'p' if p else ''}_face_{face}.png")
@@ -77,7 +89,7 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             t = f / FPS
             key = [kk for kk in c["keys"] if kk[0] <= t or kk is c["keys"][0]][-1]
             pose, face, pur = key[1], key[2], (key[3] if len(key) > 3 else 0)
-            x, y, z = c["pos"]; fl = c["flip"]
+            x, y, z = c["pos"]; fl = walk_flip(cid, c["walk"], c0) if c["walk"] else c["flip"]
             w = c["walk"]
             if w and t < w[1]:
                 q = max(0.0, (t - w[0]) / (w[1] - w[0])); q = q * q * (3 - 2 * q) * 0.35 + q * 0.65
