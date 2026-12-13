@@ -30,7 +30,7 @@ export const P = {
   iron: () => pbr("#3d4652", { rough: 0.5, metal: 0.4 }),
   ironDk: () => pbr("#262b33", { rough: 0.55, metal: 0.35 }),
   brick: () => pbr("#a4503a", { rough: 0.85 }),
-  gold: () => pbr("#f5bb34", { rough: 0.24, metal: 0.9 }),
+  gold: () => pbr("#ffc53d", { rough: 0.28, metal: 0.7, emissive: "#6a3c00", ei: 0.35, env: 0.55 }),
   wood: (c = "#9a6a3e") => pbr(c, { rough: 0.7 }),
   white: () => pbr("#f2ede2", { rough: 0.6 }),
   red: () => pbr("#c63b2f", { rough: 0.5 }),
@@ -163,18 +163,34 @@ export function gold() {
   const rows = [4, 3, 2, 1];
   rows.forEach((n, row) => { for (let i = 0; i < n; i++) ingot(G, -0.35 + (i - (n - 1) / 2) * 0.31, row * 0.075, 0.45); });
   sack(G, 0.38, 0.05); sack(G, 0.68, -0.12, 0.9); sack(G, 0.55, 0.28, 0.95);
-  // strongbox: iron-strapped, lid open on its back hinge, a heap of nuggets inside
-  const B = g(); B.position.set(-0.55, 0, -0.35); B.rotation.y = 0.25; G.add(B);
-  box(B, 0.6, 0.32, 0.4, P.wood("#76492a"), 0, 0, 0, 0.015);
-  for (const sx of [-0.21, 0.21]) box(B, 0.05, 0.33, 0.41, P.ironDk(), sx, 0, 0, 0.008);
-  const lid = new THREE.Group(); lid.position.set(0, 0.32, -0.2); lid.rotation.x = -1.95; B.add(lid);
-  box(lid, 0.6, 0.04, 0.4, P.wood("#76492a"), 0, 0, 0.2, 0.012);
-  const r = rng(4);
-  for (let i = 0; i < 16; i++) {
-    const n = mesh(new THREE.IcosahedronGeometry(0.035 + r() * 0.025, 0), P.gold());
-    n.position.set((r() - 0.5) * 0.48, 0.3 + r() * 0.05, (r() - 0.5) * 0.3); n.rotation.set(r() * 3, r() * 3, r() * 3); n.scale.set(1, 0.75, 0.9); B.add(n);
-  }
+  const B = strongbox(); B.position.set(-0.55, 0, -0.35); B.rotation.y = 0.25; G.add(B);
   return G;
+}
+
+/** the strongbox: an oak chest with iron corner plates, straps and a hasp, its round lid thrown open on the back
+ *  hinge, heaped above the rim with gold coins (flat discs, each catching the light) and a bar or two */
+export function strongbox() {
+  const B = g(), oak = P.wood("#7a4a28"), iron = P.ironDk(), w = 0.62, d = 0.42, h = 0.34;
+  box(B, w, h, d, oak, 0, 0, 0, 0.015);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(B, 0.09, h + 0.01, 0.09, iron, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04), 0.008);
+  for (const x of [-0.16, 0.16]) box(B, 0.045, h + 0.012, d + 0.012, iron, x, 0, 0, 0.006);
+  box(B, 0.07, 0.1, 0.02, P.brass(), 0, h - 0.13, d / 2 + 0.01, 0.006);
+  // the lid: a half drum, hinged at the back edge, open past upright
+  const L = new THREE.Group(); L.position.set(0, h, -d / 2); L.rotation.x = -1.9; B.add(L);
+  const lg = new THREE.CylinderGeometry(d / 2, d / 2, w, 32, 1, false, 0, Math.PI); lg.rotateZ(Math.PI / 2);
+  const oak2 = pbr("#6e4224", { rough: 0.75, side: THREE.DoubleSide }); const lid = mesh(lg, oak2); lid.position.set(0, 0, d / 2); L.add(lid);
+  const cap = new THREE.CircleGeometry(d / 2, 24, 0, Math.PI);
+  for (const sx of [-1, 1]) { const c = mesh(cap.clone().rotateY(Math.PI / 2), oak2); c.position.set(sx * w / 2, 0, d / 2); L.add(c); }
+  for (const x of [-0.16, 0.16]) { const st = mesh(new THREE.TorusGeometry(d / 2 + 0.004, 0.012, 6, 24, Math.PI), iron); st.rotation.y = Math.PI / 2; st.position.set(x, 0, d / 2); L.add(st); }
+  // the gold: a dome of coins over the rim, plus coins spilled on the floor
+  const r = rng(9), coin = new THREE.CylinderGeometry(0.03, 0.03, 0.007, 20), gm = P.gold();
+  for (let i = 0; i < 70; i++) {
+    const u = (r() - 0.5) * (w - 0.1), v = (r() - 0.5) * (d - 0.1), dome = 0.07 * (1 - (2 * u / w) ** 2) * (1 - (2 * v / d) ** 2);
+    const c = mesh(coin, gm); c.position.set(u, h - 0.01 + dome + r() * 0.02, v); c.rotation.set((r() - 0.5) * 0.9, r() * 3, (r() - 0.5) * 0.9); B.add(c);
+  }
+  for (let i = 0; i < 9; i++) { const c = mesh(coin, gm); c.position.set(0.1 + r() * 0.5, 0.004, d / 2 + 0.05 + r() * 0.25); c.rotation.set((r() - 0.5) * 0.15, r() * 3, (r() - 0.5) * 0.15); B.add(c); }
+  ingot(B, 0.08, h + 0.04, 0.02, 0.4);
+  return B;
 }
 
 // ---------------- the contract on the agent's desk ----------------

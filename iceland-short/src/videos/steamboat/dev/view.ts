@@ -11,11 +11,13 @@ import { InkPass, NOINK } from "../../whitedeath/ink";
 import { skyDome } from "../../yahoo/town";
 import { AO, BLOOM, GRADE } from "../../pointing/dev/post";
 import { littleWren, riverWorld } from "../world";
-import { plug, boiler, gold, contractDesk, telegraph, crate, coalPile, shovel, barrel, itemsReady, P } from "../items";
+import { strongbox, plug, boiler, gold, contractDesk, telegraph, crate, coalPile, shovel, barrel, itemsReady, P } from "../items";
 import { box, pbr, rng } from "../../barings/real";
+import { sunSky, plankMat } from "../outdoor";
 
 type V3 = [number, number, number];
-const SUN = new THREE.Vector3(0.55, 0.78, 0.42).normalize();     // afternoon sun from the right-front, high
+const SUN = new THREE.Vector3(0.62, 0.55, 0.56).normalize();     // warm afternoon sun from the right-front, fairly low (long shadows)
+let SKYSUN: [number, number] | null = null;                    // put the sky's sun disc in view: (right, up) in tan units of the camera
 installSoftShadows();
 const scene = new THREE.Scene(); const R = new THREE.Group(); scene.add(R);
 const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 3000); cam.layers.enable(NOINK);
@@ -34,25 +36,27 @@ function chain(grade: boolean) {
   comp.addPass(new EffectPass(cam, new FXAAEffect()));
   if (grade) comp.addPass(new EffectPass(cam, new GradeEffect(GRADE)));
 }
-const hemi = new THREE.HemisphereLight("#cfe2ff", "#a08a6a", 1.15); scene.add(hemi);
-const sun = new THREE.DirectionalLight("#fff0d6", 3.1); scene.add(sun, sun.target);
-const sky = skyDome("#3a82d8", "#79b4ec", "#cde6f8"); sky.layers.set(NOINK);
+const hemi = new THREE.HemisphereLight("#b9d3ff", "#9a8462", 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight("#ffe2b4", 3.6); scene.add(sun, sun.target);
+const sky = sunSky(); sky.layers.set(NOINK);
+const skyU = (sky.material as THREE.ShaderMaterial).uniforms;
 function env() {
-  const e = new THREE.Scene(); const s2 = skyDome("#3a82d8", "#79b4ec", "#cde6f8"); s2.layers.set(0); e.add(s2);
+  const e = new THREE.Scene(); const s2 = sunSky(); (s2.material as THREE.ShaderMaterial).uniforms.sunDir.value.copy(SUN); s2.layers.set(0); e.add(s2);
   const g = new THREE.Mesh(new THREE.CircleGeometry(800, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#8a7a5e" })); g.position.y = -3; e.add(g);
   const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(e, 0.02, 0.1, 3000).texture; scene.environmentIntensity = 0.55;
 }
 function plankFloor(x0: number, x1: number, z0: number, z1: number) {
-  const rr = rng(5), t = ["#c9955a", "#c08b52", "#cf9d62", "#bb874f"].map((c) => pbr(c, { rough: 0.72 }));
-  for (let x = x0; x < x1; x += 0.2) for (let z = z0; z < z1;) { const L = Math.min(z1 - z, 2 + rr() * 2.5); box(R, 0.188, 0.06, L - 0.012, t[Math.floor(rr() * 4)], x + 0.1, -0.06, z + L / 2, 0.008); z += L; }
+  const rr = rng(5);
+  for (let x = x0; x < x1; x += 0.2) for (let z = z0; z < z1;) { const L = Math.min(z1 - z, 2 + rr() * 2.5); box(R, 0.188, 0.06, L - 0.012, plankMat(Math.floor(rr() * 5)), x + 0.1, -0.06, z + L / 2, 0.008); z += L; }
 }
 const Wd = window as unknown as Record<string, unknown>;
 Wd.setup = async (name: string) => {
-  if (name === "world") { scene.add(sky); R.add(riverWorld()); R.add(littleWren()); scene.fog = new THREE.Fog("#cde6f8", 120, 700); chain(true); }
+  if (name === "world") { scene.add(sky); R.add(riverWorld()); R.add(littleWren()); scene.fog = new THREE.Fog("#d8e8f2", 90, 650); chain(true); }
   else if (name === "items") {
     scene.add(sky); chain(true);
-    plankFloor(-3, 46, -3, 4);
+    plankFloor(-3, 50, -3, 4);
     const pl = plug(6); pl.position.set(0, 0, 0); R.add(pl);
+    const sb = strongbox(); sb.position.set(48, 0, 0); R.add(sb);
     const bo = boiler({ stack: 2.0, light: true }); bo.position.set(8, 0, 1.5); R.add(bo);
     const go = gold(); go.position.set(16, 0, 0); R.add(go);
     const cd = contractDesk(); cd.position.set(24, 0, 0); R.add(cd);
@@ -78,9 +82,12 @@ Wd.card = async (url: string, x: number, z: number, h = 2.1) => {
   return true;
 };
 Wd.bg = (hex: string) => { scene.background = new THREE.Color(hex); };
+Wd.skysun = (x: number, y: number) => { SKYSUN = isNaN(x) ? null : [x, y]; };
 const frame = (c: V3, l: V3, fov: number, rad: number) => {
   cam.position.set(...c); cam.fov = fov; cam.lookAt(...l); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   sky.position.copy(cam.position);
+  if (SKYSUN) { const f = new THREE.Vector3(), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(f); skyU.sunDir.value.copy(f.addScaledVector(rt, SKYSUN[0]).addScaledVector(u, SKYSUN[1]).normalize()); }
+  else skyU.sunDir.value.copy(SUN);
   R.traverse((q) => { if (q.userData.card) q.lookAt(cam.position.x, q.position.y, cam.position.z); });
   const d = new THREE.Vector3(...l).sub(cam.position).setY(0).normalize(), at = cam.position.clone().addScaledVector(d, Math.min(rad, 30)).setY(0);
   sun.target.position.copy(at); sun.position.copy(at).addScaledVector(SUN, 60 + rad);

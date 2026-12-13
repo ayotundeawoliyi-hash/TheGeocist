@@ -8,14 +8,15 @@ import * as THREE from "three";
 import { pbr, box, cyl, mesh, rng, canvasTex } from "../barings/real";
 import { boiler, coalPile, shovel, crate, barrel, img, lathe, decal, P } from "./items";
 import { cloud } from "../yahoo/town";
+import { plankMat, grassTex, mudTex, water, foamTex, foamMat, foamStrip, pbrTex } from "./outdoor";
 
 export const MARK = { eng: [-0.8, 0, 3.0] as [number, number, number], boilerFront: 2.2 };
 
 function deckPlanks(G: THREE.Object3D, x0: number, x1: number, z0: number, z1: number, seed = 3) {
-  const r = rng(seed), tints = ["#c9955a", "#c08b52", "#cf9d62", "#bb874f", "#c69257"].map((c) => pbr(c, { rough: 0.72 }));
+  const r = rng(seed);
   for (let x = x0; x < x1 - 0.01; x += 0.2) {
     let z = z0;
-    while (z < z1 - 0.01) { const L = Math.min(z1 - z, 2.2 + r() * 2.4); box(G, 0.188, 0.06, L - 0.012, tints[Math.floor(r() * tints.length)], x + 0.1, -0.06, z + L / 2, 0.008); z += L; }
+    while (z < z1 - 0.01) { const L = Math.min(z1 - z, 2.2 + r() * 2.4); box(G, 0.188, 0.06, L - 0.012, plankMat(Math.floor(r() * 5)), x + 0.1, -0.06, z + L / 2, 0.008); z += L; }
   }
 }
 function rail(G: THREE.Object3D, a: [number, number], b: [number, number], y = 0, h = 0.9, m = P.white()) {
@@ -47,6 +48,12 @@ export function littleWren() {
   const base = mesh(new THREE.ShapeGeometry(hull, 16).rotateX(Math.PI / 2), pbr("#8a5e36", { rough: 0.8 }), false, true); base.position.y = -0.07; B.add(base);
   const sg = new THREE.ExtrudeGeometry(hull, { depth: 0.16, bevelEnabled: false, curveSegments: 16 }); sg.rotateX(Math.PI / 2); sg.scale(1.012, 1, 1.006);
   const sm = mesh(sg, P.red()); sm.position.y = -0.2; B.add(sm);
+  // white water round the hull at the waterline, and the wake spreading behind the paddle wheel
+  const ring: THREE.Vector3[] = []; for (const p of hull.getSpacedPoints(90)) ring.push(new THREE.Vector3(p.x * 1.04, -0.43, p.y * 1.015));
+  B.add(foamStrip(ring, 0.5, foamMat(foamTex(3, 160), 1, 0.9)));
+  for (const sx of [-1, 1]) { const w: THREE.Vector3[] = []; for (let k = 0; k <= 20; k++) { const t = k / 20; w.push(new THREE.Vector3(sx * (3.4 + t * 9), -0.43, -17 - t * 40)); } B.add(foamStrip(w, 0.9 + 0.2, foamMat(foamTex(5 + sx, 120), 1, 0.8))); }
+  const churn: THREE.Vector3[] = []; for (let k = 0; k <= 12; k++) churn.push(new THREE.Vector3(0, -0.43, -16.2 - k * 1.6));
+  B.add(foamStrip(churn, 6.0, foamMat(foamTex(8, 260), 1, 0.85)));
   // the deck: planks clipped to the hull outline (straight part + the bow in steps)
   deckPlanks(B, -hw + 0.1, hw - 0.1, -15, 4.5);
   for (let k = 0; k < 7; k++) { const z = 4.5 + k * 0.55, w = hw * Math.sqrt(Math.max(0, 1 - ((z - 4.5) / 4.0) ** 2)) - 0.1; if (w > 0.4) deckPlanks(B, -w, w, z, z + 0.55, 30 + k); }
@@ -100,19 +107,26 @@ export function littleWren() {
 /** the river, both wooded banks, distant hills and clouds; the boat sits at the origin heading +z */
 export function riverWorld(seed = 21) {
   const G = new THREE.Group(), r = rng(seed);
-  const water = mesh(new THREE.PlaneGeometry(600, 900), pbr("#3e8fab", { rough: 0.22, metal: 0.05 }), false, true); water.rotation.x = -Math.PI / 2; water.position.y = -0.45; G.add(water);
-  // a few flat lighter ripple strokes so the water reads as moving water, not glass
-  const rip = pbr("#7cc0d4", { rough: 0.3 });
-  for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 70, z = (r() - 0.5) * 140; if (Math.abs(x) < 5 && z > -18 && z < 10) continue; const m = mesh(new THREE.PlaneGeometry(1.2 + r() * 2.5, 0.08), rip, false, false); m.rotation.x = -Math.PI / 2; m.position.set(x, -0.44, z); G.add(m); }
-  const grass = ["#5fa346", "#6bb04d", "#579a42"].map((c) => pbr(c, { rough: 0.9 })), bankSoil = pbr("#9b7a52", { rough: 0.95 });
+  const wt = water(1600); wt.position.y = -0.45; G.add(wt);
+  // the river bends away in the far distance: a wooded headland closes the view downstream
+  const head = pbrTex(grassTex(), 40, 6, { rough: 0.92, nScale: 0.8 });
+  box(G, 160, 1.2, 40, head, 0, -0.5, -640, 0);
+  for (let i = 0; i < 40; i++) { const x = -75 + i * 3.8 + (r() - 0.5) * 2, h = 5 + r() * 4, c = mesh(new THREE.IcosahedronGeometry(h * 0.4, 1), pbr(["#3f8a3c", "#4f9c3f", "#3a7c41"][i % 3], { rough: 0.85 })); c.position.set(x, 0.7 + h * 0.5, -628 - r() * 12); G.add(c); }
+  const grass = pbrTex(grassTex(), 30, 300, { rough: 0.92, nScale: 0.8 }), grass2 = pbrTex(grassTex(), 30, 300, { rough: 0.92, nScale: 0.8, tint: "#e8f2d8" });
+  const mud = pbrTex(mudTex(), 2, 150, { rough: 0.8, nScale: 1 });
   const leaf = ["#3f8a3c", "#4f9c3f", "#3a7c41", "#5aa646", "#6aae48"].map((c) => pbr(c, { rough: 0.85 })), bark = pbr("#6b4a32", { rough: 0.85 });
+  const reed = pbr("#7a9a3e", { rough: 0.8 }), reedTop = pbr("#7a4f2a", { rough: 0.8 });
+  const shoreFoam = foamMat(foamTex(21, 120), 1, 0.75);
   for (const side of [-1, 1]) {
     const x0 = side * 34;
-    box(G, 60, 0.8, 600, grass[side > 0 ? 0 : 2], x0 + side * 30, -0.5, 0, 0.3);
-    box(G, 2.2, 0.7, 600, bankSoil, x0 + side * 0.4, -0.75, 0, 0.2);
-    for (let i = 0; i < 70; i++) {
-      const z = -180 + i * 5.4 + (r() - 0.5) * 3, x = x0 + side * (3 + r() * 16), h = 4 + r() * 4;
-      const T = new THREE.Group(); T.position.set(x, 0.3, z); G.add(T);
+    box(G, 60, 0.9, 1400, side > 0 ? grass : grass2, x0 + side * 30, -0.5, -300, 0);
+    const slope = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1400), mud); slope.rotation.set(-Math.PI / 2, 0, 0); slope.rotateY(-side * 0.26); slope.position.set(x0 - side * 1.7, -0.08, -300); slope.receiveShadow = true; G.add(slope);
+    const sl: THREE.Vector3[] = []; for (let k = 0; k <= 60; k++) sl.push(new THREE.Vector3(x0 - side * (3.45 + Math.sin(k * 0.7) * 0.15), -0.43, -300 + k * 10));
+    G.add(foamStrip(sl, 0.7, shoreFoam));
+    for (let i = 0; i < 90; i++) { const z = -150 + r() * 300, x = x0 - side * (2.6 + r() * 0.9); for (let j = 0; j < 4; j++) { const h = 0.8 + r() * 0.7, rd = mesh(new THREE.CylinderGeometry(0.012, 0.02, h, 5), reed, false, false); rd.position.set(x + (r() - 0.5) * 0.4, -0.3 + h / 2, z + (r() - 0.5) * 0.4); rd.rotation.set((r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3); G.add(rd); if (r() < 0.5) { const tp = mesh(new THREE.CapsuleGeometry(0.03, 0.14, 2, 6), reedTop, false, false); tp.position.set(rd.position.x, -0.3 + h, rd.position.z); G.add(tp); } } }
+    for (let i = 0; i < 110; i++) {
+      const z = -420 + i * 5.6 + (r() - 0.5) * 3, x = x0 + side * (3 + r() * 16), h = 4 + r() * 4;
+      const T = new THREE.Group(); T.position.set(x, 0.4, z); G.add(T);
       cyl(T, 0.18, 0.24, h * 0.45, bark, 0, 0, 0, 8);
       const k = r() < 0.6;
       if (k) { const c = mesh(new THREE.IcosahedronGeometry(h * 0.32, 1), leaf[Math.floor(r() * leaf.length)]); c.position.y = h * 0.62; c.scale.set(1, 1.1, 1); T.add(c); const c2 = mesh(new THREE.IcosahedronGeometry(h * 0.22, 1), leaf[Math.floor(r() * leaf.length)]); c2.position.set(h * 0.2, h * 0.48, h * 0.05); T.add(c2); }
