@@ -12,8 +12,6 @@ preview({
     ctx.onFrame((_cam, t) => b.update(t));
     let tris = 0, meshes = 0, inks = 0;
     b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry, n = g.index ? g.index.count / 3 : g.attributes.position.count / 3; if (m.userData.isInk) inks++; else { meshes++; tris += n; } });
-    const top: [number, string][] = []; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.isInk) return; const g = m.geometry; top.push([g.index ? g.index.count / 3 : g.attributes.position.count / 3, ((m.material as THREE.MeshStandardMaterial).color?.getHexString?.() ?? "?") + "/" + (m.parent?.name || m.parent?.type)]); });
-    top.sort((a, c) => c[0] - a[0]); console.log("heaviest: " + top.slice(0, 10).map(([n, k]) => `${k} ${Math.round(n / 1000)}k`).join(", "));
     console.log(`wren: ${meshes} meshes, ${inks} ink, ${Math.round(tris / 1000)}k tris, built in ${Math.round(performance.now() - t0)} ms`);
   },
 });

@@ -234,21 +234,23 @@ const houseFlag = (g: CanvasRenderingContext2D, w: number, h: number) => {
 
 // ---------------- the burst boiler (wreck): the back of the drum, the front plates peeled open like a burst can ----------------
 function tornDrum(G: THREE.Group, x: number, r: () => number) {
-  const iron = Q.boiler(), soot = once("sootIn", () => new THREE.MeshStandardMaterial({ color: "#26201e", roughness: 0.95, side: THREE.BackSide }));
-  const L2 = BL - LG, back = new THREE.CylinderGeometry(BR, BR, L2, 40, 1, true);
-  for (const m of [iron, soot]) { const o = mesh(back, m); o.rotation.x = Math.PI / 2; o.position.set(x, BY, BF - LG - L2 / 2); G.add(o); }
-  G.add(Object.assign(mesh(new THREE.CircleGeometry(BR, 32), iron), {}).translateX(x).translateY(BY).translateZ(BF - BL).rotateY(Math.PI));
-  const n = 8, D = (Math.PI * 2) / n, peel = [0.35, 1.05, 1.5, 0, 1.25, 0.8, 0.45, 0.2], len = [2.2, 1.9, 1.6, 0, 1.7, 2.3, 2.6, 2.8];
+  const iron = Q.boiler(), soot = once("sootIn", () => new THREE.MeshStandardMaterial({ color: "#4a3a34", roughness: 0.95, side: THREE.BackSide }));
+  const LB = 1.7, L2 = BL - LB, back = new THREE.CylinderGeometry(BR, BR, L2, 40, 1, true);
+  for (const m of [iron, soot]) { const o = mesh(back, m); o.rotation.x = Math.PI / 2; o.position.set(x, BY, BF - LB - L2 / 2); G.add(o); }
+  const bh = mesh(new THREE.CircleGeometry(BR, 32), iron); bh.position.set(x, BY, BF - BL); bh.rotation.y = Math.PI; G.add(bh);
+  const ih = mesh(new THREE.CircleGeometry(BR - 0.01, 32), soot); ih.position.set(x, BY, BF - BL + 0.02); ih.rotation.y = Math.PI; G.add(ih);
+  // the front of the drum burst: nine plates torn along their seams and peeled outward like a trumpet, jagged ends
+  const n = 9, D = (Math.PI * 2) / n, peel = [0.55, 0.95, 1.25, 0.8, 0, 1.1, 0.7, 0.45, 0.65], len = [1.5, 1.3, 1.6, 1.2, 0, 1.4, 1.65, 1.5, 1.3];
   for (let k = 0; k < n; k++) { if (!len[k]) continue;
-    const th = k * D + D / 2 + 0.4, L = len[k], geo = new THREE.CylinderGeometry(BR, BR, L, 5, 2, true, th - D / 2 + 0.03, D - 0.06);
+    const th = k * D + D / 2 + 0.25, L = len[k], geo = new THREE.CylinderGeometry(BR, BR, L, 5, 3, true, th - D / 2 + 0.035, D - 0.07);
     geo.rotateX(Math.PI / 2); geo.translate(0, 0, L / 2);
-    const P = geo.attributes.position as THREE.BufferAttribute;   // a jagged torn end, the middle bowed out
-    for (let i = 0; i < P.count; i++) { const z = P.getZ(i); if (z > L - 0.01) P.setZ(i, z - r() * 0.55); else if (z > 0.01) { P.setX(i, P.getX(i) * 1.06); P.setY(i, P.getY(i) * 1.06); } }
+    const P = geo.attributes.position as THREE.BufferAttribute;   // a jagged torn end, the plate curling outward toward it
+    for (let i = 0; i < P.count; i++) { const z = P.getZ(i), u = z / L, k2 = 1 + 0.12 * u * u; P.setX(i, P.getX(i) * k2); P.setY(i, (P.getY(i)) * k2); if (z > L - 0.01) P.setZ(i, z - r() * 0.45); }
     geo.computeVertexNormals();
-    const S = new THREE.Group(); S.position.set(x + BR * Math.sin(th), BY - BR * Math.cos(th), BF - LG); S.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(th), Math.sin(th), 0), peel[k]); G.add(S);
+    const S = new THREE.Group(); S.position.set(x + BR * Math.sin(th), BY - BR * Math.cos(th), BF - LB); S.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(th), Math.sin(th), 0), peel[k]); G.add(S);
     for (const m of [iron, soot]) { const o = mesh(geo, m); o.position.set(-BR * Math.sin(th), BR * Math.cos(th), 0); S.add(o); }
   }
-  const ring = mesh(new THREE.TorusGeometry(BR + 0.016, 0.035, 6, 40), Q.brass()); ring.position.set(x, BY, BF - LG); G.add(ring);
+  const ring = mesh(new THREE.TorusGeometry(BR + 0.016, 0.035, 6, 40), Q.brass()); ring.position.set(x, BY, BF - LB); G.add(ring);
 }
 
 // ---------------- the hero part: the boiler battery ----------------
@@ -474,17 +476,17 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   B.bc(1.9, 0.07, 0.07, K.oak("#8a5530"), 0, 0.8, 13.4, undefined, 0, 0.5); B.bc(1.9, 0.07, 0.07, K.oak("#8a5530"), 0, 0.8, 13.4, undefined, 0, 0.5 + Math.PI / 2);
   for (const sx of [-1, 1]) for (const dz of [-0.35, 0.35]) { B.c(0.17, 0.17, 0.62, Q.ironDk(), sx * 3.2, 0, 11.2 + dz, 16); B.c(0.21, 0.21, 0.07, Q.brass(), sx * 3.2, 0.62, 11.2 + dz, 16); }
   for (const sx of [-1, 1]) B.bc(0.12, 0.12, 0.7, Q.ironDk(), sx * 3.2, 0.42, 11.2);
-  { const S = new THREE.Group(); S.position.set(-2.75, 0.05, 9.4); S.rotation.set(-0.5, -0.12, 0, "YXZ"); G.add(S);
+  { const S = new THREE.Group(); S.position.set(-3.3, 0.05, 9.2); S.rotation.set(-0.42, -0.28, 0, "YXZ"); G.add(S);
     const sb = new Bag(), Ls = 10.2;
     sb.b(1.5, 0.1, Ls, Q.deck(), 0, 0, Ls / 2, 0.02);
     for (const s of [-1, 1]) { sb.b(0.12, 0.22, Ls, Q.navy(), s * 0.78, -0.05, Ls / 2, 0.02); for (let i = 0; i <= 6; i++) sb.b(0.06, 0.9, 0.06, Q.ironDk(), s * 0.78, 0.15, 0.6 + (i * (Ls - 1.2)) / 6); sb.rod([s * 0.78, 1.05, 0.6], [s * 0.78, 1.05, Ls - 0.6], 0.03, K.rope(), 6); }
     for (let i = 0; i < 22; i++) sb.b(1.5, 0.03, 0.06, Q.navyDk(), 0, 0.1, 0.3 + i * 0.45);
     sb.flush(S);
-    B.c(0.16, 0.12, 9.6, K.oak("#9a6236"), -2.75, 0, 12.6, 14); B.c(0.2, 0.2, 0.12, Q.gold(), -2.75, 9.55, 12.6, 14);
-    B.b(0.8, 0.5, 0.8, Q.navy(), -2.75, 0, 12.6, 0.04);
+    B.c(0.16, 0.12, 9.6, K.oak("#9a6236"), -3.2, 0, 12.2, 14); B.c(0.2, 0.2, 0.12, Q.gold(), -3.2, 9.55, 12.2, 14);
+    B.b(0.8, 0.5, 0.8, Q.navy(), -3.2, 0, 12.2, 0.04);
     const tip = new THREE.Vector3(0, 0.1, Ls).applyEuler(S.rotation).add(S.position);
-    for (const s of [-0.7, 0.7]) B.rod([-2.75, 9.3, 12.6], [tip.x + s, tip.y + 0.1, tip.z], 0.025, K.rope(), 5);
-    B.rod([-2.75, 8.6, 12.6], [-2.75 + 0.6, 0.6, 15.2], 0.02, K.rope(), 5); }
+    for (const s of [-0.7, 0.7]) B.rod([-3.2, 9.3, 12.2], [tip.x + s * Math.cos(0.28), tip.y + 0.1, tip.z - s * Math.sin(0.28)], 0.025, K.rope(), 5);
+    B.rod([-3.2, 8.6, 12.2], [-2.6, 0.6, 14.8], 0.02, K.rope(), 5); }
   // ---- the stokers' floor: iron plates in front of the furnace; coal bunkers either side, shovels, barrow, bucket ----
   B.b(6.2, 0.03, 2.3, Q.navyDk(), 0, 0, BF + 1.3, 0.01);
   for (const x of [-1.4, 0, 1.4]) B.b(0.025, 0.035, 2.3, Q.ironDk(), x, 0, BF + 1.3);
@@ -696,10 +698,10 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   B.flush(G); BP.flush(bdP.i); BS.flush(bdS.i); RF.flush(rfF.i);
   // ---- the wreck: the forward decks fall in, the boat settles, lists to starboard and dips her bow; debris ----
   if (wreck) {
-    bdP.p.rotation.x = 0.09; bdS.p.rotation.set(0.21, 0, -0.1); bdS.p.position.y -= 0.05; rfF.p.rotation.set(0.15, 0, -0.07);
+    bdP.p.rotation.x = 0.09; bdS.p.position.set(0.6, BDT - 0.08, 0); bdS.i.position.x = -0.6; bdS.p.rotation.set(0.07, 0, -0.29); rfF.p.rotation.set(0.11, 0, -0.1);
     G.position.y = QUEEN_DECK - 0.12; G.rotation.set(0.018, 0, -0.045); G.updateMatrixWorld(true);
     // the starboard stack, fallen from the breeching across the starboard bow into the river, its crown in the water
-    const A = new THREE.Vector3(2.15, 2.6, 4.75), Bw = new THREE.Vector3(-2.05, 0.8, 15.3), d = Bw.clone().sub(A), L = d.length();
+    const A = new THREE.Vector3(2.3, 2.55, 4.5), Bw = G.worldToLocal(new THREE.Vector3(12.6, 0.2, 7.6)), d = Bw.clone().sub(A), L = d.length();
     const FS = new THREE.Group(); FS.position.copy(A); FS.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); FS.rotateY(0.5); G.add(FS);
     const fb = new Bag(); stackGeo(fb, 0, 0, 0, L, STK.r); fb.flush(FS);
     // planks and broken trim on the foredeck

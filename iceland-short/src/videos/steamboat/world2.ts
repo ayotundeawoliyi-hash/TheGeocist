@@ -77,7 +77,7 @@ const HILLS: [number, number, number, number][] = [[30, 780, 150, 85], [-120, 70
 /** height of the land on side s (-1 west, +1 east) at d metres from the waterline (d < 0 under water) */
 function landH(s: number, d: number, x: number, z: number) {
   if (d <= 0) return Math.max(-3.2, d * 0.42);
-  const sp = Math.max(spitK(s, z), barK(s, z)), beach = beachW(s, z), top = 0.72 * (1 - 0.55 * sp), lip = 1.3;
+  const sp = Math.max(spitK(s, z), barK(s, z)), beach = beachW(s, z), top = 0.72 * (1 - 0.55 * sp) * (0.8 + 0.4 * fbm(z / 30, s * 3, 2, 91)), lip = 0.9 + 1.3 * fbm(z / 22, s * 5, 2, 93);
   let y = d < beach ? top * Math.pow(d / beach, 1.25) : lerp(top, PL, smooth(0, 1, (d - beach) / lip));
   const e = d - beach - lip;
   if (e > 0) {
@@ -265,7 +265,7 @@ function landCol(s: number, d: number, y: number, x: number, z: number, out: THR
     out.lerp(C.lap, 0.85 * Math.exp(-(((y - 0.14 + 0.05 * sp) / 0.045) ** 2)));
     return out.lerp(C.sand2, 0.5 * fbm(x / 9, z / 9, 2, 31));
   }
-  const e = d - beach - 1.3;
+  const e = d - beach - (0.9 + 1.3 * fbm(z / 22, s * 5, 2, 93));
   if (e < 0.4 && bluffK(s, z) < 0.5) return out.copy(C.earth).lerp(C.earth2, fbm(x / 5, z / 5, 2, 7));
   // grass: lush by the water, golden on the hills, olive and forest patches, blue-green on the high ridges
   const p = fbm(x / 38, z / 38, 3, 11), hill = smooth(30, 320, e) * (0.45 + 0.9 * fbm(x / 210, z / 210, 3, 13));
@@ -300,7 +300,7 @@ function bluff() {
   const grass = flat("#5fae43", 0.95);
   for (let k = 0; k < n; k++) {
     const zEnd = -445 - k * 14, pts: THREE.Vector2[] = [], back: THREE.Vector2[] = [], R = rng(31 + k);
-    for (let z = -1300; z <= zEnd; z += 7) { const l = shoreAt(z)[0], j = (vnoise(z / 7, k * 3.1, 44) - 0.5) * 2.2, inset = 2.2 + k * 0.85 + j + (z > zEnd - 30 ? (z - zEnd + 30) * 0.25 : 0);
+    for (let z = -1300; z <= zEnd; z += 6) { const l = shoreAt(z)[0], j = (vnoise(z / 6, k * 3.1, 44) - 0.5) * 1.8 + (fbm(z / 40, 2, 2, 45) - 0.5) * 5, inset = 2.6 + k * 0.85 + j + (z > zEnd - 30 ? (z - zEnd + 30) * 0.25 : 0);
       pts.push(new THREE.Vector2(l - inset, z)); back.push(new THREE.Vector2(l - 46, z)); void R; }
     const shape = new THREE.Shape([...pts, ...back.reverse()]);
     const top = PL + (k + 1) * lh - (k === n - 1 ? 0.25 : 0), bot = k === 0 ? -0.4 : PL + k * lh - 0.02;
@@ -644,7 +644,10 @@ function freightShed(T: O3) {
     beam(G, [x1 + 0.15, 0.1, zz - 2.2], [x1 + 0.15, 3.45, zz + 2.2], 0.12, trim); box(G, 0.1, 0.12, 5.6, iron(), x1 + 0.2, 3.75, zz);
   }
   for (const zz of [z0 + 0.08, z1 - 0.08]) for (const xx of [x0 + 0.08, x1 - 0.08]) box(G, 0.18, h, 0.18, trim, xx, 0, zz);
-  signBoard(G, img("sign_freight.png"), 4.6, 4.6 * 0.225, x1 + 0.2, 2.25, zc);
+  signBoard(G, img("sign_freight.png"), 4.6, 4.6 * 0.225, x1 + 0.2, 3.58, zc);
+  // the contract notice hung between the doors
+  decal(G, img("banner.png"), 6.2, 6.2 * (560 / 2400), x1 + 0.03, 1.75, zc, Math.PI / 2);
+  for (const yy of [1.75 + 0.75, 1.75 - 0.8]) box(G, 0.08, 0.06, 6.5, K.oak("#5e4027"), x1 + 0.05, yy, zc);
   // the town's name on a frame over the ridge, facing the river
   for (const z of [zc - 3.6, zc + 3.6]) { box(G, 0.2, 3.4, 0.2, K.oak("#6a4a30"), xc + 0.4, h + 1.2, z); beam(G, [xc + 0.4, h + 3.0, z], [xc - 1.8, h + 0.6, z], 0.12, K.oak("#6a4a30")); }
   signBoard(G, img("sign_landing.png"), 7.2, 7.2 * (340 / 1800), xc + 0.55, h + 3.75, zc);
@@ -912,14 +915,14 @@ function farm(F: O3) {
   out.wheel = windmill(F, 84, -208, 0.6);
   for (const [x, z, s] of [[112, -204, 0.95], [119, -214, 0.85], [108, -219, 0.8], [124, -200, 0.75]] as V3[]) haystack(F, x, z, s);
   // fences: along the river side of the farm and round the cornfield
-  wormFence(F, [52, -342], [52, -160]); wormFence(F, [58, -344], [132, -344]); wormFence(F, [132, -344], [132, -262]); wormFence(F, [58, -262], [132, -262]);
+  wormFence(F, [52, -342], [52, -160]); wormFence(F, [58, -341], [126, -341]); wormFence(F, [126, -341], [126, -266]); wormFence(F, [58, -266], [126, -266]);
   // a cart track from the farmhouse down to the bank, and on to the barn
   F.add(ribbon([[45, -170], [56, -175], [68, -184]], 1.8)); F.add(ribbon([[78, -194], [84, -214], [88, -230]], 1.8));
   return out;
 }
 function cornfield() {
   const pts: { x: number; y: number; z: number; s: V3; ry: number }[] = [], R = rng(12);
-  for (let z = -338; z < -268; z += 1.9) for (let x = 62; x < 128; x += 0.95) pts.push({ x: x + (R() - 0.5) * 0.2, y: groundY(x, z) - 0.05, z: z + (R() - 0.5) * 0.15, s: [1, 0.85 + R() * 0.3, 1], ry: R() * TAU });
+  for (let z = -336; z < -272; z += 2.0) for (let x = 62; x < 122; x += 1.0) pts.push({ x: x + (R() - 0.5) * 0.2, y: groundY(x, z) - 0.05, z: z + (R() - 0.5) * 0.15, s: [1, 0.85 + R() * 0.3, 1], ry: R() * TAU });
   return instanced(cornGeo(), facet("#ffffff", 0.85), pts, 40);
 }
 
@@ -948,7 +951,7 @@ function woodyard(F: O3, ropes: Ropes) {
   for (const z of [4, 8, 12]) for (const x of [36, 39, 41.4]) cyl(G, 0.16, 0.18, 3.2, pile, x, -1.9, z, 7);
   box(G, 0.26, 0.3, 9.2, K.oak("#5e4027"), 35.5, 0.95, 8);
   // cordwood ranks (logs lie along x: from the river you see their sides, the ends face along the bank)
-  for (const [x, z, len] of [[46.5, -6, 6], [46.5, 2.0, 6], [48.2, 12, 7], [49.8, 22, 6], [52.2, -2, 5]] as V3[]) cordRank(G, x, groundY(x, z), z, len, 1.25, Math.PI / 2);
+  for (const [x, z, len] of [[46.5, -6, 6], [46.5, 2.0, 6], [48.2, 12, 7], [49.8, 22, 6], [52.2, -2, 5]] as V3[]) cordRank(G, x, groundY(x, z), z, len, 1.7, Math.PI / 2);
   // the woodcutter's shack, a sawbuck, a chopping block with an axe, a wheelbarrow
   const S = new THREE.Group(); S.position.set(58, groundY(58, 6), 6); S.rotation.y = 0.15; G.add(S);
   box(S, 4.5, 2.8, 4.0, boards("#a07048", 30), 0, 0, 0); const r = mesh(new THREE.BoxGeometry(5.2, 0.14, 4.8), shingle("#6e5a4c")); r.position.set(0, 3.15, 0); r.rotation.z = 0.18; S.add(r);
@@ -971,9 +974,8 @@ function flatboat() {
   box(G, B + 0.1, 0.12, L - 1.6, planks("#b48a5a"), 0, 0.6, 0);
   box(G, B + 0.16, 0.16, L - 2.2, K.oak("#5e4027"), 0, 0.45, 0);
   const cab = boards("#a87850", 41); box(G, B - 0.6, 1.9, 8.4, cab, 0, 0.72, -0.8);
-  const rf = mesh(new THREE.CylinderGeometry(2.6, 2.6, 8.8, 14, 1, false, -0.85, 1.7), flat("#9a4a30", 0.85)); rf.rotation.z = Math.PI / 2; rf.rotation.order = "ZXY"; rf.rotation.x = 0;
-  rf.position.set(0, 0.72 + 1.9 - 2.6 * Math.cos(0.85) + 0.02, -0.8); rf.rotation.set(Math.PI / 2, 0, 0); rf.rotation.order = "XYZ"; rf.rotateZ(0); G.add(rf);
-  rf.rotation.set(0, 0, 0); rf.geometry.rotateZ(Math.PI / 2); rf.geometry.rotateY(Math.PI / 2); rf.position.set(0, 0.72 + 1.9 - 2.6 * Math.cos(0.85) + 0.04, -0.8);
+  const rg = new THREE.CylinderGeometry(2.6, 2.6, 8.8, 14, 1, false, -0.85, 1.7); rg.rotateX(-Math.PI / 2);
+  const rf = mesh(rg, wood({ base: "#a8503a", metres: 1.4, width: 0.3, len: 0, nails: false, grain: 0.3, edge: 0.15, seed: 42 })); rf.position.set(0, 0.72 + 1.9 - 2.6 * Math.cos(0.85) + 0.04, -0.8); G.add(rf);
   box(G, 0.1, 1.6, 0.9, K.red(), 0, 0.72, 3.42 - 0.02); box(G, 0.9, 1.6, 0.1, K.red(), 0, 0.72, 3.42);
   winX(G, B / 2 - 0.3, 1.5, -2.5, 0.7, 0.6, flat("#e9d9b8"), null);
   cyl(G, 0.09, 0.09, 1.4, iron(), 1.0, 2.9, -3.6, 8);
@@ -982,6 +984,32 @@ function flatboat() {
   pole(G, [0, 3.0, -L / 2 + 0.9], [0.6, 2.2, -L / 2 - 7.0], 0.08, K.oak("#c9a476")); box(G, 0.1, 0.9, 2.0, K.oak("#c9a476"), 0.7, 1.6, -L / 2 - 6.4);
   for (const s of [-1, 1]) pole(G, [s * 1.4, 3.2, 2.2], [s * 1.6, 3.4, -4.4], 0.07, K.oak("#c9a476"));
   crate(G, 1.2, 0.66, 5.0, 0.8, 0.2); crate(G, -1.0, 0.66, 5.2, 0.7, -0.3); barrel(G, 0.2, 0.66, 5.6); barrel(G, -1.6, 0.66, -5.8); bale(G, 1.3, 0.66, -5.8, 0.1);
+  return G;
+}
+/** a long pennant on a staff top at (x, y, z); returns the cloth to wave */
+function pennant(p: O3, x: number, y: number, z: number, c = "#c8402e", L = 2.4) {
+  const sh = new THREE.Shape(); sh.moveTo(0, 0.22); sh.lineTo(L, 0.02); sh.lineTo(L * 0.92, -0.04); sh.lineTo(0, -0.22); sh.closePath();
+  const m = once("pen" + c, () => { const q = flatPaint(c, 0.7); q.side = THREE.DoubleSide; return q; });
+  const H = new THREE.Group(); H.position.set(x, y, z); p.add(H); const o = new THREE.Mesh(new THREE.ShapeGeometry(sh, 4), m); o.castShadow = true; H.add(o);
+  lathe(p, [[0.06, 0], [0.09, 0.08], [0, 0.16]], K.gold(), 8, x, y + 0.24, z);
+  return H;
+}
+/** a keelboat: a long pointed hull, the cargo box with a cambered roof and walkways along its sides, a mast with a furled
+ *  square sail, a steering sweep; bow +z */
+function keelboat() {
+  const G = new THREE.Group(), L = 17, B = 3.2, N = 28, prof = (t: number) => Math.pow(Math.sin(Math.PI * t), 0.55);
+  const sh = new THREE.Shape(); for (let i = 0; i <= N; i++) { const t = i / N; sh.lineTo((B / 2) * prof(t), -L / 2 + L * t); } for (let i = N; i >= 0; i--) { const t = i / N; sh.lineTo((-B / 2) * prof(t), -L / 2 + L * t); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false, curveSegments: 4 }); g.rotateX(Math.PI / 2); g.translate(0, 0.75, 0);
+  G.add(mesh(g, [planks("#c29a66"), wood({ base: "#2f5f7a", metres: 1.2, width: 0.2, len: 0, nails: false, grain: 0.3, edge: 0.18, seed: 44 })]));
+  const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false, curveSegments: 4 }); sg.rotateX(Math.PI / 2); sg.scale(1.03, 1, 1.01); sg.translate(0, 0.78, 0); G.add(mesh(sg, K.white()));
+  const cb = boards("#c9a476", 45); box(G, B - 1.1, 1.5, 9.5, cb, 0, 0.75, -0.8);
+  const rf = new THREE.CylinderGeometry(4, 4, 9.9, 12, 1, false, -0.27, 0.54); rf.rotateX(-Math.PI / 2); const r = mesh(rf, flat("#7a3a2a", 0.8)); r.position.set(0, 0.75 + 1.5 - 4 * Math.cos(0.27) + 0.04, -0.8); G.add(r);
+  box(G, 0.9, 1.2, 0.08, K.red(), 0, 0.75, 3.96);
+  // mast and the furled sail on its yard, a steering sweep
+  cyl(G, 0.09, 0.12, 8.5, K.oak("#a07a52"), 0, 0.75, 5.0, 7); pole(G, [-1.8, 7.2, 5.1], [1.8, 7.2, 5.1], 0.07, K.oak("#a07a52"));
+  const sail = mesh(new THREE.CylinderGeometry(0.2, 0.2, 3.4, 8), flat("#efe4cc", 0.9)); sail.rotation.z = Math.PI / 2; sail.position.set(0, 6.95, 5.2); G.add(sail);
+  cyl(G, 0.1, 0.12, 1.6, K.oak("#6e4a2c"), 0, 0.75, -L / 2 + 1.0, 6); pole(G, [0, 2.3, -L / 2 + 1.0], [0.4, 1.4, -L / 2 - 6.0], 0.07, K.oak("#c9a476")); box(G, 0.08, 0.8, 1.8, K.oak("#c9a476"), 0.45, 0.9, -L / 2 - 5.4);
+  crate(G, 0.4, 0.78, 6.6, 0.7, 0.2); barrel(G, -0.6, 0.78, -6.4);
   return G;
 }
 /** a channel daymark: a pile with a diamond board facing up and down the river */
@@ -1030,7 +1058,7 @@ export type World2 = {
 export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; birds?: boolean } = {}): World2 {
   const W = new THREE.Group(), R = rng(o.seed ?? 7), ropes = new Ropes(); W.name = "riverWorld2";
   const named = <T extends THREE.Object3D>(o: T, n: string) => { o.name = n; return o; };
-  W.add(named(terrain(), "terrain")); W.add(named(bluff(), "bluff"));
+  W.add(named(terrain(), "terrain")); const BL = named(bluff(), "bluff"); W.add(BL); inkOutline(BL, { width: 0.06, min: 1.4, max: 4 });
 
   // ---------------- trees: riparian belts, woods, hill groves, pines on the high ground ----------------
   const trees: Inst[] = [], pick = <T>(a: T[]) => a[Math.floor(R() * a.length)];
@@ -1038,6 +1066,7 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     if (s < 0 && z > 168 && z < 392 && d < 150) return d > 106 && R() < 0.5;                                          // the town: a few behind it
     if (s < 0 && z > -440 && z < 175 && Math.abs(d - 16) < 4.5) return false;                                        // the river road
     if (s > 0 && z > -350 && z < -150 && d > 8 && d < 100) return false;                                             // the farm
+    if (s > 0 && z > -300 && z < -165 && d > 5 && d < 16) return R() < 0.15;                                          // its river front
     if (s > 0 && z > -16 && z < 34 && d < 26) return false;                                                           // the woodyard
     if (s > 0 && spitK(s, z) > 0.3 && d < 14) return false;
     if (bluffK(s, z) > 0.2 && d < 14) return false;
@@ -1057,11 +1086,15 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
       if (bluffK(s, z) > 0.5 && R() < 0.7) add("pine", s, 15 + R() * 30, z, 0.9 + R() * 0.4);
     }
     // woods and groves behind the bank: dense where a slow noise says "wood", open meadow elsewhere
-    for (let i = 0; i < 2600; i++) { const z = -1300 + R() * 2600, d = 40 + Math.pow(R(), 1.5) * 1000, x = shoreAt(z)[s < 0 ? 0 : 1] + s * d;
+    for (let i = 0; i < 1900; i++) { const z = -1300 + R() * 2600, d = 40 + Math.pow(R(), 1.6) * 1000, x = shoreAt(z)[s < 0 ? 0 : 1] + s * d;
       const wood_ = fbm(x / 130, z / 130, 3, 71) + (d < 200 ? 0.04 : 0); if (wood_ < 0.56 || !free(s, d, x, z)) continue;
       const y = groundY(x, z), k: TreeKind = y > 60 ? "pine" : d < 220 ? (R() < 0.55 ? "cotton" : R() < 0.7 ? "oak" : "pine") : R() < 0.7 ? "oak" : "pine";
       trees.push({ k, x, y: y - 0.4, z, s: 0.95 + R() * 0.5 + (d > 300 ? 0.4 : 0), ry: R() * TAU, c: pick(LEAF[k]), lod: lodOf(d, z) }); }
   }
+  // groves on the landmark hills (pines on the upstream one), in clumps
+  for (const [hx, hz, hr, hh] of HILLS) for (let c = 0; c < 9; c++) { const a = R() * TAU, rr = Math.sqrt(R()) * hr * 0.75, cx = hx + Math.cos(a) * rr, cz = hz + Math.sin(a) * rr;
+    for (let i = 0; i < 7; i++) { const x = cx + (R() - 0.5) * 26, z = cz + (R() - 0.5) * 26, [l, r] = shoreAt(z), s = x < (l + r) / 2 ? -1 : 1, d = s < 0 ? l - x : x - r; if (d < 30 || !free(s, d, x, z)) continue;
+      const k: TreeKind = hh > 60 || R() < 0.3 ? "pine" : R() < 0.7 ? "oak" : "cotton"; trees.push({ k, x, y: groundY(x, z) - 0.4, z, s: 1.0 + R() * 0.5, ry: R() * TAU, c: pick(LEAF[k]), lod: lodOf(d, z) }); } }
   // poplars by the farm and the church, a few big trees behind the town
   for (const [x, z] of [[66, -214], [68, -222], [70, -230], [128, -228], [131, -236], [134, -244]]) trees.push({ k: "poplar", x, y: groundY(x, z) - 0.2, z, s: 1.0 + R() * 0.2, ry: R() * TAU, c: pick(LEAF.poplar), lod: 1 });
   for (const [x, z] of [[-114, 268], [-116, 300], [-140, 270], [-142, 330]]) trees.push({ k: R() < 0.5 ? "poplar" : "cotton", x, y: groundY(x, z) - 0.2, z, s: 1.0, ry: R() * TAU, c: pick(LEAF.cotton), lod: 1 });
@@ -1122,12 +1155,14 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
   const stakes = new THREE.Group(); W.add(stakes); for (const z of [-141, -163]) cyl(stakes, 0.1, 0.12, 1.0, K.oak("#6a4a30"), 43.5, groundY(43.5, z) - 0.3, z, 6);
   const rb = rowboat(); rb.position.set(-21.6, -0.18, 241.5); rb.rotation.y = 0.12; water.add(rb);
   ropes.rope([-21.4, 0.42, 243.5], [TOWN.wharf.x1 + 0.3, 0.2, 246.4], { sag: 0.25, r: 0.025 });
+  const kb = keelboat(); kb.position.set(-31.3, -0.35, 208); kb.rotation.y = 0.02; water.add(kb);
+  ropes.rope([-31.3, 0.9, 216.2], [-37.6, PL + 0.1, 219.5], { sag: 0.3, r: 0.03 }); ropes.rope([-31.3, 0.9, 199.8], [-37.6, PL + 0.1, 197], { sag: 0.3, r: 0.03 });
   const rb2 = rowboat("#b8402e"); rb2.position.set(36.2, -0.15, 15.5); rb2.rotation.y = -0.2; water.add(rb2);
   ropes.rope([36.0, 0.42, 17.5], [36.6, 1.3, 12.0], { sag: 0.3, r: 0.025 });
   const marksG = new THREE.Group(); W.add(marksG);
   for (const [z, s] of [[-300, -1], [-40, -1], [140, -1], [-380, 1], [130, 1], [420, 1]] as number[][]) daymark(marksG, shoreAt(z)[s < 0 ? 0 : 1] - s * 2.4, z, s < 0);
   bake(marksG); bake(stakes);
-  for (const g of [fb, marksG, stakes]) inkOutline(g, { width: 0.03, min: 1.6, max: 5 }); for (const g of [rb, rb2]) inkOutline(g, { width: 0.02, min: 1.6, max: 5 });
+  for (const g of [fb, kb, marksG, stakes]) inkOutline(g, { width: 0.03, min: 1.6, max: 5 }); for (const g of [rb, rb2]) inkOutline(g, { width: 0.02, min: 1.6, max: 5 });
 
   W.add(ropes.mesh(ropeMat("#3a3330", { contrast: 0.15 }), false));
 
@@ -1138,13 +1173,19 @@ export function riverWorld2(o: { seed?: number; town?: boolean; farm?: boolean; 
     for (let i = 0; i < 7; i++) { const b = vbird(); const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); b.G.scale.setScalar(1.3); W.add(b.G); birds.push({ b, c: [flock[0] + k * 3.2, flock[1] + Math.abs(k) * 0.4, flock[2] - Math.abs(k) * 3.0], r: 0, w: 0, ph: i * 0.7, fl: 3.2 }); }
     for (const [x, y, z, r] of [[20, 34, 60, 30], [-40, 28, -80, 22], [60, 40, -180, 35], [-20, 52, 320, 40], [30, 26, 220, 26]]) { const b = vbird("#333442"); b.G.scale.setScalar(0.9); W.add(b.G); birds.push({ b, c: [x, y, z], r, w: 0.12 + R() * 0.08, ph: R() * 6, fl: 4 + R() * 2 }); }
   }
-  const bob: [THREE.Object3D, number, number][] = [[fb, 0, 0.6], [rb, -0.18, 1.7], [rb2, -0.15, 2.3]];
+  const bob: [THREE.Object3D, number, number][] = [[fb, 0, 0.6], [rb, -0.18, 1.7], [rb2, -0.15, 2.3], [kb, -0.35, 3.1]];
+  // pennants on the derrick and over the freight shed
+  const flags: THREE.Group[] = [];
+  if (o.town !== false) { const P = new THREE.Group(); W.add(P); const fx = (-45.5 + -38.6) / 2 + 0.4, fy = PL + 0.02 + 4.4 + 1.2 + 3.4;
+    flags.push(pennant(P, fx, fy + 0.9, 231 - 3.6, "#c8402e"), pennant(P, fx, fy + 0.9, 231 + 3.6, "#f0c040"), pennant(P, TOWN.wharf.x1 - 2.2, TOWN.wharf.y + 7.3, 294.5, "#2f5a8a", 3.0));
+    for (const z of [231 - 3.6, 231 + 3.6]) cyl(P, 0.05, 0.05, 1.1, K.oak("#6a4a30"), fx, fy - 0.2, z, 6); }
   const update = (t: number) => {
     if (wheel) wheel.rotation.x = t * 1.6;
     for (const B of birds) { const flap = Math.sin(t * B.fl + B.ph) * 0.55;
       B.b.L.rotation.z = flap; B.b.R.rotation.z = -flap;
       if (B.r > 0) { const a = t * B.w + B.ph; B.b.G.position.set(B.c[0] + Math.cos(a) * B.r, B.c[1] + Math.sin(a * 2) * 1.5, B.c[2] + Math.sin(a) * B.r); B.b.G.rotation.y = -a; }
       else { B.b.G.position.set(B.c[0], B.c[1] + Math.sin(t * 0.7 + B.ph) * 0.3, B.c[2] + t * 9 - 60); B.b.G.rotation.y = 0; } }
+    flags.forEach((f, i) => { f.rotation.y = 0.5 + 0.25 * Math.sin(t * 2.1 + i * 1.7) + 0.08 * Math.sin(t * 5.3 + i); f.scale.y = 1 + 0.12 * Math.sin(t * 6 + i * 2); });
     for (const [ob, y0, ph] of bob) { ob.position.y = y0 + 0.05 * Math.sin(t * 1.3 + ph); ob.rotation.z = 0.02 * Math.sin(t * 1.1 + ph * 2); }
   };
   update(0);

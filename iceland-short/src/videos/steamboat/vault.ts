@@ -249,6 +249,12 @@ const glintTex = () => once("glint", () => { const t = texOf(cvs(128, 128, (q) =
   for (const [dx, dy] of [[1, 0], [0, 1]]) { q.beginPath(); q.moveTo(C - dx * 62, C - dy * 62); q.lineTo(C + dy * 5, C + dx * 5); q.lineTo(C + dx * 62, C + dy * 62); q.lineTo(C - dy * 5, C - dx * 5); q.closePath(); q.fill(); }
 }), true, false); return t; });
 
+/** a soft round glow (painted lamp halo) */
+const glowTex = () => once("glowT", () => texOf(cvs(128, 128, (q) => { const gr = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,236,190,1)"); gr.addColorStop(0.25, "rgba(255,210,140,0.55)"); gr.addColorStop(0.6, "rgba(255,180,100,0.15)"); gr.addColorStop(1, "rgba(255,160,80,0)"); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); }), true, false));
+const glow = (p: THREE.Object3D, x: number, y: number, z: number, size: number, opacity = 0.55) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: "#ffe2b0", blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false })); s.position.set(x, y, z); s.scale.setScalar(size); s.renderOrder = 5; p.add(s); return s; };
+
 // ======================================================================================================
 // GEOMETRY HELPERS
 // ======================================================================================================
@@ -458,10 +464,13 @@ function shelfUnit(G: Gold, L: number, H: number, Dp: number, levels: number[], 
   for (const y of levels) { box(S, L, 0.045, Dp, M.oak(), 0, y - 0.045, 0, 0.01); box(S, L + 0.02, 0.07, 0.035, I, 0, y - 0.06, Dp / 2, 0.008); }
   box(S, L + 0.16, 0.1, Dp + 0.1, M.oakDk(), 0, H, 0, 0.015); box(S, L + 0.22, 0.05, Dp + 0.16, M.oak(), 0, H + 0.1, 0, 0.012);
   box(S, L + 0.1, 0.06, Dp + 0.04, I, 0, 0, 0, 0.01);
-  for (const y of levels) for (let b = 0; b < bays; b++) {
-    const x0 = -L / 2 + b * bw + 0.06, x1 = x0 + bw - 0.12;
-    barPile(G, S, x0, x1, y, [-Dp / 2 + 0.11, Dp / 2 - 0.12], [4, 3], r);
-  }
+  levels.forEach((y, li) => { for (let b = 0; b < bays; b++) {
+    const x0 = -L / 2 + b * bw + 0.06, x1 = x0 + bw - 0.12, k = r();
+    if (li > 0 && k < 0.14) { // a pair of dust sacks and a short stack of bars
+      for (const [u, s] of [[0.22, 0.68], [0.55, 0.62]]) { const sk = sack2(S, x0 + u, -0.02, s, r() * 6); sk.position.y = y; }
+      barPile(G, S, x0 + 0.8, x1, y, [-Dp / 2 + 0.11, Dp / 2 - 0.12], [2, 1], r);
+    } else barPile(G, S, x0, x1, y, [-Dp / 2 + 0.11, Dp / 2 - 0.12], [3 + (r() < 0.6 ? 1 : 0), 2 + (r() < 0.6 ? 1 : 0)], r);
+  } });
   // brass label plates, one per bay on the cornice
   for (let b = 0; b < bays; b++) { const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.07), new THREE.MeshStandardMaterial({ map: signTex([[`No. ${seed % 10 + b + 1}   400 OZ`, 1]], 512, 104, "#d6a443", "#3a210e", { border: "#3a210e" }), metalness: 0.5, roughness: 0.35, envMap: warmEnv(), envMapIntensity: 0.6 }));
     lb.position.set(-L / 2 + (b + 0.5) * bw, H + 0.05, Dp / 2 + 0.053); S.add(lb); }
@@ -534,6 +543,7 @@ function sconce(p: THREE.Object3D, x: number, y: number, z: number, ry: number, 
   box(S, 0.06, 0.012, 0.012, M.brassDk(), 0.03, 0.055, 0.22, 0.004);
   lathe(S, [[0.035, 0], [0.04, 0.02], [0.03, 0.04], [0.045, 0.05], [0, 0.05]].map(([r, h]) => [r, h]) as [number, number][], M.brass(), 20, 0, 0.17, 0.32);
   lathe(S, [[0.035, 0], [0.06, 0.03], [0.095, 0.1], [0.105, 0.15], [0.095, 0.17], [0.085, 0.165], [0.0, 0.12]], M.shade(), 28, 0, 0.215, 0.32);
+  glow(S, 0, 0.33, 0.34, 0.75);
   if (light > 0) { const L = new THREE.PointLight("#ffd08e", light, 9, 1.8); L.position.set(x, y + 0.33, z); L.position.add(new THREE.Vector3(0, 0, 0.62).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)); p.add(L); lights.push(L); }
   return S;
 }
@@ -547,7 +557,8 @@ function gasolier(p: THREE.Object3D, x: number, z: number, lights: THREE.PointLi
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5, c = Math.cos(a), s = Math.sin(a);
     tube(G, [[c * 0.08, 2.95 + Y, s * 0.08], [c * 0.3, 2.9 + Y, s * 0.3], [c * 0.48, 2.98 + Y, s * 0.48], [c * 0.52, 3.1 + Y, s * 0.52]], 0.016, M.brass(), 24);
     lathe(G, [[0.03, 0], [0.045, 0.03], [0.035, 0.05], [0, 0.05]], M.brass(), 16, c * 0.52, 3.08 + Y, s * 0.52);
-    lathe(G, [[0.03, 0], [0.06, 0.03], [0.1, 0.11], [0.11, 0.16], [0.1, 0.18], [0.09, 0.175], [0, 0.12]], M.shade(), 24, c * 0.52, 3.12 + Y, s * 0.52); }
+    lathe(G, [[0.03, 0], [0.06, 0.03], [0.1, 0.11], [0.11, 0.16], [0.1, 0.18], [0.09, 0.175], [0, 0.12]], M.shade(), 24, c * 0.52, 3.12 + Y, s * 0.52);
+    glow(G, c * 0.52, 3.24 + Y, s * 0.52, 0.8); }
   const L = new THREE.PointLight("#ffd494", o.light ?? 4, 14, 1.5); L.position.set(x, 3.0 + Y, z); p.add(L); lights.push(L);
   if (o.spot !== false) {
     // the treasure light: a warm spot from the gasolier down onto the gold, with a crisp shadow
@@ -562,7 +573,8 @@ function oilLamp(p: THREE.Object3D, x: number, y: number, z: number, lights: THR
   lathe(G, [[0, 0], [0.08, 0], [0.08, 0.02], [0.03, 0.05], [0.025, 0.11], [0.075, 0.15], [0.08, 0.2], [0.05, 0.23], [0.035, 0.24], [0, 0.24]], M.brass(), 32);
   lathe(G, [[0.03, 0.24], [0.052, 0.29], [0.054, 0.34], [0.03, 0.4], [0.026, 0.52], [0, 0.52]], M.glass(), 24);
   const f = mesh(new THREE.SphereGeometry(0.018, 12, 10), M.flame(), false); f.scale.set(1, 2.1, 1); f.position.y = 0.3; G.add(f); flames.push(f);
-  const L = new THREE.PointLight("#ffa850", 2.2, 5, 1.6); L.position.set(x, y + 0.34, z); p.add(L); lights.push(L);
+  glow(G, 0, 0.32, 0, 0.45, 0.6);
+  const L = new THREE.PointLight("#ffbe70", 1.3, 5, 1.8); L.position.set(x, y + 0.36, z + 0.2); p.add(L); lights.push(L);
   return G;
 }
 /** the clerk's standing ledger desk: oak, a sloped top with the big ledger open on it, a gallery shelf with the inkwell
@@ -686,6 +698,33 @@ function archRib(p: THREE.Object3D, z: number, w = 0.32, d = 0.14) {
     const cap = box(p, d + 0.08, 0.14, w + 0.08, M.trim(), sx * (A - d / 2 - 0.04), HS - 0.14, z, 0.015); cap.castShadow = false; }
 }
 const noCast = (o: THREE.Object3D) => { o.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).castShadow = false; }); return o; };
+
+/** merges every static, opaque mesh under `root` that shares a material (plain paint or box-projected paint, whose look
+ *  does not depend on the mesh's own UVs) into one mesh per material, in root's frame: a few dozen draw calls instead of
+ *  a thousand (and the ink pass makes one outline per merged mesh). Skips `skip` subtrees, meshes with children,
+ *  transparent or UV-mapped materials and instanced meshes. */
+function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D>) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), found: THREE.Mesh[] = [];
+  const projected = (m: THREE.Material) => { const k = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; return k === "woodpc" || k.startsWith("vboxp") || k === "stonep"; };
+  const walk = (o: THREE.Object3D) => { if (skip.has(o)) return; o.children.forEach(walk);
+    const me = o as THREE.Mesh; if (!me.isMesh || (me as THREE.InstancedMesh).isInstancedMesh || o.children.length || !me.visible || Array.isArray(me.material)) return;
+    const mt = me.material as THREE.MeshStandardMaterial; if (mt.transparent || (mt.map && !projected(mt)) || !(mt as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
+    found.push(me); };
+  walk(root);
+  const buckets = new Map<string, { m: THREE.Material; cast: boolean; noInk: boolean; geos: THREE.BufferGeometry[] }>();
+  for (const me of found) {
+    let q = me.geometry.index ? me.geometry.toNonIndexed() : me.geometry.clone();
+    const keep = new THREE.BufferGeometry(); keep.setAttribute("position", q.attributes.position); keep.setAttribute("normal", q.attributes.normal ?? (q.computeVertexNormals(), q.attributes.normal));
+    keep.setAttribute("uv", q.attributes.uv ?? new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); q = keep;
+    q.applyMatrix4(inv.clone().multiply(me.matrixWorld));
+    const k = `${(me.material as THREE.Material).uuid}|${me.castShadow}|${!!me.userData.noInk}`;
+    let b = buckets.get(k); if (!b) { b = { m: me.material as THREE.Material, cast: me.castShadow, noInk: !!me.userData.noInk, geos: [] }; buckets.set(k, b); }
+    b.geos.push(q); me.parent!.remove(me);
+  }
+  for (const b of buckets.values()) { const geo = mergeGeometries(b.geos); if (!geo) continue;
+    const o = new THREE.Mesh(geo, b.m); o.castShadow = b.cast; o.receiveShadow = true; o.userData.noInk = b.noInk; root.add(o); }
+}
 
 // ======================================================================================================
 // THE SET
@@ -874,6 +913,13 @@ export function goldenFleeceVault() {
   for (const o of [shell]) o.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).castShadow = false; });
   // the facade fittings and lobby furniture may cast (stanchions, teller cage): re-enable on small pieces
   shell.traverse((c) => { const me = c as THREE.Mesh; if (me.isMesh && me.geometry) { me.geometry.computeBoundingSphere(); if (me.geometry.boundingSphere!.radius < 1.2) me.castShadow = true; } });
+
+  V.traverse((c) => { const me = c as THREE.Mesh; if (me.isMesh && me.material === K.canvas()) me.material = M.sack(); });
+  // a warm glow in the doorway, seen only from the lobby side (the gold "shining" out of the vault)
+  { const gp = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: glowTex(), color: "#ffd890", blending: THREE.AdditiveBlending, transparent: true, opacity: 0.22, depthWrite: false }));
+    gp.position.set(0, DC, ZF - 0.25); gp.renderOrder = 5; V.add(gp); }
+  // one draw call per material for everything that never moves (the door merges inside its own pivot)
+  mergeStatic(D, new Set()); mergeStatic(V, new Set<THREE.Object3D>([P, ...flames]));
 
   const marks: VaultMarks = {
     miner: { pos: [0, 0, -3.75], ry: 0 },              // in front of his gold, facing the door

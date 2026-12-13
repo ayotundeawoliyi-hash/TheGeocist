@@ -7,6 +7,8 @@ import { littleWren } from "../../river";
 
 const put = (ctx: Ctx, o: { glow?: number; wreck?: boolean }) => {
   const q = ironQueen(o); ctx.R.add(q);
+  let tri = 0, meshes = 0; q.traverse((m) => { const g = (m as THREE.Mesh).geometry; if ((m as THREE.Mesh).isMesh && g && !m.userData.isInk) { meshes++; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  console.log(`queen ${o.wreck ? "wreck" : "intact"}: ${meshes} meshes, ${Math.round(tri / 1000)}k triangles (ink doubles them)`);
   ctx.onFrame((_c, t) => q.update(t));
   return q;
 };
@@ -34,6 +36,5 @@ preview({
     const w = littleWren(); w.position.x = -16; ctx.R.add(w);
     ctx.river.sea.foam = [...QUEEN_FOAM, { a: [-16, -15.2], b: [-16, 6.2], r: 3.75 }];
     ctx.river.sea.wakes = [QUEEN_WAKE, { c: [-16, -3.2], dir: [0, 1], L: 23.6, B: 7.6, vel: 2.4 }];
-    void THREE;
   },
 });
