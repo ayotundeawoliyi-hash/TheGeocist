@@ -368,7 +368,7 @@ def shot_state(sid, f):
         # the quoted line keeps one expression per clause (his chef held one face for 37 talking frames): a raised brow
         # on "You're watering them?", rings on "It's freezing!" (the switch hides in the pause behind 2 shut frames)
         C.append(card(NE, FENCE_NE, pose_at([(0, "hips"), (q[0] + 0.15, "shrug"), (EV["freezing2"] - 0.1, "both_up")], f),
-                      face_at([(0, "talk:one_brow"), (EV["freezing2"] - 0.16, "talk:wow"), (q[1] + 0.05, "unimpressed")], f, 2), 2, f=f))
+                      face_at([(0, "talk:one_brow"), (q[1] + 0.05, "unimpressed")], f, 2), 2, f=f))
     elif sid == 6:
         S.update(fires=[1.0] * 5, farmer_on=1.0, valve=1.0, ice=0.12 + 0.88 * ramp(t, sh(6) + 0.2, EV["candy"] + 0.2))
     elif sid == 7:

@@ -53,7 +53,8 @@ M.bean_shape = rick_bean
 # at the feet -> leg_w 11 (0.052 W, was 9) and ankles at 0.30 of the torso width (was 0.24)
 # Round 2 (his figures measured at the same head width): legs straight, 0.30 W apart at the hem -> 0.36-0.39 at the
 # ankles (ankle 0.25 of the torso width, was 0.30 -> 0.44-0.46 W), feet short ink ticks 0.12 W (toe 24, was 9 = 0.04 W)
-LEGS = dict(pants="#2a1d26", toe=24, leg_shine=False, far_leg_light=0.06, ankle=0.25, leg_w=11)
+# Rick's legs again (user: our hook feet "aint like that"): straight sticks ~0.06 W thick, near parallel, flat on the floor
+LEGS = dict(pants="#2a1d26", toe=24, leg_shine=False, far_leg_light=0.06, ankle=0.21, leg_w=12.5)
 
 # his legs, hem to sole: the dad 1.28 W, the bowler man 1.15, the cop's ~1.2 (mean 1.24); ours were 1.35 at 1.25
 # (3.18 W skull to sole against his 2.95-3.0) -> 1.15 gives 1.24 W
@@ -182,9 +183,9 @@ def moustache(x, y, W, H, s, f):
     return out
 def grey_moustache(x, y, W, H, s, f):
     """the neighbour's bushy grey moustache, sitting above his mouth (it never hides the lip flap)"""
-    my = y + H*0.07; out = ""
+    my = y + H*0.02; out = ""      # under the nose line, ABOVE the mouth: the lip flap stays visible
     for side in (-1, 1):
-        pts = [(x + f*2*s, my-5*s), (x+side*18*s, my-8*s), (x+side*34*s, my-1*s), (x+side*31*s, my+7*s), (x+side*12*s, my+4*s), (x + f*2*s, my+2*s)]
+        pts = [(x + f*2*s, my-4*s), (x+side*15*s, my-7*s), (x+side*29*s, my-1*s), (x+side*26*s, my+6*s), (x+side*10*s, my+3*s), (x + f*2*s, my+1*s)]
         pts = catmull(pts if side > 0 else pts[::-1], 8)
         out += f'<path d="{poly(pts)}" fill="#bdb8c6"/>' + ink_ring(pts, 4.2*s, 0.3)
     return out
@@ -432,10 +433,34 @@ def chips_svg(x, y, s):
     return out
 
 def warmer_svg(x, y, s):
-    """a clear gel hand-warmer pouch with its metal disc"""
-    out = f'<rect x="{x-34*s:.1f}" y="{y-24*s:.1f}" width="{68*s:.1f}" height="{46*s:.1f}" rx="{14*s:.1f}" fill="#f6e7a6" stroke="{INK}" stroke-width="{5*s:.1f}"/>'
-    out += f'<rect x="{x-24*s:.1f}" y="{y-16*s:.1f}" width="{22*s:.1f}" height="{8*s:.1f}" rx="{4*s:.1f}" fill="#ffffff" opacity="0.7"/>'
-    out += f'<rect x="{x+8*s:.1f}" y="{y-6*s:.1f}" width="{14*s:.1f}" height="{14*s:.1f}" rx="{3*s:.1f}" fill="#b8bec6" stroke="{INK}" stroke-width="{2.5*s:.1f}"/>'
+    """a squishy gel hand-warmer pillow (never a phone): a puffy rounded pouch of clear orange gel bulging between
+    two sealed seams, one round metal click-disc floating in the gel, a soft light on the bulge"""
+    pts = catmull([(x-38*s, y-14*s), (x-18*s, y-26*s), (x+6*s, y-22*s), (x+30*s, y-27*s), (x+42*s, y-8*s), (x+36*s, y+16*s),
+                   (x+10*s, y+24*s), (x-16*s, y+20*s), (x-40*s, y+14*s)], 8)
+    pts = pts + pts[:1]
+    out = f'<path d="{poly(pts)}" fill="#ffb347"/>'
+    out += f'<path d="M {x-26*s:.1f} {y-12*s:.1f} Q {x-6*s:.1f} {y-20*s:.1f} {x+18*s:.1f} {y-14*s:.1f}" stroke="#fff1cf" stroke-width="{6*s:.1f}" fill="none" stroke-linecap="round" opacity="0.8"/>'
+    out += f'<path d="M {x-30*s:.1f} {y+10*s:.1f} Q {x:.1f} {y+18*s:.1f} {x+30*s:.1f} {y+8*s:.1f}" stroke="#e0861f" stroke-width="{5*s:.1f}" fill="none" stroke-linecap="round" opacity="0.7"/>'
+    out += f'<circle cx="{x+2*s:.1f}" cy="{y-8*s:.1f}" r="{9*s:.1f}" fill="#d9dde3" stroke="{INK}" stroke-width="{2.5*s:.1f}"/>'
+    out += f'<path d="M {x-3*s:.1f} {y-11*s:.1f} Q {x+2*s:.1f} {y-15*s:.1f} {x+7*s:.1f} {y-11*s:.1f}" stroke="#ffffff" stroke-width="{2*s:.1f}" fill="none" stroke-linecap="round"/>'
+    out += ink_ring(pts[:-1], 5*s, 0.3)
+    return out
+
+def phone_svg(x, y, s, f, case="#2d3b63"):
+    """a phone held up to film, seen from the BACK (the side we see when someone films): a rounded case with a
+    lighter back panel, the camera bump in the top corner with ONE big lens and a small flash, two side buttons, a thin
+    rim of screen light leaking round the far edge, a soft light on the near edge"""
+    w, h = 66*s, 124*s; x0, y0 = x - w/2, y - h/2
+    out = f'<rect x="{x0 - f*3*s:.1f}" y="{y0 - 3*s:.1f}" width="{w:.1f}" height="{h + 6*s:.1f}" rx="{15*s:.1f}" fill="#bfe3ff" opacity="0.55"/>'   # screen glow
+    out += f'<rect x="{x0 + (w if f > 0 else -4*s) - (0 if f > 0 else 0):.1f}" y="{y0 + 26*s:.1f}" width="{4*s:.1f}" height="{30*s:.1f}" rx="{2*s:.1f}" fill="{mix(case, INK, 0.3)}" stroke="{INK}" stroke-width="{2*s:.1f}"/>'
+    out += f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{14*s:.1f}" fill="{case}" stroke="{INK}" stroke-width="{5*s:.1f}"/>'
+    out += f'<rect x="{x0 + 6*s:.1f}" y="{y0 + 6*s:.1f}" width="{w - 12*s:.1f}" height="{h - 12*s:.1f}" rx="{10*s:.1f}" fill="{mix(case, "#ffffff", 0.12)}"/>'
+    out += f'<path d="M {x0 + (w - 9*s if f < 0 else 9*s):.1f} {y0 + 22*s:.1f} L {x0 + (w - 9*s if f < 0 else 9*s):.1f} {y0 + h - 24*s:.1f}" stroke="#ffffff" stroke-width="{3*s:.1f}" stroke-linecap="round" opacity="0.35"/>'
+    bx = x0 + w/2 - 15*s; by = y0 + 7*s      # top centre: the hands grip the sides and never cover the lens
+    out += f'<rect x="{bx:.1f}" y="{by:.1f}" width="{30*s:.1f}" height="{34*s:.1f}" rx="{8*s:.1f}" fill="{mix(case, INK, 0.45)}" stroke="{INK}" stroke-width="{2.5*s:.1f}"/>'
+    out += f'<circle cx="{bx + 15*s:.1f}" cy="{by + 14*s:.1f}" r="{9.5*s:.1f}" fill="#11131a" stroke="#9aa3b5" stroke-width="{2.6*s:.1f}"/>'
+    out += f'<path d="M {bx + 10*s:.1f} {by + 11*s:.1f} Q {bx + 14*s:.1f} {by + 7*s:.1f} {bx + 19*s:.1f} {by + 10*s:.1f}" stroke="#ffffff" stroke-width="{2*s:.1f}" fill="none" stroke-linecap="round" opacity="0.8"/>'
+    out += f'<rect x="{bx + 10*s:.1f}" y="{by + 27*s:.1f}" width="{10*s:.1f}" height="{4*s:.1f}" rx="{2*s:.1f}" fill="#fff3c4"/>'   # flash strip
     return out
 
 # ---------------- the cast ----------------
@@ -454,9 +479,9 @@ CAST = [
     dict(id="fr1", rest=(0.0, 0.0), mouth="flat", look="suspicious", show="both_up", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
          hat=HT.honey_bowl(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", look="look_up", show="warmer", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
+    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", look="look_up", show="phone", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
          hat=HT.quiff_hair("#b5572a"), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
-         poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
+         poses=["rest", "warmer", "phone", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
     dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", look="one_brow", show="wave", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
          hat=HT.dad_hair(), torso_extra=C.hood_jacket("#7b4fc2", "#e3a83b", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
@@ -482,9 +507,9 @@ def body_inner(c, pose, cx=CX, oy=FOOT, face=None, hat=False):
         # hands are plain black balls like theirs (the user: "black hand like rick clips, no fingers"): no pointing
         # finger and no white gloves; a point is the whole arm reaching out
         if arm == "phone" and side == 1:
-            s = cc["scale"]; px, py = (hands(cc, arm, cx, oy)[0][2][0] + hd[0])/2, hd[1] + 2*s
-            extra += f'<g transform="rotate(-6 {px:.1f} {py:.1f})"><rect x="{px-30*s:.1f}" y="{py-48*s:.1f}" width="{60*s:.1f}" height="{100*s:.1f}" rx="{9*s:.1f}" fill="#2b2f3a" stroke="{INK}" stroke-width="{5*s:.1f}"/>'
-            extra += f'<circle cx="{px+14*s:.1f}" cy="{py-30*s:.1f}" r="{7*s:.1f}" fill="#141018" stroke="#6a7080" stroke-width="{2*s:.1f}"/><circle cx="{px-14*s:.1f}" cy="{py+30*s:.1f}" r="{6*s:.1f}" fill="#ff3b2f"/></g>'
+            s = cc["scale"]; hl = hands(cc, arm, cx, oy)[0][2]; px, py = (hl[0] + hd[0])/2, max(hl[1], hd[1]) + 14*s     # low enough that it never covers the chin
+            extra += f'<g transform="rotate({-5*cc.get("face_dir", 1)} {px:.1f} {py:.1f})">' + f'<g transform="translate({px:.1f} {py:.1f}) scale(0.68) translate({-px:.1f} {-py:.1f})">' + phone_svg(px, py, s, cc.get("face_dir", 1)) + '</g></g>'
+            extra += f'<circle cx="{hl[0]:.1f}" cy="{hl[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/><circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/>'
         if arm == "clip" and side == -1:
             s = cc["scale"]; px, py = hd[0] + 34*s, hd[1] - 10*s
             # the board is held to read, so we see its BACK (the user: "show back, the front is unrealistic"): brown

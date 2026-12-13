@@ -335,8 +335,8 @@ def _character(c, ox, oy):
         col = mix(dark, "#ffffff", c.get("far_leg_light", 0.18)) if not near else dark
         hx = cx + side*torso_w*0.20                      # hips sit wide under the torso
         h0y = hip_y - 10*s
-        ax0 = cx + side*torso_w*c.get("ankle", 0.24)     # Rick's legs spread a little toward the feet (A-stance)
-        ay0 = oy - 4*s
+        ax0 = cx + side*torso_w*c.get("ankle", 0.21)     # Rick's legs: near parallel, a hint of A-stance
+        ay0 = oy - (4 if c.get("hook_feet") else 1)*s     # the round stick end stands on the ground line
         L = math.hypot(ax0 - hx, ay0 - (rest_hip - 10*s))   # the leg's length (standing)
         lp = c.get("legs", {}).get("near" if near else "far")
         # (old option) stride = {"near": (dx, lift)} in px at scale 1
@@ -360,11 +360,13 @@ def _character(c, ox, oy):
         # his foot: no shoe, the stick leg just bends forward into a short foot with a smooth heel curve (no corner)
         # his foot (no shoe): the stick leg's last stretch curves forward and touches the ground a little in front of
         # the leg line, like a soft hook - no flat foot, no corner. The leg stops 0.5 toe-lengths above the ground.
-        hook = not (c.get("slippers") or c.get("shoes"))
+        # Rick's legs (his frames, S_bodyzoom): straight thick dark sticks that stand flat on the floor - no hook, no
+        # foot tick; the hook foot is kept only for a figure that asks for it (hook_feet)
+        hook = c.get("hook_feet", False) and not (c.get("slippers") or c.get("shoes"))
         r = 0.50*tl if hook else 0.0
         cosa = math.cos(ta - math.radians(15 if near else 22))      # a walk's toe angle turns the hook with the foot
         foot = (f" Q {ax + f*0.5*s:.1f} {ay + 2*s:.1f} {ax + f*0.62*tl*cosa:.1f} {ay + 3*s - 0.62*tl*(1-cosa):.1f}") if hook else ""
-        g.append(stroke(hand_line(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", 1.3*s, seed + int(hx)), s, c.get("leg_w", 9), col))
+        g.append(stroke(hand_line(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy - r*0.5:.1f} {ax:.1f} {ay - r:.1f}{foot}", (1.3 if hook else 0.35)*s, seed + int(hx)), s, c.get("leg_w", 10.5), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
         elif c.get("shoes"):

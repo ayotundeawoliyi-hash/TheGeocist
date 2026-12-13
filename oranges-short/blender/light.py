@@ -47,7 +47,7 @@ RIGS = {
         sky=((0.85, 0.38, 0.2), (0.2, 0.14, 0.4), (0.02, 0.04, 0.17)), mid_pos=0.14,
         glow=((-0.62, 0.78, -0.02), (0.95, 0.42, 0.16), (0.25, 3.0, 0.35, 14.0)), disc=((0.0, 0.0, 0.0), 0.0),
         clouds=(0.0, 0.85, (0.7, 0.36, 0.3), (0.12, 0.11, 0.28), (0.95, 0.45, 0.2), 0.12),
-        key=((-0.85, 0.35, 0.2), (1.0, 0.56, 0.3), 3.0, 3.0),
+        key=((-0.8, 0.35, 0.45), (1.0, 0.56, 0.3), 3.0, 3.0),     # behind-left: shadows come forward-right, full shape on screen
         fill=((0.4, -0.7, 0.6), (0.3, 0.42, 0.95), 1.1),
         ambient=((0.1, 0.13, 0.36), (0.06, 0.045, 0.06)),
         haze=((0.36, 0.24, 0.42), 12.0, 170.0, 0.7), night=0.2, lamps=0.9),
@@ -67,6 +67,20 @@ RIGS = {
         fill=((0.5, 0.75, 0.3), (0.28, 0.45, 0.95), 0.95),
         ambient=((0.085, 0.15, 0.46), (0.035, 0.055, 0.14)),
         haze=(_c("#3150a0"), 10.0, 170.0, 0.78), night=1.0, lamps=1.0),
+}
+
+
+# Rick's frames are BRIGHT (measured on 14 of his frames: mean luma 0.40-0.56, the brightest tenth 0.76-0.98,
+# saturation 0.26-0.60); the rigs above came out at mean 0.22-0.33 with highlights at 0.32-0.50. LIFT raises the key
+# (the sunlit / moonlit sides: his strong lit-vs-shadow read), the ambient (shadows stay readable, never black) and
+# the sky, per rig; exp = the set's exposure in stops (film.py divides the flat character cards by 2**exp, so the
+# drawings keep their true colours while the world brightens round them)
+LIFT = {
+    "night":   dict(key=1.9, fill=1.3, amb=1.6, sky=1.35, exp=0.75),
+    "late":    dict(key=1.9, fill=1.3, amb=1.6, sky=1.35, exp=0.7),
+    "explain": dict(key=1.8, fill=1.3, amb=1.5, sky=1.3, exp=0.7),
+    "dusk":    dict(key=2.0, fill=1.4, amb=1.6, sky=1.3, exp=0.6),
+    "sunrise": dict(key=1.3, fill=1.2, amb=1.25, sky=1.1, exp=0.2),
 }
 
 
@@ -126,14 +140,18 @@ def _set(nt, name, v):
 
 def apply(scene, rig):
     R = RIGS[rig]
+    K = LIFT.get(rig, {})
     render_setup(scene)
+    scene.view_settings.exposure = K.get("exp", 0.0)
     w = scene.world
     nt = w.node_tree
     hz, md, zn = R["sky"]
     ramp = nt.nodes.get("sky_ramp")
     if ramp is not None:
         el = ramp.color_ramp.elements
-        el[0].color, el[1].color, el[2].color = hz + (1,), md + (1,), zn + (1,)
+        sk = K.get("sky", 1.0)
+        el[0].color, el[1].color, el[2].color = (tuple(c*sk for c in hz) + (1,), tuple(c*sk for c in md) + (1,),
+                                                 tuple(c*sk for c in zn) + (1,))
         el[1].position = R.get("mid_pos", 0.12)
     gd, gc, (a1, w1, a2, w2) = R["glow"]
     _set(nt, "sun_dir", gd)
@@ -148,12 +166,12 @@ def apply(scene, rig):
                  ("cloud_rim", crim), ("rim_base", rb)):
         _set(nt, k, v)
     amb, gnd = R["ambient"]
-    _set(nt, "ambient", amb)
-    _set(nt, "ambient_ground", gnd)
+    _set(nt, "ambient", tuple(c*K.get("amb", 1.0) for c in amb))
+    _set(nt, "ambient_ground", tuple(c*K.get("amb", 1.0) for c in gnd))
     kf, kc, ks, ka = R["key"]
-    sun(scene, "GroveKey", kf, kc, ks, ka, True)
+    sun(scene, "GroveKey", kf, kc, ks*K.get("key", 1.0), ka, True)
     ff, fc, fs = R["fill"]
-    sun(scene, "GroveFill", ff, fc, fs, 10.0, False)
+    sun(scene, "GroveFill", ff, fc, fs*K.get("fill", 1.0), 10.0, False)
     hc, h0, hd, ha = R["haze"]
     ng = bpy.data.node_groups.get("GroveHaze")
     if ng is not None:

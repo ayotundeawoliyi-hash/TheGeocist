@@ -530,6 +530,19 @@ def mat_orange(name, farmer):
     nt = node_tree(m)
     vc = N(nt, "ShaderNodeVertexColor", -900, 300, layer_name="col")
     col = vc.outputs[0]
+    # detail (still no pores or dots): broad soft painted mottling, a few shades lighter / deeper across the peel
+    tco = N(nt, "ShaderNodeTexCoord", -1500, 200)
+    mo = N(nt, "ShaderNodeTexNoise", -1300, 200, i_Scale=32.0, i_Detail=2.0, i_Roughness=0.45)
+    L(nt, tco.outputs["Object"], mo.inputs[0])
+    mfac = N(nt, "ShaderNodeMapRange", -1100, 200, i_From_Min=0.3, i_From_Max=0.7, i_To_Min=0.0, i_To_Max=1.0)
+    L(nt, mo.outputs[0], mfac.inputs[0])
+    light_c = mixrgb(nt, 1.0, col, (1.16, 1.14, 0.92, 1.0), 'MULTIPLY', -1000, 400)
+    deep_c = mixrgb(nt, 1.0, col, (0.84, 0.66, 0.64, 1.0), 'MULTIPLY', -1000, 550)
+    col = mixrgb(nt, mfac.outputs[0], deep_c, light_c, 'MIX', -900, 450)
+    pw = N(nt, "ShaderNodeTexNoise", -1300, -100, i_Scale=95.0, i_Detail=1.0, i_Roughness=0.3)
+    L(nt, tco.outputs["Object"], pw.inputs[0])
+    pbump = N(nt, "ShaderNodeBump", -1100, -100, i_Strength=0.09, i_Distance=0.002)
+    L(nt, pw.outputs[0], pbump.inputs["Height"])
     night = grp(nt, "night", -900, -600).outputs[0]
     lw = N(nt, "ShaderNodeLayerWeight", -900, -800, i_Blend=0.35)
     rim = math_n(nt, 'POWER', lw.outputs["Facing"], 2.4, x=-700, y=-800)
@@ -551,8 +564,11 @@ def mat_orange(name, farmer):
         glow = math_n(nt, 'MULTIPLY_ADD', fr, -ORANGE_GLOW, ORANGE_GLOW, x=-100, y=-350)
         rimk = math_n(nt, 'MULTIPLY_ADD', fr, -0.16, 0.32, x=-100, y=-500)
     p = principled(nt, Base_Color=col, Roughness=rough)
+    L(nt, pbump.outputs[0], p.inputs["Normal"])
     if farmer:
         p.inputs["Specular IOR Level"].default_value = 0.5
+        p.inputs["Coat Weight"].default_value = 0.35            # a crisp small highlight on top of the soft broad one
+        p.inputs["Coat Roughness"].default_value = 0.1
     else:
         L(nt, spec, p.inputs["Specular IOR Level"])
     g = mixrgb(nt, 1.0, col, (glow, glow, glow, 1.0) if isinstance(glow, float) else glow, 'MULTIPLY', -50, -350)
@@ -708,8 +724,10 @@ def add_orange(mb, m, unit, cal, colmul, mi_peel=0, mi_cal=1):
         cols = []
         for i in fc:
             b, t = shade[i]
-            cols.append((ORANGE[0] * colmul[0] * (1 - 0.24 * b) * (1 + 0.04 * t), ORANGE[1] * colmul[1] * (1 - 0.5 * b) * (1 + 0.8 * t),
-                         ORANGE[2] * colmul[2] * (1 - 0.3 * b)))
+            gs = max(0.0, (t - 0.86) / 0.14) ** 1.5          # yellow-green flush round the stem
+            c = (ORANGE[0] * colmul[0] * (1 - 0.24 * b) * (1 + 0.04 * t), ORANGE[1] * colmul[1] * (1 - 0.5 * b) * (1 + 0.8 * t),
+                 ORANGE[2] * colmul[2] * (1 - 0.3 * b))
+            cols.append((c[0] * (1 - 0.45 * gs), c[1] * (1 + 0.15 * gs), c[2] + 0.004 * gs))
         mb.face([base + i for i in fc], cols=cols, mi=mi_peel)
     cv, cf = cal
     b2 = len(mb.v)
@@ -1255,7 +1273,7 @@ def build(scene):
         "leafF": mat_leaf("GroveLeafF", "F"), "leafN": mat_leaf("GroveLeafN", "N"), "leafB": mat_leaf("GroveLeafB", "plain"),
         "coreF": mat_core("GroveCoreF", True), "coreN": mat_core("GroveCoreN", False), "coreB": mat_foliage("GroveCoreB", "plain", "mass"),
         "orF": mat_orange("GroveOrangeF", True), "orN": mat_orange("GroveOrangeN", False),
-        "calyx": mat_plain("GroveCalyx", "#3d6a22", 0.5),
+        "calyx": mat_plain("GroveCalyx", "#4f8a2a", 0.45),
         "ice": mat_ice("GroveIce"), "icicle": mat_ice("GroveIcicle", 0.95, (0.84, 0.91, 0.98), (0.55, 0.67, 0.8)),
     }
     shell_keys, icicle_keys, shrivel_keys = [], [], []
@@ -1313,7 +1331,7 @@ def build(scene):
         return out
 
     global UNIT_HI, UNIT_LO, CAL
-    UNIT_HI, UNIT_LO, CAL = orange_unit(20, 12, 3), orange_unit(10, 7, 5), calyx_unit()
+    UNIT_HI, UNIT_LO, CAL = orange_unit(20, 12, 3), orange_unit(10, 7, 5), calyx_unit(1.3)
 
     # ---- tree variants (collections), instanced over the rows: each tree culls on its own in close shots ----
     variants = {}
@@ -1520,7 +1538,7 @@ def hero_orange(name, pos, mat, cal_mat, coll, seed):
     mb = MB()
     unit = orange_unit(64, 40, seed, 0.006)
     tilt = UP.rotation_difference(Vector((-0.12, 0.1, 1)).normalized())
-    add_orange(mb, Matrix.LocRotScale(Vector(), tilt, Vector((1.06, 1.06, 1.06))), unit, calyx_unit(), (1.0, 1.0, 1.0))
+    add_orange(mb, Matrix.LocRotScale(Vector(), tilt, Vector((1.06, 1.06, 1.06))), unit, calyx_unit(1.45), (1.0, 1.0, 1.0))
     o = obj(name, mb.mesh(name), coll, [mat, cal_mat], pos)
     tw = MB()
     top = tilt @ Vector((0, 0, OR * 0.9 * 1.06 + 0.008))
@@ -1980,6 +1998,38 @@ def tower(root, x, y):
             a, b = base + i * seg + j, base + i * seg + (j + 1) % seg
             mb.face((a, b, b + seg, a + seg))
     obj("WaterTower", mb.mesh("WaterTower", cols=False), root, [steel])
+    tower_sign(root, x, y, H)
+
+
+def tower_sign(root, x, y, H, face_deg=-75.0, span_deg=62.0, z0=0.7, z1=5.5, r=4.33):
+    """the painted company name wrapped round the tank, facing the cameras (tex/sign_tower.png, from
+    tex/make_sign_tex.py): Rick's sets carry readable words on their big items"""
+    seg = 40
+    v, f, uvs = [], [], []
+    for i in range(seg + 1):
+        a = math.radians(face_deg + span_deg - 2 * span_deg * i / seg)       # left to right as seen from outside
+        for z in (H + z0, H + z1):
+            v.append((x + math.cos(a) * r, y + math.sin(a) * r, z))
+    for i in range(seg):
+        f.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+        uvs.append(((1 - i / seg, 0), (1 - (i + 1) / seg, 0), (1 - (i + 1) / seg, 1), (1 - i / seg, 1)))
+    me = bpy.data.meshes.new("TowerSign")
+    me.from_pydata(v, [], f)
+    uv = me.uv_layers.new()
+    for poly, cs in zip(me.polygons, uvs):
+        for li, co in zip(poly.loop_indices, cs):
+            uv.data[li].uv = co
+    m = bpy.data.materials.new("GroveTowerSign")
+    m.blend_method = 'CLIP'
+    m.shadow_method = 'NONE'
+    m.alpha_threshold = 0.5
+    nt = node_tree(m)
+    t = N(nt, "ShaderNodeTexImage", -300, 0, image=image(os.path.join(TEX, "sign_tower.png")))
+    t.interpolation = 'Cubic'
+    p = principled(nt, Base_Color=t.outputs["Color"], Roughness=0.55)
+    p.inputs["Specular IOR Level"].default_value = 0.35
+    finish(nt, p.outputs[0], alpha=t.outputs["Alpha"])
+    obj("TowerSign", me, root, [m])
 
 
 def poles(root):
