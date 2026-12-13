@@ -251,6 +251,18 @@ def flannel(base, f, check="#2a1a1e"):
             out += C.pocket(cx + side*w*0.30 - w*0.09, t + h*0.30, w*0.18, h*0.14, base, s, True, mix(base, INK, 0.5))
         out += C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.14:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.5*s, "#e8dcc4", s, holes=False)
+        # detail: a fine plaid of thin lines over the broad bands (lines only), the yoke seam across the chest,
+        # a white undershirt showing in the open collar, a stitch line on each pocket flap
+        fine = mix(base, "#ffd9a8", 0.35)
+        for k in range(-6, 7):
+            out += f'<path d="M {cx + k*w*0.15:.1f} {t - 10*s:.1f} L {cx + k*w*0.15:.1f} {t + h*1.2:.1f}" stroke="{fine}" stroke-width="{1.3*s:.1f}" opacity="0.30"/>'
+        for k in range(1, 9):
+            out += f'<path d="M {cx - w:.1f} {t + k*h*0.13:.1f} L {cx + w:.1f} {t + k*h*0.13:.1f}" stroke="{fine}" stroke-width="{1.3*s:.1f}" opacity="0.26"/>'
+        out += C._line(f"M {cx-w*0.5:.1f} {t+h*0.22:.1f} Q {cx:.1f} {t+h*0.25:.1f} {cx+w*0.5:.1f} {t+h*0.22:.1f}", s, mix(base, INK, 0.45), 1.6, 0.55)
+        out += f'<path d="M {cx-w*0.10:.1f} {t-2*s:.1f} L {cx+w*0.10:.1f} {t-2*s:.1f} L {cx:.1f} {t+h*0.13:.1f} Z" fill="#efe9dd"/>'
+        for side in (-1, 1):
+            x0 = cx + side*w*0.30 - w*0.09
+            out += C._line(f"M {x0+3*s:.1f} {t+h*0.30+3*s:.1f} L {x0+w*0.18-3*s:.1f} {t+h*0.30+3*s:.1f}", s, mix(base, INK, 0.5), 1.2, 0.7)
         return _his(out, base)
     return draw
 
@@ -265,6 +277,12 @@ def denim(base, f):
             out += C._line(f"M {cx+side*w*0.14:.1f} {t+h*0.20:.1f} L {cx+side*w*0.18:.1f} {t+h*1.05:.1f}", s, stitch, 1.6, 0.7)
         out += C._line(f"M {cx-w:.1f} {t+h*0.80:.1f} L {cx+w:.1f} {t+h*0.80:.1f}", s, stitch, 1.6, 0.7)
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.5*s, C.GOLD, s, holes=False)
+        # detail: the yoke seam above the pockets (two stitch rows), the waistband seam and a checked shirt collar
+        out += C._line(f"M {cx-w*0.55:.1f} {t+h*0.21:.1f} Q {cx:.1f} {t+h*0.17:.1f} {cx+w*0.55:.1f} {t+h*0.21:.1f}", s, mix(base, INK, 0.45), 1.8, 0.6)
+        out += C._line(f"M {cx-w*0.55:.1f} {t+h*0.235:.1f} Q {cx:.1f} {t+h*0.195:.1f} {cx+w*0.55:.1f} {t+h*0.235:.1f}", s, stitch, 1.3, 0.65)
+        out += C._line(f"M {cx-w:.1f} {t+h*0.84:.1f} L {cx+w:.1f} {t+h*0.84:.1f}", s, stitch, 1.3, 0.6)
+        for side in (-1, 1):
+            out += f'<path d="M {cx+side*1*s:.1f} {t+2*s:.1f} L {cx+side*w*0.13:.1f} {t-2*s:.1f} L {cx+side*w*0.07:.1f} {t+h*0.10:.1f} Z" fill="#e9e2d2" stroke="#b9ae98" stroke-width="{1.4*s:.1f}"/>'
         return _his(out, base)
     return draw
 
@@ -277,6 +295,11 @@ def pajamas(base, f, stripe="#f4f1ea"):
         for side in (-1, 1):
             out += f'<path d="M {cx+side*3*s:.1f} {t+4*s:.1f} L {cx+side*w*0.20:.1f} {t-4*s:.1f} L {cx+side*w*0.12:.1f} {t+h*0.16:.1f} Z" fill="{base}" stroke="{stripe}" stroke-width="{4*s:.1f}"/>'
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.0*s, stripe, s, holes=False)
+        # detail: a breast pocket with piped top, piping along the hem
+        px = cx - f*w*0.30 - w*0.08
+        out += f'<path d="M {px:.1f} {t+h*0.28:.1f} L {px+w*0.17:.1f} {t+h*0.28:.1f} L {px+w*0.17:.1f} {t+h*0.43:.1f} Q {px+w*0.085:.1f} {t+h*0.47:.1f} {px:.1f} {t+h*0.43:.1f} Z" fill="{base}" stroke="{mix(base, INK, 0.35)}" stroke-width="{1.6*s:.1f}"/>'
+        out += f'<path d="M {px-1*s:.1f} {t+h*0.28:.1f} L {px+w*0.17+1*s:.1f} {t+h*0.28:.1f}" stroke="{stripe}" stroke-width="{3.2*s:.1f}" stroke-linecap="round"/>'
+        out += f'<path d="M {cx-w:.1f} {t+h*0.95:.1f} L {cx+w:.1f} {t+h*0.95:.1f}" stroke="{stripe}" stroke-width="{3*s:.1f}" opacity="0.9"/>'
         return _his(out, base)
     return draw
 
@@ -284,6 +307,17 @@ def puffer(base, f):
     """a puffer jacket: wide horizontal quilted bands and a stand-up collar with a zip"""
     def draw(cx, t, w, h, s):
         out = ""
+        hi, lo = mix(base, "#fff1d8", 0.28), mix(base, INK, 0.30)
+        for k in range(0, 6):                               # each quilted band puffs: light on top, shade at its seam
+            y0 = t + k*h*0.19
+            out += f'<path d="M {cx-w:.1f} {y0+h*0.03:.1f} Q {cx:.1f} {y0+h*0.03+8*s:.1f} {cx+w:.1f} {y0+h*0.03:.1f}" stroke="{hi}" stroke-width="{h*0.05:.1f}" fill="none" opacity="0.35"/>'
+            out += f'<path d="M {cx-w:.1f} {y0+h*0.16:.1f} Q {cx:.1f} {y0+h*0.16+8*s:.1f} {cx+w:.1f} {y0+h*0.16:.1f}" stroke="{lo}" stroke-width="{h*0.04:.1f}" fill="none" opacity="0.30"/>'
+        for side in (-1, 1):                                # slanted zip hand pockets
+            x0 = cx + side*w*0.24
+            out += C._line(f"M {x0 - side*w*0.05:.1f} {t+h*0.58:.1f} L {x0 + side*w*0.06:.1f} {t+h*0.76:.1f}", s, mix(base, INK, 0.5), 2.6, 0.8)
+            out += f'<rect x="{x0 - side*w*0.05 - 2.5*s:.1f}" y="{t+h*0.58 - 1*s:.1f}" width="{5*s:.1f}" height="{9*s:.1f}" rx="{1.5*s:.1f}" fill="#c9ced6" stroke="{INK}" stroke-width="{1.2*s:.1f}"/>'
+        out += f'<path d="M {cx-w:.1f} {t+h*0.95:.1f} L {cx+w:.1f} {t+h*0.95:.1f}" stroke="{mix(base, INK, 0.35)}" stroke-width="{h*0.06:.1f}" opacity="0.5"/>'
+        out += f'<rect x="{cx+f*w*0.02 - 3.5*s:.1f}" y="{t+h*0.10:.1f}" width="{7*s:.1f}" height="{14*s:.1f}" rx="{2*s:.1f}" fill="#c9ced6" stroke="{INK}" stroke-width="{1.4*s:.1f}"/>'
         for k in range(1, 6):
             out += C._line(f"M {cx-w:.1f} {t+k*h*0.19:.1f} Q {cx:.1f} {t+k*h*0.19+8*s:.1f} {cx+w:.1f} {t+k*h*0.19:.1f}", s, mix(base, INK, 0.35), 3.0, 0.7)
         out += f'<path d="M {cx-w*0.30:.1f} {t-8*s:.1f} L {cx+w*0.30:.1f} {t-8*s:.1f} L {cx+w*0.26:.1f} {t+h*0.10:.1f} L {cx-w*0.26:.1f} {t+h*0.10:.1f} Z" fill="{mix(base, INK, 0.12)}" {C._ol(s, 2.2)}/>'
@@ -298,7 +332,17 @@ def parka(base, f, scarf="#d8423a"):
         dk, lt = mix(scarf, INK, 0.38), mix(scarf, "#ffffff", 0.28)
         ol = mix(scarf, INK, 0.72)
         out = C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.30:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
-        out += _his(C.pocket(cx - f*w*0.34 - w*0.10, t + h*0.62, w*0.20, h*0.16, base, s, True, None), base)
+        # detail: a covered placket strip with four wooden toggles, two flap pockets, a hem drawcord with cord ends
+        pxl = cx + f*w*0.02
+        out += f'<rect x="{pxl - w*0.045:.1f}" y="{t+h*0.30:.1f}" width="{w*0.09:.1f}" height="{h*0.75:.1f}" fill="{mix(base, INK, 0.10)}" stroke="{mix(base, INK, 0.40)}" stroke-width="{1.4*s:.1f}"/>'
+        for i in range(4):
+            ty = t + h*(0.42 + 0.15*i)
+            out += f'<rect x="{pxl - w*0.035:.1f}" y="{ty - 3*s:.1f}" width="{w*0.07:.1f}" height="{6*s:.1f}" rx="{3*s:.1f}" fill="#b98a55" stroke="{INK}" stroke-width="{1.3*s:.1f}"/>'
+        for sx in (-1, 1):
+            out += _his(C.pocket(cx + sx*w*0.30 - w*0.10, t + h*0.62, w*0.20, h*0.16, base, s, True, None), base)
+        out += C._line(f"M {cx-w:.1f} {t+h*0.93:.1f} L {cx+w:.1f} {t+h*0.93:.1f}", s, mix(base, INK, 0.45), 1.6, 0.6)
+        for sx in (-1, 1):
+            out += f'<path d="M {cx + sx*w*0.12:.1f} {t+h*0.93:.1f} L {cx + sx*w*0.15:.1f} {t+h*1.02:.1f}" stroke="#e9e2d2" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>' 
         kx, ky = cx + f*w*0.14, t + h*0.22                        # the knot, a little toward the facing side
         # the two tails: they hang from the knot, the front one longer and swung toward the facing side
         def tail(dx0, ang, ln, w0, w1, sway):

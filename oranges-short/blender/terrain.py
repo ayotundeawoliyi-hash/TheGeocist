@@ -454,7 +454,7 @@ def build_grass(root, M):
              (-44, 44, -24.0, -13.8, 3.2),     # the field across the lane
              (FENCE_X - 0.55, FENCE_X + 0.55, 17.0, 40.5, 4.0))   # the fence's grass strip further in
     for (x0, x1, y0, y1, dens) in zones:
-        for _ in range(int((x1 - x0) * (y1 - y0) * dens)):
+        for _ in range(int((x1 - x0) * (y1 - y0) * dens * 0.55)):      # thinned: fewer, clearer tufts
             X, Y = U(x0, x1), U(y0, y1)
             soil, lane, track, _b = mask_at(M, X, Y)
             grass = max(0.0, 1 - soil * 1.15) * max(0.0, 1 - lane * 1.2)

@@ -450,10 +450,10 @@ def mat_foliage(name, mode, kind):
     if mode == "F":
         ice = grp(nt, "ice", -900, 650).outputs[0]
         icy = mixrgb(nt, 1.0, base, (0.09, 0.12, 0.16, 1.0), 'SCREEN', -450, 400)
-        col = mixrgb(nt, math_n(nt, 'MULTIPLY', ice, 0.5, x=-450, y=650), base, icy, 'MIX', -250, 350)
-        p = principled(nt, Base_Color=col, Roughness=1.0, Coat_Weight=math_n(nt, 'MULTIPLY', ice, 1.0, x=-250, y=-50), Coat_Roughness=0.1)
+        col = mixrgb(nt, math_n(nt, 'MULTIPLY', ice, 0.28, x=-450, y=650), base, icy, 'MIX', -250, 350)
+        p = principled(nt, Base_Color=col, Roughness=1.0, Coat_Weight=math_n(nt, 'MULTIPLY', ice, 1.0, x=-250, y=-50), Coat_Roughness=0.03)
         lw = N(nt, "ShaderNodeLayerWeight", -700, -700, i_Blend=0.3)
-        rim = math_n(nt, 'MULTIPLY', math_n(nt, 'POWER', lw.outputs["Facing"], 2.6, x=-500, y=-700), math_n(nt, 'MULTIPLY', ice, 0.42, x=-500, y=-850), x=-350, y=-700)
+        rim = math_n(nt, 'MULTIPLY', math_n(nt, 'POWER', lw.outputs["Facing"], 2.6, x=-500, y=-700), math_n(nt, 'MULTIPLY', ice, 0.55, x=-500, y=-850), x=-350, y=-700)
         em = mixrgb(nt, 1.0, em, mixrgb(nt, 1.0, ICE_RIM + (1.0,), rim, 'MULTIPLY', -200, -750), 'ADD', -100, -550)
     elif mode == "N":
         fr = grp(nt, "frost", -900, 650).outputs[0]
@@ -462,7 +462,7 @@ def mat_foliage(name, mode, kind):
         dead = mixrgb(nt, 1.0, math_n(nt, 'MULTIPLY_ADD', bw.outputs[0], 1.25, 0.03, x=-600, y=650), (0.7, 0.6, 0.36, 1.0), 'MULTIPLY', -450, 500)
         c1 = mixrgb(nt, math_n(nt, 'MULTIPLY', fr, 0.7, x=-450, y=700), base, dead, 'MIX', -300, 400)
         # rime: a pale crust on the tops only (the sides stay dull frost-burnt green: a frosted tree, not cotton)
-        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.05, 0.85, up), 0.5, x=-450, y=850), x=-300, y=850)
+        rime = math_n(nt, 'MULTIPLY', fr, math_n(nt, 'MULTIPLY', N_sm(nt, 0.25, 0.9, up), 0.3, x=-450, y=850), x=-300, y=850)
         col = mixrgb(nt, rime, c1, (0.8, 0.85, 0.92, 1.0), 'MIX', -150, 400)
         p = principled(nt, Base_Color=col, Roughness=1.0)
     else:
