@@ -45,6 +45,37 @@ def slipper(ax, ay, f, s, W, col="#4a78c8", tilt=0.0):
     out += f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{4.2*s:.1f}" stroke-linejoin="round"/></g>'
     return out
 
+def shoe(ax, ay, f, s, W, col="#6b4128", tilt=0.0, sole=None, laces=False):
+    """a cartoon shoe (Rick-style prop drawing: one chunky shape, flat colour, soft top light, ink outline): a round,
+    slightly bulbous toe cap toward the facing side f, a low heel just behind the ankle, a flat sole strip. About
+    0.30 W long and 0.13 W tall. Drawn over the ankle at (ax, ay); tilt (radians, + = toe down) follows a walk"""
+    L, Hh = 0.34*W, 0.165*W
+    x0 = ax - f*0.20*L                                 # heel just behind the ankle
+    gy = ay + 4*s                                      # the ground line
+    prof = [(0.00, 0.05), (-0.01, 0.50), (0.06, 0.82), (0.20, 0.94), (0.36, 0.90), (0.50, 0.78), (0.66, 0.74),
+            (0.84, 0.70), (0.97, 0.52), (1.02, 0.26), (0.97, 0.04), (0.80, 0.00), (0.10, 0.00)]
+    pts = catmull([(x0 + f*u*L, gy - v*Hh) for u, v in prof], 6)
+    rot = f'transform="rotate({math.degrees(tilt)*f*0.6:.1f} {ax:.1f} {ay:.1f})"'
+    d = poly(pts); gid = f"sh{int(ax*10)}{int(ay*10)}{int(L)}"
+    hi = mix(col, "#ffffff", 0.32); lo = mix(col, INK, 0.38)
+    sole = sole or mix(col, INK, 0.55)
+    out = f'<g {rot}><clipPath id="{gid}"><path d="{d}"/></clipPath><path d="{d}" fill="{col}"/>'
+    out += f'<g clip-path="url(#{gid})">'
+    out += (f'<ellipse cx="{x0 + f*L*0.80:.1f}" cy="{gy - Hh*0.58:.1f}" rx="{L*0.16:.1f}" ry="{Hh*0.14:.1f}" '
+            f'fill="{hi}" opacity="0.85"/>')                                  # soft light on the toe cap
+    out += (f'<ellipse cx="{x0 + f*L*0.30:.1f}" cy="{gy - Hh*0.70:.1f}" rx="{L*0.22:.1f}" ry="{Hh*0.12:.1f}" '
+            f'fill="{hi}" opacity="0.45"/>')
+    out += f'<rect x="{min(x0, x0 + f*L) - 4*s:.1f}" y="{gy - Hh*0.24:.1f}" width="{L + 8*s:.1f}" height="{Hh*0.30:.1f}" fill="{sole}"/>'
+    out += f'<rect x="{min(x0, x0 + f*L) - 4*s:.1f}" y="{gy - Hh*0.34:.1f}" width="{L + 8*s:.1f}" height="{Hh*0.10:.1f}" fill="{lo}" opacity="0.55"/>'
+    if laces:                                                                # two short lace strokes, lines not dots
+        for k, u in enumerate((0.42, 0.56)):
+            xa, ya = x0 + f*u*L, gy - Hh*(0.86 - 0.12*k)
+            out += (f'<path d="M {xa - f*L*0.05:.1f} {ya:.1f} L {xa + f*L*0.06:.1f} {ya + Hh*0.06:.1f}" stroke="{mix(col, "#ffffff", 0.7)}" '
+                    f'stroke-width="{2.6*s:.1f}" stroke-linecap="round"/>')
+    out += '</g>'
+    out += f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{4.2*s:.1f}" stroke-linejoin="round"/></g>'
+    return out
+
 def rim_dir(f, rim_side=None):
     """screen angle (radians) of the thick ink / lilac rim: the lower back (rim_side = -f) unless a shot overrides it"""
     side = -f if rim_side is None else rim_side
@@ -298,10 +329,14 @@ def _character(c, ox, oy):
         ta = math.radians(lp["toe_a"] if lp and "toe_a" in lp else (15 if near else 22))
         tl = toe_len*(1.0 if near else 0.86)*s
         tx, ty = ax + f*tl*math.cos(ta), ay + tl*math.sin(ta)
-        foot = "" if c.get("slippers") else f" L {tx:.1f} {ty:.1f}"     # a slipper replaces the foot tick
+        foot = "" if (c.get("slippers") or c.get("shoes")) else f" L {tx:.1f} {ty:.1f}"     # a slipper/shoe replaces the tick
         g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f}{foot}", s, c.get("leg_w", 9), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
+        elif c.get("shoes"):
+            sc = c["shoes"]
+            g.append(shoe(ax, ay, f, s, W*(1.0 if near else 0.94), sc["col"], ta - math.radians(15 if near else 22) if lp else 0.0,
+                          sc.get("sole"), sc.get("laces", False)))
         if near and c.get("leg_shine", True):
             g.append(stroke(f"M {hx-2*s:.1f} {h0y+20*s:.1f} Q {qx-2*s:.1f} {qy:.1f} {ax-2*s:.1f} {ay-30*s:.1f}", s, 2, mix(col, "#ffffff", 0.35)))
 
@@ -348,10 +383,11 @@ def _character(c, ox, oy):
     # his gloss: one thin white curved line (0.012 W, ~60 %) just inside the outline at the shoulder of the dark
     # (facing) side, the rim light of his cop's shirt
     if c.get("gloss", True):
-        pts = [p for p in tp if (p[0] - cx)*f > 0 and torso_top + 0.10*torso_h < p[1] < torso_top + 0.42*torso_h]
+        rs = -1 if back_left else 1                     # the rim (lit) side: the gloss sits there, never on the shadow side
+        pts = [p for p in tp if (p[0] - cx)*rs > 0 and torso_top + 0.10*torso_h < p[1] < torso_top + 0.42*torso_h]
         if len(pts) > 3:
             pts.sort(key=lambda p: p[1])
-            ins = [(x - f*0.032*W, y) for x, y in pts]
+            ins = [(x - rs*0.032*W, y) for x, y in pts]
             g.append(f'<g clip-path="url(#{cid})">' + stroke("M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in ins), s, 0.012*200,
                                                            "#ffffff").replace('fill="none"', 'fill="none" opacity="0.55"') + '</g>')
 

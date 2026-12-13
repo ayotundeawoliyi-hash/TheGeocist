@@ -292,16 +292,56 @@ def puffer(base, f):
     return draw
 
 def parka(base, f, scarf="#d8423a"):
-    """a winter parka with a thick knitted scarf wrapped at the neck, its end hanging down the front"""
+    """a winter parka with a thick knitted scarf: a soft round band wrapped under the chin, a knot at the front and two
+    short tails hanging down the chest (rib lines run ALONG the tails, a short fringe of strokes at the ends)"""
     def draw(cx, t, w, h, s):
-        out = C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.16:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
+        dk, lt = mix(scarf, INK, 0.38), mix(scarf, "#ffffff", 0.28)
+        ol = mix(scarf, INK, 0.72)
+        out = C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.30:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
         out += _his(C.pocket(cx - f*w*0.34 - w*0.10, t + h*0.62, w*0.20, h*0.16, base, s, True, None), base)
-        sc = M.catmull([(cx - w*0.46, t - 10*s), (cx, t + h*0.10), (cx + w*0.46, t - 10*s), (cx + w*0.42, t + h*0.08), (cx, t + h*0.20), (cx - w*0.42, t + h*0.08)], 8)
-        out += f'<path d="{poly(sc)}" fill="{scarf}"/>' + ink_ring(sc, 5*s, 0.35)
-        x0 = cx + f*w*0.18
-        tail = [(x0 - w*0.07, t + h*0.12), (x0 + w*0.07, t + h*0.12), (x0 + w*0.09, t + h*0.55), (x0 - w*0.05, t + h*0.56)]
-        out += f'<path d="{poly(tail)}" fill="{scarf}" {C._ol(s, 2.4)}/>'
-        for k in range(1, 4): out += C._line(f"M {x0-w*0.06:.1f} {t+h*(0.12+0.11*k):.1f} L {x0+w*0.08:.1f} {t+h*(0.12+0.11*k):.1f}", s, mix(scarf, INK, 0.3), 2.2, 0.6)
+        kx, ky = cx + f*w*0.14, t + h*0.22                        # the knot, a little toward the facing side
+        # the two tails: they hang from the knot, the front one longer and swung toward the facing side
+        def tail(dx0, ang, ln, w0, w1, sway):
+            top = (kx + dx0, ky)
+            ca, sa = math.sin(ang), math.cos(ang)
+            mid = (top[0] + ca*ln*0.5 + sway, top[1] + sa*ln*0.5)
+            end = (top[0] + ca*ln, top[1] + sa*ln)
+            side = lambda p, q, k: (p[0] + (q[1] - p[1])*0 - k, p[1])
+            l = [(top[0] - w0/2, top[1]), (mid[0] - (w0 + w1)/4, mid[1]), (end[0] - w1/2, end[1])]
+            r = [(end[0] + w1/2, end[1] + 2*s), (mid[0] + (w0 + w1)/4, mid[1]), (top[0] + w0/2, top[1])]
+            return catmull(l + r, 6), l, r, end
+        T1 = tail(-f*w*0.03, f*0.10, h*0.50, w*0.17, w*0.20, f*w*0.03)
+        T2 = tail(f*w*0.06, f*0.32, h*0.38, w*0.15, w*0.18, f*w*0.02)
+        for T in (T2, T1):
+            pts, l, r, end = T
+            out += f'<path d="{poly([(x + 3*s, y + 5*s) for x, y in pts])}" fill="#1b1030" opacity="0.18"/>'   # soft shadow on the coat
+        for T in (T2, T1):
+            pts, l, r, end = T
+            out += f'<path d="{poly(pts)}" fill="{scarf}" stroke="{ol}" stroke-width="{2.6*s:.1f}" stroke-linejoin="round"/>'
+            # shade on the far edge, two rib lines along the tail
+            out += f'<path d="M {l[0][0]+3*s:.1f} {l[0][1]:.1f} Q {l[1][0]+3*s:.1f} {l[1][1]:.1f} {l[2][0]+3*s:.1f} {l[2][1]-4*s:.1f}" stroke="{dk}" stroke-width="{5*s:.1f}" fill="none" opacity="0.55" stroke-linecap="round"/>'
+            for k in (0.36, 0.64):
+                a = [(l[n][0]*(1-k) + r[2-n][0]*k, l[n][1]*(1-k) + r[2-n][1]*k) for n in range(3)]
+                out += f'<path d="M {a[0][0]:.1f} {a[0][1]+6*s:.1f} Q {a[1][0]:.1f} {a[1][1]:.1f} {a[2][0]:.1f} {a[2][1]-6*s:.1f}" stroke="{dk}" stroke-width="{1.8*s:.1f}" fill="none" opacity="0.6"/>'
+            # the fringe: five short straight strokes below the end
+            ex, ey = end; wd = abs(r[0][0] - l[2][0])
+            for n in range(5):
+                fx = l[2][0] + wd*(0.1 + 0.2*n)
+                out += f'<path d="M {fx:.1f} {ey+1*s:.1f} L {fx + f*1.5*s:.1f} {ey+9*s:.1f}" stroke="{ol}" stroke-width="{2.4*s:.1f}" stroke-linecap="round"/>'
+        # the neck wrap: a thick soft band right under the chin, rounded where it turns behind the neck
+        band = catmull([(cx - w*0.56, t - 14*s), (cx, t - 2*s), (cx + w*0.56, t - 14*s), (cx + w*0.54, t + h*0.12),
+                        (cx + w*0.30, t + h*0.24), (cx, t + h*0.29), (cx - w*0.30, t + h*0.24), (cx - w*0.54, t + h*0.12)], 8)
+        out += f'<path d="{poly(band)}" fill="{scarf}"/>'
+        out += (f'<path d="M {cx - w*0.52:.1f} {t + h*0.13:.1f} Q {cx:.1f} {t + h*0.36:.1f} {cx + w*0.52:.1f} {t + h*0.13:.1f}" '
+                f'stroke="{dk}" stroke-width="{7*s:.1f}" fill="none" opacity="0.55"/>')            # shade along the lower edge
+        out += (f'<path d="M {cx - w*0.40:.1f} {t + h*0.10:.1f} Q {cx:.1f} {t + h*0.22:.1f} {cx + w*0.40:.1f} {t + h*0.10:.1f}" '
+                f'stroke="{lt}" stroke-width="{4*s:.1f}" fill="none" opacity="0.45"/>')            # soft light on the roll
+        out += f'<path d="{poly(band)}" fill="none" stroke="{ol}" stroke-width="{3*s:.1f}" stroke-linejoin="round"/>'
+        # the knot on top
+        knot = catmull([(kx - w*0.09, ky - h*0.05), (kx, ky - h*0.08), (kx + w*0.09, ky - h*0.04), (kx + w*0.08, ky + h*0.06),
+                        (kx, ky + h*0.09), (kx - w*0.08, ky + h*0.05)], 6)
+        out += f'<path d="{poly(knot)}" fill="{scarf}" stroke="{ol}" stroke-width="{2.6*s:.1f}" stroke-linejoin="round"/>'
+        out += f'<ellipse cx="{kx - f*w*0.02:.1f}" cy="{ky - h*0.02:.1f}" rx="{w*0.04:.1f}" ry="{h*0.025:.1f}" fill="{lt}" opacity="0.55"/>'
         return out
     return draw
 
@@ -349,22 +389,22 @@ def warmer_svg(x, y, s):
 GREY, BLACK, BROWN, DBROWN, GINGER = "#a39fae", "#2a2430", "#6b4a32", "#3e2c24", "#b0582a"
 POSES_FARMER = ["rest", "valve", "point", "cross", "hips", "present", "crack", "shrug", "both_up", "wave"] + WALK
 CAST = [
-    dict(id="farmer", rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
+    dict(id="farmer", shoes=dict(col="#7a4a2a", sole="#3a2418"), rest=(0.0, 0.0), mouth="flat", seed=301, face_dir=1, torso="#c0392b", pants="#3a3f55", build="stocky", scale=S,
          hat=HT.farmer_hair(), torso_extra=flannel("#c0392b", 1), gloves=False, eyes=eyes_plain,
          show="valve", poses=POSES_FARMER, faces=ALL_FACES, talk=False),
     dict(id="farmpj", rest=(0.0, 0.0), mouth="flat", seed=302, face_dir=1, torso="#8fb4e6", pants="#8fb4e6", build="stocky", scale=S,
-         hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), slippers="#4a78c8", gloves=False, eyes=eyes_plain,
+         hat=HT.farmer_hair(), torso_extra=pajamas("#8fb4e6", 1), shoes=dict(col="#4a78c8", sole="#c9d6ee"), gloves=False, eyes=eyes_plain,
          show="crank", poses=["rest", "crank", "both_up", "shrug", "point", "cross"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="neigh", rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
+    dict(id="neigh", shoes=dict(col="#3e302b", sole="#1f1714"), rest=(0.0, 0.0), mouth="smirk", seed=303, face_dir=-1, torso="#4a78b8", pants="#2c3550", build="slim", scale=S,
          hat=HT.grey_hair(), torso_extra=denim("#4a78b8", -1), gloves=False, eyes=eyes_stern,
          show="hips", poses=["rest", "hips", "point", "shrug", "warm", "torch", "both_up", "cross", "wave", "present", "seat_rest", "seat_warm"] + WALK, faces=ALL_FACES, talk=True),
-    dict(id="fr1", rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
+    dict(id="fr1", shoes=dict(col="#eeeae2", sole="#b9b2a6", laces=True), rest=(0.0, 0.0), mouth="flat", seed=304, face_dir=-1, torso="#e0702e", pants="#3a3a48", build="chubby", scale=S,
          hat=HT.honey_bowl(), torso_extra=puffer("#e0702e", -1), gloves=False, eyes=eyes_plain,
          poses=["rest", "chips", "seat_rest", "seat_chips", "seat_both_up", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr2", rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
+    dict(id="fr2", shoes=dict(col="#8a5a32", sole="#3a2418"), rest=(0.0, 0.0), mouth="flat", seed=305, face_dir=-1, torso="#3f8f6a", pants="#4a3b33", build="regular", scale=S,
          hat=HT.ginger_hair(), torso_extra=parka("#3f8f6a", -1), gloves=False, eyes=M.teacher_eyes,
          poses=["rest", "warmer", "seat_rest", "seat_warmer", "seat_both_up", "seat_chips"] + WALK, faces=ALL_FACES, talk=False),
-    dict(id="fr3", rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
+    dict(id="fr3", shoes=dict(col="#2f3f6e", sole="#e9e5dc", laces=True), rest=(0.0, 0.0), mouth="smirk", seed=306, face_dir=-1, torso="#7b4fc2", pants="#2f4c8a", build="slim", scale=S,
          hat=HT.dad_hair(), torso_extra=C.hood_jacket("#7b4fc2", "#e3a83b", -1), behind=C.hood_behind("#7b4fc2"), gloves=False, eyes=eyes_plain,
          poses=["rest", "seat_rest", "seat_both_up", "seat_chips", "seat_warmer"] + WALK, faces=ALL_FACES, talk=False),
 ]

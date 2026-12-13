@@ -589,15 +589,11 @@ def hood_behind(jacket="#7b4fc2"):
     lining = mix(shd, "#000000", 0.25)
     def draw(cx, hcy, W, H, s, f):
         y0 = hcy + 0.50*W                                          # the base, on the shoulders under the jaw
-        R, Hh = 0.47*W, 0.26*W
-        top = [(cx - math.cos(math.pi*i/30)*R, y0 - math.sin(math.pi*i/30)**0.9*Hh) for i in range(31)]
-        inner = [(cx - math.cos(math.pi*i/30)*0.30*W, y0 + 0.02*W - math.sin(math.pi*i/30)*0.12*W) for i in range(30, -1, -1)]
-        pts = top + inner
+        from make_characters import catmull
+        k = [(-0.29, 0.11), (-0.40, 0.05), (-0.45, -0.06), (-0.36, -0.20), (-0.18, -0.27), (0.0, -0.28), (0.18, -0.27),
+             (0.36, -0.20), (0.45, -0.06), (0.40, 0.05), (0.29, 0.11), (0.16, 0.06), (0.0, 0.05), (-0.16, 0.06)]
+        pts = catmull([(cx + x*W, y0 + y*W) for x, y in k], 6)    # a soft rolled hood: round ends that tuck into the shoulders
         out = f'<path d="{poly(pts)}" fill="{mid}"/>'
-        # the lining: a dark band just inside the top edge
-        lin = [(cx - math.cos(math.pi*i/30)*(R - 0.045*W), y0 - math.sin(math.pi*i/30)**0.9*(Hh - 0.045*W)) for i in range(31)]
-        out += (f'<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in lin) + f'" stroke="{lining}" '
-                f'stroke-width="{0.05*W:.1f}" fill="none" stroke-linecap="round"/>')
         out += ink_ring(pts, 5.0*s, 0.4)
         return out
     return draw
