@@ -11,7 +11,7 @@ EN, OD, PO = (-0.8, 0.75, 3.0), (-2.1, 0.75, 4.3), (2.0, 3.41, -3.0)
 RV, S1, S2 = (17.5, 4.0, 5.0), (19.3, 0.6, 7.05), (20.7, 0.6, 7.05)
 TE, TM, VM, VE = (-18.9, 0.75, 272.0), (-26.5, 1.75, 271.0), (0.0, 0.0, -3.75), (0.6, 0.0, 1.25)
 # each shot: start, end, scene (no cards), cam0, cam1, cast: {slot: (pos, [(t, pose, face[, purple])...], talk [(a, b, face)], walk (t0, t1, from, to) | None, flip)}
-def C(pos, keys, talk=(), walk=None, flip=False): return dict(pos=pos, keys=keys, talk=list(talk), walk=walk, flip=flip)
+def C(pos, keys, talk=(), walk=None, flip=False, cid=None): return dict(pos=pos, keys=keys, talk=list(talk), walk=walk, flip=flip, cid=cid)
 S = [
  (0.00, 4.30, R, (-3.2,2.6,7.2,-0.6,1.9,2.8,46), (-2.4,2.3,5.8,-0.7,1.85,2.9,42), [C(EN, [(0, "drill", "stern"), (2.6, "drill", "smirk")]), C(PO, [(0, "hips", "stern")])]),
  (4.30, 9.30, R, (40,34,70,8,0,-10,50), (26,16,44,10,3,0,50), [C(EN, [(0, "plug", "smile")]), C(RV, [(0, "cross", "smirk")])]),
@@ -43,15 +43,46 @@ ADD = {(0, 1): (0.3, 1.8, (3.4, 3.41, -3.0)), (4, 0): (17.7, 18.5, (-0.7, 0.75, 
        (12, 0): (35.8, 37.2, (-0.8, 0.75, 5.2)), (18, 1): (55.4, 57.0, (19.3, 4.0, 5.0)), (19, 1): (58.6, 59.5, (0.6, 3.41, -3.0)),
        (22, 0): (71.1, 72.6, (-0.8, 0.75, 0.8))}
 for (i, k), (t0, t1, fr) in ADD.items(): S[i][5][k]["walk"] = (t0, t1, fr, S[i][5][k]["pos"])
+# extras (more people about): passengers and deckhands on both boats, a crowd on the town wharf. One that would stand
+# within 5 m of the camera, or in front of a main character's face, is left out of that shot.
+def wav(a, b, face):  # waving on and off
+    ks, t = [(0, "wave", face)], a + 0.9
+    while t < b: ks.append((t, "rest" if len(ks) % 2 else "wave", face)); t += 0.9
+    return ks
+XR = [("x1", (22.6, 4.0, 5.2), "wave", "smile"), ("x3", (24.3, 4.0, 4.8), "hips", "big_laugh"), ("x2", (23.6, 0.6, 7.6), "cross", "content"),
+      ("x4", (0.7, 0.75, 5.5), "cross", "smile"), ("x5", (-0.5, 3.41, -3.4), "rest", "content")]
+XT = [("x1", (-29.5, 1.75, 266.0), "wave", "smile"), ("x3", (-31.0, 1.75, 276.0), "hips", "big_laugh"), ("x5", (-28.5, 1.75, 279.0), "point", "oh"),
+      ("x2", (-30.0, 1.75, 268.5), "rest", "wow")]
+XWALK = {("x2", "town"): (-34.0, 1.75, 261.0), ("x4", "race"): (2.6, 0.75, 6.2)}
+import numpy as _np
+def blocks(cam, e, mains):
+    c = _np.array(cam[:3]); E = _np.array(e) + [0, 1.5, 0]; dE = _np.linalg.norm(E - c)
+    if dE < 5: return True
+    for m in mains:
+        M = _np.array(m) + [0, 1.5, 0]; dM = _np.linalg.norm(M - c)
+        if dE < dM + 0.5:
+            ang = math.acos(max(-1, min(1, _np.dot(E - c, M - c) / dE / dM)))
+            if ang < math.atan(1.0 / dE): return True
+    return False
+for i, sh in enumerate(S):
+    a, b, sc, c0, c1, cast = sh
+    base = sc.split("|")[0]
+    X = XR if base == "race" and "wreck" not in sc else XT if base == "town" else []
+    mains = [c["pos"] for c in cast]
+    for cid, pos, pose, face in X:
+        if blocks(c0, pos, mains) or blocks(c1, pos, mains): continue
+        keys = wav(a, b, face) if pose == "wave" else [(0, pose, face)]
+        w = (a + 0.2, min(b, a + 2.2), XWALK[(cid, base)], pos) if (cid, base) in XWALK else None
+        cast.append(C(pos, keys, walk=w, cid=cid))
 CID = {EN: "eng", PO: "owner", OD: "owner", RV: "rival", S1: "stoker1", S2: "stoker2", TE: "eng", TM: "miner", VM: "miner", VE: "eng"}
-FACE = {"eng": 1, "owner": -1, "rival": -1, "stoker1": 1, "stoker2": 1, "miner": 1}
+FACE = {"x1": 1, "x2": 1, "x3": -1, "x4": -1, "x5": 1, "eng": 1, "owner": -1, "rival": -1, "stoker1": 1, "stoker2": 1, "miner": 1}
 def walk_flip(cid, w, cam):
     """mirror the card when the walk goes the other way on screen from where the sprite faces"""
     fx, fz = cam[3] - cam[0], cam[5] - cam[2]; rx, rz = -fz, fx                 # camera right = forward x up
     dx = (w[3][0] - w[2][0]) * rx + (w[3][2] - w[2][2]) * rz
     return (1 if dx > 0 else -1) != FACE[cid]
-HT = {"eng": 1.75, "owner": 1.8, "rival": 1.85, "stoker1": 1.75, "stoker2": 1.75, "miner": 1.8}
-WALK = {"eng": ["walk1", "walk2", "walk3", "walk2"], "owner": ["walk1", "walk2", "walk3", "walk4"], "rival": ["walk1", "walk2", "walk3", "walk4"]}
+HT = {"x1": 1.8, "x2": 1.75, "x3": 1.75, "x4": 1.7, "x5": 1.8, "eng": 1.75, "owner": 1.8, "rival": 1.85, "stoker1": 1.75, "stoker2": 1.75, "miner": 1.8}
+WALK = {"x2": ["walk1", "walk2", "walk3", "walk4"], "x4": ["walk1", "walk2", "walk3", "walk4"], "eng": ["walk1", "walk2", "walk3", "walk2"], "owner": ["walk1", "walk2", "walk3", "walk4"], "rival": ["walk1", "walk2", "walk3", "walk4"]}
 have = lambda cid, face, p=0: os.path.exists(f"{CH}{cid}{'p' if p else ''}_face_{face}.png")
 from sb_cards import composite
 import subprocess, numpy as np
@@ -81,7 +112,7 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
     f0, f1 = round(a * FPS), round(b * FPS)
     cards = []
     for k, c in enumerate(cast):
-        cid = CID[c["pos"]]; h, sole = dims(cid); urls, idx, pos, flip = [], [], [], []
+        cid = c["cid"] or CID[c["pos"]]; h, sole = dims(cid); urls, idx, pos, flip = [], [], [], []
         def u(x):
             if x not in urls: urls.append(x)
             return urls.index(x)
@@ -108,7 +139,7 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             idx.append(u(img(cid, pose, face, pur))); pos.append([round(x, 4), round(y, 4), round(z, 4)]); flip.append(1 if fl else 0)
         cards.append(dict(urls=urls, h=round(h, 4), sole=round(sole, 4), f0=f0, idx=idx, pos=pos, flip=flip))
     json.dump(dict(cards=cards), open(SP + f"sbweb/cards/anim_{i}.json", "w"))
-    shots.append(dict(i=i, scene=sc.rstrip("|") + ("|" if sc.rstrip("|") != sc.split("|")[0] or "|" in sc.rstrip("|") else "|") + f"anim={i}", f0=f0, f1=f1, tail=TAIL, hard=i in HARD, c0=c0, c1=c1))
+    shots.append(dict(i=i, scene=sc.rstrip("|") + ("|" if sc.rstrip("|") != sc.split("|")[0] or "|" in sc.rstrip("|") else "|") + f"t0={a:.3f}|anim={i}", f0=f0, f1=f1, tail=TAIL, hard=i in HARD, c0=c0, c1=c1))
 for s in shots: s["scene"] = s["scene"].replace("||", "|")
 json.dump(shots, open(SP + "film/shots2.json", "w"))
 print(len(shots), "shots;", len(made), "card images")
