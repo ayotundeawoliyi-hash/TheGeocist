@@ -78,6 +78,26 @@ def flush_mask(size, cid, pose, u):
     d.rectangle((0, line, size[0], size[1]), fill=255)
     return m.filter(ImageFilter.GaussianBlur(7))
 
+# props rendered in Blender (sb_items.py, transparent PNG) pasted into a fist: (cid, pose) -> (file, hand, height px at
+# scale 1.5, lean in degrees toward the face side, how far the fist covers the prop's bottom as a share of its height)
+HELD = {("eng", "plug"): ("held_plug.png", "hand_r", 108, 8, 0.34)}
+TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tex")
+
+def held_prop(im, cid, pose):
+    """paste the real (3D-rendered) prop so the fist closes over its bottom, then redraw the ball hand on top"""
+    spec = HELD.get((cid, pose)); b = M[cid]["bodies"][pose]
+    if not spec or spec[1] not in b: return
+    fn, hand, hpx, lean, grip = spec; s = M[cid]["scale"]; fd = M[cid].get("face_dir", 1)
+    pr = Image.open(os.path.join(TEX, fn)).convert("RGBA"); pr = pr.crop(pr.getbbox())
+    k = hpx * s / 1.5 / pr.height; pr = pr.resize((round(pr.width * k), round(pr.height * k)), Image.LANCZOS)
+    # pivot at the bottom centre, lean the top toward the face
+    pad = Image.new("RGBA", (pr.width * 3, pr.height * 2), (0, 0, 0, 0)); pad.alpha_composite(pr, (pr.width, 0))
+    pad = pad.rotate(lean * fd, resample=Image.BICUBIC, center=(pr.width * 1.5, pr.height))
+    hx, hy = b[hand][0] * s, b[hand][1] * s
+    im.alpha_composite(pad, (round(hx - pr.width * 1.5), round(hy + grip * pr.height - pr.height)))
+    r = 12.0 * 1.3 * s                                   # make_characters.HAND_R x the cast scale, in PNG px
+    ImageDraw.Draw(im).ellipse((hx - r, hy - r, hx + r, hy + r), fill=INK)
+
 def composite(cid, pose, face, sweat=False, puff=None, flush=None):
     """flush = None (plain cid) or 0..1: the purple version (cid + 'p') revealed from the chin up over the plain one"""
     c = M[cid]; s = c["scale"]; b = c["bodies"][pose]
@@ -95,6 +115,7 @@ def composite(cid, pose, face, sweat=False, puff=None, flush=None):
         else:
             m = flush_mask(im.size, cid, pose, flush)
             im = Image.composite(pur, im, m)
+    held_prop(im, cid, pose)
     if sweat: sweat_drop(im, cid, pose)
     if puff is not None: steam_puffs(im, cid, pose, puff)
     return im

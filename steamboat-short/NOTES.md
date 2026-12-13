@@ -30,3 +30,10 @@ Sound: a very loud boom, then a high ringing tone, then near silence under "Next
 - Legs follow Rick's railroad cast: thin sticks, close at the hip, a soft knee, and check-mark feet (the heel on
   the ground, the foot tipping up and forward).
 - Every character gets his own reaction in each shot. Faces are never all the same.
+
+## Sets and props are built in code (three.js), not Blender
+- `iceland-short/src/videos/steamboat/items.ts`: plug, Geocist Heating Co. boiler, gold, contract desk, telegraph, crate, coal, shovel, barrel.
+- `iceland-short/src/videos/steamboat/world.ts`: the Little Wren on the river; the boiler stands OUTSIDE on the open foredeck.
+- `iceland-short/src/videos/steamboat/dev/view.ts`: preview harness (bundle with esbuild, serve next to `tex/` = steamboat-short/blender/tex and `cards/`).
+- The engineer's held plug (`tex/held_plug.png`) is the three.js plug rendered on black and on white and matted
+  (alpha = 1 - (white - black) / 240); `sb_cards.HELD` pastes it into his fist (108 px tall, fist over the bottom third).

@@ -380,6 +380,29 @@ def chalkboard():
     # rope hook on the header so it hangs from the dock post
     im.save(f"{OUT}/chalkboard.png")
 
+# ------------------------------------------------------------------------------------------- the boiler maker's plate
+def maker_plate():
+    """the cast brass plate riveted on every boiler: raised polished letters and rim on a dark sunk ground"""
+    W, H = 1200, 640
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    brass, dark, hi = (214, 168, 74, 255), (58, 40, 22, 255), (250, 224, 150, 255)
+    d.ellipse((0, 0, W - 1, H - 1), fill=brass)
+    d.ellipse((34, 34, W - 35, H - 35), fill=dark)
+    d.ellipse((60, 60, W - 61, H - 61), outline=brass, width=10)
+    def emb(xy, txt, size, font=SLAB):
+        f = F(font, size)
+        d.text((xy[0] + 3, xy[1] + 4), txt, font=f, fill=(20, 12, 6, 255), anchor="mm")
+        d.text(xy, txt, font=f, fill=brass, anchor="mm")
+        d.text((xy[0] - 1, xy[1] - 2), txt, font=f, fill=(250, 224, 150, 120), anchor="mm")
+    emb((W / 2, 196), "GEOCIST", 132)
+    emb((W / 2, 318), "HEATING CO.", 104)
+    d.line([(300, 392), (W - 300, 392)], fill=brass, width=8)
+    emb((W / 2, 452), "STEAM BOILER  No. 7", 54, SERIF_B)
+    emb((W / 2, 520), "TESTED 150 LBS  ·  1868", 42, SERIF_B)
+    for (x, y) in ((W / 2, 22), (W / 2, H - 22), (22, H / 2), (W - 22, H / 2)):
+        d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(150, 112, 44, 255)); d.ellipse((x - 9, y - 11, x + 5, y + 1), fill=hi)
+    im.save(f"{OUT}/maker_plate.png")
+
 # ------------------------------------------------------------------------------------------- name boards and signs
 def board(name, text, W, H, bg, fg, trim, font=RYE, size=None, seed=1):
     im = Image.new("RGBA", (W, H), bg + (255,))
@@ -470,7 +493,7 @@ def shingle(name, text, W, H, bg, fg, font=RYE, seed=3):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    contract(); banner(); chalkboard(); gauge_plate(); dial(); ingot(); sack(); flame()
+    contract(); banner(); chalkboard(); maker_plate(); gauge_plate(); dial(); ingot(); sack(); flame()
     board("name_queen", "IRON QUEEN", 2048, 300, (122, 22, 30), (246, 204, 92), (246, 204, 92), RYE, seed=41)
     board("name_wren", "LITTLE WREN", 2048, 300, (32, 74, 138), (246, 240, 222), (246, 240, 222), RYE, seed=42)
     shingle("sign_assay", "ASSAY OFFICE", 1600, 360, (58, 82, 60), (246, 230, 180), seed=51)

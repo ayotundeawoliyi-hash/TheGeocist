@@ -206,6 +206,10 @@ def contract_svg(x, y, s, f):
     return out + "</g>"
 
 _ORIG = MO.body_inner
+# props rendered in Blender (sb_items.py) and pasted into the hand by sb_cards.composite instead of drawn here; the
+# hand positions (base px) go into the manifest so the compositor knows where the fist is
+REAL = set(os.environ.get("REAL_PROPS", "plug").split(","))
+HANDS = {}
 def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     body, g = _ORIG(c, pose, cx, oy, face, hat)
     seat = pose.startswith("seat_"); arm = pose[5:] if seat else pose
@@ -213,9 +217,10 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     cc = dict(c); cc["leg_len"] = MO.same_height(c, seat)
     hs = MO.hands(cc, arm, cx, oy); s = cc["scale"]; f = cc.get("face_dir", 1)
     hl, hr = hs[0][2], hs[1][2]
+    HANDS.setdefault(c["id"], {})[pose] = dict(hand_l=[round(hl[0], 1), round(hl[1], 1)], hand_r=[round(hr[0], 1), round(hr[1], 1)])
     ball = lambda p: f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/>'
     if arm == "drill": extra = drill_svg(hl, hr, s, f) + ball(hl) + ball(hr)
-    elif arm == "plug": extra = plug_svg(hr[0], hr[1] - 6*s, s, f) + ball(hr)
+    elif arm == "plug": extra = ("" if "plug" in REAL else plug_svg(hr[0], hr[1] - 6*s, s, f)) + ball(hr)
     elif arm == "shovel": extra = shovel_svg(hl, hr, s, f) + ball(hl) + ball(hr)
     else: extra = contract_svg(hl[0] - 30*s, hl[1] - 6*s, s, f) + ball(hl)
     return body + extra, g
@@ -263,6 +268,8 @@ if __name__ == "__main__":
         if only and not any(c["id"].startswith(p) for p in only): continue
         R.MOUTH_DROP = c.get("mouth_drop", 0.0)
         MO.build(c, 1.5, man); print("built", c["id"], flush=True)
+        for pose, hd in HANDS.get(c["id"], {}).items():
+            if pose in man[c["id"]]["bodies"]: man[c["id"]]["bodies"][pose].update(hd)
         R.MOUTH_DROP = 0.0
     json.dump(dict(sorted(man.items())), open(MO.MANIFEST, "w"), indent=1)
     MO.lineup(f"{HERE}/lineup.png", CAST)
