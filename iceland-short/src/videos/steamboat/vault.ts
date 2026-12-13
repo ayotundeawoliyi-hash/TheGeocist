@@ -142,11 +142,16 @@ function roomEnv(tint: [number, number, number], cool: number) {
 const warmEnv = () => roomEnv([1, 1, 1], 1);
 const coolEnv = () => roomEnv([0.8, 0.95, 1.25], 2.2);
 
+/** cartoon gold: metals go white at grazing angles (Fresnel f90 = 1), which bleaches the tops of distant bars; here the
+ *  grazing reflectance is capped so gold stays gold at every angle */
+const goldShader = <T extends THREE.MeshStandardMaterial>(m: T) => {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n\tmaterial.specularF90 = 0.22;"); };
+  m.customProgramCacheKey = () => "vgold"; return m; };
 /** the vault's paint box */
 const M = {
-  gold: () => once("gold", () => new THREE.MeshStandardMaterial({ color: "#ffd84a", metalness: 0.92, roughness: 0.2, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.16 })),
-  goldHeap: () => once("goldHeap", () => new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 })),
-  goldBar: () => once("goldBar", () => new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 })),
+  gold: () => once("gold", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd84a", metalness: 0.92, roughness: 0.2, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.16 }))),
+  goldHeap: () => once("goldHeap", () => goldShader(new THREE.MeshStandardMaterial({ color: "#f5bc2c", metalness: 0.85, roughness: 0.38, envMap: warmEnv(), envMapIntensity: 1.0, emissive: new THREE.Color("#7a4800"), emissiveIntensity: 0.2 }))),
+  goldBar: () => once("goldBar", () => goldShader(new THREE.MeshStandardMaterial({ color: "#ffd645", map: barTex(), metalness: 0.92, roughness: 0.22, envMap: warmEnv(), envMapIntensity: 1.1, emissive: new THREE.Color("#9a6400"), emissiveIntensity: 0.14 }))),
   brass: () => once("brass", () => new THREE.MeshStandardMaterial({ color: "#d09a3e", metalness: 0.75, roughness: 0.34, envMap: warmEnv(), envMapIntensity: 0.85 })),
   brassDk: () => once("brassDk", () => new THREE.MeshStandardMaterial({ color: "#9c6c2a", metalness: 0.65, roughness: 0.4, envMap: warmEnv(), envMapIntensity: 0.7 })),
   steel: () => once("steel", () => new THREE.MeshStandardMaterial({ color: "#a9bad0", metalness: 0.82, roughness: 0.26, envMap: coolEnv(), envMapIntensity: 1.0 })),
@@ -156,6 +161,7 @@ const M = {
   iron: () => once("iron", () => paintedMetal("#2f5f5a", { rough: 0.5, metal: 0.15 })),
   ironDk: () => once("ironDk", () => paintedMetal("#22403e", { rough: 0.55, metal: 0.12 })),
   velvet: () => once("velvet", () => flatPaint("#b01f30", 0.88)),
+  sack: () => once("sack", () => flatPaint("#e2b57c", 0.9)),
   velvetDk: () => once("velvetDk", () => flatPaint("#7c1222", 0.9)),
   brick: () => once("brick", () => { const B = brickCanvas("#b0533a", "#ead6b0", 6); return boxMat(B.c, 0.9, { bump: B.bb, relief: 1.5, rough: 0.9 }); }),
   brickUV: () => once("brickUV", () => { const B = brickCanvas("#a84c36", "#e3cca4", 9); return uvMat(B.c, { bump: B.bb, relief: 1.5, rough: 0.9 }); }),
@@ -850,7 +856,8 @@ export function goldenFleeceVault() {
     { const geo = new THREE.ConeGeometry(1, 1, 20, 3), P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) + 0.5, a = Math.atan2(P.getZ(i), P.getX(i)), k = (1 - 0.35 * y) * (1 + 0.08 * Math.sin(a * 3)); P.setXYZ(i, P.getX(i) * k, y, P.getZ(i) * k); }
       geo.computeVertexNormals(); const d = mesh(geo, M.goldHeap()); d.scale.set(0.2, 0.12, 0.16); d.position.set(-1.12, 0, -1.12); H.add(d);
       nug(H, -0.98, 0, -0.95, 0.03, 81); nug(H, -1.3, 0, -0.98, 0.025, 82); }
-    for (const [x, z, s, ry] of [[2.75, -4.25, 1.1, 0.4], [2.3, -4.45, 1.0, 2.1], [2.8, -2.75, 1.05, 4]] as [number, number, number, number][]) sack2(H, x, z, s, ry); }
+    for (const [x, z, s, ry] of [[2.75, -4.25, 1.1, 0.4], [2.3, -4.45, 1.0, 2.1], [2.8, -2.75, 1.05, 4]] as [number, number, number, number][]) sack2(H, x, z, s, ry);
+    H.traverse((c) => { const me = c as THREE.Mesh; if (me.isMesh && me.material === K.canvas()) me.material = M.sack(); }); }
 
   // ---------------- the ledger desk and the specimen case ----------------
   const desk = ledgerDesk(lights, flames); desk.position.set(A - 0.38, 0, -1.55); desk.rotation.y = -Math.PI / 2; V.add(desk);
