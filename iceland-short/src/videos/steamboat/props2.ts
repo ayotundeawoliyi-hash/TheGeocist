@@ -42,7 +42,9 @@ const M = {
   steel: () => once("steel", () => paintedMetal("#6f7a8a", { rough: 0.38, metal: 0.3 })),
   steelBright: () => once("steelB", () => paintedMetal("#d3d9e2", { rough: 0.28, metal: 0.5 })),
   lead: () => once("lead2", () => std({ color: "#a9aeb8", roughness: 0.55, metalness: 0.3 })),
-  molten: () => once("molten", () => std({ color: "#e4e9f0", roughness: 0.08, metalness: 0.9 })),
+  molten: () => once("molten", () => std({ map: canvasTex(256, 256, (c) => {
+    const gr = c.createRadialGradient(150, 110, 10, 128, 128, 128); gr.addColorStop(0, "#f4f6fa"); gr.addColorStop(0.55, "#b9c0cc"); gr.addColorStop(1, "#7d8594"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 12; c.lineCap = "round"; c.beginPath(); c.arc(128, 128, 92, Math.PI * 1.15, Math.PI * 1.45); c.stroke(); }), roughness: 0.3, metalness: 0.35 })),
   goldDk: () => once("goldDk", () => std({ color: "#e0a22a", roughness: 0.32, metalness: 0.45, emissive: new THREE.Color("#5a3000"), emissiveIntensity: 0.3 })),
   silk: () => once("silk", () => flatPaint("#26262e", 0.35)),
   ribbon: () => once("ribbon", () => flatPaint("#7a1f28", 0.6)),
@@ -105,7 +107,7 @@ function moundGeo(rx: number, rz: number, h: number, o: { seed?: number; rings?:
 function facetCoal(geo: THREE.BufferGeometry, seed: number, glint = 0.42) {
   const g2 = geo.index ? geo.toNonIndexed() : geo; g2.computeVertexNormals();
   const P = g2.attributes.position, n = P.count, col = new Float32Array(n * 3), r = rng(seed);
-  const C = [new THREE.Color("#16171c"), new THREE.Color("#23262e"), new THREE.Color("#394156"), new THREE.Color("#6a7b9a")];
+  const C = [new THREE.Color("#0f1014"), new THREE.Color("#1b1d24"), new THREE.Color("#343c50"), new THREE.Color("#6a7b9a")];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < n; i += 3) {
     a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1).sub(a); c.fromBufferAttribute(P, i + 2).sub(a); const up = b.cross(c).normalize().y;
@@ -114,19 +116,19 @@ function facetCoal(geo: THREE.BufferGeometry, seed: number, glint = 0.42) {
   }
   g2.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g2;
 }
-const COALM = () => once("coalF", () => std({ vertexColors: true, flatShading: true, roughness: 0.4, metalness: 0.04 }));
+const COALM = () => once("coalF", () => std({ vertexColors: true, flatShading: true, roughness: 0.48, metalness: 0.04 }));
 /** one big faceted coal lump (a squashed, dented dodecahedron: blocky facets), centre at (x, y, z) */
 export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
   const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
-  const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.7 + 0.45 * r(); P.setXYZ(i, P.getX(i) * k * 1.15, P.getY(i) * k * 0.74, P.getZ(i) * k); }
+  const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.3 * r(); P.setXYZ(i, P.getX(i) * k * 1.15, P.getY(i) * k * 0.8, P.getZ(i) * k); }
   const o = mesh(facetCoal(geo, seed + 3, 0.5), COALM()); o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8); p.add(o); return o;
 }
 /** a heap of coal: one faceted mound plus a few big lumps on it. Returns the group (base y = 0) */
 export function coalHeap(rx = 0.5, rz = 0.4, h = 0.35, seed = 5, lumps = 10) {
-  const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h, { seed, rings: 8, segs: 22, jit: 0.4, wob: 0.16, pow: 0.85, bump: Math.min(0.03, h * 0.08), freq: 22 });
-  G.add(mesh(facetCoal(m.geo, seed), COALM()));
-  for (let i = 0; i < lumps; i++) { const u = Math.sqrt(r()) * 0.82, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.055 + r() * 0.05) * (1.25 - 0.4 * u) * Math.min(1, h / 0.3 + 0.3);
-    coalLump(G, x, m.at(x, z) + s * 0.25, z, s, seed * 31 + i); }
+  const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h, { seed, rings: 9, segs: 24, jit: 0.22, wob: 0.14, pow: 0.8, bump: Math.min(0.025, h * 0.07), freq: 22 });
+  G.add(mesh(facetCoal(m.geo, seed, 0.22), COALM()));
+  for (let i = 0; i < lumps; i++) { const u = Math.sqrt(r()) * 0.9, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.06 + r() * 0.045) * (1.25 - 0.4 * u) * Math.min(1, h / 0.3 + 0.3);
+    coalLump(G, x, m.at(x, z) + s * 0.3, z, s, seed * 31 + i); }
   return G;
 }
 
@@ -181,7 +183,7 @@ export function plugPlate(o: { plug?: boolean; w?: number; h?: number; s?: numbe
   const G = g(), w = o.w ?? 0.36, h = o.h ?? 0.28, t = 0.024, s = o.s ?? 1, Rb = 1.6;
   const geo = new THREE.BoxGeometry(w, h, t, 18, 1, 1), P = geo.attributes.position;
   for (let i = 0; i < P.count; i++) { const x = P.getX(i); P.setZ(i, P.getZ(i) - (x * x) / (2 * Rb)); }
-  geo.computeVertexNormals(); const pl = mesh(geo, K.ironDk()); pl.position.set(0, h / 2, 0); G.add(pl);
+  geo.computeVertexNormals(); const pl = mesh(geo, M.head()); pl.position.set(0, h / 2, 0); G.add(pl);
   const cz = t / 2, cy = h * 0.55;
   const tint = once("tintT", () => canvasTex(256, 256, (c) => {
     const gr = c.createRadialGradient(128, 128, 6, 128, 128, 126); gr.addColorStop(0, "rgba(214,178,116,0.55)"); gr.addColorStop(0.35, "rgba(170,110,70,0.4)"); gr.addColorStop(0.6, "rgba(86,84,150,0.3)"); gr.addColorStop(1, "rgba(60,70,110,0)");
@@ -201,7 +203,7 @@ export function plugPlate(o: { plug?: boolean; w?: number; h?: number; s?: numbe
 export function leadLadle() {
   const G = g();
   lathe(G, [[0, 0], [0.04, 0.002], [0.062, 0.02], [0.07, 0.048], [0.074, 0.052], [0.066, 0.052], [0.058, 0.024], [0.036, 0.01], [0, 0.008]], K.ironDk(), 32);
-  const lip = mesh(new THREE.ConeGeometry(0.02, 0.04, 10, 1, true), K.ironDk()); lip.rotation.z = Math.PI / 2 + 0.4; lip.position.set(0.075, 0.048, 0); G.add(lip);
+  box(G, 0.04, 0.012, 0.04, K.ironDk(), 0.07, 0.042, 0, 0.005).rotation.z = 0.35;
   const mol = mesh(new THREE.CircleGeometry(0.06, 32), M.molten()); mol.rotation.x = -Math.PI / 2; mol.position.y = 0.04; G.add(mol);
   const H = g(); H.position.set(-0.066, 0.04, 0); H.rotation.z = Math.PI / 2 + 0.22; G.add(H);
   cyl(H, 0.007, 0.008, 0.36, K.ironDk(), 0, 0, 0, 8);
@@ -362,8 +364,8 @@ export function boiler2(o: { L?: number; R?: number; stack?: number; light?: boo
   if (o.light !== false) { const f = new THREE.PointLight("#ff8a3a", 0.9, 3.2, 2); f.position.set(0, 0.45, 0.6); G.add(f); }
   // the stoker's things
   if (o.kit !== false) {
-    box(G, fw + 0.5, 0.024, 0.8, K.iron(), 0, 0, 0.5, 0.008);
-    box(G, fw + 0.44, 0.012, 0.74, K.ironDk(), 0, 0.016, 0.5, 0.004);
+    box(G, fw + 0.5, 0.024, 0.8, K.ironDk(), 0, 0, 0.5, 0.008);
+    box(G, fw + 0.44, 0.012, 0.74, K.iron(), 0, 0.016, 0.5, 0.004);
     overlay(G, WORN(), 0.9, 0.5, 0, 0.0295, 0.48, -Math.PI / 2, 0, false);
     // poker and slice bar leaning on the right side of the firebox
     { const P = g(); P.position.set(fw / 2 + 0.2, 0.0, -0.35); P.rotation.set(-0.12, 0, 0.16); G.add(P);
@@ -406,7 +408,7 @@ export function waterBucket() {
   for (const sx of [-1, 1]) box(G, 0.03, 0.05, 0.012, K.ironDk(), sx * (r1 + 0.004), H - 0.06, 0, 0.004).rotation.y = Math.PI / 2;
   const bail = mesh(new THREE.TorusGeometry(r1 + 0.01, 0.006, 6, 24, Math.PI), K.ironDk()); bail.position.y = H - 0.035; bail.rotation.set(0, 0, 0); bail.rotateX(-0.9); G.add(bail);
   // the dipper: a tin cup with a long flat handle, leaning on the rim
-  const D = g(); D.position.set(0.04, H - 0.07, 0.02); D.rotation.set(0.2, 0.4, 0.95); G.add(D);
+  const D = g(); D.position.set(-0.06, H - 0.085, 0.01); D.rotation.set(0, Math.PI / 2, 0.55, "ZYX"); G.add(D);
   lathe(D, [[0, 0], [0.045, 0], [0.05, 0.05], [0.046, 0.05], [0.041, 0.004], [0, 0.004]], M.galv(), 20);
   box(D, 0.018, 0.006, 0.3, M.galv(), 0, 0.04, 0.18, 0.002);
   return G;
@@ -536,9 +538,9 @@ export function dustSack(G: THREE.Object3D, x: number, z: number, s = 1, ry = 0)
   const sp = moundGeo(0.16, 0.1, 0.025, { seed: 9, rings: 5, segs: 24, wob: 0.3 }), spm = mesh(sp.geo, K.gold()); spm.position.set(0.05, 0, 0.28); S.add(spm);
   return S;
 }
-/** a leather drawstring pouch (a miner's poke / a money bag), slumped, base at y = 0 */
-export function pouch(p: THREE.Object3D, x: number, z: number, s = 1, ry = 0, col?: string) {
-  const S = g(); S.position.set(x, 0, z); S.scale.setScalar(s); S.rotation.y = ry; p.add(S);
+/** a leather drawstring pouch (a miner's poke / a money bag), slumped, its base at height y */
+export function pouch(p: THREE.Object3D, x: number, z: number, s = 1, ry = 0, col?: string, y = 0) {
+  const S = g(); S.position.set(x, y, z); S.scale.setScalar(s); S.rotation.y = ry; p.add(S);
   const geo = sackGeo([[0, 0], [0.06, 0.003], [0.085, 0.02], [0.09, 0.045], [0.076, 0.075], [0.042, 0.098], [0.028, 0.106], [0.032, 0.116], [0.046, 0.13], [0.036, 0.142], [0, 0.14]], 6);
   const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setX(i, P.getX(i) + y * y * 1.4); P.setY(i, y * 0.85); } geo.computeVertexNormals();
   S.add(mesh(geo, col ? flatPaint(col, 0.8) : M.hide()));
@@ -674,7 +676,7 @@ export function coalBunker(seed = 7) {
   box(G, W + 0.08, 0.05, 0.1, post, 0, H, -D / 2, 0.01); for (const sx of [-1, 1]) box(G, 0.1, 0.05, D + 0.02, post, sx * W / 2, H, 0, 0.01);
   box(G, W - 0.04, 0.14, 0.05, pl, 0, 0, D / 2, 0.01);
   for (const sx of [-1, 1]) box(G, 0.04, 0.3, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
-  const hp = coalHeap(W * 0.47, D * 0.55, 0.46, seed, 18); hp.position.set(0, 0.01, 0.06); G.add(hp);
+  const hp = coalHeap(W * 0.47, D * 0.55, 0.44, seed, 16); hp.position.set(0, 0.01, 0.06); G.add(hp);
   const sp = coalHeap(0.36, 0.2, 0.1, seed + 2, 4); sp.position.set(0.12, 0, D / 2 + 0.16); G.add(sp);
   for (const [x, z, s] of [[-0.42, 0.78, 0.07], [0.55, 0.84, 0.06], [-0.12, 0.98, 0.055]]) coalLump(G, x, s * 0.5, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
   return G;
@@ -822,7 +824,7 @@ export function desk2(light = true) {
   { const b = cyl(G, 0.021, 0.021, 0.008, K.brass(), 0.34, T, 0.1, 16); b.position.y = T + 0.004; }
   box(G, 0.12, 0.016, 0.016, M.wax(), 0.31, T, 0.21, 0.003).rotation.y = 0.5;
   // the money pouch with a stack of coins
-  pouch(G, 0.55, 0.22, 0.95, 2.4, "#8a5a32"); coinStack(G, 0.44, 0.25, 7, 4, T); coin(G, 0.47, T + COIN_T / 2, 0.32, 0.03, 0.5, 0.02);
+  pouch(G, 0.56, 0.2, 1.0, 2.4, "#8a5a32", T); coinStack(G, 0.44, 0.25, 7, 4, T); coin(G, 0.47, T + COIN_T / 2, 0.32, 0.03, 0.5, 0.02);
   // hand bell
   lathe(G, [[0, 0], [0.05, 0], [0.045, 0.01], [0.03, 0.05], [0.015, 0.06], [0.008, 0.09], [0.015, 0.1], [0, 0.105]], K.brass(), 24, 0.7, T, 0.06);
   // oil lamp: brass font, glass chimney, flame (back left, on the papers)

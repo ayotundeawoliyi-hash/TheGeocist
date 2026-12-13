@@ -158,9 +158,9 @@ function sweep(pts: THREE.Vector3[], radii: number[], K = 14): THREE.BufferGeome
     const B = new THREE.Vector3().crossVectors(T, ref).normalize(), N = new THREE.Vector3().crossVectors(B, T).normalize();
     for (let k = 0; k < K; k++) { const a = (2 * Math.PI * k) / K, q = pts[i].clone().addScaledVector(B, Math.cos(a) * radii[i]).addScaledVector(N, Math.sin(a) * radii[i]); pos.push(q.x, q.y, q.z); }
   }
-  for (let i = 0; i < M - 1; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + ((k + 1) % K), c = a + K, d = b + K; idx.push(a, b, c, b, d, c); }
+  for (let i = 0; i < M - 1; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + ((k + 1) % K), c = a + K, d = b + K; idx.push(a, c, b, b, c, d); }   // outward-facing (the ink shell is drawn BackSide)
   const c0 = pos.length / 3; pos.push(pts[0].x, pts[0].y, pts[0].z); const c1 = c0 + 1; pos.push(pts[M - 1].x, pts[M - 1].y, pts[M - 1].z);
-  for (let k = 0; k < K; k++) { idx.push(c0, (k + 1) % K, k); idx.push(c1, (M - 1) * K + k, (M - 1) * K + ((k + 1) % K)); }
+  for (let k = 0; k < K; k++) { idx.push(c0, k, (k + 1) % K); idx.push(c1, (M - 1) * K + ((k + 1) % K), (M - 1) * K + k); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const starShape = (r: number, k = 0.47) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * k : r, a = Math.PI / 2 + (i * Math.PI) / 5; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } sh.closePath(); return sh; };

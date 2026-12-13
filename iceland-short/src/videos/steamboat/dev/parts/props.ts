@@ -53,7 +53,7 @@ preview({
     put(F, shovel2(), 0.75, 1.05, 0.5);
     put(F, crate2(0.72), -1.35, -0.1, -0.3);
     put(F, barrel2(), 1.35, -0.35);
-    sack2(F, -1.05, 0.75, 1, 0.4);
+    sack2(F, -1.95, 0.45, 1, 0.4);
     done(ctx, F);
   },
   plug: (ctx) => {

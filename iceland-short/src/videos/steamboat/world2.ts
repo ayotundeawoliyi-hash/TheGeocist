@@ -201,9 +201,14 @@ function gable(p: O3, w: number, rise: number, t: number, m: THREE.Material, x: 
 /** gable roof with its ridge along x from x0 to x1, span w across z centred on zc, eaves at y, ridge rise; ends closed */
 function roof(p: O3, x0: number, x1: number, zc: number, w: number, y: number, rise: number, m: THREE.Material, wall?: THREE.Material, over = 0.4) {
   const half = w / 2 + over, ang = Math.atan2(rise, w / 2), sl = half / Math.cos(ang), L = Math.abs(x1 - x0) + over * 2, xc = (x0 + x1) / 2;
-  for (const s of [-1, 1]) { const o = mesh(new THREE.BoxGeometry(L, 0.16, sl), m); o.position.set(xc, y + rise / 2 - (over * Math.tan(ang)) / 2 + 0.08, zc + (s * (w / 2 - over)) / 2); o.rotation.x = s * ang; p.add(o); }
+  for (const s of [-1, 1]) { const o = mesh(new THREE.BoxGeometry(L, 0.16, sl), m); o.position.set(xc, y + rise / 2 - (over * Math.tan(ang)) / 2 + 0.08, zc + (s * (w / 2 + over)) / 2); o.rotation.x = s * ang; p.add(o); }
   bx(p, L, 0.12, 0.26, m, xc, y + rise + 0.02, zc);
-  if (wall) for (const x of [x0, x1]) gable(p, w, rise, 0.14, wall, x + (x === x0 ? -0.07 : 0.07) * Math.sign(x0 - x1 || 1) * -1, y, zc);
+  const dir = Math.sign(x1 - x0) || 1;
+  if (wall) { gable(p, w, rise, 0.14, wall, x0 + dir * 0.07, y, zc); gable(p, w, rise, 0.14, wall, x1 - dir * 0.07, y, zc); }
+}
+/** the same with the ridge along z (from z0 to z1), span w across x centred on xc */
+function roofZ(p: O3, z0: number, z1: number, xc: number, w: number, y: number, rise: number, m: THREE.Material, wall?: THREE.Material, over = 0.4) {
+  const R = new THREE.Group(); R.position.set(xc, 0, 0); R.rotation.y = Math.PI / 2; p.add(R); roof(R, -z0, -z1, 0, w, y, rise, m, wall, over);
 }
 /** a canvas sign: coloured board with a dark border and cream letters with a shadow (like the sign_*.png set) */
 function signTex(lines: string[], o: { bg?: string; fg?: string; edge?: string; w?: number; h?: number; font?: string } = {}) {
@@ -279,10 +284,8 @@ function bluff() {
     for (let z = -1300; z <= zEnd; z += 7) { const l = shoreAt(z)[0], j = (vnoise(z / 7, k * 3.1, 44) - 0.5) * 2.2, inset = 2.2 + k * 0.85 + j + (z > zEnd - 30 ? (z - zEnd + 30) * 0.25 : 0);
       pts.push(new THREE.Vector2(l - inset, z)); back.push(new THREE.Vector2(l - 46, z)); void R; }
     const shape = new THREE.Shape([...pts, ...back.reverse()]);
-    const g = new THREE.ExtrudeGeometry(shape, { depth: lh + 0.02, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, PL - 0.9 + (k + 1) * lh + 0.02 + (k === n - 1 ? -0.3 : 0), 0);
-    // after rotateX(+90°) the shape's y (= z world) maps to -z: flip back
-    g.scale(1, 1, -1); g.computeVertexNormals();
-    const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i));
+    const top = PL + (k + 1) * lh - (k === n - 1 ? 0.25 : 0), bot = k === 0 ? -0.4 : PL + k * lh - 0.02;
+    const g = new THREE.ExtrudeGeometry(shape, { depth: top - bot, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, top, 0); g.computeVertexNormals();
     const side = stone(cols[k], 40 + k, 7);
     const o = new THREE.Mesh(g, [k === n - 1 ? grass : side, side]); o.castShadow = true; o.receiveShadow = true; G.add(o);
   }
@@ -436,7 +439,7 @@ function wheel(p: O3, x: number, y: number, z: number, r: number, m: THREE.Mater
   const W = new THREE.Group(); W.position.set(x, y, z); p.add(W);
   const rim = mesh(new THREE.TorusGeometry(r - 0.04, 0.05, 6, 24), m); rim.rotation.y = Math.PI / 2; W.add(rim);
   const hub = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 10), m); hub.rotation.z = Math.PI / 2; W.add(hub);
-  for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const s = mesh(new THREE.BoxGeometry(0.035, r - 0.08, 0.05), m); s.position.set(0, Math.cos(a) * (r - 0.08) / 2, Math.sin(a) * (r - 0.08) / 2); s.rotation.x = -a; W.add(s); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const s = mesh(new THREE.BoxGeometry(0.035, r - 0.08, 0.05), m); s.position.set(0, Math.cos(a) * (r - 0.08) / 2, Math.sin(a) * (r - 0.08) / 2); s.rotation.x = a; W.add(s); }
   return W;
 }
 
@@ -454,14 +457,14 @@ function falseFront(T: O3, f: Front) {
   const G = new THREE.Group(), w = f.z1 - f.z0, zc = (f.z0 + f.z1) / 2, dep = f.depth ?? 14, sh = 3.6, h1 = f.stories * sh, hf = h1 + 1.4 + (f.stories === 1 ? 0.6 : 0);
   G.position.set(TOWN.face, PL + 0.3, zc); T.add(G);
   const wall = clap(f.wall, f.seed ?? 9), trim = flat(f.trim, 0.6), dark = flat("#3a2418", 0.7);
-  box(G, dep, h1, w - 0.2, wall, -dep / 2, -0.6, 0);
+  box(G, dep, h1 + 0.6, w - 0.2, wall, -dep / 2, -0.6, 0);
   box(G, dep + 0.2, 0.6, w, stone("#b9a58a", 3, 2), -dep / 2, -0.9, 0);
   box(G, 0.3, hf - h1 + 0.2, w, wall, -0.15, h1 - 0.2, 0);
   // the false front's crown: cornice, a frieze board and brackets
   box(G, 0.7, 0.28, w + 0.5, trim, 0.1, hf, 0); box(G, 0.5, 0.16, w + 0.3, trim, 0.05, hf - 0.16, 0); box(G, 0.16, 0.5, w + 0.1, trim, 0.06, hf - 0.66, 0);
   for (const s of [-1, 1]) { box(G, 0.4, hf + 0.6, 0.34, trim, 0.05, -0.6, s * (w / 2 - 0.12)); bx(G, 0.36, 0.6, 0.24, trim, 0.2, hf - 0.6, s * (w / 2 - 0.45)); }
   // roof behind (ridge along x) and a chimney
-  roof(G, -0.3, -dep, 0, w - 0.4, h1 - 0.6, Math.min(2.6, w * 0.22), shingle("#6e5a4c"), wall, 0.3);
+  roof(G, -0.3, -dep, 0, w - 0.4, h1, Math.min(2.6, w * 0.22), shingle("#6e5a4c"), wall, 0.3);
   box(G, 0.7, 2.4, 0.7, K.brick(), -dep * 0.65, h1 - 0.2, w * 0.25, 0); box(G, 0.85, 0.16, 0.85, dark, -dep * 0.65, h1 + 2.2, w * 0.25);
   // upper floors: windows with frames, sash bars, sills and shutters
   for (let st = 1; st < f.stories; st++) { const nW = Math.max(2, Math.round(w / 3.2)), y = st * sh + 0.6;
@@ -481,9 +484,9 @@ function falseFront(T: O3, f: Front) {
   const aw = f.awning ?? "roof";
   if (aw === "roof" || aw === "veranda") {
     const y0 = sh - 0.25;
-    const r = mesh(new THREE.BoxGeometry(3.3, 0.12, w + 0.2), shingle("#7a6250")); r.position.set(1.55, y0 + 0.2, 0); r.rotation.z = -0.12; G.add(r);
+    if (aw === "roof") { const r = mesh(new THREE.BoxGeometry(3.3, 0.12, w + 0.2), shingle("#7a6250")); r.position.set(1.55, y0 + 0.2, 0); r.rotation.z = -0.12; G.add(r); }
     box(G, 0.18, 0.24, w + 0.2, trim, 3.1, y0 - 0.2, 0);
-    const nP = Math.max(2, Math.round(w / 3.4)); for (let i = 0; i <= nP; i++) { const z = -w / 2 + 0.2 + ((w - 0.4) * i) / nP; box(G, 0.18, y0, 0.18, trim, 3.05, -0.3, z); bx(G, 0.08, 0.7, 0.08, trim, 2.75, y0 - 0.8, z, 0, 0, 0.75); }
+    const nP = Math.max(2, Math.round(w / 3.4)); for (let i = 0; i <= nP; i++) { const z = -w / 2 + 0.2 + ((w - 0.4) * i) / nP; box(G, 0.18, y0 + 0.1, 0.18, trim, 3.05, -0.3, z); bx(G, 0.08, 0.7, 0.08, trim, 2.75, y0 - 0.8, z, 0, 0, 0.75); }
     if (aw === "veranda") { // a balcony on the porch roof with a rail, and an upper porch roof
       box(G, 3.2, 0.12, w, planks("#c49a68"), 1.6, y0 + 0.3, 0);
       for (let i = 0; i <= nP; i++) { const z = -w / 2 + 0.2 + ((w - 0.4) * i) / nP; box(G, 0.16, sh - 0.2, 0.16, trim, 3.05, y0 + 0.4, z); }
@@ -492,9 +495,9 @@ function falseFront(T: O3, f: Front) {
       const r2 = mesh(new THREE.BoxGeometry(3.3, 0.12, w + 0.2), shingle("#7a6250")); r2.position.set(1.55, y0 + sh + 0.25, 0); r2.rotation.z = -0.12; G.add(r2);
     }
   } else if (aw === "stripes") {
-    const t = once("stripe" + f.wall, () => { const tx = canvasTex(256, 64, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#f4efe4" : "#c8402e"; g.fillRect(i * 32, 0, 32, 64); } }); tx.wrapS = THREE.RepeatWrapping; tx.repeat.set(w / 2.6, 1); return tx; });
+    const t = once("stripe" + f.wall, () => { const tx = canvasTex(256, 64, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#f4efe4" : "#c8402e"; g.fillRect(0, i * 8, 256, 8); } }); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1, w / 2.6); return tx; });
     const a = mesh(new THREE.BoxGeometry(2.4, 0.06, w - 0.3), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); a.position.set(1.05, sh - 0.6, 0); a.rotation.z = -0.42; G.add(a);
-    box(G, 0.06, 0.35, w - 0.3, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), 2.15, sh - 1.4, 0);
+    box(G, 0.06, 0.35, w - 0.3, K.red(), 2.15, sh - 1.4, 0);
     for (const s of [-1, 1]) pole(G, [0.1, sh - 0.2, s * (w / 2 - 0.3)], [2.15, sh - 1.05, s * (w / 2 - 0.3)], 0.03, iron());
   }
   // the sign board on the false front
@@ -761,11 +764,11 @@ function wagon(T: O3, x: number, z: number, ry: number) {
 function town(ropes: Ropes) {
   const T = new THREE.Group(), face = TOWN.face;
   // the street, the levee and the bulkhead along the water
-  const st = new THREE.Mesh(new THREE.PlaneGeometry(face + 0.1 - -38.0, 210), dirtMat()); st.rotation.x = -Math.PI / 2; st.position.set((face + -38.0) / 2, PL + 0.025, 276); st.receiveShadow = true; T.add(st);
+  const st = new THREE.Mesh(new THREE.PlaneGeometry(-38.0 - face, 196), dirtMat()); st.rotation.x = -Math.PI / 2; st.position.set((face + -38.0) / 2, PL + 0.025, 274); st.receiveShadow = true; T.add(st);
   for (let z = 186; z < 368; z += 2.2) { if (z > TOWN.wharf.z0 - 1 && z < TOWN.wharf.z1 + 1) continue; cyl(T, 0.17, 0.19, PL + 1.2, K.board("#6e5236"), -37.6, -1.1, z, 7); }
   box(T, 0.18, 0.5, 182, K.oak("#6a4a30"), -37.55, PL - 0.4, 277); box(T, 0.4, 1.9, 182, planks("#9a7650"), -37.9, -0.3, 277);
   // the boardwalk in front of the buildings
-  box(T, 3.0, 0.3, 184, planks("#c49a68"), face + 1.5, PL, 277); box(T, 0.16, 0.34, 184, K.oak("#7a5236"), face + 3.0, PL - 0.04, 277);
+  for (const [z0, z1] of [[178, 263.6], [280.4, 328]]) { box(T, 3.0, 0.3, z1 - z0, planks("#c49a68"), face + 1.5, PL, (z0 + z1) / 2); box(T, 0.16, 0.34, z1 - z0, K.oak("#7a5236"), face + 3.0, PL - 0.04, (z0 + z1) / 2); }
   // the buildings, south to north
   const S = (lines: string[], bg: string, fg = "#f6e7bf") => signTex(lines, { bg, fg });
   const fronts: Front[] = [
@@ -814,7 +817,7 @@ function barn(F: O3, x: number, z: number, ry: number) {
   const red = boards("#bf3a2c", 21), trim = flat("#f6f1e6", 0.6), w = 11, dep = 18, h = 5.6;
   box(G, dep + 0.3, 0.8, w + 0.3, stone("#a99a86", 9, 2), -dep / 2, -0.6, 0);
   box(G, dep, h, w, red, -dep / 2, 0.2, 0);
-  roof(G, 0.4, -dep - 0.4, 0, w, h + 0.2, 4.6, shingle("#5f6672"), red, 0.5);
+  roof(G, 0, -dep, 0, w, h + 0.2, 4.6, shingle("#5f6672"), red, 0.5);
   // the big doors on the front gable with white frames and X braces, the hayloft door and its hood
   const dw = 4.6, dh = 4.0;
   for (const s of [-1, 1]) { const zz = s * dw / 4; box(G, 0.12, dh, dw / 2 - 0.05, boards("#a8322a", 22), 0.06, 0.2, zz);
@@ -856,7 +859,7 @@ function windmill(F: O3, x: number, z: number, ry: number) {
   const W = new THREE.Group(); W.position.set(0.9, h + 0.9, 0); G.add(W);
   const hub = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 10), iron()); hub.rotation.z = Math.PI / 2; W.add(hub);
   const blade = flat("#f2ead8", 0.7);
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; const b = mesh(new THREE.BoxGeometry(0.04, 2.1, 0.34), blade); b.position.set(0, Math.cos(a) * 1.5, Math.sin(a) * 1.5); b.rotation.set(-a, 0.35, 0, "XYZ"); W.add(b); }
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; const b = mesh(new THREE.BoxGeometry(0.04, 2.1, 0.34), blade); b.position.set(0, Math.cos(a) * 1.5, Math.sin(a) * 1.5); b.rotation.set(a, 0.35, 0, "XYZ"); W.add(b); }
   for (const r of [0.55, 2.4]) { const t = mesh(new THREE.TorusGeometry(r, 0.035, 5, 28), K.red()); t.rotation.y = Math.PI / 2; W.add(t); }
   box(G, 2.6, 0.08, 0.08, iron(), -0.4, h + 0.86, 0);
   const vane = new THREE.Shape(); vane.moveTo(0, -0.5); vane.lineTo(1.8, -0.7); vane.lineTo(1.8, 0.7); vane.lineTo(0, 0.5); vane.closePath();

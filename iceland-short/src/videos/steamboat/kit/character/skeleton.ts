@@ -8,7 +8,7 @@ export type V3 = [number, number, number];
 /** Foot: p = ankle (end of the leg stroke), heading = where the hook points (rad, 0 = +z), toe = hook pitch (rad, + = toe down). */
 export interface Foot { p: V3; heading: number; toe?: number }
 
-export type Eyes = "moon" | "line" | "chevron" | "O" | "arc" | "blank" | "ring" | "big";   // big: huge shiny eyes (creature)   // blank / ring: the "power glare" gag
+export type Eyes = "moon" | "line" | "chevron" | "O" | "arc" | "blank" | "ring" | "big" | "toon";   // toon: the cast's readable eye (white, a big dark iris with one catch-light, a mood lid)   // big: huge shiny eyes (creature)   // blank / ring: the "power glare" gag
 export type Mouth = "smirk" | "line" | "wavy" | "teeth" | "o" | "laugh" | "smile" | "talk";
 /** Mouth shape while talking (sheet §6): width and height in D; teeth, tongue, round = flags. */
 export interface MouthShape { w: number; h: number; teeth?: number; tongue?: number; round?: number }
@@ -21,10 +21,16 @@ export interface Face {
   mouthTilt?: number;  // rad
   mouthX?: number;     // D, the mouth's own sideways offset
   mouthOpen?: number;  // 0..1
+  mouthY?: number;     // D, the mouth's own downward offset (room for a mustache between the eyes and the mouth)
   /** brows: ang (rad, − = determined/angry, + = worried), height (D, + = raised); w = thickness scale (1 = 0.04 D), len = length scale, kind "bushy" = thick with a few hairs up */
-  brows?: { ang: number; height: number; w?: number; len?: number; kind?: "bushy" | "arch" } | null;
+  brows?: { ang: number; height: number; w?: number; len?: number; kind?: "bushy" | "arch"; skew?: number } | null;   // skew (D): the brow on the right of the image goes up by skew, the other one down (suspicious, one brow up)
+  // --- "toon" eyes ---
+  lidAng?: number;     // rad: tilt of the upper lid; + = drops toward the nose (angry, suspicious), − = drops toward the outer corner (worried, sad)
+  low?: number;        // 0..1: lower lid pushing up (the happy squint of a grin)
+  pupil?: number;      // iris size scale (1 = normal; 0.55 = shocked pin eyes)
+  eyeScale?: number;   // size of the whole eye (1 = 0.128 × 0.16 D)
   /** mustache drawn over the mouth: handlebar (curled ends), walrus (bushy, drooping over the mouth corners), brush (short thick bar), chevron */
-  stache?: { kind: "handlebar" | "walrus" | "brush" | "chevron"; color?: string; size?: number; dark?: string };
+  stache?: { kind: "handlebar" | "walrus" | "brush" | "chevron"; color?: string; size?: number; dark?: string; twitch?: number };   // twitch (rad): the right half (of the image) flicks up, the left one a little down
   /** soot / dirt smear on one cheek (side +1 = right of the image) */
   smudge?: { side: 1 | -1; color?: string; amt?: number };
   eyesY?: number;      // D, + is down

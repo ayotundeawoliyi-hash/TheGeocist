@@ -448,25 +448,28 @@ export function cigarTip(face: Face, dx: number, dy: number, comp: number): [num
 
 /** Mustache over the mouth (in the mouth's frame: origin at the mouth centre, y down, D). Fill + ink outline + a few strand strokes. */
 function drawStache(x: Ctx, st: NonNullable<Face["stache"]>) {
+  // it fits between the eyes and the mouth: from 0.12 D above the mouth centre down to the upper lip (faces with a mustache use mouthY ≈ 0.04)
   const k = st.size ?? 1, fill = st.color ?? FACE_INK, dark = st.dark ?? "rgba(30,15,25,0.55)";
-  x.save(); x.scale(k, k); x.lineJoin = "round"; x.lineCap = "round"; x.fillStyle = fill; x.strokeStyle = FACE_INK; x.lineWidth = 0.016;
-  const strands = (pts: [number, number, number, number][]) => { x.save(); x.strokeStyle = dark; x.lineWidth = 0.008; for (const [a, b, c, d] of pts) { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + c) / 2 + 0.004, (b + d) / 2, c, d); x.stroke(); } x.restore(); };
-  if (st.kind === "handlebar") {   // full in the middle, thinning out to ends that curl up
-    x.beginPath(); x.moveTo(0, -0.098);
-    for (const sg of [1, -1]) { x.bezierCurveTo(sg * 0.07, -0.118, sg * 0.15, -0.07, sg * 0.21, -0.088); x.bezierCurveTo(sg * 0.255, -0.1, sg * 0.262, -0.146, sg * 0.232, -0.156); x.bezierCurveTo(sg * 0.25, -0.12, sg * 0.22, -0.1, sg * 0.19, -0.06); x.bezierCurveTo(sg * 0.13, -0.028, sg * 0.05, -0.04, 0, -0.05); if (sg === 1) x.moveTo(0, -0.098); }
-    x.fill(); x.stroke();
-    strands([[0.03, -0.09, 0.09, -0.07], [0.07, -0.088, 0.15, -0.07], [-0.03, -0.09, -0.09, -0.07], [-0.07, -0.088, -0.15, -0.07]]);
+  x.save(); x.scale(k, k); x.lineJoin = "round"; x.lineCap = "round"; x.fillStyle = fill; x.strokeStyle = FACE_INK; x.lineWidth = 0.014;
+  const strands = (pts: [number, number, number, number][]) => { x.save(); x.strokeStyle = dark; x.lineWidth = 0.007; for (const [a, b, c, d] of pts) { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + c) / 2 + 0.004, (b + d) / 2, c, d); x.stroke(); } x.restore(); };
+  const tw = st.twitch ?? 0;
+  if (tw && st.kind !== "handlebar") x.rotate(-tw * 0.5);   // the other kinds tilt as a whole
+  if (st.kind === "handlebar") {   // full in the middle, thinning out to ends that curl up; a twitch flicks one half up
+    for (const sg of [1, -1]) { x.save(); x.translate(0, -0.06); x.rotate(-sg * tw * (sg > 0 ? 1 : 0.35)); x.translate(0, 0.06); x.beginPath(); x.moveTo(sg * 0.004, -0.088); x.bezierCurveTo(sg * 0.07, -0.106, sg * 0.15, -0.07, sg * 0.2, -0.074); x.bezierCurveTo(sg * 0.24, -0.078, sg * 0.25, -0.112, sg * 0.226, -0.122);
+      x.bezierCurveTo(sg * 0.238, -0.09, sg * 0.215, -0.06, sg * 0.18, -0.046); x.bezierCurveTo(sg * 0.12, -0.026, sg * 0.05, -0.034, sg * 0.004, -0.042); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+    if (!tw) strands([[0.03, -0.08, 0.09, -0.062], [0.07, -0.08, 0.15, -0.062], [-0.03, -0.08, -0.09, -0.062], [-0.07, -0.08, -0.15, -0.062]]);
   } else if (st.kind === "walrus") {   // big and bushy: covers the upper lip and droops past the mouth corners, a wavy bottom edge
-    x.beginPath(); x.moveTo(0, -0.11); x.bezierCurveTo(0.08, -0.13, 0.17, -0.1, 0.2, -0.04); x.quadraticCurveTo(0.23, 0.02, 0.2, 0.065);
-    x.quadraticCurveTo(0.175, 0.03, 0.15, 0.03); x.quadraticCurveTo(0.12, 0.0, 0.085, 0.02); x.quadraticCurveTo(0.045, -0.005, 0, 0.012);
-    x.quadraticCurveTo(-0.045, -0.005, -0.085, 0.02); x.quadraticCurveTo(-0.12, 0.0, -0.15, 0.03); x.quadraticCurveTo(-0.175, 0.03, -0.2, 0.065);
-    x.quadraticCurveTo(-0.23, 0.02, -0.2, -0.04); x.bezierCurveTo(-0.17, -0.1, -0.08, -0.13, 0, -0.11); x.closePath(); x.fill(); x.stroke();
-    strands([[0.02, -0.095, 0.035, -0.01], [0.07, -0.1, 0.1, -0.01], [0.12, -0.08, 0.16, 0.01], [-0.02, -0.095, -0.035, -0.01], [-0.07, -0.1, -0.1, -0.01], [-0.12, -0.08, -0.16, 0.01]]);
-  } else if (st.kind === "brush") {   // short and thick, a slightly rounded bar under the nose
-    x.beginPath(); x.moveTo(-0.11, -0.04); x.quadraticCurveTo(-0.12, -0.085, -0.07, -0.1); x.quadraticCurveTo(0, -0.115, 0.07, -0.1); x.quadraticCurveTo(0.12, -0.085, 0.11, -0.04); x.quadraticCurveTo(0, -0.025, -0.11, -0.04); x.closePath(); x.fill(); x.stroke();
-    strands([[-0.06, -0.09, -0.065, -0.045], [0, -0.098, 0, -0.04], [0.06, -0.09, 0.065, -0.045]]);
-  } else {   // chevron: a thick upside-down V
-    x.beginPath(); x.moveTo(0, -0.115); x.quadraticCurveTo(0.12, -0.1, 0.17, -0.02); x.quadraticCurveTo(0.1, -0.035, 0, -0.055); x.quadraticCurveTo(-0.1, -0.035, -0.17, -0.02); x.quadraticCurveTo(-0.12, -0.1, 0, -0.115); x.closePath(); x.fill(); x.stroke();
+    x.beginPath(); x.moveTo(0, -0.1); x.bezierCurveTo(0.08, -0.118, 0.165, -0.092, 0.19, -0.04); x.quadraticCurveTo(0.21, 0.01, 0.19, 0.05);
+    x.quadraticCurveTo(0.168, 0.018, 0.142, 0.016); x.quadraticCurveTo(0.112, -0.008, 0.08, 0.008); x.quadraticCurveTo(0.042, -0.016, 0, -0.002);
+    x.quadraticCurveTo(-0.042, -0.016, -0.08, 0.008); x.quadraticCurveTo(-0.112, -0.008, -0.142, 0.016); x.quadraticCurveTo(-0.168, 0.018, -0.19, 0.05);
+    x.quadraticCurveTo(-0.21, 0.01, -0.19, -0.04); x.bezierCurveTo(-0.165, -0.092, -0.08, -0.118, 0, -0.1); x.closePath(); x.fill(); x.stroke();
+    strands([[0.02, -0.088, 0.032, -0.018], [0.065, -0.092, 0.092, -0.012], [0.115, -0.075, 0.15, 0.0], [-0.02, -0.088, -0.032, -0.018], [-0.065, -0.092, -0.092, -0.012], [-0.115, -0.075, -0.15, 0.0]]);
+  } else if (st.kind === "brush") {   // short, thick and WIDE (a narrow brush reads as the wrong man)
+    x.beginPath(); x.moveTo(-0.17, -0.03); x.quadraticCurveTo(-0.17, -0.08, -0.1, -0.092); x.quadraticCurveTo(0, -0.108, 0.1, -0.092); x.quadraticCurveTo(0.17, -0.08, 0.17, -0.03); x.quadraticCurveTo(0.1, -0.05, 0, -0.04); x.quadraticCurveTo(-0.1, -0.05, -0.17, -0.03); x.closePath(); x.fill(); x.stroke();
+    strands([[-0.1, -0.082, -0.11, -0.045], [-0.04, -0.09, -0.042, -0.046], [0.04, -0.09, 0.042, -0.046], [0.1, -0.082, 0.11, -0.045]]);
+  } else {   // chevron: a thick upside-down V, wide
+    x.beginPath(); x.moveTo(0, -0.105); x.quadraticCurveTo(0.13, -0.096, 0.185, -0.022); x.quadraticCurveTo(0.11, -0.04, 0, -0.05); x.quadraticCurveTo(-0.11, -0.04, -0.185, -0.022); x.quadraticCurveTo(-0.13, -0.096, 0, -0.105); x.closePath(); x.fill(); x.stroke();
+    strands([[-0.11, -0.085, -0.13, -0.045], [-0.05, -0.096, -0.055, -0.052], [0.05, -0.096, 0.055, -0.052], [0.11, -0.085, 0.13, -0.045]]);
   }
   x.restore();
 }
@@ -491,8 +494,8 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     if (m === "slashV") { slashEye(x, face, side); x.restore(); continue; }
     if (face.brows && m !== "slash") { // no brow over the slash: brow + lid + scar read as a double cross
       // brows read at a medium shot: 0.19 D long and 0.04 D thick by default (the kit's were 0.027), a soft arch
-      const b = face.brows, bw = b.w ?? 1, L = 0.095 * (b.len ?? 1);
-      x.save(); x.translate(0, -0.122 - b.height); x.rotate(side * b.ang);
+      const b = face.brows, bw = b.w ?? 1, L = 0.095 * (b.len ?? 1), base = face.eyes === "toon" ? -0.148 * (face.eyeScale ?? 1) - 0.012 : -0.122;
+      x.save(); x.translate(0, base - b.height - side * (b.skew ?? 0)); x.rotate(side * b.ang);
       if (b.kind === "bushy") {   // bushy: a fat stroke and three short hairs flicking up and out (strokes, not dots)
         penStroke(x, -L * 1.08, 0.012, 0, -0.026, L * 1.08, 0.004, 0.056 * bw);
         for (const [x0, h] of [[-0.05, 0.03], [0.0, 0.036], [0.05, 0.03]]) penStroke(x, x0 - side * 0.012, -0.004, x0 + side * 0.006, -0.03, x0 + side * 0.028, -0.024 - h, 0.013);
@@ -500,7 +503,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
       else penStroke(x, -L, 0.008, 0, -0.02, L, 0.006, 0.04 * bw);
       x.restore();
     }
-    const kind = m === "slash" ? "slash" : blink > 0.92 ? "line" : face.eyes;
+    const kind = m === "slash" ? "slash" : blink > 0.92 && face.eyes !== "toon" ? "line" : face.eyes;
     if (kind === "slash") {
       // closed eye of the slash: lid curved downwards and the long scar, thin and slightly tilted, pushed outwards (a line + a line read as a cross)
       penStroke(x, -0.092, -0.012, 0, 0.034, 0.092, -0.004, 0.03);
@@ -524,6 +527,30 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
       // open, staring eye with a crimson ring iris and a small pupil
       x.save(); x.lineWidth = 0.016; x.fillStyle = "#fbfbf4"; x.beginPath(); x.ellipse(0, 0, 0.082, 0.07 * Math.max(ab, 0.1), 0, 0, Math.PI * 2); x.fill(); x.stroke();
       x.strokeStyle = "#E0101A"; x.lineWidth = 0.02; x.beginPath(); x.arc(0, 0, 0.036, 0, Math.PI * 2); x.stroke(); x.fillStyle = FACE_INK; x.beginPath(); x.arc(0, 0, 0.016, 0, Math.PI * 2); x.fill(); x.restore();
+    }
+    else if (kind === "toon") {
+      // the cast's eye: white, a big dark iris with ONE catch-light, an upper lid whose height and tilt carry the mood, a lower lid for the happy squint
+      const sc = face.eyeScale ?? 1, rx = 0.064 * sc, ry = 0.08 * sc, lid = Math.min(1, Math.max(blink, face.lid ?? 0.22)), la = side * (face.lidAng ?? 0), low = Math.min(0.9, face.low ?? 0), mi = face.look ?? [0, 0];
+      if (lid > 0.94) {   // shut: one curved lid stroke (a smile curve when squinting happily)
+        const up = low > 0.2 ? -1 : 1; x.save(); x.rotate(la); penStroke(x, -rx * 1.2, 0.004, 0, 0.03 * up + 0.004, rx * 1.2, 0.004, 0.03); x.restore();
+      } else {
+        const pr = 0.05 * sc * (face.pupil ?? 1), ix = mi[0] * rx * 0.42, iy = 0.012 * sc + mi[1] * ry * 0.38;
+        x.save(); x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fillStyle = "#FFFDF6"; x.fill(); x.clip();
+        x.fillStyle = FACE_INK; x.beginPath(); x.arc(ix, iy, pr, 0, Math.PI * 2); x.fill();
+        x.fillStyle = "#FFFFFF"; x.beginPath(); x.arc(ix + pr * 0.36, iy - pr * 0.4, Math.max(0.011, pr * 0.32), 0, Math.PI * 2); x.fill();
+        x.restore();
+        x.lineWidth = 0.014; x.strokeStyle = FACE_INK; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.stroke();
+        const yl = -ry + 2 * ry * lid;
+        x.save(); x.beginPath(); x.ellipse(0, 0, rx + 0.013, ry + 0.013, 0, 0, Math.PI * 2); x.clip(); x.fillStyle = skin;
+        x.save(); x.rotate(la); x.beginPath(); x.moveTo(-0.3, -0.3); x.lineTo(0.3, -0.3); x.lineTo(0.3, yl); x.quadraticCurveTo(0, yl - 0.012, -0.3, yl); x.closePath(); x.fill(); x.restore();
+        if (low > 0.01) { const yb = ry - 2 * ry * low; x.beginPath(); x.moveTo(-0.3, 0.3); x.lineTo(-0.3, ry * 0.8); x.quadraticCurveTo(0, yb - ry * 0.3, 0.3, ry * 0.8); x.lineTo(0.3, 0.3); x.closePath(); x.fill(); }
+        x.restore();
+        // the lid line: thick, across the eye where the lid cuts it, plus a short flick past the outer corner
+        x.save(); x.rotate(la); const hc = rx * Math.sqrt(Math.max(0.12, 1 - Math.pow(Math.max(-0.92, Math.min(0.92, yl / ry)), 2))) + 0.008;
+        penStroke(x, -hc, yl + 0.004, 0, yl - 0.012, hc, yl + 0.004, 0.026);
+        x.lineWidth = 0.016; x.beginPath(); x.moveTo(side * hc * 0.92, yl); x.quadraticCurveTo(side * (hc + 0.02), yl - 0.004, side * (hc + 0.03), yl - 0.016); x.stroke(); x.restore();
+        if (low > 0.01) { const yb = ry - 2 * ry * low; x.lineWidth = 0.012; x.beginPath(); x.moveTo(-rx * 0.85, ry * 0.62 - 0.01); x.quadraticCurveTo(0, yb - ry * 0.3, rx * 0.85, ry * 0.62 - 0.01); x.stroke(); }
+      }
     }
     else if (kind === "big") {
       // huge shiny eyes: light eyeball, sky-blue iris, big pupil and two highlights
@@ -553,10 +580,10 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     x.restore();
   }
   if (face.smudge) {   // soot smear on the cheek: soft translucent brush strokes with a blurred edge (never dots)
-    const q = face.smudge, cx = dx + q.side * 0.215 * comp, cy = ey + 0.135, a = q.amt ?? 1;
-    x.save(); x.filter = "blur(3px)"; x.fillStyle = q.color ?? "#4A3B44";
-    x.globalAlpha = 0.34 * a; penStroke(x, cx - 0.085 * comp, cy + 0.012, cx, cy - 0.028, cx + 0.08 * comp, cy - 0.006, 0.05);
-    x.globalAlpha = 0.24 * a; penStroke(x, cx - 0.06 * comp, cy + 0.04, cx + 0.01 * comp, cy + 0.012, cx + 0.07 * comp, cy + 0.03, 0.03);
+    const q = face.smudge, cx = dx + q.side * 0.235 * comp, cy = ey + 0.13, a = q.amt ?? 1;
+    x.save(); x.filter = "blur(1.5px)"; x.fillStyle = q.color ?? "#3B2E38";
+    x.globalAlpha = 0.5 * a; penStroke(x, cx - 0.08 * comp, cy + 0.016, cx, cy - 0.022, cx + 0.075 * comp, cy - 0.01, 0.042);
+    x.globalAlpha = 0.36 * a; penStroke(x, cx - 0.055 * comp, cy + 0.045, cx + 0.01 * comp, cy + 0.022, cx + 0.065 * comp, cy + 0.03, 0.026);
     x.restore();
   }
   if (mark && mark.t === "stitched") {   // horizontal stitched scar from side to side under the eyes; it slides with the face
@@ -580,7 +607,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
   // mouth: slides 1.43 times as far as the eyes
   const w0: Record<string, number> = { smirk: 0.07, line: 0.1, wavy: 0.2, teeth: 0.25, o: 0.07, laugh: 0.24, smile: 0.2, talk: 1 };
   const w = w0[face.mouth] * (face.mouthScale ?? 1), open = face.mouthOpen ?? 1;
-  x.save(); x.translate(1.43 * dx + (face.mouthX ?? 0) * comp, 0.158 + dy * 1.1); x.rotate(face.mouthTilt ?? 0); x.scale(comp, 1);
+  x.save(); x.translate(1.43 * dx + (face.mouthX ?? 0) * comp, 0.158 + (face.mouthY ?? 0) + dy * 1.1); x.rotate(face.mouthTilt ?? 0); x.scale(comp, 1);
   if (mark && mark.t === "mustache") for (const sg of [-1, 1]) { // handlebar mustache: works as the nose (sheet §6)
     x.beginPath(); x.moveTo(0, -0.08); x.bezierCurveTo(sg * 0.06, -0.105, sg * 0.15, -0.06, sg * 0.2, -0.112); x.bezierCurveTo(sg * 0.19, -0.03, sg * 0.08, -0.022, 0, -0.048); x.closePath(); x.fill();
   }

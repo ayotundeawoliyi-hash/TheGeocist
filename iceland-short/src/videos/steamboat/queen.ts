@@ -120,13 +120,13 @@ const heatMat = (HEAT: { value: number }, map: THREE.Texture, color = "#8994a6",
     sh.fragmentShader = "uniform float uHeat;\n" + sh.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
         float hm = clamp(texture2D(emissiveMap, vEmissiveMapUv).r * (0.35 + 0.75 * uHeat) * smoothstep(0.0, 0.18, uHeat) + 0.25 * uHeat * texture2D(emissiveMap, vEmissiveMapUv).r, 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.05, 0.035), smoothstep(0.08, 0.45, hm));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.025, 0.02), smoothstep(0.06, 0.4, hm));`)
       .replace("#include <emissivemap_fragment>", `
-        vec3 hc = mix(vec3(0.0), vec3(0.32, 0.018, 0.004), smoothstep(0.06, 0.3, hm));
-        hc = mix(hc, vec3(0.95, 0.055, 0.03), smoothstep(0.3, 0.62, hm));
-        hc = mix(hc, vec3(1.0, 0.2, 0.07), smoothstep(0.62, 0.86, hm));
-        hc = mix(hc, vec3(1.0, 0.48, 0.18), smoothstep(0.86, 1.0, hm));
-        totalEmissiveRadiance = hc * 2.4;`);
+        vec3 hc = mix(vec3(0.0), vec3(0.2, 0.008, 0.002), smoothstep(0.05, 0.28, hm));
+        hc = mix(hc, vec3(0.62, 0.02, 0.012), smoothstep(0.28, 0.6, hm));
+        hc = mix(hc, vec3(0.95, 0.07, 0.035), smoothstep(0.6, 0.85, hm));
+        hc = mix(hc, vec3(1.0, 0.2, 0.06), smoothstep(0.85, 1.0, hm));
+        totalEmissiveRadiance = hc * 1.15;`);
   };
   m.customProgramCacheKey = () => "qheat";
   return m;
@@ -169,6 +169,7 @@ class Bag {
 
 // ---------------- small builders ----------------
 const shapeOf = (pts: V2[]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+const ring = (outer: V2[], inner: V2[]) => { const s = shapeOf(outer); s.holes.push(new THREE.Path(inner.map(([x, y]) => new THREE.Vector2(x, y)).reverse())); return s; };
 /** a flat plan shape (x, z) extruded downward from y = top by `depth` */
 const slab = (s: THREE.Shape, depth: number, curve = 24) => { const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: curve }); g.rotateX(Math.PI / 2); return g; };
 /** a deck outline (plan) with a straight front at zf, straight sides to zs and a round stern to ze */
@@ -235,8 +236,8 @@ const houseFlag = (g: CanvasRenderingContext2D, w: number, h: number) => {
 function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   const B = new Bag();
   // heat masks: bellies (u around the lower half, v along the drum, front = top of the canvas), head halves, crown plate
-  const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 40, 120, 150); blob(g, 128, 20, 70, 70, 0.9); }));
-  const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 120, 150, 150); blob(g, 128, 110, 60, 50, 0.8); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
+  const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 30, 190, 190); blob(g, 128, 20, 110, 110, 0.7); }));
+  const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 250, 128, 170, 150); blob(g, 250, 128, 90, 80, 0.6); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
   const mBand = heatMat(HEAT, heatTex(512, 64, (g) => { for (const x of BX) blob(g, ((x + 2.95) / 5.9) * 512, 70, 80, 90); }), "#5d6674", 0.45, 0.2);
   const iron = Q.boiler();
   BX.forEach((x, i) => {
@@ -247,12 +248,11 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
       const hot = mesh(new THREE.CylinderGeometry(BR, BR, LG, 40, 1, true, -Math.PI / 2, Math.PI), mBelly); hot.rotation.x = Math.PI / 2; hot.position.set(x, BY, BF - LG / 2); G.add(hot);
       const lo = mesh(new THREE.CylinderGeometry(BR, BR, BL - LG, 40, 1, true, -Math.PI / 2, Math.PI), iron); lo.rotation.x = Math.PI / 2; lo.position.set(x, BY, BF - LG - (BL - LG) / 2); G.add(lo);
       // the front head: a dished plate, the lower half heats; brass ring, a handhole plate with its yoke
-      const prof: V2[] = [[0, -0.06], [BR + 0.03, -0.06], [BR + 0.03, 0.0], [BR - 0.02, 0.025], [0.46, 0.065], [0.3, 0.09], [0, 0.1]];
-      const hu = mesh(latheGeo(prof, 20, Math.PI / 2, Math.PI), iron); hu.rotation.x = Math.PI / 2; hu.position.set(x, BY, BF); G.add(hu);
-      const hl = mesh(latheGeo(prof, 20, -Math.PI / 2, Math.PI), mHead); hl.rotation.x = Math.PI / 2; hl.position.set(x, BY, BF); G.add(hl);
-      B.add(new THREE.TorusGeometry(BR + 0.02, 0.028, 6, 40), Q.brass(), mat4(x, BY, BF + 0.01));
-      B.bc(0.26, 0.17, 0.04, Q.ironDk(), x, BY + 0.24, BF + 0.11, undefined, 0, 0, 0, 0.015);
-      B.bc(0.38, 0.04, 0.035, Q.brassDk(), x, BY + 0.24, BF + 0.14);
+      const hu = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40, 1, false, Math.PI / 2, Math.PI), iron); hu.rotation.x = Math.PI / 2; hu.position.set(x, BY, BF); G.add(hu);
+      const hl = mesh(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40, 1, false, -Math.PI / 2, Math.PI), mHead); hl.rotation.x = Math.PI / 2; hl.position.set(x, BY, BF); G.add(hl);
+      B.add(new THREE.TorusGeometry(BR + 0.03, 0.03, 6, 40), Q.brass(), mat4(x, BY, BF + 0.05));
+      B.bc(0.26, 0.17, 0.04, Q.ironDk(), x, BY + 0.24, BF + 0.07, undefined, 0, 0, 0, 0.015);
+      B.bc(0.38, 0.04, 0.035, Q.brassDk(), x, BY + 0.24, BF + 0.1);
       // bands round the drum, the back head
       for (const z of [BF - 0.18, BF - LG, BF - BL + 0.18]) B.add(new THREE.CylinderGeometry(BR + 0.016, BR + 0.016, 0.07, 40, 1, true), Q.brass(), mat4(x, BY, z, Math.PI / 2));
       B.add(new THREE.CircleGeometry(BR, 32), iron, mat4(x, BY, BF - BL, 0, Math.PI));
@@ -503,8 +503,9 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   const fwdBD = 5.75, bdo = outline(6.55, fwdBD, -13.4, -16.0);
   const bdFloor = new THREE.Group(); G.add(bdFloor);
   { const f0 = mesh(slab(shapeOf(bdo), 0.2), [Q.deck(), Q.navy()]); f0.position.y = BDT; bdFloor.add(f0); }
-  { const f1 = mesh(slab(shapeOf(outline(6.6, fwdBD + 0.05, -13.4, -16.05)), 0.12), Q.crimson()); f1.position.y = BD + 0.1; bdFloor.add(f1);
-    const f2 = mesh(slab(shapeOf(outline(6.63, fwdBD + 0.08, -13.4, -16.08)), 0.05), Q.gold()); f2.position.y = BD + 0.2; bdFloor.add(f2); }
+  { const f1 = mesh(slab(ring(outline(6.6, fwdBD + 0.05, -13.4, -16.05), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.12), Q.crimson()); f1.position.y = BD + 0.1; bdFloor.add(f1);
+    const f2 = mesh(slab(ring(outline(6.63, fwdBD + 0.08, -13.4, -16.08), outline(6.2, fwdBD - 0.3, -13.4, -15.6)), 0.05), Q.gold()); f2.position.y = BD + 0.2; bdFloor.add(f2);
+    const ce = mesh(slab(shapeOf(outline(6.5, fwdBD - 0.05, -13.4, -15.9)), 0.03), wood({ base: "#f1e3c0", metres: 1.2, width: 0.1, len: 0, nails: false, grain: 0.1, edge: 0.08, seamWidth: 0.008, seed: 37 })); ce.position.y = BD + 0.01; ce.receiveShadow = true; bdFloor.add(ce); }
   const archPosts = (sx: number) => SIDE_POSTS.map((z) => [sx * 6.42, z] as V2);
   const AB = new Bag();
   for (const sx of [-1, 1]) { const pp = archPosts(sx); for (let i = 0; i < pp.length - 1; i++) { if (pp[i][1] > PB.z && pp[i + 1][1] < PB.z) continue; arch(AB, [pp[i][0] + sx * 0.06, pp[i][1] - 0.09], [pp[i + 1][0] + sx * 0.06, pp[i + 1][1] + 0.09], BD, 0.52, Q.cream(), Q.gold()); } }
@@ -641,7 +642,7 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   // ---- the glow ----
   root.setGlow = (v: number) => {
     const g = THREE.MathUtils.clamp(v, 0, 1); HEAT.value = wreck ? 0 : g;
-    if (fire.heatLight) fire.heatLight.intensity = 9 * g * g;
+    if (fire.heatLight) fire.heatLight.intensity = 14 * g * g;
     fire.fireM.emissiveIntensity = 1.0 + 0.5 * g;
   };
   root.setGlow(o.glow ?? 0);

@@ -171,9 +171,10 @@ const LR = 0.513, LRY = 0.479;
 const dirOf = (th: number, ph: number) => new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
 /** Geometry of one lock (extra > 0 = its ink shell). Root and tip close to a point; the root is round, the tip pointed. */
 function lockGeo(L: Lock, extra: number, M = 22, K = 12): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(L.pts.map(([th, ph]) => dirOf(th, ph)), false, "centripetal"), n = L.pts.length, h0 = L.h ?? L.w * 0.5;
+  const curve = new THREE.CatmullRomCurve3(L.pts.map(([th, ph]) => dirOf(th, ph)), false, "centripetal"), n = L.pts.length, h0 = L.h ?? L.w * 0.36;
   const liftAt = (t: number) => { const f = t * (n - 1), i = Math.min(n - 2, Math.floor(f)), r = f - i; return L.pts[i][2] * (1 - r) + L.pts[i + 1][2] * r; };
-  const prof = (t: number) => Math.pow(Math.sin((Math.min(1, t / 0.16) * Math.PI) / 2), 0.55) * (t < 0.38 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.38) / 0.62), 0.85));
+  // round root, widest at a quarter, then a long taper to a sharp tip (a clump of hair, not a sausage)
+  const prof = (t: number) => Math.pow(Math.sin((Math.min(1, t / 0.12) * Math.PI) / 2), 0.5) * (t < 0.26 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.26) / 0.74), 1.15));
   const C: THREE.Vector3[] = [], N: THREE.Vector3[] = [], WD: number[] = [], HT: number[] = [];
   for (let i = 0; i < M; i++) {
     const t = i / (M - 1), d = curve.getPoint(t).normalize(), S = new THREE.Vector3(LR * d.x, LRY * d.y, LR * d.z), nn = new THREE.Vector3(d.x / LR, d.y / LRY, d.z / LR).normalize();
@@ -190,68 +191,66 @@ function lockGeo(L: Lock, extra: number, M = 22, K = 12): THREE.BufferGeometry {
   return g;
 }
 
-/** The locks of each style. Every style also gets back locks from the crown to the nape. */
+/** The locks of each style. Every style also gets back locks from the crown to the nape and short locks above the ears.
+ *  Lock tips reach a little past the under-cap's edge: the hairline is made of points (hair), not one clean edge (a cap). */
 function lockLayout(p: Hair): { locks: Lock[]; part?: [number, number][] } {
-  const sd = p.seed ?? 3, r = (i: number) => rnd(sd, i), lf = p.lift ?? 1, th = p.theta, tt = p.temple ?? th + 0.55, out: Lock[] = [];
+  const sd = p.seed ?? 3, r = (i: number) => rnd(sd, i), lf = p.lift ?? 1, th = p.theta, tt = p.temple ?? th + 0.5, out: Lock[] = [];
   const L = (pts: [number, number, number][], w: number, h?: number) => out.push({ pts: pts.map(([a, b, c]) => [a, b, c * lf]), w, h });
-  // back: a fan of locks from the crown down to the nape (seen from the sides and behind)
-  // (only the back half: locks at the sides that reach below the ears read as a bob from the front)
+  // back: a fan from the crown to the nape, only on the back half (locks at the sides reaching below the ears read as a bob)
   const nb = 7;
   for (let i = 0; i < nb; i++) { const ph = Math.PI + (i - (nb - 1) / 2) * 0.36 + 0.08 * (r(i) - 0.5), len = 2.3 + 0.25 * r(i + 30), sw = (i - (nb - 1) / 2) * 0.05;
-    L([[0.25, ph - sw, 0.05], [1.1, ph + sw * 0.5, 0.05], [len, ph + sw, 0.015]], 0.16 + 0.03 * r(i + 60)); }
-  // above the ears: short locks from the top down to the temple line, a little behind the face
-  for (const sg of [-1, 1]) L([[0.55, sg * 1.75, 0.04], [1.0, sg * 1.68, 0.05], [tt + 0.1, sg * 1.62, 0.02]], 0.15, 0.065);
+    L([[0.22, ph - sw, 0.05], [1.1, ph + sw * 0.5, 0.045], [len, ph + sw, 0.01]], 0.2 + 0.03 * r(i + 60), 0.07); }
+  // above the ears: hugging the head down to the temple line
+  for (const sg of [-1, 1]) { L([[0.5, sg * 1.5, 0.03], [0.95, sg * 1.58, 0.025], [tt + 0.06, sg * 1.62, 0.0]], 0.19, 0.06); L([[0.5, sg * 1.95, 0.035], [1.15, sg * 2.0, 0.03], [1.8, sg * 2.06, 0.0]], 0.2, 0.065); }
   let part: [number, number][] | undefined;
   if (p.style === "side" || p.style === "slick") {
-    const pp = p.part ?? 0.55, sg = Math.sign(pp) || 1, lo = p.style === "slick" ? 0.45 : 1;
-    part = [[th - 0.02, pp], [0.5, pp + sg * 0.08], [0.25, pp + sg * 0.25]];
-    // big side: from the parting over the top towards the far temple and back; the front one sweeps across the forehead
-    L([[th + 0.02, pp, 0.035 * lo], [th + 0.05, pp - sg * 0.6, 0.075 * lo], [th + 0.3, pp - sg * 1.25, 0.05 * lo], [tt + 0.05, pp - sg * 1.75, 0.012]], 0.15, 0.065);
-    L([[0.55, pp + sg * 0.05, 0.04 * lo], [0.6, pp - sg * 0.7, 0.07 * lo], [0.95, pp - sg * 1.45, 0.05 * lo], [1.35, pp - sg * 2.05, 0.012]], 0.15, 0.07);
-    L([[0.38, pp + sg * 0.15, 0.04 * lo], [0.5, pp - sg * 0.9, 0.06 * lo], [0.95, pp - sg * 1.85, 0.04 * lo], [1.4, pp - sg * 2.45, 0.012]], 0.16, 0.07);
-    L([[0.27, pp + sg * 0.3, 0.035 * lo], [0.5, pp - sg * 1.2, 0.05 * lo], [1.2, pp - sg * 2.45, 0.03 * lo], [1.75, pp - sg * 2.8, 0.01]], 0.16, 0.07);
+    const pp = p.part ?? 0.55, sg = Math.sign(pp) || 1, lo = p.style === "slick" ? 0.55 : 1;
+    part = [[th - 0.06, pp], [0.5, pp + sg * 0.06], [0.22, pp + sg * 0.2]];
+    // big side: the front lock sweeps across the forehead to the far temple, the others go over the top and down the far side
+    L([[th - 0.06, pp + sg * 0.03, 0.045 * lo], [th - 0.02, pp - sg * 0.5, 0.085 * lo], [th + 0.16, pp - sg * 1.0, 0.055 * lo], [tt + 0.02, pp - sg * 1.42, 0.0]], 0.22, 0.075);
+    L([[0.55, pp + sg * 0.05, 0.05 * lo], [0.62, pp - sg * 0.7, 0.08 * lo], [0.95, pp - sg * 1.4, 0.045 * lo], [tt + 0.05, pp - sg * 1.85, 0.0]], 0.21, 0.075);
+    L([[0.33, pp + sg * 0.14, 0.05 * lo], [0.48, pp - sg * 1.0, 0.07 * lo], [0.95, pp - sg * 1.95, 0.04 * lo], [1.45, pp - sg * 2.45, 0.0]], 0.21, 0.075);
     // small side: down from the parting to the near temple
-    L([[th + 0.0, pp + sg * 0.06, 0.03 * lo], [th + 0.15, pp + sg * 0.45, 0.05 * lo], [tt, pp + sg * 0.85, 0.012]], 0.12, 0.055);
-    L([[0.45, pp + sg * 0.18, 0.03 * lo], [0.75, pp + sg * 0.75, 0.05 * lo], [tt + 0.1, pp + sg * 1.15, 0.012]], 0.13, 0.06);
-    L([[0.3, pp + sg * 0.32, 0.03 * lo], [0.75, pp + sg * 1.1, 0.04 * lo], [tt + 0.2, pp + sg * 1.5, 0.012]], 0.14, 0.06);
+    L([[th - 0.05, pp + sg * 0.08, 0.04 * lo], [th + 0.05, pp + sg * 0.48, 0.055 * lo], [tt - 0.02, pp + sg * 0.92, 0.0]], 0.17, 0.065);
+    L([[0.45, pp + sg * 0.2, 0.04 * lo], [0.75, pp + sg * 0.8, 0.05 * lo], [tt + 0.06, pp + sg * 1.2, 0.0]], 0.18, 0.065);
   } else if (p.style === "quiff") {
     const q = p.quiff ?? 0.2;
-    // the quiff: three clumps swept up from the front hairline into a roll whose tips flick up and back over the top
-    for (const [ph, k] of [[-0.32, 0.8], [0.02, 1], [0.34, 0.85]] as const)
-      L([[th + 0.06, ph * 1.1, 0.0], [th - 0.1, ph, q * 0.55 * k], [th - 0.32, ph * 0.85 + 0.06, q * k], [th - 0.42, ph * 0.7 + 0.14, q * 1.1 * k]], 0.17, 0.08);
+    // the quiff: a big clump brushed up from the forehead that flicks up and back, two smaller ones beside it
+    L([[0.3, 0.06, 0.04], [0.62, 0.02, q * 0.4], [th - 0.04, -0.04, q * 0.9], [th - 0.26, -0.12, q * 1.25]], 0.21, 0.08);
+    for (const sg of [-1, 1]) L([[0.36, sg * 0.5, 0.04], [0.68, sg * 0.42, q * 0.35], [th + 0.02, sg * 0.36, q * 0.6], [th - 0.14, sg * 0.24, q * 0.85]], 0.17, 0.07);
     // top: from behind the quiff back over the crown
-    for (const [ph, w] of [[-0.55, 0.15], [0.55, 0.15], [0.0, 0.17]] as const) L([[th - 0.25, ph, q * 0.45], [0.25, ph * 1.6, q * 0.3], [0.65, Math.sign(ph || 1) * 2.4 + (ph ? 0 : Math.PI - 2.4), 0.04]], w, 0.07);
+    L([[0.45, 0.0, q * 0.35], [0.2, Math.PI, 0.07], [0.95, Math.PI, 0.045], [1.6, Math.PI, 0.0]], 0.21, 0.075);
+    for (const sg of [-1, 1]) L([[0.5, sg * 0.75, q * 0.3], [0.55, sg * 1.5, 0.06], [1.0, sg * 2.2, 0.04], [1.5, sg * 2.6, 0.0]], 0.2, 0.075);
     // sides brushed back from the temples
-    for (const sg of [-1, 1]) { L([[tt, sg * 0.95, 0.0], [tt - 0.25, sg * 1.45, 0.04], [tt - 0.1, sg * 2.1, 0.03], [tt + 0.15, sg * 2.6, 0.01]], 0.15, 0.06);
-      L([[th + 0.15, sg * 0.75, 0.02], [0.7, sg * 1.3, 0.06], [0.85, sg * 2.0, 0.05], [1.2, sg * 2.5, 0.01]], 0.15, 0.065); }
+    for (const sg of [-1, 1]) L([[tt + 0.02, sg * 0.95, 0.0], [tt - 0.2, sg * 1.4, 0.025], [tt - 0.12, sg * 2.0, 0.02], [tt + 0.05, sg * 2.45, 0.0]], 0.17, 0.055);
   } else if (p.style === "wild") {
     // wild and shaggy: clumps from the crown in every direction, high volume, tips flicking out; big tufts over the ears
     const n = 15;
-    for (let i = 0; i < n; i++) { const ph = (i / n) * 2 * Math.PI + 0.3 * (r(i + 300) - 0.5), len = (Math.abs(Math.atan2(Math.sin(ph), Math.cos(ph))) < 0.9 ? th + 0.35 : 1.35) + 0.3 * r(i + 320), tw = 0.5 * (r(i + 340) - 0.5);
-      L([[0.12, ph, 0.07], [len * 0.5, ph + tw * 0.4, 0.11 + 0.04 * r(i + 360)], [len, ph + tw, 0.09 + 0.06 * r(i + 380)], [len + 0.18, ph + tw * 1.4, 0.17 + 0.08 * r(i + 400)]], 0.15 + 0.03 * r(i + 420), 0.075); }
-    for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const ph = sg * (1.35 + 0.28 * j), a = 1.0 + 0.1 * j;
-      L([[a, ph, 0.04], [a + 0.4, ph + sg * 0.05, 0.08], [a + 0.75, ph + sg * 0.12, 0.13 + 0.03 * j]], 0.13, 0.065); }
-    for (let i = 0; i < 4; i++) { const ph = -0.75 + 0.5 * i + 0.1 * (r(i + 500) - 0.5); L([[0.2, ph * 0.5, 0.08], [0.15, ph, 0.18], [0.05 + 0.05 * i, ph * 1.3 + 0.3, 0.3 + 0.06 * r(i + 520)]], 0.12, 0.06); }   // a few clumps standing up on top
+    for (let i = 0; i < n; i++) { const ph = (i / n) * 2 * Math.PI + 0.3 * (r(i + 300) - 0.5), len = (Math.abs(Math.atan2(Math.sin(ph), Math.cos(ph))) < 0.9 ? th + 0.3 : 1.3) + 0.25 * r(i + 320), tw = 0.5 * (r(i + 340) - 0.5);
+      L([[0.12, ph, 0.07], [len * 0.5, ph + tw * 0.4, 0.11 + 0.04 * r(i + 360)], [len, ph + tw, 0.09 + 0.06 * r(i + 380)], [len + 0.18, ph + tw * 1.4, 0.17 + 0.08 * r(i + 400)]], 0.17 + 0.03 * r(i + 420), 0.07); }
+    for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const ph = sg * (1.4 + 0.28 * j), a = 1.0 + 0.1 * j;
+      L([[a, ph, 0.04], [a + 0.35, ph + sg * 0.05, 0.08], [a + 0.65, ph + sg * 0.12, 0.13 + 0.03 * j]], 0.15, 0.06); }
+    for (let i = 0; i < 4; i++) { const ph = -0.75 + 0.5 * i + 0.1 * (r(i + 500) - 0.5); L([[0.2, ph * 0.5, 0.08], [0.15, ph, 0.18], [0.05 + 0.05 * i, ph * 1.3 + 0.3, 0.3 + 0.06 * r(i + 520)]], 0.14, 0.055); }   // a few clumps standing up on top
   } else if (p.style === "crop") {
     // short cropped hair: short clumps from the crown with lifted, pointed tips (spiky)
-    const rings: [number, number, number][] = [[0.15, 5, 0.0], [0.5, 9, 0.3], [0.9, 11, 0.1]];
+    const rings: [number, number, number][] = [[0.12, 5, 0.0], [0.45, 9, 0.3], [0.8, 11, 0.1]];
     let q = 0;
-    for (const [a, n, off] of rings) for (let i = 0; i < n; i++) { q++; const ph = ((i + off) / n) * 2 * Math.PI, front = Math.max(0, Math.cos(ph)), b = Math.min(a + 0.55, front > 0.5 ? th + 0.12 : a + 0.55);
-      L([[a, ph, 0.03], [(a + b) / 2, ph + 0.05, 0.06], [b, ph + 0.1, 0.1 + 0.05 * r(q)]], 0.13, 0.065); }
+    for (const [a, n, off] of rings) for (let i = 0; i < n; i++) { q++; const ph = ((i + off) / n) * 2 * Math.PI, front = Math.max(0, Math.cos(ph)), b = front > 0.5 ? Math.min(a + 0.5, th + 0.1) : a + 0.5;
+      L([[a, ph, 0.03], [(a + b) / 2, ph + 0.05, 0.055], [b, ph + 0.1, 0.1 + 0.06 * r(q)]], 0.17, 0.06); }
   } else {   // tousled: medium clumps falling every which way, a fringe of three over the forehead, side clumps flicking out over the ears
-    for (const [ph, d] of [[-0.42, 0.12], [-0.05, -0.1], [0.36, 0.15]] as const) L([[0.25, ph * 0.6, 0.07], [th - 0.05, ph, 0.08], [th + 0.32, ph + d, 0.03]], 0.17, 0.075);
+    for (const [ph, d] of [[-0.42, 0.14], [-0.04, -0.12], [0.36, 0.16]] as const) L([[0.28, ph * 0.6, 0.07], [th - 0.08, ph, 0.08], [th + 0.24, ph + d, 0.02]], 0.2, 0.072);
     const n = 9;
-    for (let i = 0; i < n; i++) { const ph = 0.9 + (i / (n - 1)) * (2 * Math.PI - 1.8), tw = 0.35 * (r(i + 600) - 0.5); L([[0.2, ph * 0.9, 0.07], [0.8, ph + tw * 0.5, 0.09], [1.35 + 0.15 * r(i + 620), ph + tw, 0.08 + 0.05 * r(i + 640)]], 0.16, 0.075); }
-    for (const sg of [-1, 1]) L([[0.8, sg * 1.2, 0.05], [1.2, sg * 1.38, 0.06], [1.5, sg * 1.5, 0.11]], 0.13, 0.06);
+    for (let i = 0; i < n; i++) { const ph = 0.9 + (i / (n - 1)) * (2 * Math.PI - 1.8), tw = 0.35 * (r(i + 600) - 0.5); L([[0.2, ph * 0.9, 0.07], [0.8, ph + tw * 0.5, 0.085], [1.3 + 0.12 * r(i + 620), ph + tw, 0.07 + 0.05 * r(i + 640)]], 0.19, 0.07); }
+    for (const sg of [-1, 1]) L([[0.75, sg * 1.15, 0.05], [1.1, sg * 1.3, 0.06], [1.42, sg * 1.42, 0.1]], 0.15, 0.06);
   }
-  if (p.sideburns) for (const sg of [-1, 1]) L([[tt - 0.1, sg * 1.3, 0.005], [(tt + p.sideburns) / 2, sg * 1.36, 0.008], [p.sideburns, sg * 1.38, 0.0]], 0.07, 0.03);
+  if (p.sideburns) for (const sg of [-1, 1]) L([[tt - 0.15, sg * 1.3, 0.008], [(tt + p.sideburns) / 2, sg * 1.37, 0.01], [p.sideburns, sg * 1.4, 0.0]], 0.075, 0.028);
   return { locks: out, part };
 }
 
 export function makeLockHair(p: Hair, light: V3): THREE.Object3D {
   const k = JSON.stringify(["lock", p, light]); const y = cache.get(k); if (y) return y.clone();
   const g = new THREE.Group(), dark = p.dark ?? darker(p.color, 0.62), hi = p.light ?? lighter(p.color, 0.45), sd = p.seed ?? 3;
-  const th = p.theta, tt = p.temple ?? th + 0.55, sb = p.sideburns ?? 0;
+  const th = p.theta - 0.04, tt = (p.temple ?? p.theta + 0.5) - 0.08, sb = p.sideburns ?? 0;   // the under-cap stops a little above the lock tips
   // under-cap: hairline at theta at the front, lower at the temples, a dip for the sideburns, down to the nape behind
   const lim = (phi: number) => {
     const a = Math.abs(Math.atan2(Math.sin(phi), Math.cos(phi))), side = Math.min(1, Math.max(0, (a - 0.35) / 0.9)), e = side * side * (3 - 2 * side);
@@ -260,10 +259,10 @@ export function makeLockHair(p: Hair, light: V3): THREE.Object3D {
   };
   const capMat = paintMat({ color: dark, shade: [0.7, 0.68, 0.8], bright: 0.03, rim: 0.06, paint: 1, light, side: THREE.DoubleSide }), inner = inkMat(INK, THREE.BackSide);
   g.add(new THREE.Mesh(capGeo(HAIR_R - 0.004, HAIR_RY - 0.004, lim, { seg: 160 }), capMat), new THREE.Mesh(capGeo(HAIR_R, HAIR_RY, lim, { seg: 160, extra: 0.03, more: 0.04, low: [1.05, 1.4, 0.006] }), inner));
-  g.add(new THREE.Mesh(edgeGeo(HAIR_R, HAIR_RY, (phi) => lim(phi) + 0.012, { extra: 0.0, radius: 0.012, n: 320 }), inkMat(INK)));
+  g.add(new THREE.Mesh(edgeGeo(HAIR_R, HAIR_RY, (phi) => lim(phi) + 0.01, { extra: 0.0, radius: 0.009, n: 320 }), inkMat(INK)));
   const mat = paintMat({ map: lockTex(p.color, dark, hi, sd), shade: [0.66, 0.64, 0.78], bright: 0.07, rim: 0.14, sheen: p.style === "slick" ? 0.55 : 0.35, paint: 1, light });
   const { locks, part } = lockLayout(p);
-  for (const L of locks) g.add(new THREE.Mesh(lockGeo(L, 0), mat), new THREE.Mesh(lockGeo(L, 0.02), inner));
+  for (const L of locks) g.add(new THREE.Mesh(lockGeo(L, 0), mat), new THREE.Mesh(lockGeo(L, 0.017), inner));
   if (part) {   // the parting: an ink line on the scalp between the two sides
     const pts = part.map(([a, b]) => { const d = dirOf(a, b); return new THREE.Vector3(LR * d.x, LRY * d.y, LR * d.z).multiplyScalar(1.012); });
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.011, 6, false), inkMat(INK)));
