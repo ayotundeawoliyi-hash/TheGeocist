@@ -25,7 +25,7 @@ preview({
     emitter(B, { kind: "smoke", at: WREN.stack, wind: WIND, seed: 1 });
     emitter(B, { kind: "smoke", at: WREN.twin, wind: WIND, seed: 2 });
     emitter(B, { kind: "chuff", at: [2.4, 8.08, -8.5], wind: WIND, seed: 3 });
-    emitter(B, { kind: "steam", at: WREN.whistle, wind: WIND, start: 0.3, end: 1.5, seed: 4 });
+    emitter(B, { kind: "steam", at: WREN.whistle, dir: [0, 1, 0.3], wind: WIND, start: 0.3, end: 1.5, seed: 4 });
     emitter(B, { kind: "steam", at: WREN.safety, wind: WIND, start: 2.0, end: 2.6, seed: 5, size: 0.36, speed: 5.5 });
     ctx.onFrame((cam, t) => updateAll(t, cam));
   },
@@ -52,7 +52,7 @@ preview({
     const B = littleWren(); ctx.R.add(B);
     emitter(B, { kind: "smoke", at: WREN.stack, wind: WIND, seed: 1 });
     emitter(B, { kind: "smoke", at: WREN.twin, wind: WIND, seed: 2 });
-    emitter(ctx.R, { kind: "blast", at: [-70, 0.9, -380], start: 0, size: 100, seed: 9 });
+    emitter(ctx.R, { kind: "blast", at: [-70, 0.4, -380], start: 0, size: 100, seed: 9 });
     ctx.onFrame((cam, t) => updateAll(t, cam));
   },
 });

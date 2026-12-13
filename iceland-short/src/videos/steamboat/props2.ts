@@ -116,34 +116,42 @@ function moundGeo(rx: number, rz: number, h: number, o: { seed?: number; rings?:
   const bumpAt = (x: number, z: number) => { const ux = x / rx, uz = z / rz; return B(Math.min(1, Math.hypot(ux, uz)), Math.atan2(uz, ux)); };
   return { geo, at, bumpAt };
 }
-/** faceted coal colouring: non-indexed, flat, each facet near-black or (on some, mostly upward ones) a glossy blue-grey */
-function facetCoal(geo: THREE.BufferGeometry, seed: number, glint = 0.42) {
-  const g2 = geo.index ? geo.toNonIndexed() : geo; g2.computeVertexNormals();
-  const P = g2.attributes.position, n = P.count, col = new Float32Array(n * 3), r = rng(seed);
-  const C = [new THREE.Color("#0f1014"), new THREE.Color("#1b1d24"), new THREE.Color("#343c50"), new THREE.Color("#6a7b9a")];
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let i = 0; i < n; i += 3) {
-    a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1).sub(a); c.fromBufferAttribute(P, i + 2).sub(a); const up = b.cross(c).normalize().y;
-    const k = r(), sh = Math.max(0, up) * 0.6 + 0.4; const cl = k < glint * 0.16 * sh ? C[3] : k < glint * 0.55 * sh ? C[2] : k < glint * 1.2 ? C[1] : C[0];
-    for (let v = 0; v < 3; v++) { col[(i + v) * 3] = cl.r; col[(i + v) * 3 + 1] = cl.g; col[(i + v) * 3 + 2] = cl.b; }
+/** toon coal colouring by vertex normal: slate base #2E3148, a lit side #4B5270 towards the key light (upper front
+ *  left), a cool blue rim on the grazing tops and a faint violet bounce underneath. Never black. */
+const COAL_C = { base: new THREE.Color("#2e3148"), lit: new THREE.Color("#4b5270"), rim: new THREE.Color("#6a7fae"), bounce: new THREE.Color("#3e3456") };
+function toonCoal(geo: THREE.BufferGeometry, seed: number) {
+  const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, col = new Float32Array(n * 3), r = rng(seed), c = new THREE.Color(), nv = new THREE.Vector3();
+  const L = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(), Rm = new THREE.Vector3(0.6, 0.5, -0.6).normalize();
+  for (let i = 0; i < n; i++) {
+    nv.fromBufferAttribute(N, i); const d = nv.dot(L), rm = nv.dot(Rm), j = (r() - 0.5) * 0.06;
+    c.copy(COAL_C.base);
+    if (d > 0.25) c.lerp(COAL_C.lit, Math.min(1, (d - 0.25) / 0.35));
+    if (rm > 0.55) c.lerp(COAL_C.rim, Math.min(0.7, (rm - 0.55) / 0.3));
+    if (nv.y < -0.2) c.lerp(COAL_C.bounce, Math.min(1, (-0.2 - nv.y) / 0.5));
+    col[i * 3] = c.r + j; col[i * 3 + 1] = c.g + j; col[i * 3 + 2] = c.b + j;
   }
-  g2.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g2;
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); return geo;
 }
-const COALM = () => once("coalF", () => std({ vertexColors: true, flatShading: true, roughness: 0.48, metalness: 0.04 }));
-/** the mound under the lumps: rougher, so its big facets never flash grey in the sun */
-const COALMOUND = () => once("coalMd", () => std({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.0 }));
-/** one big faceted coal lump (a squashed, dented dodecahedron: blocky facets), centre at (x, y, z) */
+const COALM = () => once("coalT", () => std({ vertexColors: true, roughness: 0.86, metalness: 0.0, emissive: new THREE.Color("#161828"), emissiveIntensity: 1 }));
+const COALMOUND = COALM;
+/** one rounded coal lump (a subdivided, dented, slightly squashed boulder), centre at (x, y, z), radius about s */
 export function coalLump(p: THREE.Object3D, x: number, y: number, z: number, s: number, seed: number) {
-  const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
-  const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.3 * r(); P.setXYZ(i, P.getX(i) * k * 1.15, P.getY(i) * k * 0.8, P.getZ(i) * k); }
-  const o = mesh(facetCoal(geo, seed + 3, 0.5), COALM()); o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8); p.add(o); return o;
+  const r = rng(seed); let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 2); geo.deleteAttribute("normal"); geo.deleteAttribute("uv"); geo = mergeVertices(geo);
+  const k = [r() * 6, r() * 6, r() * 6, 0.85 + r() * 0.4, 0.62 + r() * 0.2], P = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i);
+    const d = 1 + 0.16 * Math.sin(v.x * 2.1 + k[0]) * Math.sin(v.y * 2.4 + k[1]) + 0.12 * Math.sin(v.z * 2.9 + k[2]) * Math.sin(v.x * 1.7) - 0.18 * Math.max(0, v.dot(new THREE.Vector3(Math.cos(k[0]), 0.3, Math.sin(k[0])).normalize()) - 0.55);
+    P.setXYZ(i, v.x * d * k[3], v.y * d * k[4], v.z * d); }
+  geo.computeVertexNormals();
+  const o = mesh(toonCoal(geo, seed + 3), COALM()); o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.set((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5); p.add(o); return o;
 }
-/** a heap of coal: one faceted mound plus a few big lumps on it. Returns the group (base y = 0) */
+/** a heap of coal: a low rounded mound (lump-sized bumps, toon slate colour) covered with rounded lumps of 4 to 12 cm.
+ *  lumps is a minimum count; bigger heaps get more. Returns the group (base y = 0) */
 export function coalHeap(rx = 0.5, rz = 0.4, h = 0.35, seed = 5, lumps = 10) {
-  const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h, { seed, rings: 9, segs: 24, jit: 0.22, wob: 0.14, pow: 0.8, bump: Math.min(0.025, h * 0.07), freq: 22 });
-  G.add(mesh(facetCoal(m.geo, seed, 0.22), COALMOUND()));
-  for (let i = 0; i < lumps; i++) { const u = Math.sqrt(r()) * 0.9, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.06 + r() * 0.045) * (1.25 - 0.4 * u) * Math.min(1, h / 0.3 + 0.3);
-    coalLump(G, x, m.at(x, z) + s * 0.3, z, s, seed * 31 + i); }
+  const G = g(), r = rng(seed + 11), m = moundGeo(rx, rz, h * 0.9, { seed, rings: 16, segs: 48, wob: 0.14, pow: 0.8, bump: Math.min(0.03, h * 0.08), freq: 30 });
+  toonCoal(m.geo, seed); G.add(mesh(m.geo, COALMOUND()));
+  const count = Math.max(lumps, Math.min(70, Math.round((rx * rz) / 0.0045)));
+  for (let i = 0; i < count; i++) { const u = Math.pow(r(), 0.7) * 0.95, a = r() * 6.28, x = rx * u * Math.cos(a), z = rz * u * Math.sin(a), s = (0.022 + r() * r() * 0.04) * Math.min(1, h / 0.25 + 0.4);
+    coalLump(G, x, m.at(x, z) + s * 0.15, z, s, seed * 31 + i); }
   return G;
 }
 
@@ -475,8 +483,8 @@ const coinFace = () => once("coinT2", () => canvasTex(256, 256, (c) => {
   c.fillStyle = "#e8b030"; c.fillRect(0, 0, 256, 256);
   const gr = c.createLinearGradient(40, 30, 220, 230); gr.addColorStop(0, "rgba(255,226,130,0.22)"); gr.addColorStop(0.55, "rgba(255,226,130,0)"); gr.addColorStop(1, "rgba(200,144,30,0.12)");
   c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
-  c.strokeStyle = "#f6cf5a"; c.lineWidth = 22; c.beginPath(); c.arc(128, 128, 116, 0, 7); c.stroke();
-  c.strokeStyle = "rgba(214,156,36,0.5)"; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.stroke();
+  { const rb = c.createRadialGradient(128, 128, 96, 128, 128, 128); rb.addColorStop(0, "rgba(246,207,90,0)"); rb.addColorStop(0.6, "rgba(246,207,90,0.85)"); rb.addColorStop(1, "rgba(246,207,90,0.6)");
+    c.fillStyle = rb; c.fillRect(0, 0, 256, 256); }
   // the faint emboss: two broad wing strokes (lighter above, a hair darker below), no enclosed shapes
   c.lineCap = "round"; c.lineWidth = 16;
   for (const [dy, col] of [[3, "rgba(212,152,34,0.35)"], [0, "rgba(246,204,92,0.55)"]] as [number, string][]) {
@@ -500,7 +508,7 @@ export function coinStack(p: THREE.Object3D, x: number, z: number, n: number, se
 /** gold ramp: violet-brown shadow, mid gold, warm highlight */
 const GOLD_RAMP = [new THREE.Color("#7a4e3a"), new THREE.Color("#c48a2a"), new THREE.Color("#e0a428"), new THREE.Color("#f2c246"), new THREE.Color("#ffd866")];
 const ramp = (cols: THREE.Color[], t: number, out: THREE.Color) => { const u = Math.min(0.999, Math.max(0, t)) * (cols.length - 1), i = Math.floor(u); return out.copy(cols[i]).lerp(cols[i + 1], u - i); };
-const HEAPM = () => once("heapM2", () => std({ vertexColors: true, roughness: 0.6, metalness: 0.15, emissive: new THREE.Color("#2a1600"), emissiveIntensity: 0.25 }));
+const HEAPM = () => once("heapM2", () => std({ vertexColors: true, roughness: 0.78, metalness: 0.05, emissive: new THREE.Color("#2a1400"), emissiveIntensity: 0.2 }));
 /** a heap of coins: a low gold core with coin-scale lumps (painted with the gold ramp: deep violet-brown in the hollows,
  *  warm highlight on the tops), covered with coins lying tilted, edge-on and in short slumped stacks, a few small nuggets.
  *  Coins sit at steep angles so only a few full faces show. rx x rz, height h, rim at y = 0; n is a minimum coin count. */
@@ -511,7 +519,7 @@ export function coinHeap(rx = 0.25, rz = 0.2, h = 0.14, seed = 3, n = 12) {
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), z = P.getZ(i);
       nv.fromBufferAttribute(N, i); const lit = nv.dot(L), hol = Math.max(-1, Math.min(1, m.bumpAt(x, z) / (bp * 1.5 || 1)));
-      ramp(GOLD_RAMP, 0.42 + 0.32 * lit + 0.22 * hol + (r() - 0.5) * 0.12, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      ramp(GOLD_RAMP, 0.3 + 0.3 * lit + 0.3 * hol + (r() - 0.5) * 0.12, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     m.geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
   G.add(mesh(m.geo, HEAPM()));
   const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = new THREE.Vector3();
@@ -621,7 +629,7 @@ const BARSTAMP = () => once("barStamp", () => canvasTex(512, 192, (c) => {
   const draw = (col: string, dx: number, dy: number) => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.strokeRect(20 + dx, 16 + dy, 472, 160);
     c.font = "bold 66px Georgia, serif"; c.fillText("GOLDEN FLEECE", 256 + dx, 72 + dy); c.font = "bold 44px Georgia, serif"; c.fillText("FINE GOLD", 256 + dx, 134 + dy); };
   draw("rgba(255,236,150,0.75)", 3, 3); draw("rgba(186,128,26,0.55)", 0, 0); }));
-const BARM = () => once("barM", () => [0, 1, 2].map((i) => std({ color: ["#eeb432", "#f2bc3a", "#e6aa2c"][i], roughness: 0.42, metalness: 0.3, emissive: new THREE.Color("#4a2800"), emissiveIntensity: 0.2 })));
+const BARM = () => once("barM", () => [0, 1, 2].map((i) => std({ color: ["#e2a42a", "#e8ad30", "#d89c26"][i], roughness: 0.5, metalness: 0.25, emissive: new THREE.Color("#4a2800"), emissiveIntensity: 0.2 })));
 const BAREDGE = () => once("barEdge", () => new THREE.MeshBasicMaterial({ color: "#ffe07a" }));
 /** a gold bar (frustum, base y = 0), sized by s (about 0.3 x 0.13 x 0.075 at 1) with a warm highlight line along its top
  *  edges; stamp adds the embossed mark on top */
@@ -669,7 +677,7 @@ export function gold2() {
   { const pan = g(); pan.position.set(-0.1, 0, 1.08); G.add(pan);
     lathe(pan, [[0, 0], [0.16, 0], [0.24, 0.07], [0.25, 0.075], [0.235, 0.075], [0.155, 0.012], [0, 0.012]], K.ironDk(), 40);
     for (let i = 0; i < 5; i++) nugget(pan, Math.cos(i * 1.3) * 0.075, 0.012, Math.sin(i * 1.3) * 0.065, 0.032 + (i % 3) * 0.01, 10 + i); }
-  const sc = scale(); sc.position.set(1.32, 0, 0.62); sc.rotation.y = -0.2; G.add(sc);
+  const sc = scale(); sc.position.set(1.33, 0, 0.25); sc.rotation.y = 0.9; G.add(sc);
   const B = strongbox2(); B.position.set(-0.55, 0, -0.5); B.rotation.y = 0.25; G.add(B);
   const pk = pick(); pk.position.set(0.1, 0.03, -0.42); pk.rotation.set(Math.PI / 2 - 0.04, 1.1, 0, "YXZ"); G.add(pk);
   return G;
@@ -745,24 +753,48 @@ export function coalBunker(seed = 7) {
   for (const sx of [-1, 1]) box(G, 0.04, 0.34, 0.07, post, sx * (W / 2 - 0.07), 0, D / 2 + 0.01, 0.008);   // slot cleats for the front boards
   const hp = coalHeap(W * 0.47, D * 0.52, 0.44, seed, 18); hp.position.set(0, 0.01, -0.02); G.add(hp);
   const sp = coalHeap(0.36, 0.2, 0.1, seed + 2, 4); sp.position.set(0.12, 0, D / 2 + 0.16); G.add(sp);
-  for (const [x, z, s] of [[-0.42, 0.78, 0.07], [0.55, 0.84, 0.06], [-0.12, 0.98, 0.055]]) coalLump(G, x, s * 0.5, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
+  for (const [x, z, s] of [[-0.42, 0.78, 0.045], [0.55, 0.84, 0.04], [-0.12, 0.98, 0.035], [0.32, 1.02, 0.028], [-0.3, 0.92, 0.025]]) coalLump(G, x, s * 0.45, z + r() * 0.02, s, seed * 7 + Math.round(x * 100));
+  // coal dust ground into the deck in front of the bunker mouth
+  overlay(G, COALDUST(), 1.5, 0.9, 0.05, 0.003, D / 2 + 0.42, -Math.PI / 2, 0);
   return G;
 }
-/** a coal scoop shovel: a flat steel blade with flared sides, a back, the worn bright front lip, the socket, an ash shaft
- *  and a D-grip. Lies with its blade on y = 0, mouth to +z, the shaft rising towards -z */
+/** a fireman's coal scoop: a D-shaped dished blade (0.30 wide, 0.36 long, the sides and heel curving up 6 cm) in dark
+ *  iron with a worn bright steel front edge, a rolled lip round the sides and heel, a tapered socket running up into a
+ *  0.9 m ash shaft, a D-grip at the end, and a few coal lumps left in the blade. Lies with its blade on y = 0, mouth to
+ *  +z, the shaft rising gently towards -z */
 export function shovel2() {
-  const G = g(), steel = M.steel();
-  const bl = g(); G.add(bl);
-  box(bl, 0.28, 0.012, 0.32, steel, 0, 0, 0.0, 0.004);
-  box(bl, 0.28, 0.013, 0.035, M.steelBright(), 0, 0.0005, 0.145, 0.004);
-  for (const sx of [-1, 1]) { const s = box(bl, 0.012, 0.055, 0.3, steel, sx * 0.14, 0, -0.01, 0.003); s.rotation.z = -sx * 0.3; }
-  const bk = box(bl, 0.28, 0.075, 0.012, steel, 0, 0, -0.16, 0.003); bk.rotation.x = -0.25;
-  const so = mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.14, 12), steel); so.rotation.x = Math.PI / 2 - 0.25; so.position.set(0, 0.04, -0.23); bl.add(so);
-  box(bl, 0.03, 0.006, 0.12, steel, 0, 0.012, -0.1, 0.002);
-  const sh = g(); sh.position.set(0, 0.06, -0.28); sh.rotation.x = -Math.PI / 2 + 0.25; G.add(sh);
-  cyl(sh, 0.018, 0.018, 0.85, M.hickory(), 0, 0, 0, 10);
-  const d = mesh(new THREE.TorusGeometry(0.06, 0.013, 8, 16, Math.PI), M.hickory()); d.position.y = 0.88; sh.add(d);
-  cyl(sh, 0.013, 0.013, 0.13, M.hickory(), 0, 0.94, 0, 8).rotation.z = Math.PI / 2;
+  const G = g(), hw = 0.15, Ln = 0.36, t = 0.006, nu = 16, nv = 14;
+  // the blade surface: u across (-1..1), v from the mouth (0) to the heel (1)
+  const half = (v: number) => hw * (v < 0.55 ? 1 : Math.sqrt(Math.max(0.0, 1 - Math.pow((v - 0.55) / 0.45, 2) * 0.82)));
+  const P = (u: number, v: number): V3 => [u * half(v), 0.06 * Math.max(Math.pow(Math.abs(u), 2.4), Math.pow(v, 2.6)) + 0.004, Ln / 2 - v * Ln];
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], dark = new THREE.Color("#3b3f55"), worn = new THREE.Color("#9aa3b5"), c = new THREE.Color();
+  for (const layer of [0, 1]) for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = -1 + (2 * i) / nu, v = j / nv, p = P(u, v); pos.push(p[0], p[1] - layer * t, p[2]);
+    c.copy(dark).lerp(worn, layer ? 0 : Math.max(0, 1 - v / 0.12) * 0.9 + (Math.abs(u) < 0.6 && v < 0.5 ? 0.08 : 0)); col.push(c.r, c.g, c.b); }
+  const I = (layer: number, i: number, j: number) => layer * (nu + 1) * (nv + 1) + j * (nu + 1) + i;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    idx.push(I(0, i, j), I(0, i + 1, j), I(0, i, j + 1), I(0, i + 1, j), I(0, i + 1, j + 1), I(0, i, j + 1));
+    idx.push(I(1, i, j), I(1, i, j + 1), I(1, i + 1, j), I(1, i + 1, j), I(1, i, j + 1), I(1, i + 1, j + 1)); }
+  const rimLoop: [number, number][] = []; for (let i = 0; i <= nu; i++) rimLoop.push([i, 0]); for (let j = 1; j <= nv; j++) rimLoop.push([nu, j]); for (let i = nu - 1; i >= 0; i--) rimLoop.push([i, nv]); for (let j = nv - 1; j > 0; j--) rimLoop.push([0, j]);
+  for (let k = 0; k < rimLoop.length; k++) { const [i0, j0] = rimLoop[k], [i1, j1] = rimLoop[(k + 1) % rimLoop.length]; idx.push(I(0, i0, j0), I(1, i0, j0), I(0, i1, j1), I(0, i1, j1), I(1, i0, j0), I(1, i1, j1)); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  G.add(mesh(geo, once("scoopM", () => std({ vertexColors: true, roughness: 0.5, metalness: 0.25 }))));
+  // the rolled lip along the sides and round the heel (not across the mouth)
+  const lip: V3[] = []; for (let j = 1; j <= nv; j++) lip.push(P(1, j / nv)); for (let i = nu - 1; i >= 1; i--) lip.push(P(-1 + (2 * i) / nu, 1)); for (let j = nv; j >= 1; j--) lip.push(P(-1, j / nv));
+  tube(G, lip.map((p) => [p[0] * 1.02, p[1] + 0.003, p[2]] as V3), 0.0065, K.ironDk(), 80);
+  // socket: a tapered iron sleeve from the heel up into the shaft, with a strap down the back of the blade
+  const ang = 0.1, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), s0 = new THREE.Vector3(0, 0.05, -Ln / 2 + 0.03);
+  const so = mesh(new THREE.CylinderGeometry(0.021, 0.034, 0.17, 14), K.ironDk()); so.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); so.position.copy(s0).addScaledVector(dir, 0.085); G.add(so);
+  box(G, 0.04, 0.008, 0.16, K.ironDk(), 0, 0.034, -Ln / 2 + 0.1, 0.003);
+  // the ash shaft and the D-grip
+  const sh = g(); sh.position.copy(s0).addScaledVector(dir, 0.15); sh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); G.add(sh);
+  cyl(sh, 0.018, 0.019, 0.9, M.ash(), 0, 0, 0, 12);
+  { const D = g(); D.position.y = 0.9; D.rotation.y = Math.PI / 2; sh.add(D);
+    for (const sx of [-1, 1]) { const pr = tube(D, [[0, 0, 0], [sx * 0.03, 0.05, 0], [sx * 0.05, 0.12, 0]], 0.012, M.ash(), 12); void pr; }
+    const gr = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 12), M.ash()); gr.rotation.z = Math.PI / 2; gr.position.y = 0.125; D.add(gr);
+    const fr = mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.05, 12), K.ironDk()); fr.position.y = 0.0; D.add(fr); }
+  // a few lumps left in the blade
+  for (const [x, z, s, sd] of [[-0.04, 0.02, 0.03, 3], [0.05, -0.05, 0.026, 4], [0.0, -0.1, 0.032, 5], [0.07, 0.05, 0.02, 6]]) coalLump(G, x, 0.02 + s * 0.3, z, s, 900 + sd);
   return G;
 }
 /** a stencil texture, each line shrunk to fit inside the frame */

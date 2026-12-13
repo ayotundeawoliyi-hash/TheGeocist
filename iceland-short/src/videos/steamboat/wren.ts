@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cyl, mesh, canvasTex, rng } from "../barings/real";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { K } from "./kitpaint";
+import { K, wood } from "./kitpaint";
 import { flatPaint } from "./kit/painted_wood";
 import { roundedBox } from "./kit/materials";
 import { inkOutline } from "./kit/ink";
@@ -39,14 +39,14 @@ const bx = (p: O, w: number, h: number, d: number, m: THREE.Material, x = 0, y =
 // layout (deck coordinates)
 // ---------------------------------------------------------------------------------------------------------------
 const HW = 3.8, STERN = -15, BOW = 8.6, BOWS = 4.5;
-const STK = 8.0;                                   // stack height above the smokebox top (y 2.12)
+const STK = 5.8;                                   // stack height above the smokebox top (y 2.12): short, a scrappy little boat
 const BX = 0.5, BZ = 2.2, SZ = BZ - 4.85;          // boiler x, firebox front z, stacks z
 const BD = 2.5, BDT = 2.66, HD = 4.76, HDT = 4.9;  // boiler deck underside / top, hurricane deck underside / top
-const DZ0 = -2.1, DZ1 = -14.6, DW = 3.95, PX = 3.72;
-const STA = [-2.3, -4.35, -6.45, -8.3, -10.5, -12.6, -14.45];   // stanchion stations along each side
-const WY = 1.05, WZ = -17.0, WR = 1.9, WHW = 3.1;  // stern wheel centre, radius, bucket half width
+const DZ0 = -2.1, DZ1 = -10.6, DW = 3.95, PX = 3.72;      // the boiler deck ends well before the wheel: open aft deck
+const STA = [-2.3, -4.35, -6.45, -8.4, -10.45];   // stanchion stations along each side
+const WY = 0.7, WZ = -17.0, WR = 1.9, WHW = 3.1;  // stern wheel centre, radius, bucket half width
 const CX = 3.62, CR = 0.5, LP = 5.4, CHY = 0.62, EX = 3.5;      // crank x, crank radius, pitman length, crosshead y, engine x
-const PHZ = -5.0, HOGX = 2.65;
+const PHZ = -5.0, HOGX = 3.3, HOGZ = [-7.6, -10.2], BELLZ = -6.95;
 const SPIN = 1.5;                                   // wheel turn (rad/s)
 
 // the stage: pivot on the deck, swung to port and raised (yaw, pitch), its length
@@ -85,6 +85,35 @@ export const WREN_WAKE = [{ c: [0, -3.2] as [number, number], dir: [0, 1] as [nu
 // ---------------------------------------------------------------------------------------------------------------
 const memo = new Map<string, THREE.Material>();
 const once = <M extends THREE.Material>(k: string, f: () => M) => { let m = memo.get(k); if (!m) { m = f(); memo.set(k, m); } return m as M; };
+/** warm cream in place of the kit's flat white (an old boat's paint, not a toy's): trim, siding with plank-to-plank
+ *  tone variation, and the hull boards */
+const C = {
+  white: () => once("cream", () => flatPaint("#f1e4c8", 0.66)),
+  siding: () => wood({ base: "#f0e2c4", metres: 1.5, width: 0.16, len: 0, nails: false, grain: 0.25, edge: 0.12, variation: 0.07, seed: 19 }),
+  hullWhite: () => wood({ base: "#ecdcbc", metres: 2, width: 0.24, len: 3.2, grain: 0.3, edge: 0.14, seamWidth: 0.012, relief: 1.6, variation: 0.06, seed: 23 }),
+};
+/** a soft transparent paint layer (soot, rust stains, shade bands): never inked, never casts */
+const film = (key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, basic = false) => once(key, () => {
+  const t = canvasTex(w, h, draw); t.wrapS = THREE.RepeatWrapping;
+  const o = { map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
+  return basic ? new THREE.MeshBasicMaterial(o) : new THREE.MeshStandardMaterial({ ...o, roughness: 0.9 });
+});
+/** blue-violet shade band (top strong, fading down) under a deck overhang */
+const aoMat = () => film("ao", 8, 128, (c) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "rgba(74,70,140,0.62)"); g.addColorStop(0.45, "rgba(96,94,160,0.28)"); g.addColorStop(1, "rgba(106,106,168,0)"); c.fillStyle = g; c.fillRect(0, 0, 8, 128); }, true);
+/** soot: long soft grey-brown streaks running down from the top edge (no dots) */
+const sootMat = () => film("soot", 512, 256, (c) => { const r = rng(77); c.filter = "blur(7px)";
+  for (let i = 0; i < 9; i++) { const x = 30 + r() * 452, w = 26 + r() * 70, L = 90 + r() * 150, g = c.createLinearGradient(0, 0, 0, L); g.addColorStop(0, `rgba(58,48,44,${0.5 + r() * 0.25})`); g.addColorStop(1, "rgba(58,48,44,0)"); c.fillStyle = g; c.fillRect(x - w / 2, 0, w, L); }
+  const g = c.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, "rgba(52,44,42,0.55)"); g.addColorStop(1, "rgba(52,44,42,0)"); c.fillStyle = g; c.fillRect(0, 0, 512, 60); });
+/** a flat film plane (w x h) centred at (x, y, z) facing ry */
+function filmPlane(G: O, m: THREE.Material, w: number, h: number, x: number, y: number, z: number, ry = 0) {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; p.castShadow = false; p.receiveShadow = true; p.renderOrder = 2; G.add(p); return p;
+}
+/** shade bands on the four walls of a box cabin (half width hx, z0 front .. z1 aft) just under the deck above (yTop) */
+function aoBox(G: O, hx: number, z0: number, z1: number, yTop: number, d = 0.5) {
+  const zc = (z0 + z1) / 2, L = z0 - z1, y = yTop - d / 2;
+  for (const s of [-1, 1]) filmPlane(G, aoMat(), L, d, s * (hx + 0.012), y, zc, s * Math.PI / 2);
+  filmPlane(G, aoMat(), 2 * hx, d, 0, y, z0 + 0.012, 0); filmPlane(G, aoMat(), 2 * hx, d, 0, y, z1 - 0.012, Math.PI);
+}
 const M = {
   glass: () => once("glass", () => new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.05, map: canvasTex(128, 256, (c) => {
     const g = c.createLinearGradient(0, 0, 60, 256); g.addColorStop(0, "#6fb2de"); g.addColorStop(0.55, "#2f6797"); g.addColorStop(1, "#1d3f66"); c.fillStyle = g; c.fillRect(0, 0, 128, 256);
@@ -131,7 +160,7 @@ const at = (G: O, x: number, y: number, z: number, ry = 0) => { const g = G0(); 
 /** turned post profile (height h, shaft radius r): base, a vase, a long shaft, rings and a cap */
 const turned = (h: number, r: number): [number, number][] => [[r * 1.4, 0], [r * 1.4, 0.09], [r * 1.05, 0.13], [r * 1.0, 0.2], [r * 1.5, 0.3], [r * 1.65, 0.4], [r * 1.35, 0.5], [r * 0.85, 0.6],
   [r * 0.8, h * 0.55], [r * 0.85, h - 0.42], [r * 1.25, h - 0.36], [r * 1.25, h - 0.3], [r * 0.8, h - 0.25], [r * 0.85, h - 0.16], [r * 1.45, h - 0.1], [r * 1.45, h], [0, h]];
-function post(G: O, x: number, y: number, z: number, h: number, r = 0.08, m: THREE.Material = K.white()) { lathe(G, turned(h, r), m, 10, x, y, z); }
+function post(G: O, x: number, y: number, z: number, h: number, r = 0.08, m: THREE.Material = C.white()) { lathe(G, turned(h, r), m, 10, x, y, z); }
 /** scalloped gingerbread valance: a board of length L whose lower edge is a row of hanging rounded tongues (local x along) */
 function scallopGeo(L: number, h = 0.17, s = 0.44, depth = 0.035) {
   const n = Math.max(1, Math.round(L / s)), w = L / n, sh = new THREE.Shape(), top = 0.06;
@@ -141,7 +170,7 @@ function scallopGeo(L: number, h = 0.17, s = 0.44, depth = 0.035) {
   const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 6 }); g.translate(-L / 2, 0, -depth / 2); return g;
 }
 function valance(G: O, a: [number, number], b: [number, number], y: number, h = 0.17) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), m = mesh(scallopGeo(L, h), K.white());
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), m = mesh(scallopGeo(L, h), C.white());
   m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); m.rotation.y = Math.atan2(dz, dx) * -1; G.add(m); return m;
 }
 /** fretwork bracket: a solid quarter with an S-curved edge and a scroll tongue (local +x out from the post, down -y) */
@@ -150,14 +179,14 @@ function bracket(G: O, x: number, y: number, z: number, ry: number) {
   if (!BRK) { const a = 0.52, s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(a, 0); s.lineTo(a, -0.07);
     s.bezierCurveTo(a * 0.62, -0.07, a * 0.62, -0.2, a * 0.42, -0.2); s.bezierCurveTo(a * 0.2, -0.2, 0.1, -0.3, 0.07, -a); s.lineTo(0, -a); s.lineTo(0, 0);
     BRK = new THREE.ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: false, curveSegments: 8 }); BRK.translate(0, 0, -0.0225); }
-  const m = mesh(BRK, K.white()); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); return m;
+  const m = mesh(BRK, C.white()); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); return m;
 }
 /** the two brackets of a side stanchion (fore and aft along z) and of a front one (along x) */
 const sideBrackets = (G: O, x: number, y: number, z: number) => { bracket(G, x, y, z, -Math.PI / 2); bracket(G, x, y, z, Math.PI / 2); };
 const frontBrackets = (G: O, x: number, y: number, z: number) => { bracket(G, x, y, z, 0); bracket(G, x, y, z, Math.PI); };
 /** a balustrade from a to b: newel posts, a chunky top rail, a bottom rail and square balusters (vertical lines) */
 function balustrade(G: O, a: [number, number], b: [number, number], y: number, o: { h?: number; step?: number; m?: THREE.Material; balusters?: boolean } = {}) {
-  const h = o.h ?? 0.85, m = o.m ?? K.white(), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+  const h = o.h ?? 0.85, m = o.m ?? C.white(), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
   const R = at(G, a[0], y, a[1], Math.atan2(dx, dz));
   bx(R, 0.11, 0.075, L + 0.06, m, 0, h - 0.075, L / 2);
   bx(R, 0.07, 0.05, L, m, 0, 0.1, L / 2);
@@ -191,7 +220,7 @@ function hullBand(G: O, hw: number, top: number, bot: number, mats: THREE.Materi
   g.rotateX(Math.PI / 2); g.translate(0, top, 0); warpHull(g); const m = mesh(g, mats); G.add(m); return m;
 }
 function hull(B: O) {
-  hullBand(B, HW, 0, -1.0, [K.deck(), K.hullWhite()]);
+  hullBand(B, HW, 0, -1.0, [K.deck(), C.hullWhite()]);
   hullBand(B, HW + 0.07, -0.015, -0.2, K.red());                 // the wale (rubbing strake) round the deck edge
   hullBand(B, HW + 0.025, -0.3, -0.345, K.red());                // a red pin stripe
   hullBand(B, HW + 0.02, -0.4, -0.66, M.boot());                 // the boot-top at the waterline
@@ -209,13 +238,13 @@ function archWindow(G: O, w = 0.62, h = 1.05, shutters = true) {
   const gl = bx(G, w, h, 0.03, M.glass(), 0, 0, 0);
   void gl;
   const fan = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 16, 0, Math.PI), M.fan()); fan.position.set(0, h + 0.05, 0.016); G.add(fan);
-  for (const a of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) { const r = mesh(new THREE.BoxGeometry(0.025, w / 2, 0.02).translate(0, w / 4, 0), K.white()); r.position.set(0, h + 0.05, 0.025); r.rotation.z = a - Math.PI / 2; G.add(r); }
-  bx(G, 0.035, h, 0.03, K.white(), 0, 0, 0.03); bx(G, w, 0.035, 0.03, K.white(), 0, h * 0.5, 0.03);
-  bx(G, w + 0.04, 0.07, 0.05, K.white(), 0, h - 0.01, 0.035);                    // transom bar
-  for (const s of [-1, 1]) bx(G, 0.07, h + 0.06, 0.06, K.white(), s * (w / 2 + 0.035), 0, 0.03);
-  bx(G, w + 0.26, 0.06, 0.12, K.white(), 0, -0.06, 0.05);                         // sill
+  for (const a of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) { const r = mesh(new THREE.BoxGeometry(0.025, w / 2, 0.02).translate(0, w / 4, 0), C.white()); r.position.set(0, h + 0.05, 0.025); r.rotation.z = a - Math.PI / 2; G.add(r); }
+  bx(G, 0.035, h, 0.03, C.white(), 0, 0, 0.03); bx(G, w, 0.035, 0.03, C.white(), 0, h * 0.5, 0.03);
+  bx(G, w + 0.04, 0.07, 0.05, C.white(), 0, h - 0.01, 0.035);                    // transom bar
+  for (const s of [-1, 1]) bx(G, 0.07, h + 0.06, 0.06, C.white(), s * (w / 2 + 0.035), 0, 0.03);
+  bx(G, w + 0.26, 0.06, 0.12, C.white(), 0, -0.06, 0.05);                         // sill
   const ring = new THREE.Shape(); ring.absarc(0, 0, w / 2 + 0.11, 0, Math.PI, false); ring.lineTo(-w / 2 - 0.01, 0); ring.absarc(0, 0, w / 2 + 0.01, Math.PI, 0, true); ring.lineTo(w / 2 + 0.11, 0);
-  const hm = mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.07, bevelEnabled: false, curveSegments: 14 }), K.white()); hm.position.set(0, h + 0.05, 0.0); G.add(hm);
+  const hm = mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.07, bevelEnabled: false, curveSegments: 14 }), C.white()); hm.position.set(0, h + 0.05, 0.0); G.add(hm);
   bx(G, 0.1, 0.15, 0.09, K.red(), 0, h + 0.05 + w / 2 + 0.02, 0.03);              // keystone
   if (shutters) for (const s of [-1, 1]) { const sw = w * 0.5; const sh = bx(G, sw, h + 0.05, 0.035, M.shutter(), s * (w / 2 + 0.08 + sw / 2), 0, 0.02); void sh; }
 }
@@ -228,32 +257,32 @@ function archDoor(G: O, w = 0.9, h = 1.75, m: THREE.Material = M.oak(), double =
     const kn = mesh(new THREE.SphereGeometry(0.035, 10, 8), K.brass()); kn.position.set(cx + (n === 1 ? w * 0.36 : (i ? -1 : 1) * (w / 4 - 0.08)), h * 0.48, 0.07); G.add(kn); }
   if (double) bx(G, 0.03, h, 0.03, M.oakDk(), 0, 0, 0.05);
   if (!arch) { // a flat transom light with two bars and a cap
-    bx(G, w, 0.24, 0.03, M.glass(), 0, h + 0.07, 0); for (const x of [-w / 6, w / 6]) bx(G, 0.03, 0.24, 0.03, K.white(), x, h + 0.07, 0.02);
-    bx(G, w + 0.08, 0.07, 0.06, K.white(), 0, h, 0.03); bx(G, w + 0.22, 0.07, 0.1, K.white(), 0, h + 0.31, 0.04);
-    for (const s of [-1, 1]) bx(G, 0.08, h + 0.31, 0.07, K.white(), s * (w / 2 + 0.04), 0, 0.03);
+    bx(G, w, 0.24, 0.03, M.glass(), 0, h + 0.07, 0); for (const x of [-w / 6, w / 6]) bx(G, 0.03, 0.24, 0.03, C.white(), x, h + 0.07, 0.02);
+    bx(G, w + 0.08, 0.07, 0.06, C.white(), 0, h, 0.03); bx(G, w + 0.22, 0.07, 0.1, C.white(), 0, h + 0.31, 0.04);
+    for (const s of [-1, 1]) bx(G, 0.08, h + 0.31, 0.07, C.white(), s * (w / 2 + 0.04), 0, 0.03);
     return; }
   const fan = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 18, 0, Math.PI), M.fan()); fan.position.set(0, h + 0.07, 0.01); G.add(fan);
-  for (const a of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) { const r = mesh(new THREE.BoxGeometry(0.025, w / 2, 0.02).translate(0, w / 4, 0), K.white()); r.position.set(0, h + 0.07, 0.02); r.rotation.z = a - Math.PI / 2; G.add(r); }
-  bx(G, w + 0.08, 0.07, 0.06, K.white(), 0, h, 0.03);
-  for (const s of [-1, 1]) bx(G, 0.08, h + 0.07, 0.07, K.white(), s * (w / 2 + 0.04), 0, 0.03);
+  for (const a of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) { const r = mesh(new THREE.BoxGeometry(0.025, w / 2, 0.02).translate(0, w / 4, 0), C.white()); r.position.set(0, h + 0.07, 0.02); r.rotation.z = a - Math.PI / 2; G.add(r); }
+  bx(G, w + 0.08, 0.07, 0.06, C.white(), 0, h, 0.03);
+  for (const s of [-1, 1]) bx(G, 0.08, h + 0.07, 0.07, C.white(), s * (w / 2 + 0.04), 0, 0.03);
   const ring = new THREE.Shape(); ring.absarc(0, 0, w / 2 + 0.12, 0, Math.PI, false); ring.lineTo(-w / 2, 0); ring.absarc(0, 0, w / 2, Math.PI, 0, true); ring.lineTo(w / 2 + 0.12, 0);
-  const hm = mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.07, bevelEnabled: false, curveSegments: 14 }), K.white()); hm.position.set(0, h + 0.07, 0); G.add(hm);
+  const hm = mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.07, bevelEnabled: false, curveSegments: 14 }), C.white()); hm.position.set(0, h + 0.07, 0); G.add(hm);
   bx(G, 0.11, 0.16, 0.09, K.red(), 0, h + 0.07 + w / 2 + 0.03, 0.03);
 }
 /** a green freight door, battened, with a white Z brace and an iron strap hinge pair, facing +z */
 function freightDoor(G: O, w = 1.4, h = 2.0) {
   bx(G, w, h, 0.05, K.green(), 0, 0, 0);
-  for (const s of [-1, 1]) bx(G, 0.09, h + 0.06, 0.07, K.white(), s * (w / 2 + 0.045), 0, 0.01);
-  bx(G, w + 0.18, 0.09, 0.07, K.white(), 0, h, 0.01);
-  for (const y of [0.18, h - 0.28]) bx(G, w - 0.08, 0.1, 0.03, K.white(), 0, y, 0.035);
-  const d = Math.hypot(w - 0.2, h - 0.6), br = mesh(new THREE.BoxGeometry(0.1, d, 0.03), K.white()); br.position.set(0, h / 2 - 0.05, 0.035); br.rotation.z = Math.atan2(w - 0.2, h - 0.6); G.add(br);
+  for (const s of [-1, 1]) bx(G, 0.09, h + 0.06, 0.07, C.white(), s * (w / 2 + 0.045), 0, 0.01);
+  bx(G, w + 0.18, 0.09, 0.07, C.white(), 0, h, 0.01);
+  for (const y of [0.18, h - 0.28]) bx(G, w - 0.08, 0.1, 0.03, C.white(), 0, y, 0.035);
+  const d = Math.hypot(w - 0.2, h - 0.6), br = mesh(new THREE.BoxGeometry(0.1, d, 0.03), C.white()); br.position.set(0, h / 2 - 0.05, 0.035); br.rotation.z = Math.atan2(w - 0.2, h - 0.6); G.add(br);
   for (const y of [0.32, h - 0.42]) bx(G, 0.5, 0.05, 0.02, K.ironDk(), -w / 2 + 0.25, y, 0.06);
   bx(G, 0.05, 0.22, 0.04, K.ironDk(), w / 2 - 0.12, h * 0.45, 0.06);
 }
 /** a ring buoy: four quarters, white and red, hanging from a peg; faces +z */
 function lifeRing(G: O, x: number, y: number, z: number, ry = 0) {
   const R = at(G, x, y, z, ry);
-  for (let k = 0; k < 4; k++) { const q = mesh(new THREE.TorusGeometry(0.27, 0.075, 10, 12, Math.PI / 2), k % 2 ? K.red() : K.white()); q.rotation.z = (k * Math.PI) / 2 + Math.PI / 4; R.add(q); }
+  for (let k = 0; k < 4; k++) { const q = mesh(new THREE.TorusGeometry(0.27, 0.075, 10, 12, Math.PI / 2), k % 2 ? K.red() : C.white()); q.rotation.z = (k * Math.PI) / 2 + Math.PI / 4; R.add(q); }
   bx(R, 0.06, 0.06, 0.12, M.oakDk(), 0, 0.27, -0.06);
   return R;
 }
@@ -404,22 +433,22 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
   lathe(cap, [[0.2, 0.76], [0.2, 0.8], [0.1, 0.84], [0, 0.85]], K.brass(), 20);
   { const bar = bx(cap, 1.5, 0.07, 0.07, M.oak(), 0.0, 0.64, 0.0); bar.rotation.y = 0.5; }
   // jackstaff at the stem: white, a gilt ball; the name pennant streams aft from it
-  cyl(B, 0.06, 0.035, 4.6, K.white(), 0, 0, 8.05, 12);
+  cyl(B, 0.06, 0.035, 4.6, C.white(), 0, 0, 8.05, 12);
   bx(B, 0.2, 0.18, 0.2, M.oakDk(), 0, 0, 8.05, 0.02);
   { const b = mesh(new THREE.SphereGeometry(0.09, 16, 12), M.gilt()); b.position.set(0, 4.66, 8.05); B.add(b); }
   // the derrick (stage mast) and the stage on its boom
   const mx = -0.75, mz = 5.25, mh = 7.4;
-  cyl(B, 0.13, 0.085, mh, K.white(), mx, 0, mz, 14);
+  cyl(B, 0.13, 0.085, mh, C.white(), mx, 0, mz, 14);
   bx(B, 0.4, 0.14, 0.4, M.oakDk(), mx, 0, mz, 0.02);
   for (const y of [1.0, 3.2, 5.6]) cyl(B, 0.125 - y * 0.006, 0.125 - y * 0.006, 0.1, K.red(), mx, y, mz, 14);
   { const b = mesh(new THREE.SphereGeometry(0.12, 16, 12), M.gilt()); b.position.set(mx, mh + 0.08, mz); B.add(b); }
   const S = G0(); S.applyMatrix4(stageMatrix()); B.add(S);
   bx(S, STAGE.W, 0.08, STAGE.L, K.deck(), 0, 0, STAGE.L / 2);
-  for (const s of [-1, 1]) bx(S, 0.08, 0.24, STAGE.L, K.white(), s * (STAGE.W / 2 + 0.04), -0.14, STAGE.L / 2);
+  for (const s of [-1, 1]) bx(S, 0.08, 0.24, STAGE.L, C.white(), s * (STAGE.W / 2 + 0.04), -0.14, STAGE.L / 2);
   for (let i = 1; i < 13; i++) bx(S, STAGE.W - 0.1, 0.03, 0.05, M.oakDk(), 0, 0.08, (i * STAGE.L) / 13);
   bx(S, STAGE.W + 0.2, 0.12, 0.16, K.red(), 0, -0.04, STAGE.L);
-  for (let i = 0; i <= 4; i++) { const z = 0.4 + (i * (STAGE.L - 0.6)) / 4; bx(S, 0.06, 0.85, 0.06, K.white(), -(STAGE.W / 2 + 0.04), 0.08, z); }
-  bx(S, 0.07, 0.06, STAGE.L - 0.5, K.white(), -(STAGE.W / 2 + 0.04), 0.88, 0.25 + (STAGE.L - 0.5) / 2);
+  for (let i = 0; i <= 4; i++) { const z = 0.4 + (i * (STAGE.L - 0.6)) / 4; bx(S, 0.06, 0.85, 0.06, C.white(), -(STAGE.W / 2 + 0.04), 0.08, z); }
+  bx(S, 0.07, 0.06, STAGE.L - 0.5, C.white(), -(STAGE.W / 2 + 0.04), 0.88, 0.25 + (STAGE.L - 0.5) / 2);
   const tipA = stagePt(STAGE.L - 0.3, -STAGE.W / 2, 0.05), tipB = stagePt(STAGE.L - 0.3, STAGE.W / 2, 0.05), mid = stagePt(STAGE.L * 0.8, 0, 0);
   const boomFoot: V3 = [mx, 2.6, mz], boomTip: V3 = [mid.x - 0.25, mid.y + 2.6, mid.z];
   rod(B, boomFoot, boomTip, 0.07, M.oak(), 10);
@@ -440,14 +469,14 @@ function foredeck(B: O, ropes: Ropes, o: { fireLight?: boolean }) {
     decal(R, canvasTex(512, 96, (c) => { c.fillStyle = "#f6efe0"; c.font = "bold 74px Georgia, serif"; c.textAlign = "center"; c.fillText("FIRE", 256, 74); }), 1.0, 0.19, 0, 1.91, 0.025);
     bx(R, 1.3, 0.07, 0.12, M.oak(), 0, 1.5, 0.05);
     for (let i = 0; i < 4; i++) { const x = -0.48 + i * 0.32; const bk = lathe(R, [[0.0, 0], [0.09, 0], [0.12, 0.26], [0.125, 0.28], [0.11, 0.28], [0, 0.27]], M.bucket(), 16, x, 1.13, 0.15); void bk;
-      const bd = mesh(new THREE.CylinderGeometry(0.124, 0.118, 0.035, 16, 1, true), K.white()); bd.position.set(x, 1.33, 0.15); R.add(bd);
+      const bd = mesh(new THREE.CylinderGeometry(0.124, 0.118, 0.035, 16, 1, true), C.white()); bd.position.set(x, 1.33, 0.15); R.add(bd);
       bx(R, 0.05, 0.05, 0.16, M.oakDk(), x, 1.42, 0.06); } }
 }
 
 /** the main deck under the boiler deck: deckhouse, stanchions, cargo on the guards, the two engines (static parts) */
 function mainDeck(B: O) {
   const z0 = -3.4, z1 = -14.2, hx = 2.3;
-  bx(B, 2 * hx, BD, z0 - z1, K.siding(), 0, 0, (z0 + z1) / 2, 0.03);
+  bx(B, 2 * hx, BD, z0 - z1, C.siding(), 0, 0, (z0 + z1) / 2, 0.03);
   bx(B, 2 * hx + 0.08, 0.14, z0 - z1 + 0.08, K.red(), 0, 0, (z0 + z1) / 2, 0.01);
   for (const s of [-1, 1]) {
     const W = at(B, s * (hx + 0.005), 0.14, -6.1, s * Math.PI / 2); freightDoor(W, 1.5, 1.95);
@@ -492,12 +521,12 @@ function mainDeck(B: O) {
 function boilerDeck(B: O) {
   const zc = (DZ0 + DZ1) / 2, L = DZ0 - DZ1;
   bx(B, 2 * DW, BDT - BD, L, K.deck(), 0, BD, zc, 0.01);
-  for (const s of [-1, 1]) { bx(B, 0.06, 0.34, L, K.white(), s * (DW + 0.02), BD - 0.16, zc); bx(B, 0.03, 0.07, L, K.red(), s * (DW + 0.06), BD - 0.06, zc); valance(B, [s * (DW + 0.02), DZ1], [s * (DW + 0.02), DZ0], BD - 0.16); }
-  for (const z of [DZ0 + 0.02, DZ1 - 0.02]) { const f = z > -5 ? 1 : -1; bx(B, 2 * DW + 0.1, 0.34, 0.06, K.white(), 0, BD - 0.16, z); bx(B, 2 * DW + 0.1, 0.07, 0.03, K.red(), 0, BD - 0.06, z + f * 0.04); valance(B, [-DW, z], [DW, z], BD - 0.16); }
+  for (const s of [-1, 1]) { bx(B, 0.06, 0.34, L, C.white(), s * (DW + 0.02), BD - 0.16, zc); bx(B, 0.03, 0.07, L, K.red(), s * (DW + 0.06), BD - 0.06, zc); valance(B, [s * (DW + 0.02), DZ1], [s * (DW + 0.02), DZ0], BD - 0.16); }
+  for (const z of [DZ0 + 0.02, DZ1 - 0.02]) { const f = z > -5 ? 1 : -1; bx(B, 2 * DW + 0.1, 0.34, 0.06, C.white(), 0, BD - 0.16, z); bx(B, 2 * DW + 0.1, 0.07, 0.03, K.red(), 0, BD - 0.06, z + f * 0.04); valance(B, [-DW, z], [DW, z], BD - 0.16); }
   // the saloon
   const cz0 = -4.0, cz1 = -13.8, cx = 2.9, ch = HD - BDT;
-  bx(B, 2 * cx, ch, cz0 - cz1, K.siding(), 0, BDT, (cz0 + cz1) / 2, 0.03);
-  bx(B, 2 * cx + 0.1, 0.1, cz0 - cz1 + 0.1, K.white(), 0, HD - 0.1, (cz0 + cz1) / 2, 0.01);
+  bx(B, 2 * cx, ch, cz0 - cz1, C.siding(), 0, BDT, (cz0 + cz1) / 2, 0.03);
+  bx(B, 2 * cx + 0.1, 0.1, cz0 - cz1 + 0.1, C.white(), 0, HD - 0.1, (cz0 + cz1) / 2, 0.01);
   bx(B, 2 * cx + 0.12, 0.05, cz0 - cz1 + 0.12, K.red(), 0, HD - 0.15, (cz0 + cz1) / 2, 0.005);
   bx(B, 2 * cx + 0.06, 0.12, cz0 - cz1 + 0.06, M.oakDk(), 0, BDT, (cz0 + cz1) / 2, 0.005);
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = cz0 - 0.7 - i * 1.4, w = at(B, s * (cx + 0.005), BDT + 0.38, z, s * Math.PI / 2); archWindow(w, 0.62, 0.95); }
@@ -525,14 +554,14 @@ function boilerDeck(B: O) {
 function hurricaneDeck(B: O, ropes: Ropes) {
   const z0 = -2.0, z1 = DZ1, zc = (z0 + z1) / 2, L = z0 - z1;
   bx(B, 2 * DW, HDT - HD, L, K.deck(), 0, HD, zc, 0.01);
-  for (const s of [-1, 1]) { bx(B, 0.06, 0.32, L, K.white(), s * (DW + 0.02), HD - 0.14, zc); bx(B, 0.03, 0.07, L, K.red(), s * (DW + 0.06), HD - 0.04, zc); valance(B, [s * (DW + 0.02), z1], [s * (DW + 0.02), z0], HD - 0.14); }
-  for (const z of [z0 + 0.02, z1 - 0.02]) { const f = z > -5 ? 1 : -1; bx(B, 2 * DW + 0.1, 0.32, 0.06, K.white(), 0, HD - 0.14, z); bx(B, 2 * DW + 0.1, 0.07, 0.03, K.red(), 0, HD - 0.04, z + f * 0.04); valance(B, [-DW, z], [DW, z], HD - 0.14); }
+  for (const s of [-1, 1]) { bx(B, 0.06, 0.32, L, C.white(), s * (DW + 0.02), HD - 0.14, zc); bx(B, 0.03, 0.07, L, K.red(), s * (DW + 0.06), HD - 0.04, zc); valance(B, [s * (DW + 0.02), z1], [s * (DW + 0.02), z0], HD - 0.14); }
+  for (const z of [z0 + 0.02, z1 - 0.02]) { const f = z > -5 ? 1 : -1; bx(B, 2 * DW + 0.1, 0.32, 0.06, C.white(), 0, HD - 0.14, z); bx(B, 2 * DW + 0.1, 0.07, 0.03, K.red(), 0, HD - 0.04, z + f * 0.04); valance(B, [-DW, z], [DW, z], HD - 0.14); }
   // a light rail round the roof
   for (const s of [-1, 1]) lowRail(B, [s * 3.86, z0 - 0.05], [s * 3.86, z1 + 0.05], HDT, 0.55);
   lowRail(B, [-3.86, z1 + 0.05], [3.86, z1 + 0.05], HDT, 0.55);
   // the clerestory skylight down the middle of the saloon roof: a raised lantern with a band of panes and a red roof
   const kz0 = -6.6, kz1 = -13.2, kL = kz0 - kz1, kzc = (kz0 + kz1) / 2;
-  bx(B, 2.2, 0.5, kL, K.siding(), 0, HDT, kzc, 0.02);
+  bx(B, 2.2, 0.5, kL, C.siding(), 0, HDT, kzc, 0.02);
   const panes = canvasTex(1024, 64, (c) => { c.fillStyle = "#f4efe4"; c.fillRect(0, 0, 1024, 64); const n = 8, w = 1024 / n;
     for (let i = 0; i < n; i++) { const g = c.createLinearGradient(i * w, 0, i * w + w, 64); g.addColorStop(0, "#5f9fd0"); g.addColorStop(1, "#24507c"); c.fillStyle = g; c.fillRect(i * w + 10, 9, w - 20, 46);
       c.fillStyle = "rgba(255,255,255,0.45)"; c.beginPath(); c.moveTo(i * w + 18, 55); c.lineTo(i * w + 34, 55); c.lineTo(i * w + 60, 9); c.lineTo(i * w + 44, 9); c.fill();
@@ -542,7 +571,7 @@ function hurricaneDeck(B: O, ropes: Ropes) {
   for (const z of [kz0 + 0.005, kz1 - 0.005]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.34), pm); p.position.set(0, HDT + 0.25, z); p.rotation.y = z > kzc ? 0 : Math.PI; B.add(p); }
   bx(B, 2.62, 0.09, kL + 0.4, K.red(), 0, HDT + 0.5, kzc, 0.02);
   bx(B, 1.2, 0.12, kL + 0.1, K.red(), 0, HDT + 0.58, kzc, 0.03);
-  bx(B, 2.3, 0.06, kL + 0.12, K.white(), 0, HDT + 0.46, kzc, 0.005);
+  bx(B, 2.3, 0.06, kL + 0.12, C.white(), 0, HDT + 0.46, kzc, 0.005);
   pilotHouse(B, ropes);
   // the bell on its frame, starboard forward
   bell(B, 2.95, HDT, -4.4, ropes);
@@ -566,15 +595,15 @@ function hurricaneDeck(B: O, ropes: Ropes) {
  *  the big spoked wheel inside, bell pulls, side lights, a gilded wren weathervane */
 function pilotHouse(B: O, ropes: Ropes) {
   const P = at(B, 0, HDT, PHZ), a = 1.25;
-  bx(P, 2 * a + 0.3, 0.1, 2 * a + 0.3, K.white(), 0, 0, 0, 0.02);
-  for (const s of [-1, 1]) { bx(P, 2 * a, 0.96, 0.1, K.siding(), 0, 0.1, s * (a - 0.05), 0.01); bx(P, 0.1, 0.96, 2 * a, K.siding(), s * (a - 0.05), 0.1, 0, 0.01); }
+  bx(P, 2 * a + 0.3, 0.1, 2 * a + 0.3, C.white(), 0, 0, 0, 0.02);
+  for (const s of [-1, 1]) { bx(P, 2 * a, 0.96, 0.1, C.siding(), 0, 0.1, s * (a - 0.05), 0.01); bx(P, 0.1, 0.96, 2 * a, C.siding(), s * (a - 0.05), 0.1, 0, 0.01); }
   bx(P, 2 * a - 0.15, 0.02, 2 * a - 0.15, K.deck(), 0, 0.1, 0);
   for (const s of [-1, 1]) { bx(P, 2 * a + 0.14, 0.08, 0.1, K.red(), 0, 0.98, s * (a + 0.02), 0.01); bx(P, 0.1, 0.08, 2 * a + 0.14, K.red(), s * (a + 0.02), 0.98, 0, 0.01); }
   // name board on the front, raised panels on the sides
   bx(P, 2.42, 0.44, 0.04, K.red(), 0, 0.33, a + 0.01, 0.01);
   decal(P, img("name_wren.png"), 2.32, 0.34, 0, 0.55, a + 0.04);
-  for (const s of [-1, 1]) for (const z of [-0.55, 0.55]) { bx(P, 0.03, 0.5, 0.9, K.white(), s * (a + 0.005), 0.3, z, 0.005); bx(P, 0.03, 0.36, 0.76, K.red(), s * (a + 0.012), 0.37, z, 0.005); }
-  { const z = -a - 0.005; bx(P, 2.0, 0.5, 0.03, K.white(), 0, 0.3, z, 0.005); bx(P, 1.86, 0.36, 0.03, K.red(), 0, 0.37, z - 0.008, 0.005); }
+  for (const s of [-1, 1]) for (const z of [-0.55, 0.55]) { bx(P, 0.03, 0.5, 0.9, C.white(), s * (a + 0.005), 0.3, z, 0.005); bx(P, 0.03, 0.36, 0.76, K.red(), s * (a + 0.012), 0.37, z, 0.005); }
+  { const z = -a - 0.005; bx(P, 2.0, 0.5, 0.03, C.white(), 0, 0.3, z, 0.005); bx(P, 1.86, 0.36, 0.03, K.red(), 0, 0.37, z - 0.008, 0.005); }
   // window band: four arch-pierced panels, clear glass, corner posts
   const wh = 1.06, wy = 1.06;
   const panel = (n: number) => { const w = 2 * a, s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, wh); s.lineTo(-w / 2, wh); s.lineTo(-w / 2, 0);
@@ -583,19 +612,19 @@ function pilotHouse(B: O, ropes: Ropes) {
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -0.03); return g; };
   const p3 = panel(3), p2 = panel(2);
   for (const [ry, g] of [[0, p3], [Math.PI / 2, p3], [-Math.PI / 2, p3], [Math.PI, p2]] as [number, THREE.BufferGeometry][]) {
-    const F = at(P, 0, wy, 0, ry); const m = mesh(g, K.white()); m.position.z = a - 0.03; F.add(m);
+    const F = at(P, 0, wy, 0, ry); const m = mesh(g, C.white()); m.position.z = a - 0.03; F.add(m);
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * a - 0.1, wh - 0.1), M.clear()); gl.position.set(0, wh / 2, a - 0.07); F.add(gl); }
-  for (const [x, z] of [[-a, -a], [a, -a], [-a, a], [a, a]]) bx(P, 0.15, wh, 0.15, K.white(), x, wy, z, 0.02);
+  for (const [x, z] of [[-a, -a], [a, -a], [-a, a], [a, a]]) bx(P, 0.15, wh, 0.15, C.white(), x, wy, z, 0.02);
   // cornice, eaves valance, the hip roof (a four-sided lathe, flat faces) and the ceiling inside
-  bx(P, 2 * a + 0.12, 0.06, 2 * a + 0.12, K.white(), 0, wy + wh - 0.08, 0, 0.0);
-  bx(P, 2 * a + 0.3, 0.13, 2 * a + 0.3, K.white(), 0, wy + wh, 0, 0.02);
+  bx(P, 2 * a + 0.12, 0.06, 2 * a + 0.12, C.white(), 0, wy + wh - 0.08, 0, 0.0);
+  bx(P, 2 * a + 0.3, 0.13, 2 * a + 0.3, C.white(), 0, wy + wh, 0, 0.02);
   bx(P, 2 * a + 0.34, 0.05, 2 * a + 0.34, K.red(), 0, wy + wh + 0.06, 0, 0.01);
   const ey = wy + wh + 0.13;
-  for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { const F = at(P, 0, 0, 0, ry); const m = mesh(scallopGeo(3.14, 0.15, 0.4), K.white()); m.position.set(0, ey, 1.57); F.add(m); }
-  bx(P, 3.16, 0.02, 3.16, K.white(), 0, ey - 0.01, 0);
+  for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { const F = at(P, 0, 0, 0, ry); const m = mesh(scallopGeo(3.14, 0.15, 0.4), C.white()); m.position.set(0, ey, 1.57); F.add(m); }
+  bx(P, 3.16, 0.02, 3.16, C.white(), 0, ey - 0.01, 0);
   const rg = new THREE.LatheGeometry([[2.28, 0], [2.2, 0.05], [1.75, 0.2], [1.0, 0.44], [0.28, 0.6], [0, 0.62]].map(([r, y]) => new THREE.Vector2(r, y)), 4).toNonIndexed();
   rg.rotateY(Math.PI / 4); rg.computeVertexNormals(); const roof = mesh(rg, K.red()); roof.position.y = ey; P.add(roof);
-  bx(P, 2 * a - 0.1, 0.04, 2 * a - 0.1, K.white(), 0, ey - 0.1, 0);
+  bx(P, 2 * a - 0.1, 0.04, 2 * a - 0.1, C.white(), 0, ey - 0.1, 0);
   // the stovepipe at the back of the roof, a cap on it
   cyl(P, 0.07, 0.07, 0.95, K.stack(), 0.85, ey, -0.8, 14); lathe(P, [[0.07, 0], [0.16, 0.06], [0.16, 0.1], [0, 0.16]], K.stack(), 16, 0.85, ey + 1.0, -0.8);
   lathe(P, [[0.16, 0], [0.16, 0.1], [0.12, 0.14], [0.2, 0.3], [0.21, 0.42], [0.16, 0.56], [0.17, 0.6], [0.06, 0.64], [0, 0.65]], K.stack(), 18, 0.85, 0.12, -0.8);
@@ -622,7 +651,7 @@ function pilotHouse(B: O, ropes: Ropes) {
   bx(P, 1.4, 0.08, 0.48, M.oak(), -0.3, 0.52, -0.92); bx(P, 1.4, 0.4, 0.08, M.oak(), -0.3, 0.12, -0.7); bx(P, 1.4, 0.5, 0.06, M.oak(), -0.3, 0.6, -1.12);
   for (const x of [-0.55, 0.62]) { ropes.rope(v3([x, HDT + ey - 0.12, PHZ + 0.15]), v3([x, HDT + 1.62, PHZ + 0.15]), { sag: 0, r: 0.012 }); bx(P, 0.12, 0.05, 0.05, M.oakDk(), x, 1.55, 0.15); }
   // side lights: red to port, green to starboard, on boards on the window band corners
-  for (const s of [-1, 1]) { bx(P, 0.05, 0.36, 0.5, K.white(), s * (a + 0.1), wy + 0.2, a - 0.3, 0.01);
+  for (const s of [-1, 1]) { bx(P, 0.05, 0.36, 0.5, C.white(), s * (a + 0.1), wy + 0.2, a - 0.3, 0.01);
     const lx = s * (a + 0.23), lz = a - 0.22;
     lathe(P, [[0.11, 0], [0.11, 0.05], [0.085, 0.07], [0.085, 0.26], [0.1, 0.27], [0.1, 0.3], [0, 0.3]], K.ironDk(), 16, lx, wy + 0.19, lz);
     const L = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.17, 16, 1, false, s > 0 ? -0.35 : -Math.PI / 2 - 0.35, Math.PI / 2 + 0.7), s < 0 ? M.lampRed() : M.lampGreen()); L.position.set(lx, wy + 0.355, lz); P.add(L);
@@ -636,7 +665,7 @@ function bell(B: O, x: number, y: number, z: number, ropes: Ropes) {
   for (const s of [-1, 1]) { post(F, s * 0.42, 0.1, 0, 1.1, 0.055); const b = mesh(new THREE.SphereGeometry(0.07, 14, 10), M.gilt()); b.position.set(s * 0.42, 1.28, 0); F.add(b); }
   bx(F, 1.0, 0.1, 0.13, K.red(), 0, 1.1, 0, 0.02);
   const arch = new THREE.Shape(); arch.moveTo(-0.4, 0); arch.quadraticCurveTo(0, 0.34, 0.4, 0); arch.lineTo(-0.4, 0);
-  const am = mesh(new THREE.ExtrudeGeometry(arch, { depth: 0.05, bevelEnabled: false, curveSegments: 10 }), K.white()); am.position.set(0, 1.2, -0.025); F.add(am);
+  const am = mesh(new THREE.ExtrudeGeometry(arch, { depth: 0.05, bevelEnabled: false, curveSegments: 10 }), C.white()); am.position.set(0, 1.2, -0.025); F.add(am);
   rod(F, [-0.42, 0.97, 0], [0.55, 0.97, 0], 0.028, K.ironDk());
   bx(F, 0.42, 0.1, 0.14, M.oakDk(), 0, 0.92, 0, 0.02);
   lathe(F, [[0, 0.4], [0.11, 0.39], [0.13, 0.3], [0.16, 0.18], [0.21, 0.07], [0.25, 0.01], [0.27, 0.0], [0.285, 0.03], [0.26, 0.07], [0.215, 0.14], [0.18, 0.26], [0.16, 0.38], [0.11, 0.45], [0, 0.47]], K.brass(), 32, 0, 0.45, 0);
@@ -650,8 +679,8 @@ function roofGear(B: O) {
   for (const [x, z, ry] of [[1.95, -11.2, 0.25], [-1.95, -11.6, -0.3]] as [number, number, number][]) {
     const V = at(B, x, HDT, z, ry);
     bx(V, 0.38, 0.06, 0.38, K.ironDk(), 0, 0, 0, 0.01);
-    cyl(V, 0.12, 0.13, 0.62, K.white(), 0, 0.06, 0, 18);
-    const el = mesh(new THREE.TorusGeometry(0.18, 0.12, 12, 16, Math.PI / 2), K.white()); el.position.set(0, 0.68, 0.18); el.rotation.y = Math.PI / 2; V.add(el);
+    cyl(V, 0.12, 0.13, 0.62, C.white(), 0, 0.06, 0, 18);
+    const el = mesh(new THREE.TorusGeometry(0.18, 0.12, 12, 16, Math.PI / 2), C.white()); el.position.set(0, 0.68, 0.18); el.rotation.y = Math.PI / 2; V.add(el);
     const mo = lathe(V, [[0.12, 0], [0.15, 0.08], [0.21, 0.16], [0.25, 0.21]], M.whiteDS(), 20, 0, 0.86, 0.18); mo.rotation.x = Math.PI / 2;
     const inn = new THREE.Mesh(new THREE.CircleGeometry(0.125, 20), K.red()); inn.position.set(0, 0.86, 0.2); V.add(inn);
     bx(V, 0.36, 0.05, 0.05, K.red(), 0, 0.62, 0, 0.01);
@@ -669,7 +698,7 @@ function hogChains(B: O) {
     for (const [i, t] of [[0, 0.33], [2, 0.5]] as [number, number][]) { const a = v3(pts[i]), b = v3(pts[i + 1]), c = a.clone().lerp(b, t), d = b.clone().sub(a).normalize();
       const tb = lathe(B, [[0.05, -0.3], [0.08, -0.24], [0.085, 0.24], [0.05, 0.3], [0, 0.3]], K.iron(), 12); tb.position.copy(c); tb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
       for (const e of [-0.25, 0.25]) { const r = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), K.ironDk()); r.position.copy(c).addScaledVector(d, e); r.quaternion.copy(tb.quaternion); B.add(r); } }
-    for (const p of pts.slice(1, 4)) { bx(B, 0.18, p[1] - HDT - 0.04, 0.18, K.white(), x, HDT, p[2], 0.02); bx(B, 0.22, 0.08, 0.22, K.red(), x, p[1] - 0.12, p[2], 0.01); bx(B, 0.12, 0.1, 0.26, K.ironDk(), x, p[1] - 0.06, p[2], 0.01); }
+    for (const p of pts.slice(1, 4)) { bx(B, 0.18, p[1] - HDT - 0.04, 0.18, C.white(), x, HDT, p[2], 0.02); bx(B, 0.22, 0.08, 0.22, K.red(), x, p[1] - 0.12, p[2], 0.01); bx(B, 0.12, 0.1, 0.26, K.ironDk(), x, p[1] - 0.06, p[2], 0.01); }
     bx(B, 0.3, 0.06, 0.4, K.ironDk(), x, 0, 4.72, 0.01); bx(B, 0.12, 0.2, 0.12, K.ironDk(), x, 0.04, 4.72, 0.01);
   }
 }
@@ -683,8 +712,8 @@ function sternWheel(B: O) {
   for (const ax of armX) {
     const hb = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 20), K.iron()); hb.rotation.z = Math.PI / 2; hb.position.x = ax; W.add(hb);
     for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-      const arm = mesh(new THREE.BoxGeometry(0.09, WR - 0.3, 0.13), K.white()); arm.position.set(ax, c * (WR / 2 + 0.1), s * (WR / 2 + 0.1)); arm.rotation.x = a; W.add(arm);
-      const a2 = a + Math.PI / n, rr = 1.45 * Math.cos(Math.PI / n), seg = mesh(new THREE.BoxGeometry(0.1, 0.12, 2 * 1.45 * Math.sin(Math.PI / n) + 0.04), K.white()); seg.position.set(ax, Math.cos(a2) * rr, Math.sin(a2) * rr); seg.rotation.x = a2; W.add(seg); }
+      const arm = mesh(new THREE.BoxGeometry(0.09, WR - 0.3, 0.13), C.white()); arm.position.set(ax, c * (WR / 2 + 0.1), s * (WR / 2 + 0.1)); arm.rotation.x = a; W.add(arm);
+      const a2 = a + Math.PI / n, rr = 1.45 * Math.cos(Math.PI / n), seg = mesh(new THREE.BoxGeometry(0.1, 0.12, 2 * 1.45 * Math.sin(Math.PI / n) + 0.04), C.white()); seg.position.set(ax, Math.cos(a2) * rr, Math.sin(a2) * rr); seg.rotation.x = a2; W.add(seg); }
   }
   for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, bk = mesh(new THREE.BoxGeometry(2 * WHW, 0.62, 0.07), K.red()); bk.position.set(0, Math.cos(a) * (WR - 0.31), Math.sin(a) * (WR - 0.31)); bk.rotation.x = a; W.add(bk);
     const st = mesh(new THREE.BoxGeometry(2 * WHW + 0.02, 0.07, 0.08), K.ironDk()); st.position.set(0, Math.cos(a) * (WR - 0.05), Math.sin(a) * (WR - 0.05)); st.rotation.x = a; W.add(st); }
@@ -697,21 +726,21 @@ function sternWheel(B: O) {
     bx(B, 0.26, 0.6, 4.7, M.oak(), x, 0, -17.0, 0.02);
     bx(B, 0.34, WY - 0.45, 0.5, K.ironDk(), x, 0.6, WZ, 0.02);
     bx(B, 0.4, 0.12, 0.6, K.brass(), x, WY - 0.12, WZ, 0.01);
-    for (const z of [-15.05, -19.0]) bx(B, 0.16, 3.05 - 0.0, 0.16, K.white(), x, 0, z, 0.02);
-    beam(B, [x, 0.6, -18.2], [x, 2.7, -19.0], 0.1, 0.1, K.white());
-    beam(B, [x, 0.6, -15.8], [x, 2.7, -15.05], 0.1, 0.1, K.white());
+    for (const z of [-15.05, -19.0]) bx(B, 0.16, 3.05 - 0.0, 0.16, C.white(), x, 0, z, 0.02);
+    beam(B, [x, 0.6, -18.2], [x, 2.7, -19.0], 0.1, 0.1, C.white());
+    beam(B, [x, 0.6, -15.8], [x, 2.7, -15.05], 0.1, 0.1, C.white());
     bx(B, 0.22, 0.05, 4.2, K.red(), x, 0.6, -17.0, 0.005);
   }
   const rz0 = -14.85, rz1 = -19.25, rzc = (rz0 + rz1) / 2, rL = rz0 - rz1, rw = 3.62;
   bx(B, 2 * rw, 0.12, rL, K.red(), 0, 3.05, rzc, 0.02);
-  for (const s of [-1, 1]) { bx(B, 0.06, 0.5, rL, K.white(), s * (rw + 0.03), 2.72, rzc, 0.01); valance(B, [s * (rw + 0.03), rz1], [s * (rw + 0.03), rz0], 2.72, 0.15);
+  for (const s of [-1, 1]) { bx(B, 0.06, 0.5, rL, C.white(), s * (rw + 0.03), 2.72, rzc, 0.01); valance(B, [s * (rw + 0.03), rz1], [s * (rw + 0.03), rz0], 2.72, 0.15);
     const nb = decal(B, img("name_wren.png"), 2.5, 0.366, s * (rw + 0.065), 2.97, rzc, s * Math.PI / 2); void nb; }
-  bx(B, 2 * rw + 0.12, 0.5, 0.06, K.white(), 0, 2.72, rz1 - 0.03, 0.01); valance(B, [-rw, rz1 - 0.03], [rw, rz1 - 0.03], 2.72, 0.15);
+  bx(B, 2 * rw + 0.12, 0.5, 0.06, C.white(), 0, 2.72, rz1 - 0.03, 0.01); valance(B, [-rw, rz1 - 0.03], [rw, rz1 - 0.03], 2.72, 0.15);
   decal(B, img("name_wren.png"), 2.7, 0.395, 0, 2.97, rz1 - 0.065, Math.PI);
-  for (const s of [-1, 1]) bx(B, 0.12, 0.06, rL + 0.06, K.white(), s * (rw + 0.02), 3.17, rzc, 0.01);
-  bx(B, 2 * rw + 0.16, 0.06, 0.12, K.white(), 0, 3.17, rz1 - 0.02, 0.01);
+  for (const s of [-1, 1]) bx(B, 0.12, 0.06, rL + 0.06, C.white(), s * (rw + 0.02), 3.17, rzc, 0.01);
+  bx(B, 2 * rw + 0.16, 0.06, 0.12, C.white(), 0, 3.17, rz1 - 0.02, 0.01);
   // the flagstaff at the stern
-  cyl(B, 0.05, 0.035, 3.2, K.white(), 0, 3.17, rz1 + 0.15, 12);
+  cyl(B, 0.05, 0.035, 3.2, C.white(), 0, 3.17, rz1 + 0.15, 12);
   { const b = mesh(new THREE.SphereGeometry(0.08, 14, 10), M.gilt()); b.position.set(0, 6.45, rz1 + 0.15); B.add(b); }
   return W;
 }
@@ -725,7 +754,7 @@ function skiff(B: O, ropes: Ropes) {
     const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const yy = P.getY(i), d = THREE.MathUtils.clamp(-yy / 0.5, 0, 1); P.setX(i, P.getX(i) * (1 - 0.45 * d)); P.setZ(i, P.getZ(i) * (1 - 0.12 * d)); P.setY(i, yy + 0.1 * (P.getZ(i) / 1.8) ** 2); }
     g.computeVertexNormals(); return g; };
   const S = at(B, x, y, zc); S.add(mesh(boatGeo(0.5, 0, 1, 1), [M.honey(), M.skiff()]));
-  S.add(mesh(boatGeo(0.08, 0.035, 1.04, 1.02), K.white()));
+  S.add(mesh(boatGeo(0.08, 0.035, 1.04, 1.02), C.white()));
   for (const z of [-0.9, 0.0, 0.8]) bx(S, 0.95 - Math.abs(z) * 0.15, 0.05, 0.22, M.oak(), 0, 0.02, z);
   for (const sx of [-0.18, 0.18]) { const oar = at(S, sx, 0.1, 0.0); bx(oar, 0.05, 0.04, 2.6, M.honey(), 0, 0, 0); bx(oar, 0.12, 0.02, 0.5, M.honey(), 0, 0, 1.2); oar.rotation.z = sx * 0.4; }
   // davits: iron arms curving out over the side, blocks and falls

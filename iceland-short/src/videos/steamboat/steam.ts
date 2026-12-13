@@ -18,10 +18,11 @@
 //   smoke  coal smoke from a stack top: dark grey-brown, growing, rising, then trailing back into a long soft plume
 //   steam  white steam jet at a valve or whistle that blooms into a cloud and fades; start/end = the on window
 //   chuff  escape-pipe exhaust: a puff cluster on every beat (period 0.5 s), accent on every fourth beat
-//   burst  the fusible plug lets go: steam blasting out of the fire doors and round the boiler into a big white cloud
-//          that drowns the fire (start .. end = 2 s of blowing; burstFire(t, start) gives the fire's 1..0 dimmer)
-//   blast  a far boiler explosion: a huge white-grey cloud that rises and opens into a slow mushroom over ~4 s
-//          (size = the cloud's height in m; it lingers and thins for `life` seconds)
+//   burst  the fusible plug lets go (boilerBurst stages it): a sharp jet out of the fire doors, billowing up and away
+//          downwind, thinning out by ~1.5 s (burstFire(t, start) gives the fire's 1..0 dimmer)
+//   blast  a far boiler explosion: an orange flash, then a fat, ragged, low dome of white steam and dark soot that leans
+//          downwind, a white spray ring on the water and wreckage (planks, a bent stack, paddle buckets, the pilot-house
+//          roof) on arcs (size = the scale in m, about 0.6 x size tall; it lingers and thins for `life` seconds)
 // Wind is the APPARENT wind in m/s: the true wind minus the source's own velocity (a boat steaming +z at 2 m/s in calm
 // air trails its smoke with wind [0, 0, -2]). In the default space "world", `at` is a point in the parent's frame (it
 // follows the boat), while dir, wind and the puffs' paths are world axes (a rolling or turning boat does not swing its
@@ -247,7 +248,7 @@ class Em {
     const oz = d[2] * jE + w[2] * wE + sd[2] * (swE + wo1) + e[2] * eE;
     const vx = d[0] * jV + w[0] * wV + e[0] * eV, vy = d[1] * jV + rV + w[1] * wV + e[1] * eV, vz = d[2] * jV + w[2] * wV + e[2] * eV;
     const u = a / L;
-    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.25 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
+    const alpha = (this.o.opacity ?? P.opacity) * sst(0, P.tin, a) * (1 - sst((P.fo + 0.5 * (1 - P.fo)) * L, L, a)) * (1 - P.thin * u);
     const rot = 6.2832 * h(12) + (h(13) - 0.5) * 0.8 * a;
     let fy = oy, fvy = vy;
     if (this.o.floor !== undefined) {   // ride over the floor: the puff's lowest lobe stays above it
@@ -328,11 +329,11 @@ class Em {
       const th = 6.2832 * ((i + 0.5 * hsh(s, i, 61)) / parts.length), up = 0.55 + 0.35 * hsh(s, i, 62), sp = (H / 100) * (26 + 20 * hsh(s, i, 63));
       const v: V3 = [Math.cos(th) * Math.sqrt(1 - up * up) * sp, up * sp * 1.3, Math.sin(th) * Math.sqrt(1 - up * up) * sp];
       const wv: V3 = [(hsh(s, i, 64) - 0.5) * 6, (hsh(s, i, 65) - 0.5) * 6, (hsh(s, i, 66) - 0.5) * 6];
-      m.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = false; me.userData.noInk = true; } });
+      m.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = false; } });
       this.debris.push({ m, v, w: wv, p0: [0, H * 0.05, 0] });
     });
     // their outlines: the kit's inverted-hull ink, as on the far scenery
-    for (const d of this.debris) inkOutline(d.m, { width: 0.06 * (H / 100), min: 1.6, max: 4 });
+    for (const d of this.debris) inkOutline(d.m, { width: 0.06 * (H / 100), min: 2.6, max: 5 });
   }
   private posDebris(tau: number) {
     if (this.o.kind !== "blast") return;
@@ -422,7 +423,7 @@ void main() {
   if (uInkPass > 0.5) {
     // the ink pass: the puff's silhouette grown by uInkPx pixels, drawn under every fill, so only the outer edge of the
     // whole cloud shows it (an inverted hull for cards); soft blue-grey, never darker than needed
-    float ia = smoothstep(-uInkPx * fw - fw, -uInkPx * fw, hs) * pow(vAlpha, 1.6);
+    float ia = smoothstep(-uInkPx * fw - fw, -uInkPx * fw, hs) * pow(vAlpha, 4.0);
     if (ia < 0.01) discard;
     vec3 ink = min(uInk, vShd * 0.6);
     gl_FragColor = vec4(ink * uExpo, ia * 0.9);
@@ -552,16 +553,27 @@ export function updateAll(t: number, cam: THREE.Camera) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 /** the fusible-plug moment on a boiler built by props2.boiler2() or items.boiler() (front head at z = 0, fire doors at
- *  x = +-0.26, the brick firebox 1.6 m wide and 0.98 m tall, the drum above it): steam blasting out of both fire doors
- *  and hissing out round the firebox top and the ash-pit door, all blooming into one big white cloud. Puffs move with
- *  the boiler (space local). Dim the fire with burstFire(t, start). Returns the emitters. */
+ *  x = +-0.26, y 0.5, the brick firebox 1.6 m wide): staged in three beats. (1) 0 .. 0.3 s: a sharp jet of small
+ *  stretched puffs blasting out of both fire doors and sideways, with a spark of orange and a few soot puffs. (2) It
+ *  billows up into big puffs beside the firebox that rise and lean away downwind, clear of the camera. (3) They thin out
+ *  and drift off; the boiler top and gauge stay readable and it is clear again by ~1.5 s. Puffs move with the boiler
+ *  (space local). Dim the fire with burstFire(t, start). Returns the emitters. */
 export function boilerBurst(boiler: THREE.Object3D, o: { start?: number; dur?: number; seed?: number; wind?: V3; scale?: number } = {}): Emitter[] {
-  const st = o.start ?? 0, dur = o.dur ?? 2.4, sd = o.seed ?? 11, k = o.scale ?? 1, wind = o.wind ?? [0.1, 0, -0.2], floor = 0;
+  const st = o.start ?? 0, sd = o.seed ?? 11, k = o.scale ?? 1, wind = o.wind ?? [0.35, 0, -1.3], floor = 0, dk = (o.dur ?? 2.4) / 2.4;
+  const doors: V3[] = [[-0.26, 0.5, 0.2], [0.26, 0.5, 0.2]], fwd: V3[] = [[-0.38, 0.06, 1], [0.38, 0.06, 1]];
   return [
-    emitter(boiler, { kind: "burst", space: "local", start: st, end: st + dur, seed: sd, wind, floor, size: 0.44 * k, rate: 70, spread: 0.55, speed: 7.5,
-      at: [[-0.26, 0.5, 0.16], [0.26, 0.5, 0.16]], dir: [[-0.2, 0.06, 1], [0.2, 0.06, 1]] }),
-    emitter(boiler, { kind: "burst", space: "local", start: st + 0.12, end: st + dur, seed: sd + 1, wind, floor, rate: 24, size: 0.36 * k, speed: 4.2, spread: 0.35, glow: 0,
-      at: [[-0.83, 0.96, -0.15], [0.83, 0.96, -0.15], [-0.83, 0.96, -1.3], [0.83, 0.96, -1.3], [0, 0.14, 0.16]],
-      dir: [[-1, 0.7, 0.35], [1, 0.7, 0.35], [-1, 0.8, 0], [1, 0.8, 0], [0, 0.15, 1]] }),
+    // (1) the jet: a tight cone of small stretched puffs shooting out of both fire doors
+    emitter(boiler, { kind: "burst", space: "local", start: st, end: st + 0.3, seed: sd, wind: [0, 0, 0], floor, life: 0.65, size: 0.34 * k, rate: 190,
+      spread: 0.14, speed: 10, rise: 0.3, stretch: 0.08, glow: 1.4, at: doors, dir: fwd }),
+    // a spark of fire at the doors and a few soot puffs thrown out with the jet
+    emitter(boiler, { kind: "burst", space: "local", start: st, end: st + 0.14, seed: sd + 2, wind: [0, 0, 0], floor, life: 0.28, size: 0.13 * k, rate: 70,
+      spread: 0.35, speed: 7, rise: 0.4, glow: 0, colors: ["#ffe27a", "#ff7a2a"], at: doors, dir: fwd }),
+    emitter(boiler, { kind: "burst", space: "local", start: st + 0.03, end: st + 0.28, seed: sd + 3, wind, floor, life: 0.75, size: 0.22 * k, rate: 24,
+      spread: 0.3, speed: 5, rise: 1.2, glow: 0, colors: ["#6e5e66", "#3a2e3c"], at: doors, dir: [[-0.5, 0.6, 0.8], [0.5, 0.6, 0.8]] }),
+    // (2) the billow: big puffs born where the jets spend themselves, fanning up and out round both sides of the drum
+    //     (the gauge and the boiler top stay clear) and leaning away downwind
+    emitter(boiler, { kind: "burst", space: "local", start: st + 0.12, end: st + 0.7 * dk, seed: sd + 1, wind, floor, life: 1.2, size: 0.4 * k, rate: 44,
+      spread: 0.3, speed: 2.4, rise: 2.0, glow: 0, strength: (te) => 1 - 0.75 * sst(st + 0.35, st + 0.7 * dk, te),
+      at: [[-0.7, 0.55, 1.35], [0.7, 0.55, 1.35]], dir: [[-0.9, 1, -0.1], [0.9, 1, -0.1]] }),
   ];
 }
