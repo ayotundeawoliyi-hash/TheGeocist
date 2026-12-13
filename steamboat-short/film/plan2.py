@@ -34,7 +34,7 @@ S = [
  (55.40, 58.60, R+"glow=1", (-16,6,42,10,4,0,50), (-12,5,34,10,4,0,50), [C(EN, [(0, "plug", "stern")]), C(RV, [(0, "cross", "smirk")])]),
  (58.60, 63.10, R+"stop=59.0|glow=1", (-3.6,2.9,8.2,0,1.9,2,50), (-6,4.3,12,0,2.8,0,55), [C(EN, [(0, "plug", "stern"), (58.75, "both_up", "alarmed"), (61.4, "shrug", "worried")]), C(PO, [(0, "hips", "alarmed")])]),
  (63.10, 67.30, R+"stop=0|qz=140|glow=1|quiet=1|blast=66.4", (-2,4,10,18,8,150,46), (-1.5,4,12,18,9,156,26), []),
- (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
+ (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")] + [(69.45 + 0.17 * k, f"sign{k}", "smile") for k in range(6)] + [(70.5, "contract_s", "big_laugh")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
  (71.10, 73.00, R+"wreck=1", (-14,6,30,14,2,0,52), (-12,5.5,26,14,2,0,52), [C(EN, [(0, "plug", "smirk")]), C(PO, [(0, "hips", "smile")])]),
 ]
 # more walking (Rick's people are always on the move): (shot, card) -> (t0, t1, from); they walk to their mark

@@ -44,6 +44,8 @@ SHOVEL_ARMS = [(((0.46, 0.50), (0.05, 0.55)), ((0.58, 0.62), (0.66, 0.88))), (((
 MO.POSE.update({
     "drill":   (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))),     # brace drill held level, bit forward (faces right)
     **{f"shovel{k}": SHOVEL_ARMS[k] for k in range(6)},
+    **{f"sign{k}": (((0.55, 0.45), (0.60, 0.30)), ((0.40, 0.52), (-0.50 + 0.07*(k % 3), 0.33 + 0.03*(k % 2)))) for k in range(6)},
+    "contract_s": (((0.62, 0.40), (0.88, 0.30)), DOWN),
     **{f"drill{k}": (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))) for k in range(6)},
     "plug":    (DOWN, ((0.66, 0.12), (0.80, -0.20))),                              # the little plug held up beside the head (faces right)
     "shovel":  (((0.46, 0.52), (0.10, 0.44)), ((0.56, 0.58), (0.66, 0.78))),      # shovel of coal, blade low and forward (faces right)
@@ -286,6 +288,8 @@ def shovel_svg(hl, hr, s, f):
         out += f'<path d="M {mx+(ox-r*0.4)*s:.1f} {my+(oy-r*0.3)*s:.1f} L {mx+(ox+r*0.1)*s:.1f} {my+(oy-r*0.5)*s:.1f}" stroke="#6a6474" stroke-width="{2*s:.1f}"/>'
     return out
 
+SIGN_PH = None    # 0..5: the signature being written with a quill (sign0..sign5); 6: signed and held out (contract_s)
+
 def contract_svg(x, y, s, f):
     """the contract: a cream sheet with handwriting lines, a big title line and one red wax seal with a ribbon"""
     out = f'<g transform="rotate({8*f} {x:.1f} {y:.1f})">'
@@ -296,7 +300,22 @@ def contract_svg(x, y, s, f):
         out += f'<path d="M {x-32*s:.1f} {yy:.1f} Q {x-6*s:.1f} {yy-3*s:.1f} {x1:.1f} {yy:.1f}" stroke="#8a7560" stroke-width="{2.2*s:.1f}" fill="none" stroke-linecap="round"/>'
     out += f'<path d="M {x+14*s:.1f} {y+30*s:.1f} L {x+8*s:.1f} {y+56*s:.1f} M {x+22*s:.1f} {y+30*s:.1f} L {x+28*s:.1f} {y+56*s:.1f}" stroke="#b8322a" stroke-width="{5*s:.1f}"/>'
     out += f'<circle cx="{x+18*s:.1f}" cy="{y+26*s:.1f}" r="{12*s:.1f}" fill="#c0392b" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
+    if SIGN_PH is not None:   # the signature: a looping scrawl across the foot of the sheet, written left to right
+        n = 40; u_end = min(1.0, (SIGN_PH + 1) / 6)
+        pts = [(x - 36*s + 46*s*(i/n) + 5*s*math.sin(i*1.1), y + 16*s - 7*s*math.sin(i*0.9) - 4*s*math.cos(i*2.3)) for i in range(int(n*u_end) + 1)]
+        if len(pts) > 1:
+            out += f'<path d="M ' + " L ".join(f"{a:.1f} {b:.1f}" for a, b in pts) + f'" stroke="#1d3d8f" stroke-width="{3*s:.1f}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+        if SIGN_PH >= 5: out += f'<path d="M {x-36*s:.1f} {y+26*s:.1f} L {x+8*s:.1f} {y+24*s:.1f}" stroke="#1d3d8f" stroke-width="{2.6*s:.1f}" stroke-linecap="round"/>'
     return out + "</g>"
+
+def quill_svg(x, y, s, f, tip):
+    """a quill in the writing hand: the nib on the paper at tip, the white feather sweeping up and out"""
+    (tx, ty) = tip; ex, ey = x + 46*s, y - 22*s
+    d = f"M {tx:.1f} {ty:.1f} L {ex:.1f} {ey:.1f}"
+    out = f'<path d="{d}" stroke="{INK}" stroke-width="{6*s:.1f}" stroke-linecap="round"/><path d="{d}" stroke="#e9e2d2" stroke-width="{2.5*s:.1f}" stroke-linecap="round"/>'
+    mx, my = (tx + ex) / 2 + 6*s, (ty + ey) / 2 - 8*s
+    out += f'<path d="M {mx:.1f} {my:.1f} Q {ex + 22*s:.1f} {ey + 6*s:.1f} {ex + 6*s:.1f} {ey - 18*s:.1f} Q {ex - 12*s:.1f} {ey + 12*s:.1f} {mx:.1f} {my:.1f} Z" fill="#f7f3ea" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
+    return out
 
 _ORIG = MO.body_inner
 # props rendered in Blender (sb_items.py) and pasted into the hand by sb_cards.composite instead of drawn here; the
@@ -307,8 +326,9 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     body, g = _ORIG(c, pose, cx, oy, face, hat)
     body = SD.dress(c, pose, cx, oy, body)          # cuffs / rolled sleeves, trouser stripes, the rag
     seat = pose.startswith("seat_"); arm = pose[5:] if seat else pose
-    if arm not in ("drill", "plug", "shovel", "contract") and not arm.startswith(("drill", "shovel")): return body, g
-    global DRILL_PH, SHOVEL_PH
+    if arm not in ("drill", "plug", "shovel", "contract", "contract_s") and not arm.startswith(("drill", "shovel", "sign")): return body, g
+    global DRILL_PH, SHOVEL_PH, SIGN_PH
+    SIGN_PH = int(arm[4:]) if arm.startswith("sign") else 6 if arm == "contract_s" else None
     SHOVEL_PH = int(arm[6:]) if arm.startswith("shovel") and arm != "shovel" else None
     DRILL_PH = int(arm[5:]) if arm.startswith("drill") and arm != "drill" else None
     cc = dict(c); cc["leg_len"] = MO.same_height(c, seat)
@@ -319,7 +339,11 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     if arm.startswith("drill"): extra = drill_svg(hl, hr, s, f) + ball(hl) + ball(hr)
     elif arm == "plug": extra = ("" if "plug" in REAL else plug_svg(hr[0], hr[1] - 6*s, s, f)) + ball(hr)
     elif arm.startswith("shovel"): extra = shovel_svg(hl, hr, s, f) + ball(hl) + ball(hr)
-    else: extra = contract_svg(hl[0] - 30*s, hl[1] - 6*s, s, f) + ball(hl)
+    else:
+        extra = contract_svg(hl[0] - 30*s, hl[1] - 6*s, s, f) + ball(hl)
+        if arm.startswith("sign"):
+            tip = (hl[0] - 30*s - 36*s + 46*s*min(1.0, (SIGN_PH + 1) / 6), hl[1] - 6*s + 14*s)
+            extra += quill_svg(hr[0], hr[1], s, f, tip) + ball(hr)
     return body + extra, g
 MO.body_inner = body_inner
 
@@ -352,7 +376,7 @@ CAST = [
          show="shovel", poses=BASIC + ["shovel"] + [f"shovel{k}" for k in range(6)], faces=FACES, talk=False),
     dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=miner_goatee, seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
          hat=SD.miner_hair(), torso_extra=SD.miner_coat("#6a3fa0", -1), eyes=MO.eyes_plain, sleeves=("wrist", "#4a2b7a", "#f4efe4"),
-         show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
+         show="contract", poses=BASIC + ["contract", "point_l", "contract_s"] + [f"sign{k}" for k in range(6)], faces=FACES, talk=False),
 ]
 # ---------------- extras: passengers, deckhands and townsmen (more people about, like Rick's busy scenes) ----------------
 XF = ["neutral", "smile", "oh", "content", "big_laugh", "wow"]
