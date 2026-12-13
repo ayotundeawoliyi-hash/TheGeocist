@@ -119,7 +119,7 @@ const heatMat = (HEAT: { value: number }, map: THREE.Texture, color = "#8994a6",
     sh.uniforms.uHeat = HEAT;
     sh.fragmentShader = "uniform float uHeat;\n" + sh.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float hm = clamp(texture2D(emissiveMap, vEmissiveMapUv).r * (0.35 + 0.75 * uHeat) * smoothstep(0.0, 0.18, uHeat) + 0.25 * uHeat * texture2D(emissiveMap, vEmissiveMapUv).r, 0.0, 1.0);
+        float hm = clamp(texture2D(emissiveMap, vEmissiveMapUv).r * (0.12 + 0.98 * uHeat) * smoothstep(0.0, 0.12, uHeat), 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.025, 0.02), smoothstep(0.06, 0.4, hm));`)
       .replace("#include <emissivemap_fragment>", `
         vec3 hc = mix(vec3(0.0), vec3(0.2, 0.008, 0.002), smoothstep(0.05, 0.28, hm));
@@ -232,9 +232,28 @@ const houseFlag = (g: CanvasRenderingContext2D, w: number, h: number) => {
   g.strokeStyle = "#7a1424"; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
 };
 
+// ---------------- the burst boiler (wreck): the back of the drum, the front plates peeled open like a burst can ----------------
+function tornDrum(G: THREE.Group, x: number, r: () => number) {
+  const iron = Q.boiler(), soot = once("sootIn", () => new THREE.MeshStandardMaterial({ color: "#26201e", roughness: 0.95, side: THREE.BackSide }));
+  const L2 = BL - LG, back = new THREE.CylinderGeometry(BR, BR, L2, 40, 1, true);
+  for (const m of [iron, soot]) { const o = mesh(back, m); o.rotation.x = Math.PI / 2; o.position.set(x, BY, BF - LG - L2 / 2); G.add(o); }
+  G.add(Object.assign(mesh(new THREE.CircleGeometry(BR, 32), iron), {}).translateX(x).translateY(BY).translateZ(BF - BL).rotateY(Math.PI));
+  const n = 8, D = (Math.PI * 2) / n, peel = [0.35, 1.05, 1.5, 0, 1.25, 0.8, 0.45, 0.2], len = [2.2, 1.9, 1.6, 0, 1.7, 2.3, 2.6, 2.8];
+  for (let k = 0; k < n; k++) { if (!len[k]) continue;
+    const th = k * D + D / 2 + 0.4, L = len[k], geo = new THREE.CylinderGeometry(BR, BR, L, 5, 2, true, th - D / 2 + 0.03, D - 0.06);
+    geo.rotateX(Math.PI / 2); geo.translate(0, 0, L / 2);
+    const P = geo.attributes.position as THREE.BufferAttribute;   // a jagged torn end, the middle bowed out
+    for (let i = 0; i < P.count; i++) { const z = P.getZ(i); if (z > L - 0.01) P.setZ(i, z - r() * 0.55); else if (z > 0.01) { P.setX(i, P.getX(i) * 1.06); P.setY(i, P.getY(i) * 1.06); } }
+    geo.computeVertexNormals();
+    const S = new THREE.Group(); S.position.set(x + BR * Math.sin(th), BY - BR * Math.cos(th), BF - LG); S.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(th), Math.sin(th), 0), peel[k]); G.add(S);
+    for (const m of [iron, soot]) { const o = mesh(geo, m); o.position.set(-BR * Math.sin(th), BR * Math.cos(th), 0); S.add(o); }
+  }
+  const ring = mesh(new THREE.TorusGeometry(BR + 0.016, 0.035, 6, 40), Q.brass()); ring.position.set(x, BY, BF - LG); G.add(ring);
+}
+
 // ---------------- the hero part: the boiler battery ----------------
 function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
-  const B = new Bag();
+  const B = new Bag(), r0 = rng(23);
   // heat masks: bellies (u around the lower half, v along the drum, front = top of the canvas), head halves, crown plate
   const mBelly = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 128, 30, 190, 190); blob(g, 128, 20, 110, 110, 0.7); }));
   const mHead = heatMat(HEAT, heatTex(256, 256, (g) => { blob(g, 250, 128, 170, 150); blob(g, 250, 128, 90, 80, 0.6); }));   // lathe uv: u around, v centre (bottom) -> rim (top)
@@ -259,6 +278,7 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
       // a neck up to the steam drum
       B.c(0.12, 0.12, 0.3, Q.boiler(), x, BY + BR - 0.06, 2.2, 14);
     }
+    if (torn) tornDrum(G, x, r0);
     // the iron saddle under the back half, the leg down to the mud drum
     for (const zz of [1.3, 0.35]) { B.b(BR * 2 + 0.06, 0.12, 0.2, Q.ironDk(), x, BY - BR - 0.1, zz); B.b(0.5, BY - BR - 0.1, 0.16, Q.navyDk(), x, 0, zz, 0.02); }
     B.c(0.1, 0.1, BY - BR - 0.35, Q.ironDk(), x, 0.35, -0.2, 12);
@@ -277,17 +297,26 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
   B.rod([0, BY + BR + 0.8, 2.0], [0, BY + BR + 0.82, -1.3], 0.09, Q.ironDk(), 14);
   for (const x of [-0.9, 0.9]) { B.c(0.08, 0.07, 0.12, Q.brass(), x, BY + BR + 0.84, 2.2, 14); B.bc(0.03, 0.03, 0.62, Q.ironDk(), x, BY + BR + 0.99, 2.42); B.bc(0.1, 0.1, 0.1, Q.ironDk(), x, BY + BR + 0.99, 2.7, undefined, 0, 0, 0, 0.02); }
   // the steam gauge on the breeching front, facing the stokers
-  B.add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 32), Q.brass(), mat4(0, 2.62, BF + 0.08, Math.PI / 2));
+  if (!wreck) B.add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 32), Q.brass(), mat4(0, 2.62, BF + 0.08, Math.PI / 2));
   const dial = new THREE.Mesh(new THREE.CircleGeometry(0.16, 32), new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (c) => {
     c.fillStyle = "#f6f0de"; c.beginPath(); c.arc(128, 128, 124, 0, 7); c.fill();
     c.strokeStyle = "#c62a20"; c.lineWidth = 18; c.beginPath(); c.arc(128, 128, 98, Math.PI * 1.9, Math.PI * 2.25); c.stroke();
     c.strokeStyle = "#2a2a2a"; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.75 + (1.5 * i) / 10); c.lineWidth = i % 5 ? 4 : 8; c.beginPath(); c.moveTo(128 + 92 * Math.cos(a), 128 + 92 * Math.sin(a)); c.lineTo(128 + 114 * Math.cos(a), 128 + 114 * Math.sin(a)); c.stroke(); }
     c.strokeStyle = "#1b1b1b"; c.lineWidth = 10; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 92 * Math.cos(0.15), 128 + 92 * Math.sin(0.15)); c.stroke(); }), roughness: 0.35 }));
-  dial.position.set(0, 2.62, BF + 0.125); G.add(dial);
+  dial.position.set(0, 2.62, BF + 0.125); if (!wreck) G.add(dial);
   // the breeching (smoke box) over the front of the drums, its doors with strap hinges, the stack bases
+  if (wreck) {   // only the port half of the breeching is left, blackened; a crumpled sheet hangs off its torn end
+    B.b(3.0, 0.86, 1.25, Q.soot(), -1.5, 2.14, BF - 0.62, 0.05); B.b(3.04, 0.07, 1.31, Q.brassDk(), -1.5, 2.97, BF - 0.62, 0.02);
+    B.bc(1.1, 0.05, 0.9, Q.soot(), 0.25, 2.55, BF - 0.5, undefined, 0.3, 0.4, -1.0, 0.02);
+    B.b(1.0, 0.6, 0.05, Q.ironDk(), -2.1, 2.26, BF + 0.03, 0.02);
+    const hd = new THREE.Group(); hd.position.set(1.5, 0.08, 7.7); hd.rotation.set(1.3, 0.5, 0.2, "YXZ"); G.add(hd);   // the blown-off head
+    const hb = new Bag(); hb.add(new THREE.CylinderGeometry(BR + 0.03, BR + 0.03, 0.1, 40), Q.boiler()); hb.add(new THREE.TorusGeometry(BR + 0.03, 0.03, 6, 40), Q.brass(), mat4(0, 0.05, 0, Math.PI / 2));
+    hb.bc(0.26, 0.04, 0.17, Q.ironDk(), 0, 0.07, 0.24, undefined, 0, 0, 0, 0.015); hb.flush(hd);
+  } else {
   B.b(6.0, 0.86, 1.25, Q.navyDk(), 0, 2.14, BF - 0.62, 0.05);
   B.b(6.08, 0.07, 1.31, Q.brass(), 0, 2.97, BF - 0.62, 0.02); B.b(6.08, 0.06, 1.31, Q.brass(), 0, 2.12, BF - 0.62, 0.02);
-  for (const x of [-2.1, -0.7, 0.7, 2.1]) { if (Math.abs(x) < 1) continue; B.b(1.0, 0.6, 0.05, Q.ironDk(), x, 2.26, BF + 0.03, 0.02); for (const yy of [2.36, 2.7]) B.b(0.62, 0.05, 0.03, Q.brassDk(), x - 0.15, yy, BF + 0.07); B.b(0.06, 0.16, 0.05, Q.brass(), x + 0.4, 2.5, BF + 0.08, 0.01); }
+  }
+  for (const x of [-2.1, -0.7, 0.7, 2.1]) { if (Math.abs(x) < 1 || (wreck && x > 0)) continue; B.b(1.0, 0.6, 0.05, Q.ironDk(), x, 2.26, BF + 0.03, 0.02); for (const yy of [2.36, 2.7]) B.b(0.62, 0.05, 0.03, Q.brassDk(), x - 0.15, yy, BF + 0.07); B.b(0.06, 0.16, 0.05, Q.brass(), x + 0.4, 2.5, BF + 0.08, 0.01); }
   // the furnace: brick setting, iron front with brass trim, four arched fire doors swung open, ash-pit doors
   B.b(5.9, BY - BR + 0.02, LG, K.brick(), 0, 0, BF - LG / 2, 0.02);
   B.b(5.94, BY - BR - 0.12, 0.12, Q.ironDk(), 0, 0, BF + 0.06, 0.02);
@@ -299,7 +328,7 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
     c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
     c.fillStyle = "#fff0a0"; for (const [x, h] of [[55, 130], [110, 180], [165, 150], [212, 110]]) { c.beginPath(); c.moveTo(x - 28, 256); c.quadraticCurveTo(x - 10, 256 - h * 0.5, x, 256 - h); c.quadraticCurveTo(x + 12, 256 - h * 0.5, x + 28, 256); c.fill(); }
     c.fillStyle = "#3a2018"; c.beginPath(); c.moveTo(0, 256); for (let x = 0; x <= 256; x += 32) c.quadraticCurveTo(x + 16, 232, x + 32, 248); c.lineTo(256, 256); c.fill(); });
-  const fireM = new THREE.MeshStandardMaterial({ map: fireTex, emissiveMap: fireTex, emissive: "#ffffff", emissiveIntensity: 1.0, roughness: 1 });
+  const fireM = new THREE.MeshStandardMaterial({ color: "#000000", emissiveMap: fireTex, emissive: "#ffffff", emissiveIntensity: 0.85, roughness: 1 });
   const dw = 0.22, dh = 0.3, dy = 0.24;
   const door = new THREE.Shape(); door.moveTo(-dw, 0); door.lineTo(dw, 0); door.lineTo(dw, dh); door.absarc(0, dh, dw, 0, Math.PI, false); door.lineTo(-dw, 0);
   const doorG = new THREE.ExtrudeGeometry(door, { depth: 0.04, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1, curveSegments: 14 });
@@ -308,7 +337,7 @@ function boilers(G: THREE.Group, wreck: boolean, HEAT: { value: number }) {
     else { const op = new THREE.Mesh(new THREE.ShapeGeometry(door, 14), fireM); op.position.set(x, dy, BF + 0.136); G.add(op); }
     B.add(new THREE.ShapeGeometry(door, 14), Q.brass(), new THREE.Matrix4().compose(new THREE.Vector3(x, dy - 0.035, BF + 0.128), new THREE.Quaternion(), new THREE.Vector3(1.17, 1.13, 1)));
     // the door swung wide open on its hinge (left hinge), strap hinges, a latch
-    const open = wreck ? 0.4 : 1.95;
+    const open = wreck ? 0.25 : 1.3;
     const F = mat4(x - dw - 0.02, dy, BF + 0.15, 0, open);
     const dg = doorG.clone(); dg.translate(dw, 0, -0.02); B.add(dg, Q.ironDk(), F.clone());
     for (const hy of [0.08, 0.34]) B.bc(0.34, 0.04, 0.012, Q.ironDk(), 0.17, hy, 0.035, F);
@@ -643,7 +672,7 @@ export function ironQueen(o: { glow?: number; wreck?: boolean; ink?: boolean } =
   root.setGlow = (v: number) => {
     const g = THREE.MathUtils.clamp(v, 0, 1); HEAT.value = wreck ? 0 : g;
     if (fire.heatLight) fire.heatLight.intensity = 14 * g * g;
-    fire.fireM.emissiveIntensity = 1.0 + 0.5 * g;
+    fire.fireM.emissiveIntensity = 0.85 + 0.3 * g;
   };
   root.setGlow(o.glow ?? 0);
   root.update = (t: number) => {

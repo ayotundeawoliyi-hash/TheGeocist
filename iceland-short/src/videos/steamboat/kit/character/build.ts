@@ -286,21 +286,22 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
     const liningMat = once(`tailL|${fa.lining ?? fa.color}|${kl}`, () => paintMat({ color: fa.lining ?? fa.color, shade: [0.6, 0.54, 0.7], bright: 0.03, rim: 0.05, paint: 0.8, light: env.light, side: THREE.BackSide }));
     const gf = make(0); g.add(new THREE.Mesh(gf, tailMat), new THREE.Mesh(gf, liningMat), new THREE.Mesh(make(0.03), inkInner));
   }
-  if (sty.furCollar && sty.furCollar.kind === "scallop") {   // sheepskin collar: big overlapping round lobes around the neck, open at the front, running down the front edges
-    const cp = sty.furCollar, s0 = cp.s ?? 0.98, wd = sty.width ?? 1, gap = cp.gap ?? 0.42, n = cp.n ?? 9, gr = cp.thick ?? 0.12, down = cp.down ?? 0.34;
-    const furMat = once(`fur3|${cp.color}|${kl}`, () => paintMat({ color: cp.color, shade: [0.8, 0.7, 0.74], bright: 0.06, rim: 0.12, paint: 1, light: env.light }));
-    const lobe = (p: THREE.Vector3, z: THREE.Vector3, y: THREE.Vector3, sx: number, sy: number, sz: number) => {
-      const xx = new THREE.Vector3().crossVectors(y, z).normalize(), yy = new THREE.Vector3().crossVectors(z, xx), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, yy, z));
-      const a = new THREE.Mesh(ballFine, furMat), b = new THREE.Mesh(ballFine, inkInner); a.position.copy(p); b.position.copy(p); a.quaternion.copy(q); b.quaternion.copy(q); a.scale.set(sx, sy, sz); b.scale.set(sx + 0.026, sy + 0.026, sz + 0.026); g.add(a, b);
-    };
-    for (let i = 0; i < n; i++) {   // around the neck, through the back
-      const a = gap + ((2 * Math.PI - 2 * gap) * (i + 0.5)) / n, fr = Math.max(0, Math.cos(a)), o = onTorso(jt, s0 - 0.06 * fr, a, wd, toCam0, seed, 0.02);
-      lobe(o.p.clone().addScaledVector(o.y, 0.02), o.z, o.y, gr * 1.25, gr * (0.95 + 0.12 * randS(seed, 70 + i)), gr * 0.85);
-    }
-    for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) {   // down the front edges of the vest
-      const sj = s0 - 0.12 - (down * (j + 0.5)) / 3, o = onTorso(jt, sj, sg * (gap - 0.02 * j), wd, toCam0, seed, 0.012);
-      lobe(o.p, o.z, o.y, gr * 0.85, gr * 0.95, gr * 0.55);
-    }
+  if (sty.furCollar && sty.furCollar.kind === "scallop") {   // sheepskin collar: ONE soft roll from the chest up along the vest edges and round the back of the neck, its width
+    // swelling in big scallops (one mesh and one ink shell: no line between the scallops, so it reads as fleece, not as a row of balls)
+    const cp = sty.furCollar, s0 = cp.s ?? 1.0, wd = sty.width ?? 1, gap = cp.gap ?? 0.42, n = cp.n ?? 9, gr = cp.thick ?? 0.1, down = cp.down ?? 0.42;
+    const furMat = once(`fur3|${cp.color}|${kl}`, () => paintMat({ color: cp.color, shade: [0.8, 0.7, 0.76], bright: 0.06, rim: 0.12, paint: 1, light: env.light }));
+    const key: [number, number][] = [[-gap * 0.45, s0 - down], [-gap * 0.75, s0 - down * 0.5], [-gap, s0 - 0.02], [-gap - 0.5, s0 + 0.08], [-1.6, s0 + 0.12], [-2.4, s0 + 0.14], [-Math.PI, s0 + 0.15],
+      [2.4, s0 + 0.14], [1.6, s0 + 0.12], [gap + 0.5, s0 + 0.08], [gap, s0 - 0.02], [gap * 0.75, s0 - down * 0.5], [gap * 0.45, s0 - down]];
+    const NS = 120, P: THREE.Vector3[] = [], Z: THREE.Vector3[] = [], A: number[] = [], Hh: number[] = [];
+    const cv = new THREE.CatmullRomCurve3(key.map(([a, s1]) => new THREE.Vector3(a, s1, 0)));
+    for (let i = 0; i <= NS; i++) { const t = i / NS, q = cv.getPoint(t), bump = Math.pow(Math.abs(Math.sin(Math.PI * n * t)), 0.55), end = Math.min(1, Math.min(t, 1 - t) / 0.05);
+      const o = onTorso(jt, q.y, q.x, wd, toCam0, seed, 0); P.push(o.p); Z.push(o.z); A.push(gr * (0.72 + 0.4 * bump) * (0.35 + 0.65 * end)); Hh.push(gr * (0.55 + 0.2 * bump) * (0.35 + 0.65 * end)); }
+    const roll = (extra: number) => { const pos: number[] = [], idx: number[] = [], K = 12, M = P.length;
+      for (let i = 0; i < M; i++) { const T = P[Math.min(M - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(), B = new THREE.Vector3().crossVectors(T, Z[i]).normalize(), N = new THREE.Vector3().crossVectors(B, T).normalize(), c = P[i].clone().addScaledVector(N, Hh[i] * 0.7);
+        for (let k = 0; k < K; k++) { const a = (2 * Math.PI * k) / K, q = c.clone().addScaledVector(B, Math.cos(a) * (A[i] + extra)).addScaledVector(N, Math.sin(a) * (Hh[i] + extra)); pos.push(q.x, q.y, q.z); } }
+      for (let i = 0; i < M - 1; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + ((k + 1) % K), c = a + K, d = b + K; idx.push(a, c, b, b, c, d); }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ge.setIndex(idx); ge.computeVertexNormals(); trash.push(ge); return ge; };
+    g.add(new THREE.Mesh(roll(0), furMat), new THREE.Mesh(roll(0.024), inkInner));
   } else if (sty.furCollar) {   // fur collar: big, over the shoulders, made of POINTED TUFTS (cones with an ink shell) in two rows; lower at the front
     const cp = sty.furCollar, mc = frame(jt, cp.s ?? 1.0), R = M.rtop * (sty.width ?? 1) + 0.04, gr = cp.thick ?? 0.17;
     const furMat = once(`fur3|${cp.color}|${kl}`, () => paintMat({ color: cp.color, shade: [0.8, 0.66, 0.62], bright: 0.05, rim: 0.14, paint: 1, light: env.light }));

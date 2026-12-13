@@ -228,6 +228,20 @@ function signBoard(p: O3, t: THREE.Texture, w: number, h: number, x: number, y: 
   decal(p, t, w, h, x + 0.012, y, z, Math.PI / 2);
 }
 
+/** a dirt track laid on the ground along a polyline (half-width hw) */
+function ribbon(pl: [number, number][], hw: number) {
+  const pts: THREE.Vector2[] = []; for (let i = 0; i < pl.length - 1; i++) { const a = pl[i], b = pl[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) pts.push(new THREE.Vector2(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n))); }
+  pts.push(new THREE.Vector2(...pl[pl.length - 1]));
+  const pos: number[] = [], idx: number[] = [];
+  pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], dx = q.x - o.x, dz = q.y - o.y, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+    for (const s of [-1, 0, 1]) { const x = p.x + nx * hw * s, z = p.y + nz * hw * s; pos.push(x, groundY(x, z) + 0.06, z); }
+    if (i) { const a = (i - 1) * 3, b = i * 3; idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(1) < 0) { const ix = g.index!.array as Uint32Array | Uint16Array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+  g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  const m = new THREE.Mesh(g, dirtMat()); m.receiveShadow = true; m.userData.noInk = true; m.userData.noBake = true; return m;
+}
+
 // =====================================================================================================================
 // the land
 // =====================================================================================================================
@@ -353,9 +367,9 @@ function forest(list: Inst[]) {
 const reedGeo = () => once("reed", () => {
   const P: Part[] = [], R = rng(9), greens = ["#6f9a3a", "#86ad48", "#5d8a34", "#9ab64e"];
   for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + R(), h = 1.0 + R() * 0.9, t = 0.12 + R() * 0.2;
-    P.push({ g: new THREE.ConeGeometry(0.045, h, 3), m: M4(Math.cos(a) * 0.18, h / 2, Math.sin(a) * 0.18, Math.sin(a) * t, 0, -Math.cos(a) * t), c: greens[i % 4] }); }
-  for (const [x, z, h] of [[0.06, 0.04, 1.75], [-0.1, -0.05, 1.5]]) { P.push({ g: new THREE.CylinderGeometry(0.012, 0.016, h, 3), m: M4(x, h / 2, z), c: "#7a9a40" });
-    P.push({ g: new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), m: M4(x, h - 0.12, z), c: "#7a4a26" }); }
+    P.push({ g: new THREE.ConeGeometry(0.05, h, 3, 1, true), m: M4(Math.cos(a) * 0.18, h / 2, Math.sin(a) * 0.18, Math.sin(a) * t, 0, -Math.cos(a) * t), c: greens[i % 4] }); }
+  for (const [x, z, h] of [[0.06, 0.04, 1.75], [-0.1, -0.05, 1.5]]) { P.push({ g: new THREE.CylinderGeometry(0.012, 0.016, h, 3, 1, true), m: M4(x, h / 2, z), c: "#7a9a40" });
+    P.push({ g: new THREE.CylinderGeometry(0.05, 0.05, 0.3, 5), m: M4(x, h - 0.12, z), c: "#7a4a26" }); }
   return mergeParts(P);
 });
 /** a rock: a faceted lump flattened a little */
@@ -364,7 +378,7 @@ const rockGeo = () => once("rock", () => { const g = new THREE.DodecahedronGeome
   return shadeY(mergeParts([{ g }]), 0.8, 1.1); });
 /** a grass tuft (bank edge) */
 const tuftGeo = () => once("tuft", () => { const P: Part[] = [], R = rng(4);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + R(), h = 0.35 + R() * 0.35, t = 0.3; P.push({ g: new THREE.ConeGeometry(0.05, h, 3), m: M4(Math.cos(a) * 0.08, h / 2, Math.sin(a) * 0.08, Math.sin(a) * t, 0, -Math.cos(a) * t), c: i % 2 ? "#5d9e3a" : "#7eb64a" }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + R(), h = 0.35 + R() * 0.35, t = 0.3; P.push({ g: new THREE.ConeGeometry(0.06, h, 3, 1, true), m: M4(Math.cos(a) * 0.08, h / 2, Math.sin(a) * 0.08, Math.sin(a) * t, 0, -Math.cos(a) * t), c: i % 2 ? "#5d9e3a" : "#7eb64a" }); }
   return mergeParts(P); });
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, pts: { x: number; y: number; z: number; s: number | V3; ry: number; c?: string }[], chunk = 200, ink?: { width: number; min: number; max: number }) {
   const G = new THREE.Group(), b = new Map<number, typeof pts>();
@@ -561,13 +575,12 @@ function goldenFleeceBank(T: O3) {
   for (const z of [-6.2, -2.3, 2.3, 6.2]) {
     lathe(G, [[0.62, 0], [0.62, 0.22], [0.54, 0.3], [0.52, 0.42], [0.46, 0.5], [0.46, 3.8], [0.42, 7.1], [0.5, 7.25], [0.62, 7.42], [0, 7.42]], col_, 16, cx, pod, z);
     box(G, 1.4, 0.3, 1.4, col_, cx, pod + 7.42, z); box(G, 1.4, 0.28, 1.4, col_, cx, pod - 0.0, z);
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; box(G, 0.04, 6.4, 0.04, flat("#d8c8a6", 0.7), cx + Math.cos(a) * 0.45, pod + 0.6, z + Math.sin(a) * 0.45); }
   }
   // entablature: architrave, the frieze with the gold name, cornice; the porch ceiling
   const eY = pod + 7.72;
   box(G, 3.6, 0.55, w + 0.6, lime, front + 1.8, eY, 0);
   box(G, 3.5, 0.95, w + 0.5, lime, front + 1.8, eY + 0.55, 0);
-  decal(G, bankLetters(), w - 1.2, (w - 1.2) * (260 / 2400), cx + 0.76, eY + 1.02, 0, Math.PI / 2, 0, { rough: 0.4, metal: 0.2 });
+  decal(G, bankLetters(), w - 1.2, (w - 1.2) * (260 / 2400), front + 3.57, eY + 1.02, 0, Math.PI / 2, 0, { rough: 0.4, metal: 0.2 });
   box(G, 4.0, 0.34, w + 1.2, trim, front + 1.9, eY + 1.5, 0);
   box(G, 3.4, 0.2, w, trim, front + 1.7, eY - 0.18, 0);
   // the pediment: a red tympanum in a cornice frame, the fleece in the middle, raking cornices, gilt acroteria
@@ -577,8 +590,10 @@ function goldenFleeceBank(T: O3) {
   for (const s of [-1, 1]) { const o = mesh(new THREE.BoxGeometry(1.1, 0.42, sl), trim); o.position.set(cx + 0.7, pY + pr / 2 + 0.1, (s * (w + 1.2)) / 4); o.rotation.x = s * ang; G.add(o); }
   fleece(G, cx + 0.78, pY + 1.0, 0, 1.0);
   for (const z of [-(w + 0.8) / 2, 0, (w + 0.8) / 2]) { const top = z === 0 ? pY + pr + 0.2 : pY + 0.2; lathe(G, [[0.22, 0], [0.3, 0.2], [0.12, 0.5], [0, 0.6]], gold, 10, cx + 0.7, top, z); }
-  // roof behind
-  roof(G, front - 0.2, front - dep, 0, w, pod + 9.2, 2.6, shingle("#5d6470"), lime, 0.3);
+  // the roof runs from the pediment back over the whole building; a cornice band along the side walls
+  roof(G, cx + 0.3, front - dep, 0, w, pY, pr, shingle("#5d6470"), undefined, 0.3);
+  box(G, dep + 0.2, 0.4, w + 0.6, trim, front - dep / 2, pod + 9.2, 0);
+  gable(G, w, pr, 0.2, lime, front - dep + 0.1, pY, 0);
   // the doors: heavy oak, two leaves with raised panels, brass pulls, a stone surround and a gilt fanlight
   const dX = front + 0.02, oakD = K.oak("#5a3218"), oakL = K.oak("#7a4a26");
   box(G, 0.3, 4.4, 3.4, lime2, dX - 0.1, pod, 0); box(G, 0.16, 3.6, 2.5, oakD, dX + 0.1, pod, 0);
@@ -601,29 +616,31 @@ function goldenFleeceBank(T: O3) {
   const ir = iron(); box(G, 0.07, 0.07, 4.2, ir, front + 1.28, bY + 1.0, 0); box(G, 0.05, 0.05, 4.2, ir, front + 1.28, bY + 0.12, 0);
   for (const z of [-2.08, 2.08]) box(G, 0.05, 1.0, 0.05, ir, front + 1.28, bY, z), box(G, 1.25, 0.06, 0.05, ir, front + 0.66, bY + 1.0, z);
   for (let k = 0; k < 13; k++) box(G, 0.03, 0.9, 0.03, ir, front + 1.28, bY + 0.1, -1.95 + k * 0.325);
-  for (let k = 0; k < 6; k++) { const zc2 = -1.625 + k * 0.65, pts: THREE.Vector3[] = []; for (let i = 0; i <= 16; i++) { const t = i / 16, a = t * TAU * 0.9; pts.push(new THREE.Vector3(front + 1.28, bY + 0.55 + Math.sin(a) * 0.16 * (1 - 0.5 * t), zc2 + Math.cos(a) * 0.16 * (1 - 0.5 * t))); } G.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.018, 4), ir)); }
+  { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 48; i++) { const zz = -2.0 + (4.0 * i) / 48; pts.push(new THREE.Vector3(front + 1.28, bY + 0.55 + 0.2 * Math.sin((zz / 4.0) * TAU * 3), zz)); } G.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.025, 4), ir)); }
   // lamp posts at the foot of the steps and a brass plate
   for (const z of [-4.9, 4.9]) lampPost(G, front + 6.4, 0.3, z, 3.6);
   box(G, 0.04, 0.5, 0.8, K.brass(), front + 0.03, pod + 1.4, 2.5);
   return G;
 }
 
-/** the freight shed on the levee: board-and-batten walls, sliding doors with braces, the FREIGHT & GOLD sign */
+/** the freight shed on the levee: board-and-batten walls, a long roof, sliding doors with braces on the river face,
+ *  the FREIGHT & GOLD sign over them and the town's COPPER LANDING board on a frame on the ridge */
 function freightShed(T: O3) {
-  const G = new THREE.Group(), x0 = -45.5, x1 = -38.2, z0 = 219, z1 = 243, zc = (z0 + z1) / 2, w = z1 - z0, dep = x1 - x0, h = 4.6;
+  const G = new THREE.Group(), x0 = -45.5, x1 = -38.6, z0 = 219, z1 = 243, zc = (z0 + z1) / 2, w = z1 - z0, dep = x1 - x0, h = 4.4, xc = (x0 + x1) / 2;
   G.position.set(0, PL + 0.02, 0); T.add(G);
-  const wall = boards("#c46a34", 4), trim = flat("#f4efe4", 0.6);
-  box(G, dep, h, w, wall, (x0 + x1) / 2, 0, zc);
-  roof(G, x0, x1, zc, w, h, 2.2, shingle("#5d6470"), wall, 0.5);
-  // gable ends along z instead: the ridge along z suits a long shed; add a second ridge cap so it reads
-  for (const zz of [zc - 6, zc + 6]) {
-    box(G, 0.12, 3.6, 4.6, boards("#8e4a26", 6), x1 + 0.06, 0, zz);
-    for (const s of [-1, 1]) box(G, 0.14, 3.7, 0.16, trim, x1 + 0.14, 0, zz + s * 2.38); box(G, 0.14, 0.16, 4.9, trim, x1 + 0.14, 3.6, zz);
-    beam(G, [x1 + 0.15, 0.1, zz - 2.2], [x1 + 0.15, 3.5, zz + 2.2], 0.12, trim); box(G, 0.1, 0.12, 5.6, iron(), x1 + 0.2, 3.9, zz);
+  const wall = boards("#c46a34", 4), trim = flat("#f4efe4", 0.6), dark = boards("#8e4a26", 6);
+  box(G, dep, h, w, wall, xc, 0, zc);
+  roofZ(G, z0, z1, xc, dep, h, 2.0, shingle("#5d6470"), wall, 0.5);
+  for (const zz of [zc - 6.2, zc + 6.2]) {
+    box(G, 0.12, 3.5, 4.6, dark, x1 + 0.06, 0, zz);
+    for (const s of [-1, 1]) box(G, 0.14, 3.6, 0.16, trim, x1 + 0.14, 0, zz + s * 2.38); box(G, 0.14, 0.16, 4.9, trim, x1 + 0.14, 3.5, zz);
+    beam(G, [x1 + 0.15, 0.1, zz - 2.2], [x1 + 0.15, 3.45, zz + 2.2], 0.12, trim); box(G, 0.1, 0.12, 5.6, iron(), x1 + 0.2, 3.75, zz);
   }
-  for (const zz of [z0 + 0.08, z1 - 0.08]) box(G, dep + 0.1, 0.16, 0.16, trim, (x0 + x1) / 2, h - 0.16, zz);
-  signBoard(G, img("sign_freight.png"), 6.6, 6.6 * 0.225, x1 + 0.2, h + 0.95, zc);
-  box(G, 0.2, 0.2, 7.0, trim, x1 + 0.15, h - 0.12, zc);
+  for (const zz of [z0 + 0.08, z1 - 0.08]) for (const xx of [x0 + 0.08, x1 - 0.08]) box(G, 0.18, h, 0.18, trim, xx, 0, zz);
+  signBoard(G, img("sign_freight.png"), 4.6, 4.6 * 0.225, x1 + 0.2, 2.25, zc);
+  // the town's name on a frame over the ridge, facing the river
+  for (const z of [zc - 3.6, zc + 3.6]) { box(G, 0.2, 3.4, 0.2, K.oak("#6a4a30"), xc + 0.4, h + 1.2, z); beam(G, [xc + 0.4, h + 3.0, z], [xc - 1.8, h + 0.6, z], 0.12, K.oak("#6a4a30")); }
+  signBoard(G, img("sign_landing.png"), 7.2, 7.2 * (340 / 1800), xc + 0.55, h + 3.75, zc);
   // a loading platform along the river face
   box(G, 1.6, 0.5, w, planks("#b48a5a"), x1 + 0.8, -0.3, zc);
   return G;
@@ -641,22 +658,20 @@ function wharf(T: O3, ropes: Ropes) {
   for (let z = W.z0 + 4.9; z < W.z1; z += 6.5) box(G, 0.26, y + 0.35, 0.3, dk, W.x1 + 0.45, -0.6, z);
   // bollards
   for (let z = W.z0 + 2.5; z < W.z1; z += 9.5) lathe(G, [[0.24, 0], [0.24, 0.08], [0.15, 0.14], [0.13, 0.42], [0.22, 0.5], [0.24, 0.58], [0, 0.6]], iron(), 10, W.x1 - 0.5, y, z);
-  // ladder down to the water and a floating stage
-  const lz = 287.5;
+  // ladder down to the water and a floating stage at the south end
+  const lz = 248.4;
   for (const s of [-1, 1]) box(G, 0.1, y + 1.4, 0.1, dk, W.x1 + 0.34, -0.5, lz + s * 0.3);
   for (let k = 0; k < 6; k++) box(G, 0.07, 0.06, 0.6, dk, W.x1 + 0.34, -0.2 + k * 0.32, lz);
-  box(G, 2.0, 0.3, 4.2, planks("#a98258"), W.x1 + 1.5, -0.08, lz + 2.4);
-  // the COPPER LANDING board on two posts at the wharf edge, facing the river
-  for (const z of [266.6, 273.4]) box(G, 0.22, 3.9, 0.22, K.oak("#7a4a26"), W.x1 - 0.9, y, z);
-  signBoard(G, img("sign_landing.png"), 6.4, 6.4 * (340 / 1800), W.x1 - 0.75, y + 3.15, 270);
-  // the derrick: a mast with a boom swung over the water, a hook and a hanging crate
-  const dz = 256, mx = W.x1 - 2.2; cyl(G, 0.16, 0.22, 7.2, K.oak("#6e4a2c"), mx, y, dz, 8);
+  box(G, 2.0, 0.3, 4.2, planks("#a98258"), W.x1 + 1.5, -0.08, lz - 2.6);
+  // the derrick at the north end: a mast with a boom swung over the water, a hook and a hanging crate
+  const dz = 294.5, mx = W.x1 - 2.2; cyl(G, 0.16, 0.22, 7.2, K.oak("#6e4a2c"), mx, y, dz, 8);
   pole(G, [mx, y + 1.0, dz], [W.x1 + 4.2, y + 5.8, dz + 1.2], 0.12, K.oak("#7e5634"));
   for (const s of [-1, 1]) beam(G, [mx, y, dz + s * 1.6], [mx, y + 2.2, dz], 0.1, dk);
   ropes.rope([mx, y + 7.1, dz], [W.x1 + 4.2, y + 5.8, dz + 1.2], { sag: 0.05, r: 0.025 });
   ropes.rope([W.x1 + 4.2, y + 5.8, dz + 1.2], [W.x1 + 4.2, y + 2.6, dz + 1.2], { sag: 0, r: 0.025 });
   ropes.rope([mx, y + 7.1, dz], [mx - 5, PL, dz - 3], { sag: 0.15, r: 0.022 });
   crate(G, W.x1 + 4.2, y + 1.7, dz + 1.2, 0.85, 0.3);
+  ropes.rope([mx, y + 6.8, dz], [mx - 4, PL, dz + 3.4], { sag: 0.12, r: 0.022 });
   // cargo: cotton bales, crates, barrels, sacks, a hand cart
   for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) bale(G, -33.5 + j * 0.95, y, 280 + i * 1.55, 0);
   for (let i = 0; i < 3; i++) bale(G, -33.0, y + 0.8, 280.8 + i * 1.55, 0); bale(G, -31.2, y, 283.3, 0.6);
@@ -688,12 +703,17 @@ function rowboat(c = "#2f7a4f") {
   return G;
 }
 
-function telegraphLine(T: O3, pts: V3[], ropes: Ropes) {
+/** telegraph wires: thin sagging tubes merged into one dark mesh */
+class Wires { geos: THREE.BufferGeometry[] = [];
+  add(a: V3, b: V3, sag: number, r = 0.02) { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector3(lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t))); }
+    this.geos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, r, 4)); }
+  mesh() { const m = new THREE.Mesh(this.geos.length ? mergeGeometries(this.geos)! : new THREE.BufferGeometry(), flat("#2a2426", 0.6)); m.castShadow = false; m.userData.noInk = true; m.userData.noBake = true; return m; } }
+function telegraphLine(T: O3, pts: V3[], ropes: Wires) {
   const m = K.oak("#7a5a3c"), ends: V3[][] = [];
   for (const [x, y, z] of pts) { cyl(T, 0.11, 0.15, 7.4, m, x, y - 0.4, z, 6); box(T, 0.14, 0.14, 1.7, m, x, y + 6.3, z); beam(T, [x, y + 5.4, z - 0.1], [x, y + 6.3, z - 0.6], 0.07, m);
     for (const s of [-0.7, 0.7]) lathe(T, [[0.06, 0], [0.07, 0.08], [0.04, 0.16], [0, 0.17]], flat("#3f8f7a", 0.3), 6, x, y + 6.44, z + s);
     ends.push([[x, y + 6.58, z - 0.7], [x, y + 6.58, z + 0.7]]); }
-  for (let i = 0; i < ends.length - 1; i++) for (const k of [0, 1]) { const a = ends[i][k], b = ends[i + 1][k], L = Math.hypot(b[0] - a[0], b[2] - a[2]); ropes.rope(a, b, { sag: 0.012 * L, r: 0.018 }); }
+  for (let i = 0; i < ends.length - 1; i++) for (const k of [0, 1]) { const a = ends[i][k], b = ends[i + 1][k], L = Math.hypot(b[0] - a[0], b[2] - a[2]); ropes.add(a, b, 0.012 * L, 0.02); }
 }
 
 /** the church on the rise behind the town: white clapboard, a steep roof, a square tower with a louvred belfry and an
@@ -873,10 +893,10 @@ function haystack(F: O3, x: number, z: number, s: number) {
 }
 /** corn: a stalk with two leaves and a tassel (rows of them make lines, not dots) */
 const cornGeo = () => once("corn", () => mergeParts([
-  { g: new THREE.CylinderGeometry(0.03, 0.05, 2.2, 4), m: M4(0, 1.1), c: "#6f9a3a" },
-  { g: new THREE.ConeGeometry(0.09, 1.1, 3), m: M4(0.32, 1.25, 0, 0, 0, -1.0, 1, 1, 0.35), c: "#86b048" }, { g: new THREE.ConeGeometry(0.09, 1.0, 3), m: M4(-0.3, 1.6, 0.05, 0, 0.3, 1.05, 1, 1, 0.35), c: "#7aa842" },
-  { g: new THREE.ConeGeometry(0.08, 0.9, 3), m: M4(0.1, 0.8, 0.28, 1.0, 0, 0, 1, 1, 0.35), c: "#86b048" },
-  { g: new THREE.ConeGeometry(0.07, 0.45, 4), m: M4(0, 2.35), c: "#e0c060" }, { g: new THREE.CylinderGeometry(0.06, 0.05, 0.3, 5), m: M4(0.1, 1.3, 0.05, 0, 0, -0.4), c: "#e8d27a" },
+  { g: new THREE.CylinderGeometry(0.03, 0.05, 2.2, 3, 1, true), m: M4(0, 1.1), c: "#6f9a3a" },
+  { g: new THREE.ConeGeometry(0.1, 1.1, 3, 1, true), m: M4(0.32, 1.25, 0, 0, 0, -1.0, 1, 1, 0.35), c: "#86b048" }, { g: new THREE.ConeGeometry(0.1, 1.0, 3, 1, true), m: M4(-0.3, 1.6, 0.05, 0, 0.3, 1.05, 1, 1, 0.35), c: "#7aa842" },
+  { g: new THREE.ConeGeometry(0.09, 0.9, 3, 1, true), m: M4(0.05, 0.9, 0.3, 1.0, 0, 0, 1, 1, 0.35), c: "#86b048" },
+  { g: new THREE.ConeGeometry(0.08, 0.5, 3, 1, true), m: M4(0, 2.4), c: "#e3c25e" },
 ]));
 function farm(F: O3) {
   const out = { wheel: null as THREE.Group | null };
@@ -886,13 +906,13 @@ function farm(F: O3) {
   for (const [x, z, s] of [[112, -204, 0.95], [119, -214, 0.85], [108, -219, 0.8], [124, -200, 0.75]] as V3[]) haystack(F, x, z, s);
   // fences: along the river side of the farm and round the cornfield
   wormFence(F, [52, -342], [52, -160]); wormFence(F, [58, -344], [132, -344]); wormFence(F, [132, -344], [132, -262]); wormFence(F, [58, -262], [132, -262]);
-  // a cart track from the farmhouse to the bank
-  const tr = new THREE.Mesh(new THREE.PlaneGeometry(4, 34), dirtMat()); tr.rotation.set(-Math.PI / 2, 0, 0.2); tr.position.set(56, groundY(56, -176) + 0.06, -176); tr.rotation.order = "YXZ"; tr.rotation.y = Math.PI / 2 - 0.2; tr.receiveShadow = true; F.add(tr);
+  // a cart track from the farmhouse down to the bank, and on to the barn
+  F.add(ribbon([[45, -170], [56, -175], [68, -184]], 1.8)); F.add(ribbon([[78, -194], [84, -214], [88, -230]], 1.8));
   return out;
 }
 function cornfield() {
   const pts: { x: number; y: number; z: number; s: V3; ry: number }[] = [], R = rng(12);
-  for (let z = -338; z < -268; z += 1.5) for (let x = 62; x < 128; x += 0.85) pts.push({ x: x + (R() - 0.5) * 0.2, y: groundY(x, z) - 0.05, z: z + (R() - 0.5) * 0.15, s: [1, 0.85 + R() * 0.3, 1], ry: R() * TAU });
+  for (let z = -338; z < -268; z += 1.9) for (let x = 62; x < 128; x += 0.95) pts.push({ x: x + (R() - 0.5) * 0.2, y: groundY(x, z) - 0.05, z: z + (R() - 0.5) * 0.15, s: [1, 0.85 + R() * 0.3, 1], ry: R() * TAU });
   return instanced(cornGeo(), facet("#ffffff", 0.85), pts, 40);
 }
 

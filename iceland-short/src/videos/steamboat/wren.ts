@@ -101,6 +101,7 @@ const M = {
   lampWarm: () => once("lampW", () => new THREE.MeshStandardMaterial({ color: "#ffe0a0", emissive: new THREE.Color("#ffb040"), emissiveIntensity: 1.3, roughness: 0.3 })),
   skiff: () => once("skiff", () => flatPaint("#2f7a4f", 0.6)),
   bucket: () => once("bucket", () => flatPaint("#d23a2a", 0.5)),
+  whiteDS: () => once("whiteDS", () => { const m = flatPaint("#f4efe4", 0.62); m.side = THREE.DoubleSide; return m; }),
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -633,9 +634,9 @@ function roofGear(B: O) {
     const V = at(B, x, HDT, z, ry);
     box(V, 0.38, 0.06, 0.38, K.ironDk(), 0, 0, 0, 0.01);
     cyl(V, 0.12, 0.13, 0.62, K.white(), 0, 0.06, 0, 18);
-    const el = mesh(new THREE.TorusGeometry(0.18, 0.12, 12, 16, Math.PI / 2), K.white()); el.position.set(0, 0.68, 0.18); el.rotation.y = -Math.PI / 2; el.rotation.z = Math.PI; V.add(el);
-    const mo = lathe(V, [[0.12, 0], [0.15, 0.08], [0.21, 0.16], [0.24, 0.2], [0.22, 0.2]], K.white(), 20, 0, 0.86, 0.18); mo.rotation.x = Math.PI / 2;
-    const inn = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), K.red()); inn.position.set(0, 0.86, 0.32); V.add(inn);
+    const el = mesh(new THREE.TorusGeometry(0.18, 0.12, 12, 16, Math.PI / 2), K.white()); el.position.set(0, 0.68, 0.18); el.rotation.y = Math.PI / 2; V.add(el);
+    const mo = lathe(V, [[0.12, 0], [0.15, 0.08], [0.21, 0.16], [0.25, 0.21]], M.whiteDS(), 20, 0, 0.86, 0.18); mo.rotation.x = Math.PI / 2;
+    const inn = new THREE.Mesh(new THREE.CircleGeometry(0.125, 20), K.red()); inn.position.set(0, 0.86, 0.2); V.add(inn);
     box(V, 0.36, 0.05, 0.05, K.red(), 0, 0.62, 0, 0.01);
   }
   { const C = at(B, -3.05, HDT, -6.9, 0.0); for (const z of [-0.25, 0.25]) box(C, 0.5, 0.16, 0.1, M.oakDk(), 0, 0, z, 0.01);
