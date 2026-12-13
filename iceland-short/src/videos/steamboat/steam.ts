@@ -27,6 +27,7 @@
 // follows the boat), while dir, wind and the puffs' paths are world axes (a rolling or turning boat does not swing its
 // whole plume); space "local" puts everything in the parent's frame (a burst on a boiler placed with a rotation).
 import * as THREE from "three";
+import { inkOutline } from "./kit/ink";
 
 export type V3 = [number, number, number];
 export type Kind = "smoke" | "steam" | "chuff" | "burst" | "blast";
@@ -267,42 +268,82 @@ class Em {
     this.out(si, ox, fy, oz, size, vx * st, fvy * st, vz * st, glow, rot, alpha, h(15), this.o.pull ?? P.pull, lit, shd);
   }
 
-  /** the far explosion: a rising head that opens into a rolling ring cap over a narrowing stem, a dark skirt at the foot */
+  /** the far boiler explosion: an orange flash, then a fat, ragged, low dome of white steam and dark soot (about 1.6
+   *  times wider than tall) leaning downwind, a white spray ring running out over the water, and wreckage on arcs */
   private blast(t: number) {
     const H = this.size, tau = t - this.start, s = this.seed, w = this.wind;
+    this.posDebris(tau);
     if (tau < 0 || tau > this.life) return;
-    const cL = this.cols ? this.cols[0] : PAL.capLit, cS = this.cols ? this.cols[1] : PAL.capShd;
-    const gH = 1 - Math.exp(-tau / 1.9), head = H * 0.8 * gH, headV = ((H * 0.8) / 1.9) * Math.exp(-tau / 1.9);
-    const R = H * (0.04 + 0.3 * sst(0.3, 4.2, tau)), grow = 1 - Math.exp(-tau / 1.6);
-    const fade = (1 - sst(this.life * 0.4, this.life, tau)) * sst(0, 0.12, tau), pull = this.o.pull ?? this.P.pull;
+    const stL = this.cols ? this.cols[0] : PAL.steamLit, stS = this.cols ? this.cols[1] : PAL.steamShd;
+    const fade = (1 - sst(this.life * 0.4, this.life, tau)) * sst(0, 0.05, tau), pull = this.o.pull ?? this.P.pull;
+    const flash = 1 - sst(0.18, 0.32, tau);   // the first 6..8 frames burn orange
     const put = (i: number, x: number, y: number, z: number, size: number, alpha: number, lit: V3, shd: V3, vy: number) => {
-      const dr = tau * (0.25 + (0.75 * Math.max(0, y)) / H);
-      this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, 0, 6.2832 * hsh(s, i, 12) + 0.05 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
+      const dr = tau * (0.2 + (0.8 * Math.max(0, y)) / H);
+      this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, 0, 6.2832 * hsh(s, i, 12) + 0.04 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
     };
-    // the ring cap, rolling outwards over the top
-    const NC = 28;
-    for (let i = 0; i < NC; i++) {
-      const th = (6.2832 * (i + 0.45 * hsh(s, i, 1))) / NC, ps = -0.7 + 2.5 * hsh(s, i, 2) + 0.6 * (1 - Math.exp(-tau / 3));
-      const Rc = R * 0.62, r = R * 0.42 * (0.85 + 0.3 * hsh(s, i, 3)), hor = Rc + r * Math.cos(ps), y = head + r * Math.sin(ps) * 0.85;
-      put(i, Math.cos(th) * hor, y, Math.sin(th) * hor, H * (0.05 + 0.16 * grow) * (0.8 + 0.4 * hsh(s, i, 4)), 1, cL, cS, headV);
+    const g = 1 - Math.exp(-tau / 0.55), Hd = H * (0.06 + 0.5 * g + 0.025 * tau), Wd = Hd * 0.82, lean = 0.28 * Math.min(1, tau / 3);
+    const gv = ((H * 0.5) / 0.55) * Math.exp(-tau / 0.55);
+    // the dome: puffs scattered through a flattened half-ellipsoid, the outer ones on its skin so the edge is lumpy
+    const ND = 46;
+    for (let i = 0; i < ND; i++) {
+      const th = 6.2832 * hsh(s, i, 1), cz = hsh(s, i, 2), el = Math.asin(Math.min(1, 0.12 + 0.88 * cz)), rr = 0.55 + 0.45 * Math.sqrt(hsh(s, i, 3));
+      const x = Math.cos(th) * Math.cos(el) * Wd * rr, z = Math.sin(th) * Math.cos(el) * Wd * rr, y = Math.sin(el) * Hd * rr * 0.9;
+      const soot = hsh(s, i, 5) < 0.42 - 0.25 * (y / Math.max(Hd, 1e-3)) ? 1 : 0;   // more soot low and inside
+      let lit = soot ? PAL.sootLit : stL, shd = soot ? PAL.sootShd : stS;
+      const hot = flash * (1 - 0.6 * rr);
+      if (hot > 0) { lit = mix3(lit, PAL.flashLit, hot); shd = mix3(shd, PAL.flashShd, hot); }
+      const sz = H * (0.13 + 0.1 * hsh(s, i, 4)) * (0.35 + 0.65 * g) * (1 - 0.25 * Math.sin(el));
+      put(i, x + lean * y, y, z, sz, 1 - 0.4 * soot * sst(4, 12, tau), lit, shd, gv * Math.sin(el));
     }
-    // the dome filling the top of the cap
-    for (let i = 0; i < 7; i++) {
-      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = R * 0.45 * Math.sqrt(hsh(s, k, 2));
-      put(k, Math.cos(th) * rr, head + R * 0.32 + R * 0.12 * hsh(s, k, 3), Math.sin(th) * rr, H * (0.06 + 0.15 * grow) * (0.85 + 0.3 * hsh(s, k, 4)), 1, cL, cS, headV);
+    // the flash core at the foot, burning out into soot
+    for (let i = 0; i < 6; i++) {
+      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = Wd * 0.3 * hsh(s, k, 2);
+      const lit = mix3(PAL.sootLit, PAL.flashLit, flash), shd = mix3(PAL.sootShd, PAL.flashShd, flash);
+      put(k, Math.cos(th) * rr, Hd * 0.15, Math.sin(th) * rr, H * 0.2 * (0.4 + 0.6 * g) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.5, 6, tau), lit, shd, 0);
     }
-    // the stem, narrowing upwards, thinning out after the cap has formed
-    const NS = 30;
-    for (let i = 0; i < NS; i++) {
-      const k = 200 + i, f = ((i + 0.5 + 0.5 * (hsh(s, k, 1) - 0.5)) / NS) * 0.92, th = 6.2832 * hsh(s, k, 2), rr = H * (0.025 + 0.035 * (1 - f)) * hsh(s, k, 3);
-      const y = f * head * 0.97, wave = H * 0.02 * Math.sin(f * 7 + 6.28 * hsh(s, 0, 40));
-      const lit = mix3(PAL.stemLit, cL, f * f), shd = mix3(PAL.stemShd, cS, f * 0.6);
-      put(k, Math.cos(th) * rr + wave, y, Math.sin(th) * rr, H * (0.11 + 0.08 * (1 - f)) * (0.4 + 0.6 * grow) * (0.85 + 0.3 * hsh(s, k, 4)), 1 - 0.45 * sst(5, 14, tau), lit, shd, headV * f);
+    // the spray ring: a low white band running out over the water and falling back
+    const rg = 1 - Math.exp(-tau / 0.9), Rr = H * (0.15 + 0.85 * rg), ra = 1 - sst(1.5, 4.5, tau);
+    for (let i = 0; i < 26; i++) {
+      const k = 200 + i, th = (6.2832 * (i + 0.4 * hsh(s, k, 1))) / 26;
+      put(k, Math.cos(th) * Rr, H * 0.015, Math.sin(th) * Rr, H * (0.05 + 0.04 * hsh(s, k, 2)) * (0.5 + 0.5 * rg), ra, stL, stS, 0);
     }
-    // the skirt at the foot: a low grey bank running out along the ground behind the trees, fading early
-    for (let i = 0; i < 16; i++) {
-      const k = 300 + i, th = (6.2832 * (i + 0.5 * hsh(s, k, 1))) / 16, g2 = 1 - Math.exp(-tau / 1.2), rr = H * (0.03 + 0.24 * g2) * (0.75 + 0.35 * hsh(s, k, 2));
-      put(k, Math.cos(th) * rr, H * (0.03 + 0.04 * g2), Math.sin(th) * rr, H * (0.07 + 0.11 * g2) * (0.85 + 0.3 * hsh(s, k, 3)), 1 - sst(5, 14, tau), PAL.baseLit, PAL.baseShd, 0);
+  }
+
+  /** the wreckage of the far blast (kind blast): planks, a bent stack section, paddle buckets, the pilot-house roof */
+  private debris: { m: THREE.Object3D; v: V3; w: V3; p0: V3 }[] = [];
+  private makeDebris() {
+    const H = this.size, k = (H / 100) * 1.7, s = this.seed;
+    const std = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
+    const wood = std("#8a5a36"), woodDk = std("#5e3c26"), iron = std("#2c2a34"), red = std("#b8382c"), white = std("#efe6d6");
+    const add = (o: THREE.Object3D) => { this.group.add(o); return o; };
+    const bx = (x: number, y: number, z: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(x * k, y * k, z * k), m);
+    const parts: THREE.Object3D[] = [];
+    for (let i = 0; i < 6; i++) parts.push(add(bx(5 + 2 * hsh(s, i, 60), 0.5, 1.0, i % 2 ? wood : woodDk)));
+    { const g = new THREE.Group(); const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.8 * k, 0.8 * k, 5 * k, 14), iron); c1.position.y = 2.5 * k; g.add(c1);
+      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.8 * k, 0.8 * k, 3.5 * k, 14), iron); c2.position.set(1.2 * k, 6 * k, 0); c2.rotation.z = -0.6; g.add(c2); parts.push(add(g)); }
+    for (let i = 0; i < 3; i++) parts.push(add(bx(4, 0.4, 1.4, red)));
+    { const g = new THREE.Group(); g.add(bx(6, 0.4, 5, white)); const tr = bx(6.4, 0.5, 0.4, red); tr.position.z = 2.6 * k; g.add(tr); const tr2 = tr.clone(); tr2.position.z = -2.6 * k; g.add(tr2); parts.push(add(g)); }
+    for (let i = 0; i < 2; i++) parts.push(add(bx(3, 3, 0.4, woodDk)));
+    parts.forEach((m, i) => {
+      const th = 6.2832 * ((i + 0.5 * hsh(s, i, 61)) / parts.length), up = 0.55 + 0.35 * hsh(s, i, 62), sp = (H / 100) * (26 + 20 * hsh(s, i, 63));
+      const v: V3 = [Math.cos(th) * Math.sqrt(1 - up * up) * sp, up * sp * 1.3, Math.sin(th) * Math.sqrt(1 - up * up) * sp];
+      const wv: V3 = [(hsh(s, i, 64) - 0.5) * 6, (hsh(s, i, 65) - 0.5) * 6, (hsh(s, i, 66) - 0.5) * 6];
+      m.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = false; me.userData.noInk = true; } });
+      this.debris.push({ m, v, w: wv, p0: [0, H * 0.05, 0] });
+    });
+    // their outlines: the kit's inverted-hull ink, as on the far scenery
+    for (const d of this.debris) inkOutline(d.m, { width: 0.06 * (H / 100), min: 1.6, max: 4 });
+  }
+  private posDebris(tau: number) {
+    if (this.o.kind !== "blast") return;
+    if (!this.debris.length) this.makeDebris();
+    const H = this.size, G = 9.8 * (H / 100), w = this.wind;
+    for (const d of this.debris) {
+      const a = Math.max(0, tau), y = d.p0[1] + d.v[1] * a - 0.5 * G * a * a;
+      d.m.visible = tau > 0.05 && y > -H * 0.02;
+      d.m.position.set(d.p0[0] + d.v[0] * a + w[0] * a * 0.5, y, d.p0[2] + d.v[2] * a + w[2] * a * 0.5);
+      d.m.rotation.set(d.w[0] * a, d.w[1] * a, d.w[2] * a);
+      d.m.position.add(new THREE.Vector3(...this.at[0]));
     }
   }
 
