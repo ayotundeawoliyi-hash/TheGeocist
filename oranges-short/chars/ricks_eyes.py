@@ -372,7 +372,19 @@ RINGS = {"stunned": dict(near=1.118, far=0.985, ratio=0.98, pk=0.28, px=0.26, py
          "nervous": dict(near=1.049, far=0.960, ratio=0.80, pk=0.265, px=0.0, py=0.0, side=0.0312, top=0.0302)}      # 16
 RINGS["wow"] = RINGS["scream"] = RINGS["stunned"]
 
-ONE_BROW_D, ONE_BROW_G, SMIRK_G = 0.125, -0.6, -0.6
+ONE_BROW_D, ONE_BROW_G, SMIRK_G = 0.125, -0.6, -0.25
+# 13's glint: a white dot 0.032 W across, 0.013 W off the oval's centre AWAY from the facing side and 0.024 W over the
+# mark's middle (his: 0.12 ES across at (-0.05, -0.09) ES)
+GLINT = (-0.013, -0.024, 0.016)
+# his laughing eyes (07, 09, 09m): a shallow arch, the centreline 0.155 W wide and 0.039 W high, 0.031 W thick, round
+# ends (09: 0.85 x 0.33 ES with the stroke, 0.144 ES thick, at 0.215 W apart); ours were 0.20 x 0.10 W, 0.042 thick
+ARC_W, ARC_H, ARC_T = 0.155, 0.039, 0.031
+def _arc_eye(cx, cy, W, f, w=ARC_W, h=ARC_H, T=ARC_T):
+    """a closed laughing eye: one arched stroke, its box centred on (cx, cy). Returns (svg, top y)"""
+    hw, y0 = w/2*W, cy + h/2*W
+    d = (f"M {cx-hw:.2f} {y0:.2f} C {cx-hw*0.80:.2f} {y0-h*W*4/3:.2f} {cx+hw*0.80:.2f} {y0-h*W*4/3:.2f} {cx+hw:.2f} {y0:.2f}")
+    return (f'<path d="{d}" stroke="{INK}" stroke-width="{T*W:.2f}" stroke-linecap="round" fill="none"/>',
+            cy - h/2*W - T/2*W)
 def ring_opts(kind):
     return dict(RINGS[kind])
 
@@ -391,7 +403,7 @@ def spec(kind, rest_lid=0.0):
     if kind == "one_brow":   # 08: the NEAR brow up, the far one down flat; the eyes a little wider, looking off the facing side
         return "lid", dict(d=ONE_BROW_D, g=ONE_BROW_G), _B(0.162, -2.0, 0.057, 0.016, 0.029, 0.227), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "smirk":      # 10: the raised near brow sits higher and shorter than 08's
-        return "lid", dict(d=d0, g=SMIRK_G), _B(0.193, -2.0, 0.057, 0.014, 0.0315, 0.211), _B(0.055, -3.0, BROW_T, 0.0)
+        return "lid", dict(d=d0, g=SMIRK_G), _B(0.193, -2.0, 0.057, 0.014, 0.0095, 0.211), _B(0.055, -3.0, BROW_T, 0.0)
     if kind == "suspicious":  return "lid", dict(d=depth_of(max(L, 0.35))), _B(0.167, 0.0), _B(0.17, -10.0)
     if kind == "oh":          return "full", dict(), _B(0.15, 6.0), _B(0.17, 6.0)
     if kind in ("stunned", "wow"):                                   # 02: both brows slid toward the facing side (3/4)
@@ -404,14 +416,16 @@ def spec(kind, rest_lid=0.0):
     if kind in ("angry", "stern"):                                   # 01, 03: half-lid, brows down 12 deg to the nose
         return "lid", dict(d=0.112, g=1.4), _B(0.128, -12.2, dx=0.018, L=0.2129, **STERN), _B(0.186, -12.4, dx=0.015, L=0.2147, **STERN)
     if kind == "yell":        return "lid", dict(d=depth_of(0.45)), _B(0.11, -20.0, **STERN), _B(0.16, -20.0, **STERN)  # the squint
-    if kind == "determined":  return "lid", dict(d=0.125, g=0.25), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)       # 13
+    if kind == "determined":                                         # 13: a white glint in each oval
+        return "lid", dict(d=0.125, g=0.25, glint=GLINT), _B(0.15, -8.0, 0.05), _B(0.18, -8.0, 0.05)
     if kind == "worried":                                            # 14: the near brow higher, 34 / 29 deg
         return "worried", dict(), _B(0.196, 33.8, 0.059, 0.015, 0.001, 0.215), _B(0.155, 28.7, 0.059, 0.015, 0.017, 0.230)
     if kind == "slit":        return "slit", dict(), _B(0.17, -5.2, 0.052, dx=0.021, L=0.2197), _B(0.225, -6.1, 0.052, dx=0.016, L=0.2171)  # 05
     if kind in ("eyes_shut", "smug"):                                # 12, 15
         return "shut", dict(), _B(0.184, -0.6, 0.060, 0.013, 0.018, 0.2375), _B(0.194, 1.1, 0.060, 0.013, 0.027, 0.2375)
-    if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"): return "happy", dict(), _B(0.175, 4.0), _B(0.195, 4.0)
-    if kind == "lol":         return "lol", dict(), _B(0.153, 0.0), _B(0.17, 0.0)
+    if kind == "lol":         return "lol", dict(), _B(0.153, 0.0), _B(0.17, 0.0)          # "> <" (the user's)
+    if kind in ("content", "giggle", "laugh", "big_laugh", "blissful"):   # 07, 09: short arched brows
+        return "happy", dict(), _B(0.172, 2.0, 0.041, 0.022, 0.011, 0.18), _B(0.18, 2.0, 0.041, 0.022, 0.011, 0.18)
     if kind == "smile":       return "lid", dict(d=depth_of(L*0.6)), _B(0.175, 7.0), _B(0.205, 7.0)
     if kind == "happy":       return "plain", dict(), _B(0.155, 5.0), _B(0.175, 5.0)
     if kind == "grin":        return "cheek", dict(), _B(0.16, 3.0), _B(0.18, 3.0)
@@ -419,12 +433,20 @@ def spec(kind, rest_lid=0.0):
 
 def _eye(et, cx, cy, W, f, side, o):
     We = W*EYE
-    if et == "lid":     return _lid_eye(cx, cy, W, f, **o)
+    if et == "lid":
+        if "glint" in o:
+            o = dict(o); gx, gy, gr = o.pop("glint")
+            e, top = _lid_eye(cx, cy, W, f, **o)
+            mdy = OVAL_RY - (o["d"] + LID_T)/2                      # the mark's middle under the eye line
+            ox = cx + f*o.get("g", 1.0)*GAZE_K*LID_LEN*W
+            return e + (f'<circle cx="{ox + f*gx*W:.2f}" cy="{cy + (mdy + gy)*W:.2f}" r="{gr*W:.2f}" '
+                        f'fill="{TEETH}"/>'), top
+        return _lid_eye(cx, cy, W, f, **o)
     if et == "full":    return _full_eye(cx, cy, W, f)
     if et == "worried": return _full_eye(cx, cy, W, f, bar=True)
     if et == "slit":    return _slit_eye(cx, cy, W, f)
     if et == "shut":    return _shut_eye(cx, cy, W, f, **SHUT12)
-    if et == "happy":   return _happy(cx, cy, We), cy - 0.03*We
+    if et == "happy":   return _arc_eye(cx, cy, W, f)
     if et == "lol":     return _chevron(cx, cy, We, side), cy - 0.034*We
     if et == "cheek":   return _cheek_eye(cx, cy, We, 0.33)
     return _lid_eye(cx, cy, W, f, d=2*OVAL_RY, arc=0.0, T=0.0001) if et == "plain" else _oval_eye(cx, cy, We, 0)
@@ -520,11 +542,11 @@ MOUTHS = {
     "giggle":      ("grin", 1.75, 0.55, 0.86),
     "big_laugh":   ("grin", 2.2, 0.66, 0.88),
     "lol":         ("grin", 2.2, 0.66, 0.88),
-    "content":     ("smile15", 1.34, 0.31, 0.97),
-    "blissful":    ("smile15", 1.34, 0.31, 0.97),
-    "smile":       ("smile15", 1.34, 0.31, 0.97),
-    "happy":       ("smile15", 1.34, 0.31, 0.97),
-    "grin":        ("smile15", 1.34, 0.31, 0.97),
+    "content":     ("smile15", 1.34, 0.31, 1.03),    # 15 is caught mid-blink: 0.97 under the closed line
+    "blissful":    ("smile15", 1.34, 0.31, 1.03),    # = 1.03 under the open arcs (the line sits 0.06 lower)
+    "smile":       ("smile15", 1.34, 0.31, 1.0),
+    "happy":       ("smile15", 1.34, 0.31, 1.0),
+    "grin":        ("smile15", 1.34, 0.31, 1.0),
 }
 # his laughing faces draw the closed eyes closer together (07: 0.203 W, 09: 0.22 W apart against 0.272 at rest)
 ES_OF = {"laugh": 0.205, "big_laugh": 0.215, "lol": 0.215, "giggle": 0.22}
@@ -623,7 +645,7 @@ def _teeth_row(xs, top_fn, h_fn, E, gap):
 def _laugh07_svg(cx, cy, E, f, w=2.0, h=0.68):
     """07: a wide lens, the upper lip a thick plum band, one row of four teeth across the middle, a plum band under
     them; the upper lip's line runs on past each corner as a short tick (his crossing lip lines)"""
-    hw = w/2*E
+    hw = w/2*E; cy = cy - 0.10*h*E                                    # the box (0.40 h up, 0.60 down) centred on cy
     top = lambda x: cy - 0.40*h*E*max(0.0, 1 - (x/hw)**2)**0.62     # the lens edges about the corner line
     bot = lambda x: cy + 0.60*h*E*max(0.0, 1 - (x/hw)**2)**0.62
     n = 40; xs = [-hw + 2*hw*i/n for i in range(n + 1)]

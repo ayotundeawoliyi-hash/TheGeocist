@@ -581,22 +581,23 @@ def hood_jacket(jacket="#7b4fc2", jumper="#e3a83b", f=1):
     return draw
 
 def hood_behind(jacket="#7b4fc2"):
-    """the jacket's hood lying behind the neck: a rolled crescent showing 0.06 W above each shoulder beside the chin
-    (drawn after the torso and before the head)"""
+    """the jacket's hood lying down on the back: a rolled collar round the back of the neck that shows 0.06-0.08 W
+    beside the jaw on each side, the dark lining showing as a band along its top (drawn after the torso, before the
+    head, so the head covers its middle)"""
     from make_characters import cloth_tones, ink_ring
     lit, mid, shd = cloth_tones(jacket)
+    lining = mix(shd, "#000000", 0.25)
     def draw(cx, hcy, W, H, s, f):
-        y0 = hcy + 0.44*W                                          # about the shoulder line under the jaw
-        pts = []
-        for i in range(25):                                        # outer edge: a wide shallow arch
-            t = math.pi*i/24
-            pts.append((cx - math.cos(t)*0.40*W, y0 - math.sin(t)*0.20*W))
-        for i in range(25):                                        # inner edge (the neck opening)
-            t = math.pi*(24 - i)/24
-            pts.append((cx - math.cos(t)*0.27*W, y0 + 0.03*W - math.sin(t)*0.10*W))
-        d = poly(pts)
-        out = f'<path d="{d}" fill="{shd}"/>' + ink_ring(pts, 5.0*s, 0.4)
-        lin = [(cx - math.cos(math.pi*i/24)*0.32*W, y0 + 0.01*W - math.sin(math.pi*i/24)*0.14*W) for i in range(25)]
-        out += f'<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in lin) + f'" stroke="#5a3a99" stroke-width="{0.03*W:.1f}" fill="none" opacity="0.8"/>'
+        y0 = hcy + 0.50*W                                          # the base, on the shoulders under the jaw
+        R, Hh = 0.47*W, 0.26*W
+        top = [(cx - math.cos(math.pi*i/30)*R, y0 - math.sin(math.pi*i/30)**0.9*Hh) for i in range(31)]
+        inner = [(cx - math.cos(math.pi*i/30)*0.30*W, y0 + 0.02*W - math.sin(math.pi*i/30)*0.12*W) for i in range(30, -1, -1)]
+        pts = top + inner
+        out = f'<path d="{poly(pts)}" fill="{mid}"/>'
+        # the lining: a dark band just inside the top edge
+        lin = [(cx - math.cos(math.pi*i/30)*(R - 0.045*W), y0 - math.sin(math.pi*i/30)**0.9*(Hh - 0.045*W)) for i in range(31)]
+        out += (f'<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in lin) + f'" stroke="{lining}" '
+                f'stroke-width="{0.05*W:.1f}" fill="none" stroke-linecap="round"/>')
+        out += ink_ring(pts, 5.0*s, 0.4)
         return out
     return draw

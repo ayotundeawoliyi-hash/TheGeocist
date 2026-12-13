@@ -24,8 +24,8 @@ def slipper(ax, ay, f, s, W, col="#4a78c8", tilt=0.0):
     """his dad's slippers (the couch shots): a rounded dome 0.55 W long and 0.30 W tall seen in 3/4, light blue with
     a lighter top, a dark opening where the ankle goes in, an ink outline. Drawn over the ankle at (ax, ay), toe
     toward the facing side f; tilt (radians, + = toe down) follows the foot in a walk"""
-    Lw, Hh = 0.46*W, 0.24*W                           # a little smaller than the couch close-up's (0.55 x 0.30)
-    x0 = ax - f*0.16*Lw                               # the heel sits just behind the ankle
+    Lw, Hh = 0.36*W, 0.19*W                           # on the feet: smaller than the couch close-up's (0.55 x 0.30, near
+    x0 = ax - f*0.22*Lw                               # the camera); the heel sits just behind the ankle
     pts = []
     for i in range(41):                               # the dome: half an ellipse over a flat sole
         t = math.pi*i/40
@@ -298,7 +298,8 @@ def _character(c, ox, oy):
         ta = math.radians(lp["toe_a"] if lp and "toe_a" in lp else (15 if near else 22))
         tl = toe_len*(1.0 if near else 0.86)*s
         tx, ty = ax + f*tl*math.cos(ta), ay + tl*math.sin(ta)
-        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f} L {tx:.1f} {ty:.1f}", s, c.get("leg_w", 9), col))
+        foot = "" if c.get("slippers") else f" L {tx:.1f} {ty:.1f}"     # a slipper replaces the foot tick
+        g.append(stroke(f"M {hx:.1f} {h0y:.1f} Q {qx:.1f} {qy:.1f} {ax:.1f} {ay:.1f}{foot}", s, c.get("leg_w", 9), col))
         if c.get("slippers"):                            # his dad's slippers (pyjamas at night)
             g.append(slipper(ax, ay, f, s, W, c["slippers"], ta if lp else 0.0))
         if near and c.get("leg_shine", True):

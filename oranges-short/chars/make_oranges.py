@@ -233,6 +233,11 @@ def night_cap(color="#4f7fd0", cuff="#f4f1ea", pom="#f4f1ea"):
         return out
     return draw
 
+def _his(svg, base):
+    """his inner lines: pocket outlines, flaps, collars and plackets in the garment's own dark shade, never black
+    (0.010-0.015 W)"""
+    return svg.replace(f'stroke="{INK}"', f'stroke="{C.shade_line(base)}"')
+
 def flannel(base, f, check="#2a1a1e"):
     """a flannel work jacket: wide dark check bands (a few broad stripes, no dots), a collar, button line, two flap pockets"""
     def draw(cx, t, w, h, s):
@@ -246,7 +251,7 @@ def flannel(base, f, check="#2a1a1e"):
             out += C.pocket(cx + side*w*0.30 - w*0.09, t + h*0.30, w*0.18, h*0.14, base, s, True, mix(base, INK, 0.5))
         out += C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.14:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.5*s, "#e8dcc4", s, holes=False)
-        return out
+        return _his(out, base)
     return draw
 
 def denim(base, f):
@@ -257,10 +262,10 @@ def denim(base, f):
         for side in (-1, 1):
             out += f'<path d="M {cx+side*3*s:.1f} {t+4*s:.1f} L {cx+side*w*0.24:.1f} {t-4*s:.1f} L {cx+side*w*0.15:.1f} {t+h*0.18:.1f} Z" fill="{mix(base, INK, 0.2)}" {C._ol(s, 2.2)}/>'
             out += C.pocket(cx + side*w*0.32 - w*0.09, t + h*0.26, w*0.18, h*0.13, base, s, True, C.GOLD)
-            out += C.stitch(f"M {cx+side*w*0.14:.1f} {t+h*0.20:.1f} L {cx+side*w*0.18:.1f} {t+h*1.05:.1f}", s, stitch, 1.6)
-        out += C.stitch(f"M {cx-w:.1f} {t+h*0.80:.1f} L {cx+w:.1f} {t+h*0.80:.1f}", s, stitch, 1.6)
+            out += C._line(f"M {cx+side*w*0.14:.1f} {t+h*0.20:.1f} L {cx+side*w*0.18:.1f} {t+h*1.05:.1f}", s, stitch, 1.6, 0.7)
+        out += C._line(f"M {cx-w:.1f} {t+h*0.80:.1f} L {cx+w:.1f} {t+h*0.80:.1f}", s, stitch, 1.6, 0.7)
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.5*s, C.GOLD, s, holes=False)
-        return out
+        return _his(out, base)
     return draw
 
 def pajamas(base, f, stripe="#f4f1ea"):
@@ -272,7 +277,7 @@ def pajamas(base, f, stripe="#f4f1ea"):
         for side in (-1, 1):
             out += f'<path d="M {cx+side*3*s:.1f} {t+4*s:.1f} L {cx+side*w*0.20:.1f} {t-4*s:.1f} L {cx+side*w*0.12:.1f} {t+h*0.16:.1f} Z" fill="{base}" stroke="{stripe}" stroke-width="{4*s:.1f}"/>'
         for i in range(3): out += C.button(cx + f*w*0.02, t + h*(0.30 + 0.2*i), 5.0*s, stripe, s, holes=False)
-        return out
+        return _his(out, base)
     return draw
 
 def puffer(base, f):
@@ -283,14 +288,14 @@ def puffer(base, f):
             out += C._line(f"M {cx-w:.1f} {t+k*h*0.19:.1f} Q {cx:.1f} {t+k*h*0.19+8*s:.1f} {cx+w:.1f} {t+k*h*0.19:.1f}", s, mix(base, INK, 0.35), 3.0, 0.7)
         out += f'<path d="M {cx-w*0.30:.1f} {t-8*s:.1f} L {cx+w*0.30:.1f} {t-8*s:.1f} L {cx+w*0.26:.1f} {t+h*0.10:.1f} L {cx-w*0.26:.1f} {t+h*0.10:.1f} Z" fill="{mix(base, INK, 0.12)}" {C._ol(s, 2.2)}/>'
         out += C._line(f"M {cx+f*w*0.02:.1f} {t-6*s:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, "#c9ced6", 3.2, 0.9)
-        return out
+        return _his(out, base)
     return draw
 
 def parka(base, f, scarf="#d8423a"):
     """a winter parka with a thick knitted scarf wrapped at the neck, its end hanging down the front"""
     def draw(cx, t, w, h, s):
         out = C._line(f"M {cx+f*w*0.02:.1f} {t+h*0.16:.1f} L {cx+f*w*0.02:.1f} {t+h*1.05:.1f}", s, mix(base, INK, 0.45), 2.4, 0.7)
-        out += C.pocket(cx - f*w*0.34 - w*0.10, t + h*0.62, w*0.20, h*0.16, base, s, True, None)
+        out += _his(C.pocket(cx - f*w*0.34 - w*0.10, t + h*0.62, w*0.20, h*0.16, base, s, True, None), base)
         sc = M.catmull([(cx - w*0.46, t - 10*s), (cx, t + h*0.10), (cx + w*0.46, t - 10*s), (cx + w*0.42, t + h*0.08), (cx, t + h*0.20), (cx - w*0.42, t + h*0.08)], 8)
         out += f'<path d="{poly(sc)}" fill="{scarf}"/>' + ink_ring(sc, 5*s, 0.35)
         x0 = cx + f*w*0.18
