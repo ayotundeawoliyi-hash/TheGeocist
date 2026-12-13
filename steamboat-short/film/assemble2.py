@@ -1,3 +1,4 @@
+import math
 # v2 assembly: dissolves between shots (one hard cut), Rick-style captions, voice + Funkorama bed + small SFX, 1080p and 4K.
 import json, os, re, subprocess, wave
 import numpy as np
@@ -24,7 +25,7 @@ def caption(im, t):
     age = (t - c[0] + 0.06) * 30; sc = 0.88 + 0.12 * (age / 3) + 0.04 * np.sin(age / 3 * np.pi) if age < 3 else 1.0
     size = int(round(78 * sc)); f = fonts.setdefault(size, ImageFont.truetype(FONT, size))
     lay = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    bb = d.textbbox((0, 0), c[2], font=f, stroke_width=8); x = (1080 - (bb[2] - bb[0])) / 2 - bb[0]; y = 1545 - (bb[3] - bb[1]) / 2 - bb[1]
+    bb = d.textbbox((0, 0), c[2], font=f, stroke_width=8); x = (1080 - (bb[2] - bb[0])) / 2 - bb[0]; y = 1350 - (bb[3] - bb[1]) / 2 - bb[1]
     sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).text((x + 4, y + 6), c[2], font=f, fill=(0, 0, 0, 115), stroke_width=8, stroke_fill=(0, 0, 0, 115))
     lay = Image.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)), lay); d = ImageDraw.Draw(lay)
     d.text((x, y), c[2], font=f, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 0, 0, 255))
@@ -38,9 +39,17 @@ def frame(n):
         tp = V2 + f"tail/f{n:05d}.jpg"
         if os.path.exists(tp): im = Image.blend(Image.open(tp).convert("RGB"), im, (d + 1) / (s["tail"] + 1))
     return im
+def boom_fx(im, n, f0=1992):
+    """the Queen's boiler blows (66.4 s): a white flash and a hard camera shake dying away, Rick-style"""
+    d = n - f0
+    if not 0 <= d < 26: return im
+    A = 30 * math.exp(-d / 7); dx, dy = int(A * math.sin(d * 2.7)), int(A * math.cos(d * 3.9))
+    im = im.resize((1134, 2016)).crop((27 + dx, 48 + dy, 27 + dx + 1080, 48 + dy + 1920))
+    if d < 5: im = Image.blend(im, Image.new("RGB", im.size, (255, 250, 230)), [0.9, 0.6, 0.35, 0.18, 0.07][d])
+    return im
 for n in range(N):
     fn = OUT + f"f{n:05d}.jpg"
-    caption(frame(n), n / 30).save(fn, quality=94)
+    caption(boom_fx(frame(n), n), n / 30).save(fn, quality=94)
 print("frames", N)
 # ---- sound: voice, Funkorama bed under it, small SFX at the story beats
 SR = 48000; T = N / 30 + 0.3; L = int(SR * T)
@@ -59,7 +68,7 @@ def whoosh(d): n = int(d * SR); x = lp(rng.standard_normal(n), 14); return x * n
 sfx = np.zeros(L)
 def put(x, t):
     a = int(t * SR); b = min(L, a + len(x)); sfx[a:b] += x[:b - a]
-put(drill(2.6), 0.15); put(whistle(0.9), 4.45); put(clink(0.6), 9.9); put(clink(0.6), 11.3)
+put(drill(2.6), 0.15); put(whistle(0.9), 4.45); put(whistle(1.1), 34.85); put(clink(0.6), 9.9); put(clink(0.6), 11.3)
 for t, d in [(29.3, 2.8), (38.2, 1.6), (59.0, 3.2)]: put(hiss(d), t)
 put(boom(2.4), 66.4)
 for s in shots[1:]:

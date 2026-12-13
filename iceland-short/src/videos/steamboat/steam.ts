@@ -277,7 +277,7 @@ class Em {
     if (tau < 0 || tau > this.life) return;
     const stL = this.cols ? this.cols[0] : PAL.steamLit, stS = this.cols ? this.cols[1] : PAL.steamShd;
     const fade = (1 - sst(this.life * 0.4, this.life, tau)) * sst(0, 0.05, tau), pull = this.o.pull ?? this.P.pull;
-    const flash = 1 - sst(0.2, 0.36, tau);   // the first 6..8 frames burn orange
+    const flash = 1 - sst(0.55, 1.5, tau);   // a cartoon fireball: the first ~0.6 s burn orange, dying into soot by 1.5 s
     const put = (i: number, x: number, y: number, z: number, size: number, alpha: number, lit: V3, shd: V3, vy: number, glow = 0) => {
       const dr = tau * (0.2 + (0.8 * Math.max(0, y)) / H);
       this.out(0, x + w[0] * dr, y + w[1] * dr, z + w[2] * dr, size, 0, vy * 0.03, 0, glow, 6.2832 * hsh(s, i, 12) + 0.04 * tau, alpha * fade, hsh(s, i, 15), pull, lit, shd);
@@ -294,7 +294,7 @@ class Em {
       const rr = inner ? 0.45 : 0.86 + 0.2 * hsh(s, i, 3);
       const x = Math.cos(th) * Math.cos(el) * Wd * rr, z = Math.sin(th) * Math.cos(el) * Wd * rr, y = Math.sin(el) * Hd * rr * 0.92;
       const yr = y / Math.max(Hd, 1e-3), front = Math.sin(th) > -0.2 && Math.cos(th) < 0.55;
-      const soot = (front && yr < 0.42) || (inner && yr < 0.3) ? 1 : 0;
+      const soot = yr < 0.5 || (front && yr < 0.62) || inner ? 1 : 0;   // one dark band of soot round the lower dome, white steam on top
       let lit = soot ? PAL.sootLit : stL, shd = soot ? PAL.sootShd : stS;
       const hot = flash * (inner ? 1 : 1 - 0.25 * yr);
       if (hot > 0) { lit = mix3(lit, PAL.flashLit, hot); shd = mix3(shd, PAL.flashShd, hot); }
@@ -303,10 +303,10 @@ class Em {
     }
     // the flash core at the foot: a fireball in the first frames, burning out into soot
     const fg = 1 - Math.exp(-tau / 0.1);
-    for (let i = 0; i < 7; i++) {
-      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = H * 0.12 * fg * hsh(s, k, 2);
+    for (let i = 0; i < 16; i++) {
+      const k = 100 + i, th = 6.2832 * hsh(s, k, 1), rr = H * 0.2 * fg * hsh(s, k, 2);
       const lit = mix3(PAL.sootLit, PAL.flashLit, flash), shd = mix3(PAL.sootShd, PAL.flashShd, flash);
-      put(k, Math.cos(th) * rr, H * (0.04 + 0.1 * fg * hsh(s, k, 5)), Math.sin(th) * rr + H * 0.05, H * (0.12 + 0.12 * fg) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.0, 4, tau), lit, shd, 0, 0.8 * flash);
+      put(k, Math.cos(th) * rr, H * (0.06 + 0.28 * fg * hsh(s, k, 5)), Math.sin(th) * rr + H * 0.08, H * (0.16 + 0.2 * fg) * (0.8 + 0.4 * hsh(s, k, 3)), 1 - sst(1.4, 4, tau), lit, shd, 0, 1.0 * flash);
     }
     // the spray ring: a low, continuous white band of overlapping puffs running out over the water and falling back
     const rg = 1 - Math.exp(-tau / 0.9), Rr = H * (0.12 + 0.55 * rg), ra = 1 - sst(1.8, 5, tau);

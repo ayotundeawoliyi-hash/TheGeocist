@@ -17,8 +17,8 @@ S = [
  (4.30, 9.30, R, (40,34,70,8,0,-10,50), (26,16,44,10,3,0,50), [C(EN, [(0, "plug", "smile")]), C(RV, [(0, "cross", "smirk")])]),
  (9.30, 14.05, "vault", (0.9,0.42,-1.2,-0.35,1.5,-5.8,60), (0.5,0.7,-2.2,-0.2,1.45,-5.8,56), [C(VM, [(0, "contract", "smile"), (11.6, "point", "smirk")])]),
  (14.05, 17.70, R, (-4.6,2.3,6.4,-0.8,1.9,3,44), (-3.4,2.2,5.4,-0.8,1.9,3,40), [C(EN, [(0, "plug", "smile"), (16.3, "plug", "smirk")], walk=(14.05, 15.4, (-3.0, 0.75, 3.4), EN)), C(PO, [(0, "hips", "stern")])]),
- (17.70, 19.50, R, (-4.0,2.6,7.6,-2.1,2.25,4.3,32), (-3.5,2.55,6.8,-2.1,2.25,4.3,30), [C(OD, [(0, "hips", "suspicious"), (18.4, "hips", "angry")]), C(EN, [(0, "plug", "worried")])]),
- (19.50, 21.30, R, (-3.6,2.55,7.0,-2.1,2.25,4.3,30), (-3.2,2.5,6.3,-2.1,2.25,4.3,28), [C(OD, [(0, "point_l", "angry", 1)], talk=[(19.64, 20.90, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
+ (17.70, 19.50, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "suspicious"), (18.4, "hips", "angry", (18.5, 19.4))]), C(EN, [(0, "plug", "worried")])]),
+ (19.50, 21.30, R, (-3.6,2.55,7.0,-2.1,2.0,4.3,30), (-3.2,2.5,6.3,-2.1,2.0,4.3,28), [C(OD, [(0, "point_l", "angry", 1)], talk=[(19.64, 20.90, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
  (21.30, 22.75, R, (-3.0,2.4,6.3,-0.8,1.9,3,42), (-2.6,2.3,5.6,-0.8,1.9,3,42), [C(EN, [(0, "cross", "smirk")]), C(OD, [(0, "point_l", "angry", 1)])]),
  (22.75, 25.10, R, (44,4,14,20,7,0,50), (40,4.5,8,20,7,0,50), [C(RV, [(0, "cross", "smirk")]), C(S1, [(0, "shovel", "neutral")]), C(S2, [(0, "shovel", "neutral")])]),
  (25.10, 26.60, R+"glow=0.3", (20,2.2,13,20,1.4,6,50), (20,2.0,11.5,20,1.4,6,48), [C(S1, [(0, "shovel", "smile")]), C(S2, [(0, "shovel", "smile")])]),
@@ -26,14 +26,14 @@ S = [
  (28.30, 33.90, R+"stop=29.3", (-3.6,2.9,8.2,0,1.9,2,50), (-2.8,2.6,6.8,0,2.0,2,48), [C(EN, [(0, "plug", "worried"), (29.35, "both_up", "alarmed"), (31.6, "plug", "worried")]), C(PO, [(0, "hips", "stern"), (29.6, "hips", "alarmed")])]),
  (33.90, 35.80, "town", (-5,5,300,-30,3,268,55), (-9,4.5,292,-30,3,268,55), [C(TE, [(0, "plug", "unimpressed")]), C(TM, [(0, "contract", "smile")])]),
  (35.80, 40.00, R+"stop=38.2", (-24,3,8,10,5,0,55), (-22,3,-2,10,5,0,55), [C(EN, [(0, "plug", "suspicious"), (38.3, "both_up", "alarmed")]), C(PO, [(0, "hips", "stern")])]),
- (40.00, 43.40, R, (-4.0,2.6,7.6,-2.1,2.25,4.3,32), (-3.5,2.55,6.8,-2.1,2.25,4.3,30), [C(OD, [(0, "hips", "big_laugh"), (41.4, "point_l", "smirk")], talk=[(41.52, 42.88, "talk_one_brow")]), C(EN, [(0, "plug", "worried")])]),
+ (40.00, 43.40, R, (-4.0,2.6,7.6,-2.1,2.0,4.3,32), (-3.5,2.55,6.8,-2.1,2.0,4.3,30), [C(OD, [(0, "hips", "angry", (40.1, 40.9)), (41.4, "point_l", "angry", 1)], talk=[(41.52, 42.88, "talk_angry")]), C(EN, [(0, "plug", "worried")])]),
  (43.40, 46.20, R+"glow=0.6", (12,8,14,17.5,6.5,4.5,42), (13,7.5,11,17.5,6.3,4.5,40), [C(RV, [(0, "cross", "smirk")], walk=(43.4, 45.0, (16.0, 4.0, 5.0), RV)), C(S1, [(0, "shovel", "smile")]), C(S2, [(0, "shovel", "smile")])]),
  (46.20, 49.30, R+"glow=0.7", (20.6,2.0,12.5,20,1.4,6,52), (20.3,1.9,11,20,1.4,6,50), [C(S1, [(0, "shovel", "content")]), C(S2, [(0, "shovel", "content"), (47.6, "wave", "smile")])]),
  (49.30, 52.40, R+"glow=1", (20,2.6,12.5,20,1.6,5.8,40), (20,2.3,10.8,20,1.57,5.8,34), [C(S1, [(0, "shovel", "content")]), C(S2, [(0, "shovel", "content")])]),
  (52.40, 55.40, R+"glow=1", (19.4,1.7,12.4,20.3,1.5,5.8,44), (19.7,1.65,11.2,20.3,1.5,5.8,40), [C(S1, [(0, "shovel", "oh")]), C(S2, [(0, "shovel", "worried")])]),
  (55.40, 58.60, R+"glow=1", (-16,6,42,10,4,0,50), (-12,5,34,10,4,0,50), [C(EN, [(0, "plug", "stern")]), C(RV, [(0, "cross", "smirk")])]),
  (58.60, 63.10, R+"stop=59.0|glow=1", (-3.6,2.9,8.2,0,1.9,2,50), (-6,4.3,12,0,2.8,0,55), [C(EN, [(0, "plug", "stern"), (58.75, "both_up", "alarmed"), (61.4, "shrug", "worried")]), C(PO, [(0, "hips", "alarmed")])]),
- (63.10, 67.30, R+"stop=0|qz=140|glow=1|quiet=1|blast=66.4", (-2,4,10,18,8,140,50), (-1.5,4,12,18,10,140,46), []),
+ (63.10, 67.30, R+"stop=0|qz=140|glow=1|quiet=1|blast=66.4", (-2,4,10,18,8,150,46), (-1.5,4,12,18,9,156,26), []),
  (67.30, 71.10, "vault", (-0.8,1.2,7.0,0.45,1.85,-1.0,56), (-0.5,1.3,5.6,0.3,1.7,-1.5,52), [C(VM, [(0, "contract", "smile")]), C(VE, [(0, "plug", "smile"), (69.6, "wave", "smile")], walk=(67.3, 68.9, (-1.4, 0.0, 1.25), VE))]),
  (71.10, 73.00, R+"wreck=1", (-14,6,30,14,2,0,52), (-12,5.5,26,14,2,0,52), [C(EN, [(0, "plug", "smirk")]), C(PO, [(0, "hips", "smile")])]),
 ]
@@ -73,7 +73,9 @@ for i, sh in enumerate(S):
         if blocks(c0, pos, mains) or blocks(c1, pos, mains): continue
         keys = wav(a, b, face) if pose == "wave" else [(0, pose, face)]
         w = (a + 0.2, min(b, a + 2.2), XWALK[(cid, base)], pos) if (cid, base) in XWALK else None
-        cast.append(C(pos, keys, walk=w, cid=cid))
+        if base == "town":   # "People call it the Teakettle": the whole wharf points at the little boat and shakes with laughter
+            keys = [(a + j * 0.133, "point", "big_laugh" if j % 2 == 0 else "content") for j in range(int((b - a) / 0.133) + 2)]
+        cc = C(pos, keys, walk=w, cid=cid, flip=(cid == "x3")); cc["laugh"] = base == "town"; cast.append(cc)
 CID = {EN: "eng", PO: "owner", OD: "owner", RV: "rival", S1: "stoker1", S2: "stoker2", TE: "eng", TM: "miner", VM: "miner", VE: "eng"}
 FACE = {"x1": 1, "x2": 1, "x3": -1, "x4": -1, "x5": 1, "eng": 1, "owner": -1, "rival": -1, "stoker1": 1, "stoker2": 1, "miner": 1}
 def walk_flip(cid, w, cam):
@@ -96,11 +98,12 @@ def mouth(f):
     return 2 if a > 0.8 else 1
 os.makedirs(SP + "sbweb/cards/a", exist_ok=True)
 made, geo = set(), {}
-def img(cid, pose, face, p=0):
-    name = f"{cid}.{pose}.{face}{'.p' if p else ''}"
+def img(cid, pose, face, p=0, puff=None):
+    sfx = "" if not p else ".p" if p >= 1 else f".p{int(p * 100)}"
+    name = f"{cid}.{pose}.{face}{sfx}{'' if puff is None else f'.f{puff}'}"
     if name not in made:
         fn = SP + f"sbweb/cards/a/{name}.png"
-        if not os.path.exists(fn): composite(cid, pose, face, flush=1.0 if p else None).save(fn)
+        if not os.path.exists(fn): composite(cid, pose, face, flush=p if p else None, puff=puff).save(fn)
         made.add(name)
     return f"cards/a/{name}.png"
 def dims(cid):
@@ -120,6 +123,8 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
             t = f / FPS
             key = [kk for kk in c["keys"] if kk[0] <= t or kk is c["keys"][0]][-1]
             pose, face, pur = key[1], key[2], (key[3] if len(key) > 3 else 0)
+            if isinstance(pur, tuple): pur = math.ceil(max(0.0, min(1.0, (t - pur[0]) / (pur[1] - pur[0]))) * 5) / 5   # the flush climbs in fifths
+            if pose == "shovel" and i != 17: pose = f"shovel{(f // 4 + 3 * k) % 6}"                                     # shovelling coal, out of step
             x, y, z = c["pos"]; fl = walk_flip(cid, c["walk"], c0) if c["walk"] else c["flip"]
             w = c["walk"]
             if w and t < w[1]:
@@ -128,6 +133,9 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
                 cyc = WALK[cid]; pose = cyc[(f // 4) % len(cyc)]; y += 0.035 * abs(math.sin(math.pi * f / 8))
             else:
                 y += 0.012 * math.sin(2 * math.pi * t / 1.7 + k * 1.3)          # idle breathing bob
+                if c.get("laugh"): y += 0.035 * abs(math.sin(math.pi * f / 5))      # bouncing with laughter
+            if pose == "drill":                                                 # cranking: the brace spins, he shakes with it
+                pose = f"drill{(f // 2) % 6}"; y += 0.01 * math.sin(f * 2.3); x += 0.006 * math.sin(f * 3.1)
             tk = next((tt for tt in c["talk"] if tt[0] <= t < tt[1]), None)
             if tk: face = f"{tk[2]}_{mouth(f)}"
             else:
@@ -135,8 +143,8 @@ for i, (a, b, sc, c0, c1, cast) in enumerate(S):
                 if ph < 4 and not (w and t < w[1]):
                     bf = f"blink_{face}" if have(cid, f"blink_{face}", pur) else "blink"
                     if have(cid, bf, pur): face = bf
-            if not have(cid, face, pur): face = "neutral"
-            idx.append(u(img(cid, pose, face, pur))); pos.append([round(x, 4), round(y, 4), round(z, 4)]); flip.append(1 if fl else 0)
+            if not have(cid, face, pur) or (0 < pur < 1 and not have(cid, face)): face = "neutral"
+            idx.append(u(img(cid, pose, face, pur, (f // 2) % 12 if pur >= 1 and cid == "owner" else None))); pos.append([round(x, 4), round(y, 4), round(z, 4)]); flip.append(1 if fl else 0)
         cards.append(dict(urls=urls, h=round(h, 4), sole=round(sole, 4), f0=f0, idx=idx, pos=pos, flip=flip))
     json.dump(dict(cards=cards), open(SP + f"sbweb/cards/anim_{i}.json", "w"))
     shots.append(dict(i=i, scene=sc.rstrip("|") + ("|" if sc.rstrip("|") != sc.split("|")[0] or "|" in sc.rstrip("|") else "|") + f"t0={a:.3f}|anim={i}", f0=f0, f1=f1, tail=TAIL, hard=i in HARD, c0=c0, c1=c1))

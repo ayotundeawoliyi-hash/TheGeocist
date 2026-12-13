@@ -90,7 +90,12 @@ async function build(name: string, ctx: Ctx) {
     const qz = num(o, "qz", 0), wreck = o.wreck === "1";
     const q = ironQueen({ glow: num(o, "glow", 0.35), wreck }); q.position.set(QX, 0, qz); ctx.R.add(q);
     if (!wreck && o.quiet !== "1") QUEEN_MARK.stackTops.forEach((p, i) => emitter(q, { kind: "smoke", at: p, wind: WIND, seed: 11 + i, size: 1.3, dark: 1 }));
-    if (o.blast) emitter(ctx.R, { kind: "blast", at: [QX, 2, qz + 4], start: +o.blast, size: 45, seed: 9 });
+    // the blast goes off where the Queen is by then; she stops dead, and once the fireball hides her she is the wreck
+    const bt = o.blast ? +o.blast : 1e9, T0 = num(o, "t0", 0), ST = num(o, "stop", 1e9);
+    const qrun = (t: number) => (wreck ? 0 : V * 1.04) * (Math.min(t, bt) - T0);
+    const bz = qz + 4 + qrun(bt) - (sailed(bt, ST) - sailed(T0, ST));
+    let wq: THREE.Object3D | null = null;
+    if (o.blast) { emitter(ctx.R, { kind: "blast", at: [QX, 2, bz], start: bt, size: 60, seed: 9 }); wq = ironQueen({ glow: 0, wreck: true }); wq.visible = false; ctx.R.add(wq); }
     if (wreck) QUEEN_MARK.stackTops.forEach((p, i) => emitter(q, { kind: "smoke", at: [p[0], 3, p[2]], wind: WIND, seed: 31 + i, size: 1.0, dark: 0.6, rate: 3 }));
     const qs = queenSea(QX, qz, wreck ? 0.2 : 2.4);
     card(ctx, o.eng, add(WREN_MARK.eng, 0, dy));
@@ -107,7 +112,8 @@ async function build(name: string, ctx: Ctx) {
     const wrest = new THREE.Matrix4().makeTranslation(0, LIFT, 0).invert(), qrest = new THREE.Matrix4().makeTranslation(QX, 0, qz).invert();
     ctx.river.sea.drift = (t) => [0, CURRENT * t - sailed(t, stop)];
     ctx.onFrame((cam, t) => {
-      const dw = sailed(t, stop) - sailed(t0, stop), dq = vq * (t - t0) - dw;
+      const dw = sailed(t, stop) - sailed(t0, stop), dq = qrun(t) - dw;
+      if (wq) { const gone = t > bt + 0.3; q.visible = !gone; wq.visible = gone; wq.position.set(QX, 0, qz + dq); }
       W.group.position.z = -dw;
       qr.z = qz + dq; ride(q, qr, t, 2.1, wreck ? 0.4 : 0.8); ride(B, wr, t, 0.3, 1);
       qfoam.forEach((f, j) => { f.a[1] = qs.foam[j].a[1] + dq; f.b[1] = qs.foam[j].b[1] + dq; }); qw.c[1] = qs.wake.c[1] + dq; qw.vel = Math.max(0.3, vq - CURRENT);

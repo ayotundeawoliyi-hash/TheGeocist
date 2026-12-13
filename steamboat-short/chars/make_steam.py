@@ -35,9 +35,16 @@ R.SMIRK_STYLE = "rail"     # and its smirk: one short tapered stroke rising to t
 for _k in ("stern", "angry", "rage"):
     if _k not in R.TALK_KINDS: R.TALK_KINDS.append(_k)
 
+SHOVEL_ARMS = [(((0.46, 0.50), (0.05, 0.55)), ((0.58, 0.62), (0.66, 0.88))), (((0.46, 0.45), (0.08, 0.45)), ((0.60, 0.55), (0.72, 0.66))),
+               (((0.44, 0.38), (0.12, 0.34)), ((0.62, 0.40), (0.80, 0.40))), (((0.42, 0.32), (0.18, 0.26)), ((0.62, 0.28), (0.86, 0.18))),
+               (((0.44, 0.40), (0.12, 0.40)), ((0.60, 0.48), (0.76, 0.55))), (((0.46, 0.48), (0.06, 0.52)), ((0.58, 0.60), (0.68, 0.82)))]
+
+
 # ---------------- poses (left arm, right arm) in screen sides; right-facing figures reach with the right arm ----------------
 MO.POSE.update({
     "drill":   (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))),     # brace drill held level, bit forward (faces right)
+    **{f"shovel{k}": SHOVEL_ARMS[k] for k in range(6)},
+    **{f"drill{k}": (((0.46, 0.50), (0.18, 0.40)), ((0.60, 0.46), (0.74, 0.44))) for k in range(6)},
     "plug":    (DOWN, ((0.66, 0.12), (0.80, -0.20))),                              # the little plug held up beside the head (faces right)
     "shovel":  (((0.46, 0.52), (0.10, 0.44)), ((0.56, 0.58), (0.66, 0.78))),      # shovel of coal, blade low and forward (faces right)
     "contract": (((0.62, 0.40), (0.88, 0.30)), DOWN),                             # paper held out to the left (faces left)
@@ -196,21 +203,46 @@ def lineup(path, chars):
     import cairosvg; cairosvg.svg2png(bytestring=svg.encode(), write_to=path, output_width=1800)
 
 # ---------------- props in the hands ----------------
+DRILL_PH = None   # crank phase 0..5 for the spinning drill frames (drill0..drill5); None = the still drill
+
 def drill_svg(hl, hr, s, f):
     """a hand brace: a round wooden knob at the back hand, a steel crank bent round the front hand, the chuck and a
-    long bit pointing forward"""
+    long bit pointing forward. Spinning (DRILL_PH set): the crank swings round (its bend rises and falls), the bit's
+    twist marks run forward, white motion arcs sweep round the crank and curly shavings fly off the bit's tip."""
     (x0, y0), (x1, y1) = hl, hr
     steel, dk, wood = "#b4bac2", "#6c7279", "#9c6634"
+    ph = None if DRILL_PH is None else DRILL_PH * math.pi / 3
+    off = 34 * (math.cos(ph) if ph is not None else 1.0)
+    back = ph is not None and math.sin(ph) < 0
     tip = (x1 + f*120*s, y1 - 4*s); chuck = (x1 + f*52*s, y1 - 2*s)
-    bend = [(x0, y0), (x0 + f*30*s, y0 - 2*s), (x0 + f*40*s, y0 + 34*s), (x1 - f*8*s, y1 + 34*s), (x1, y1), chuck]
+    bend = [(x0, y0), (x0 + f*30*s, y0 - 2*s), (x0 + f*40*s, y0 + off*s), (x1 - f*8*s, y1 + off*s), (x1, y1), chuck]
     d = "M " + " L ".join(f"{px:.1f} {py:.1f}" for px, py in bend)
-    out = f'<path d="{d}" stroke="{INK}" stroke-width="{13*s:.1f}" fill="none" stroke-linejoin="round"/>'
+    grip = f'<ellipse cx="{x1 - f*2*s:.1f}" cy="{y1 + off*s:.1f}" rx="{9*s:.1f}" ry="{max(5, 12*abs(math.cos(ph)) if ph is not None else 12)*s:.1f}" fill="{mix(wood, INK, 0.25) if back else wood}" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
+    out = ""
+    if ph is not None:      # motion arcs round the crank, a third of a turn each, sweeping with the phase
+        cx, cy, rx, ry = (x0 + x1) / 2 + f*16*s, (y0 + y1) / 2 + 4*s, 46*s, 40*s
+        for k in range(2):
+            a0 = ph + k * math.pi
+            pts = [(cx + rx*math.sin(a0 + u*0.18), cy + ry*math.cos(a0 + u*0.18)) for u in range(9)]
+            dd = "M " + " L ".join(f"{a:.1f} {b:.1f}" for a, b in pts)
+            out += f'<path d="{dd}" stroke="{INK}" stroke-width="{8*s:.1f}" fill="none" stroke-linecap="round" opacity="0.55"/>'
+            out += f'<path d="{dd}" stroke="#ffffff" stroke-width="{4.5*s:.1f}" fill="none" stroke-linecap="round"/>'
+    if back: out += grip
+    out += f'<path d="{d}" stroke="{INK}" stroke-width="{13*s:.1f}" fill="none" stroke-linejoin="round"/>'
     out += f'<path d="{d}" stroke="{steel}" stroke-width="{7*s:.1f}" fill="none" stroke-linejoin="round"/>'
     out += f'<path d="M {chuck[0]:.1f} {chuck[1]:.1f} L {tip[0]:.1f} {tip[1]:.1f}" stroke="{INK}" stroke-width="{8*s:.1f}" fill="none" stroke-linecap="round"/>'
     out += f'<path d="M {chuck[0]:.1f} {chuck[1]:.1f} L {tip[0]:.1f} {tip[1]:.1f}" stroke="{dk}" stroke-width="{4*s:.1f}" fill="none" stroke-linecap="round"/>'
+    if ph is not None:      # the bit's twist marks running toward the tip
+        for k in range(5):
+            u = (k + (DRILL_PH % 3) / 3) / 5; bx = chuck[0] + (tip[0] - chuck[0]) * (0.12 + 0.8*u); by = chuck[1] + (tip[1] - chuck[1]) * (0.12 + 0.8*u)
+            out += f'<path d="M {bx - f*3*s:.1f} {by - 3.5*s:.1f} L {bx + f*3*s:.1f} {by + 3.5*s:.1f}" stroke="#e6eaef" stroke-width="{1.8*s:.1f}"/>'
+        for k in range(3):  # curly shavings thrown up and back off the tip
+            u = ((DRILL_PH + 2*k) % 6) / 6; sx = tip[0] - f*(8 + 60*u)*s; sy = tip[1] - (10 + 70*u - 50*u*u)*s; r = (5 + 2*k)*s
+            out += f'<path d="M {sx - r:.1f} {sy:.1f} A {r:.1f} {r:.1f} 0 1 1 {sx:.1f} {sy + r:.1f} A {r*0.6:.1f} {r*0.6:.1f} 0 1 0 {sx + r*0.2:.1f} {sy - r*0.3:.1f}" stroke="{INK}" stroke-width="{4*s:.1f}" fill="none" stroke-linecap="round"/>'
+            out += f'<path d="M {sx - r:.1f} {sy:.1f} A {r:.1f} {r:.1f} 0 1 1 {sx:.1f} {sy + r:.1f} A {r*0.6:.1f} {r*0.6:.1f} 0 1 0 {sx + r*0.2:.1f} {sy - r*0.3:.1f}" stroke="#d9dde2" stroke-width="{2*s:.1f}" fill="none" stroke-linecap="round"/>'
     out += f'<rect x="{min(chuck[0], chuck[0] - f*26*s) :.1f}" y="{chuck[1]-9*s:.1f}" width="{26*s:.1f}" height="{18*s:.1f}" rx="{4*s:.1f}" fill="{steel}" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
     out += f'<ellipse cx="{x0 - f*10*s:.1f}" cy="{y0:.1f}" rx="{13*s:.1f}" ry="{20*s:.1f}" fill="{wood}" stroke="{INK}" stroke-width="{3.5*s:.1f}"/>'
-    out += f'<ellipse cx="{x1 - f*2*s:.1f}" cy="{y1 + 34*s:.1f}" rx="{9*s:.1f}" ry="{12*s:.1f}" fill="{wood}" stroke="{INK}" stroke-width="{3*s:.1f}"/>'
+    if not back: out += grip
     return out
 
 def plug_svg(x, y, s, f):
@@ -223,6 +255,7 @@ def plug_svg(x, y, s, f):
     out += f'<ellipse cx="{x:.1f}" cy="{y-58*s:.1f}" rx="{8*s:.1f}" ry="{3.5*s:.1f}" fill="#8d929c" stroke="{INK}" stroke-width="{2*s:.1f}"/>'
     return out + "</g>"
 
+SHOVEL_PH = None  # 0..5: scoop, lift, swing, throw, return, down (shovel0..shovel5); None = the still loaded shovel
 def shovel_svg(hl, hr, s, f):
     """a coal shovel: the ash handle from the back hand down through the front hand to a steel blade heaped with three
     lumps of coal"""
@@ -237,7 +270,17 @@ def shovel_svg(hl, hr, s, f):
     c_ = (b[0] + ux*bl - px*bw*0.25, b[1] + uy*bl - py*bw*0.25); d_ = (a[0] + ux*bl + px*bw*0.25, a[1] + uy*bl + py*bw*0.25)
     out += f'<path d="{poly([a, b, c_, d_, a])}" fill="#8d939c" stroke="{INK}" stroke-width="{4*s:.1f}" stroke-linejoin="round"/>'
     mx, my = (a[0] + b[0] + c_[0] + d_[0]) / 4, (a[1] + b[1] + c_[1] + d_[1]) / 4
-    for k, (ox, oy, r) in enumerate([(-14, -10, 15), (8, -16, 13), (2, 2, 12)]):
+    lumps = [(-14, -10, 15), (8, -16, 13), (2, 2, 12)]
+    if SHOVEL_PH in (3, 4):   # thrown: the lumps fly on off the blade's end, a little dust behind them
+        go = 1.0 if SHOVEL_PH == 3 else 2.2
+        tx, ty = (c_[0] + d_[0]) / 2, (c_[1] + d_[1]) / 2
+        mx, my = tx + ux*40*s*go, ty + uy*40*s*go - 30*s*go
+        lumps = [(-22*go, -6*go, 12), (14*go, -20*go, 11), (4*go, 14*go, 10), (30*go, 4*go, 8)]
+        for k in range(3):
+            dx_, dy_ = mx - (ux*(30 + 22*k))*s, my - (uy*(30 + 22*k))*s + 18*s
+            out += f'<ellipse cx="{dx_:.1f}" cy="{dy_:.1f}" rx="{(10 - 2*k)*s:.1f}" ry="{(7 - k)*s:.1f}" fill="#5a5262" opacity="{0.45 - 0.12*k:.2f}"/>'
+    elif SHOVEL_PH == 5: lumps = []
+    for k, (ox, oy, r) in enumerate(lumps):
         pts = [(mx + ox*s + r*s*math.cos(t)*(1 + 0.18*math.sin(3*t + k)), my + oy*s + r*s*0.8*math.sin(t)) for t in [i/7*6.283 for i in range(7)]]
         out += f'<path d="{poly(pts + pts[:1])}" fill="#26222a" stroke="{INK}" stroke-width="{2.5*s:.1f}"/>'
         out += f'<path d="M {mx+(ox-r*0.4)*s:.1f} {my+(oy-r*0.3)*s:.1f} L {mx+(ox+r*0.1)*s:.1f} {my+(oy-r*0.5)*s:.1f}" stroke="#6a6474" stroke-width="{2*s:.1f}"/>'
@@ -264,15 +307,18 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
     body, g = _ORIG(c, pose, cx, oy, face, hat)
     body = SD.dress(c, pose, cx, oy, body)          # cuffs / rolled sleeves, trouser stripes, the rag
     seat = pose.startswith("seat_"); arm = pose[5:] if seat else pose
-    if arm not in ("drill", "plug", "shovel", "contract"): return body, g
+    if arm not in ("drill", "plug", "shovel", "contract") and not arm.startswith(("drill", "shovel")): return body, g
+    global DRILL_PH, SHOVEL_PH
+    SHOVEL_PH = int(arm[6:]) if arm.startswith("shovel") and arm != "shovel" else None
+    DRILL_PH = int(arm[5:]) if arm.startswith("drill") and arm != "drill" else None
     cc = dict(c); cc["leg_len"] = MO.same_height(c, seat)
     hs = MO.hands(cc, arm, cx, oy); s = cc["scale"]; f = cc.get("face_dir", 1)
     hl, hr = hs[0][2], hs[1][2]
     HANDS.setdefault(c["id"], {})[pose] = dict(hand_l=[round(hl[0], 1), round(hl[1], 1)], hand_r=[round(hr[0], 1), round(hr[1], 1)])
     ball = lambda p: f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{M.HAND_R*s:.1f}" fill="{INK}"/>'
-    if arm == "drill": extra = drill_svg(hl, hr, s, f) + ball(hl) + ball(hr)
+    if arm.startswith("drill"): extra = drill_svg(hl, hr, s, f) + ball(hl) + ball(hr)
     elif arm == "plug": extra = ("" if "plug" in REAL else plug_svg(hr[0], hr[1] - 6*s, s, f)) + ball(hr)
-    elif arm == "shovel": extra = shovel_svg(hl, hr, s, f) + ball(hl) + ball(hr)
+    elif arm.startswith("shovel"): extra = shovel_svg(hl, hr, s, f) + ball(hl) + ball(hr)
     else: extra = contract_svg(hl[0] - 30*s, hl[1] - 6*s, s, f) + ball(hl)
     return body + extra, g
 MO.body_inner = body_inner
@@ -283,7 +329,7 @@ BASIC = ["rest", "point", "cross", "hips", "both_up", "shrug", "present", "wave"
 CAST = [
     dict(id="eng", rest=(0.0, 0.0), mouth="flat", look="determined", seed=511, face_dir=1, torso="#5b8fd0", pants="#2f3d5c", build="slim", scale=S,
          hat=SD.eng_hair("#7a4a2c"), torso_extra=SD.overalls("#5b8fd0", "#34507e", 1), eyes=MO.eyes_round, sleeves=("wrist", "#5b8fd0", None),
-         show="plug", poses=BASIC + ["drill", "plug", "pointup"] + MO.WALK, faces=FACES, talk=False),
+         show="plug", poses=BASIC + ["drill", "plug", "pointup"] + [f"drill{k}" for k in range(6)] + MO.WALK, faces=FACES, talk=False),
     dict(id="owner", rest=(0.25, 0.0), mouth="flat", look="stern", acc=dark_moustache, mouth_drop=0.30, seed=512, face_dir=-1, torso="#7a2f45", pants="#3a2732", build="chubby", scale=S,
          hat=SD.owner_hair("#3a2730"), torso_extra=SD.owner_suit("#7a2f45", -1), eyes=MO.eyes_stern, sleeves=("wrist", "#7a2f45", "#f4efe4"),
          show="point_l", poses=BASIC + ["point_l", "fist_l"] + MO.WALK, faces=FACES + ["rage"], talk=True),
@@ -299,11 +345,11 @@ CAST = [
     dict(id="stoker1", rest=(0.0, 0.0), mouth="flat", look="content", seed=514, face_dir=1, torso="#d8cfbd", pants="#3b3038", build="stocky", scale=S,
          hat=SD.stoker_spiky("#c4622d"), torso_extra=SD.stoker_shirt("#d8cfbd", 1, "#5a3a26", "#3b3038", seed=0, style="henley"), eyes=MO.eyes_plain,
          sleeves=("rolled", "#d8cfbd"),
-         show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
+         show="shovel", poses=BASIC + ["shovel"] + [f"shovel{k}" for k in range(6)], faces=FACES, talk=False),
     dict(id="stoker2", rest=(0.0, 0.0), mouth="flat", look="blissful", seed=515, face_dir=1, torso="#8c6f58", pants="#2e2a33", build="regular", scale=S,
          hat=SD.stoker_bowl("#3e2c24"), torso_extra=SD.stoker_shirt("#8c6f58", 1, "#2a3b5c", "#2e2a33", belt="#2c211c", seed=1, style="collar", rag=True), eyes=MO.eyes_plain,
          sleeves=("rolled", "#8c6f58"),
-         show="shovel", poses=BASIC + ["shovel"], faces=FACES, talk=False),
+         show="shovel", poses=BASIC + ["shovel"] + [f"shovel{k}" for k in range(6)], faces=FACES, talk=False),
     dict(id="miner", rest=(0.0, 0.0), mouth="flat", look="smile", acc=miner_goatee, seed=516, face_dir=-1, torso="#6a3fa0", pants="#2f2540", build="chubby", scale=S,
          hat=SD.miner_hair(), torso_extra=SD.miner_coat("#6a3fa0", -1), eyes=MO.eyes_plain, sleeves=("wrist", "#4a2b7a", "#f4efe4"),
          show="contract", poses=BASIC + ["contract", "point_l"], faces=FACES, talk=False),
