@@ -1,38 +1,31 @@
-# The Packages Nobody Ordered
+# The Packages Nobody Ordered (Rick-style story version)
 
-Rick's shape, as in the burglar short: a strange thing keeps happening to a family, the police shrug, it gets worse, and the twist shows the scheme. The story and characters are our own.
+Voice: Kokoro am_michael, speed 1.15, squeezed to 61.0 s (voice/make_voice.py). 208 words, ~3.4 words/s.
+Puzzle question at 0.18 ("So who's sending them?"), "You see," reveal at 0.62, last line echoes the hook.
+Facts: brushing scams (FTC/USPIS warnings): sellers mail unordered items to real addresses so a 'verified' review can be posted, sometimes in the recipient's name. USDA linked the 2020 unlabelled seed packets to brushing.
 
-## Voice script
-
-A family kept getting packages they never ordered.
-
-The first one is a phone case. Wrong phone. Then a hairbrush. Then a little pack of seeds, with no label.
-
-Dad calls the store. There's no account in his name.
-
+```
+A man got a free package every single day, and it drove him crazy.
+It starts with a phone case. For the wrong phone.
+Then a hairbrush. Then a bag of seeds with no label.
+Nobody in the house ordered a thing. So who's sending them?
+Dad calls the store.
+STORE CLERK: Sir, there's no order in your name.
 So he calls the police.
-"Someone keeps sending you free stuff?"
-"Yes!"
-"And the crime is...?"
-
-Every morning, another box. Batteries. A flashlight. Forty rubber bands.
-
-The garage fills up. The neighbors ask if he's opening a shop.
-
-So Dad hides a camera by the door. But the only person on it... is the mailman.
-
-Wait... who mails free stuff to strangers?
-
-So, why does this keep happening? Well, it's called brushing. Online, people trust reviews from verified buyers, people who actually got the thing. So a seller orders his own cheap product, ships it to a real address... and your house becomes the proof.
-
-Then he writes the review.
-
-Dad opens his laptop and looks up the phone case. Five stars. Verified buyer. "Perfect fit, my whole family loves it."
-
-Posted in Dad's name... for a package he never ordered.
-
-## Facts used
-- Brushing: sellers send cheap unordered items to real addresses so they can post fake "verified" reviews. The reviews are sometimes posted in the recipient's name. Sources: FTC and US Postal Inspection Service consumer warnings.
-- 2020: unlabelled seed packets arrived across the US. USDA said they were likely part of a brushing scam.
-- In the US you can legally keep unordered merchandise.
-- Everything else (the family, the camera, the rubber bands) is our dramatization. No names and no years, following Rick's rules.
+COP: Someone keeps sending you free stuff?
+DAD: Yes!
+COP: And the crime is...?
+The boxes keep coming. Batteries. A flashlight. Forty rubber bands.
+By the end of the month, the car doesn't fit in the garage.
+The neighbors think he's opening a shop.
+So one night, Dad hides by the door with a flashlight.
+At six in the morning, the mailman walks up... drops a box... and waves.
+The return address? A warehouse across the country.
+You see, in that warehouse, a seller sits in a room full of boxes. And every label has Dad's address.
+He ships one more... opens his laptop... and types.
+SELLER (typing): Five stars. Perfect fit. My whole family loves it.
+Verified buyer.
+Because a box that really arrived makes a fake customer look real.
+So the boxes never stop.
+And online, Dad has now written four hundred five-star reviews... for things he never ordered.
+```
