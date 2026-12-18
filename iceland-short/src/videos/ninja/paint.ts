@@ -186,12 +186,12 @@ export function coffers(g: G2, w: number, _h: number) {
   const s = w / 2;
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
     const x = i * s, y = j * s, alt = (i + j) % 2, cx = x + s / 2, cy = y + s / 2;
-    g.fillStyle = alt ? "#3c6a62" : "#3e5a8a"; g.fillRect(x, y, s, s);
+    g.fillStyle = alt ? "#27459c" : "#2f55b4"; g.fillRect(x, y, s, s);
     g.strokeStyle = "#e3b04a"; g.lineWidth = 8; g.strokeRect(x + 18, y + 18, s - 36, s - 36);
     g.strokeStyle = "#c22c30"; g.lineWidth = 3; g.strokeRect(x + 29, y + 29, s - 58, s - 58);
     for (const [qx, qy] of [[x + 18, y + 18], [x + s - 18, y + 18], [x + 18, y + s - 18], [x + s - 18, y + s - 18]]) { g.fillStyle = "#e3b04a"; g.beginPath(); g.arc(qx, qy, 14, 0, 7); g.fill(); g.fillStyle = "#c22c30"; g.beginPath(); g.arc(qx, qy, 5, 0, 7); g.fill(); }
     g.fillStyle = "#d9ad4e"; g.beginPath(); g.arc(cx, cy, s * 0.24, 0, 7); g.fill();
-    g.fillStyle = alt ? "#30584f" : "#334c78"; g.beginPath(); g.arc(cx, cy, s * 0.21, 0, 7); g.fill();
+    g.fillStyle = alt ? "#1f3884" : "#26479c"; g.beginPath(); g.arc(cx, cy, s * 0.21, 0, 7); g.fill();
     if (alt) chrysanthemum(g, cx, cy, s * 0.18); else peony(g, cx, cy, s * 0.155);
   }
 }
