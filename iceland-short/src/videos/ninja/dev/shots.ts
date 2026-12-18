@@ -5,12 +5,19 @@
 import * as THREE from "three";
 import { preview, type Ctx } from "../../steamboat/dev/partview";
 import { shogunHall } from "../hall";
+import { prison } from "../prison";
 
 type Opt = Record<string, string>;
 const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|"); return [b, Object.fromEntries(r.map((s) => s.split("=") as [string, string]))]; };
 
 async function build(name: string, ctx: Ctx) {
   const [base, o] = parse(name);
+  if (base === "prison") {
+    const Pz = prison(); ctx.R.add(Pz.G); ctx.ink(Pz.ink, { width: 0.012, min: 1.4, max: 3.5 }); ctx.noRiver(); const L = ctx.river.light;
+    L.move(new THREE.Vector3(0.1, 0.75, -0.65).normalize()); L.sun.intensity = 0.9; L.sun.color.set("#93a4ff"); L.sky.color.set("#5a62d8"); L.sky.groundColor.set("#33224e"); L.sky.intensity = 1.5;
+    const bg = new THREE.Color("#0e0c22"); ctx.onFrame((_c, t) => { ctx.scene.environmentIntensity = 0.1; ctx.scene.background = bg; ctx.scene.fog = null; Pz.animate(t); });
+    return;
+  }
   if (base !== "hall") throw new Error("no scene " + base);
   const night = o.night === "1", H = shogunHall({ night }); ctx.R.add(H.G); ctx.ink(H.ink, { width: 0.01, min: 1.2, max: 3 });
   ctx.noRiver(); const L = ctx.river.light;
