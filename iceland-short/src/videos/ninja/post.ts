@@ -7,8 +7,9 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 
-export type PostOpt = { ao?: number; aoRadius?: number; bloom?: number; bloomAt?: number; vignette?: number; tint?: string; lift?: number; sat?: number };
+export type PostOpt = { cardLayer?: number; ao?: number; aoRadius?: number; bloom?: number; bloomAt?: number; vignette?: number; tint?: string; lift?: number; sat?: number };
 
 const Grade = {
   uniforms: { tDiffuse: { value: null }, vig: { value: 0.5 }, tint: { value: new THREE.Color("#2d0a1a") }, lift: { value: 0.5 }, sat: { value: 1 } },
@@ -35,6 +36,16 @@ export function mountPost(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THRE
     if (!ob.visible) return; if ((ob as THREE.Points).isPoints || (ob as THREE.Line).isLine || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && (m.transparent || ((m as THREE.ShaderMaterial).isShaderMaterial && m.side === THREE.BackSide)))) { ob.visible = false; hid.push(ob); } }); };
   ao.restoreVisibility = function () { for (const ob of hid) ob.visible = true; hid.length = 0; };
   comp.addPass(ao);
+  // character cards live on their own layer: drawn after the AO so the room's contact shade never lands on a face.
+  // A depth-only pre-draw of the room (cutout-free) lets set pieces in front still hide them.
+  if (o.cardLayer) { const L = o.cardLayer, depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+    comp.addPass(Object.assign(new (class extends Pass { render(r: THREE.WebGLRenderer, _w: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
+      const ac = r.autoClear, bg = scene.background, hidden: THREE.Object3D[] = [];
+      r.autoClear = false; r.setRenderTarget(read); r.clearDepth(); scene.background = null;
+      scene.traverse((ob) => { const m = (ob as THREE.Mesh).material as THREE.Material | undefined; if (ob.visible && ((ob as THREE.Points).isPoints || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && m.transparent))) { ob.visible = false; hidden.push(ob); } });
+      scene.overrideMaterial = depthOnly; r.render(scene, cam); scene.overrideMaterial = null; for (const ob of hidden) ob.visible = true;
+      cam.layers.set(L); r.render(scene, cam); cam.layers.set(0);
+      scene.background = bg; r.autoClear = ac; } })(), { needsSwap: false })); }
   const bloom = new UnrealBloomPass(sz.clone(), o.bloom ?? 0.5, 0.55, o.bloomAt ?? 0.9); comp.addPass(bloom);
   comp.addPass(new OutputPass());
   const g = new ShaderPass(Grade); g.uniforms.vig.value = o.vignette ?? 0.5; g.uniforms.tint.value = new THREE.Color(o.tint ?? "#2d0a1a").convertLinearToSRGB(); g.uniforms.lift.value = o.lift ?? 0.5; g.uniforms.sat.value = o.sat ?? 1; comp.addPass(g);

@@ -342,7 +342,71 @@ def servant2():
     return _servant("servant2", 43, "#8A6A48", "#4A3424", 158, 214, 326, eyes, "#8E8A94", False)
 
 
-CHARS = {"ninja": ninja, "ninja2": ninja2, "shogun": shogun, "guard": guard, "guard2": guard2, "guard3": guard3, "servant": servant, "servant2": servant2}
+def eboshi(d, color="#1B1920"):
+    """a court official's small black lacquered cap, tied with a white cord under it"""
+    cap = "M -58,-88 C -62,-132 -36,-160 2,-162 C 40,-160 64,-132 58,-88 C 30,-98 -30,-98 -58,-88 Z"
+    def inner(d):
+        d.add(turned(14) + '<path d="M -30,-140 Q 0,-150 34,-138" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.18"/></g>')
+    clean_shape(d, cap, color, light=0.3, dark=0.3, inner=inner)
+    d.add(f'<path d="M -60,-90 C -30,-102 30,-102 60,-90" fill="none" stroke="{INK}" stroke-width="11" stroke-linecap="round"/>')
+    d.add(f'<path d="M -60,-90 C -30,-102 30,-102 60,-90" fill="none" stroke="#EDE8DC" stroke-width="5" stroke-linecap="round"/>')
+
+
+def _official(cid, seed, robe, wing, wt, wb, bot, eyes, brow="#2E2622"):
+    """a castle official in formal dress: a robe with stiff shoulder wings (kamishimo) in a plain colour, a family crest
+    on each wing, a fan tucked in the sash, hands folded in front, a small black court cap"""
+    d = Doc(cid, seed=seed)
+    d.vb = (-300, -200, 600, 790)
+    top = 90
+    legs(d, bot, "#EDE8DC", strap="#4A3424")
+    def inner(d):
+        wrap(d, top, wt, wing, under="#F1ECE0", sash="#2A2630", sash_y=150, wb=wb, knot=0)
+        for k in range(8):   # pleats of the hakama trousers
+            x = -wb/2 + 22 + k * (wb - 30) / 7
+            d.add(f'<path d="M {x},{top+190} L {x-3},{bot+16}" stroke="{mix(robe, INK, 0.35)}" stroke-width="3" opacity="0.8"/>')
+        d.add(f'<rect x="30" y="{top+130}" width="12" height="62" rx="4" fill="#E9E2CC" {ink(3)} transform="rotate(-14 36 {top+160})"/>')   # the fan in the sash
+    painted(d, bell(top, bot, wt, wb), robe, rim="#E4ECF8", rim_op=0.5, folds=[(-56, top + 196, bot), (-6, top + 200, bot), (52, top + 196, bot)], inner=inner)
+    for s in (-1, 1):   # stiff shoulder wings
+        p = f"M {s*30},{top-12} L {s*(wt/2+44)},{top-24} L {s*(wt/2+30)},{top+26} L {s*(wt/2-8)},{top+40} Z"
+        painted(d, p, wing, rim="#ffffff", rim_op=0.35, dark_side=-1)
+        crest(d, s * (wt/2 + 6), top + 8, 11, "#F4EFE2")
+    for s in (-1, 1):   # hands folded together in front of the sash
+        arm(d, [(s * (wt/2 - 6), top + 46), (s * (wt/2 + 22), top + 110), (s * 14, top + 150)])
+    hand(d, -12, top + 150, r=17); hand(d, 14, top + 152, r=17)
+    head(d); head_line(d)
+    d.clean = True; eboshi(d); d.clean = False
+    face_mark(d)
+    if not mood_face(d, brow=brow, ey=14, my=60, bt=9):
+        eyes(d)
+    return d
+
+
+def official():
+    def eyes(d):
+        soft_brow(d, -44, -20, 0.12, w=19, t=10, color=INK); soft_brow(d, 26, -20, -0.12, w=19, t=10, color=INK)
+        drop_eye(d, -42, 8, w=20, h=16, lid=32); drop_eye(d, 24, 8, w=20, h=16, lid=32)
+        thin_stache(d, -8, 46); line_mouth(d, "smile", -8, 64, w=22)
+    return _official("official", 51, "#3E4A3A", "#5E7A52", 150, 196, 350, eyes)
+
+
+def official2():
+    def eyes(d):
+        soft_brow(d, -44, -24, -0.2, w=16, t=12, color="#7A7680"); soft_brow(d, 26, -24, 0.2, w=16, t=12, color="#7A7680")
+        oval_eye(d, -42, 12, w=16, h=22); oval_eye(d, 24, 12, w=16, h=22)
+        d.add(f'<path d="M -24,64 Q -8,58 8,64" fill="none" {ink(6)}/>')
+        for x in (-60, 44): d.add(f'<path d="M {x-8},30 L {x+8},30" stroke="#C9A0A8" stroke-width="5" stroke-linecap="round" opacity="0.6"/>')
+    return _official("official2", 53, "#5A2A30", "#8E3A40", 170, 232, 330, eyes, "#7A7680")
+
+
+def official3():
+    def eyes(d):
+        soft_brow(d, -44, -16, 0.0, w=20, t=9, color=INK); soft_brow(d, 26, -16, 0.0, w=20, t=9, color=INK)
+        lid_eye(d, -42, 18, w=16, h=22, lid=28, cover=0.36); lid_eye(d, 24, 18, w=16, h=22, lid=28, cover=0.36)
+        line_mouth(d, "smirk", -8, 64, w=24)
+    return _official("official3", 55, "#2E3550", "#4A5C8A", 136, 172, 364, eyes)
+
+
+CHARS = {"ninja": ninja, "ninja2": ninja2, "shogun": shogun, "guard": guard, "guard2": guard2, "guard3": guard3, "servant": servant, "servant2": servant2, "official": official, "official2": official2, "official3": official3}
 
 
 VARS = ("", "blink", "talk", "talk2", "talk_blink", "m_smirk", "m_shock", "m_happy", "m_angry", "m_worried")

@@ -10,6 +10,7 @@ import { preview, type Ctx } from "../../steamboat/dev/partview";
 import { shogunHall, HW, SEAT, DAIS, D } from "../hall";
 import { prison } from "../prison";
 import { castle } from "../castle";
+import { hallProps } from "../hall_props";
 import { mountPost } from "../post";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
@@ -39,7 +40,8 @@ async function build(name: string, ctx: Ctx) {
     if (night) { L.move(new THREE.Vector3(mx, my, -340).normalize()); L.sun.intensity = 2.2; L.sun.color.set("#9db0ff"); L.sky.color.set("#5560d0"); L.sky.groundColor.set("#2a2048"); L.sky.intensity = 0.9; tint = "#25173e"; fog = ["#2a2f7a", 40, 260]; env = 0.06; ctx.cardTint("#cfcdf2"); post.bloom = 0.6; post.bloomAt = 0.85; }
     else { L.move(new THREE.Vector3(-0.5, 0.7, 0.6).normalize()); L.sun.intensity = 5; L.sun.color.set("#fff0d0"); L.sky.color.set("#bcd6ff"); L.sky.groundColor.set("#8a7a70"); L.sky.intensity = 1.0; fog = ["#cfe0f4", 60, 400]; env = 0.25; post.lift = 0.25; post.vignette = 0.35; ctx.cardTint("#f4efe6"); bg = "#8cc4f6"; }
   } else if (base === "hall") {
-    const H = shogunHall({ night }); ctx.R.add(H.G); anim = H.animate;
+    const H = shogunHall({ night }); ctx.R.add(H.G);
+    const hp = hallProps(H.G, { loot: o.loot === "1", mess: o.mess === "1", night }); anim = (t) => { H.animate(t); hp(t); };
     if (o.bed === "1") {   // the shogun's bed on the dais, in front of the seat: a thick mattress, a quilt, a round pillow
       const silk = new THREE.MeshStandardMaterial({ map: P.paint("silkbed", 256, 256, (g, w, h, rr) => P.silk(g, w, h, rr, "#3a4a9a")), roughness: 0.7 });
       box(H.G, 1.5, 0.14, 2.3, "#ece6d6", -2.6, DAIS, D + 2.0); box(H.G, 1.56, 0.1, 1.5, silk, -2.6, DAIS + 0.14, D + 2.35); box(H.G, 0.6, 0.12, 0.3, "#a8182c", -2.6, DAIS + 0.14, D + 1.1, 0.05); }
@@ -52,8 +54,9 @@ async function build(name: string, ctx: Ctx) {
   } else throw new Error("no scene " + base);
   if (o.sun) L.sun.intensity = +o.sun; if (o.sky) L.sky.intensity = +o.sky;
   L.sun.shadow.radius = 3.5; ctx.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  const usePost = o.post !== "0"; if (usePost) ctx.cardLayer(1);
   if (o.anim) await animCards(ctx, o.anim);
-  if (o.post !== "0") { const Pp = mountPost(ctx.gl, ctx.scene, ctx.cam, { ...post, tint }); ctx.setRender(Pp.render); }
+  if (usePost) { const Pp = mountPost(ctx.gl, ctx.scene, ctx.cam, { ...post, tint, cardLayer: 1 }); ctx.setRender(Pp.render); }
   const bgc = new THREE.Color(bg), fg = new THREE.Fog(new THREE.Color(fog[0]), fog[1], fog[2]);
   ctx.onFrame((_c, t) => { ctx.scene.environmentIntensity = env; ctx.scene.background = bgc; ctx.scene.fog = fg; anim(t); motes(t); });
 }
