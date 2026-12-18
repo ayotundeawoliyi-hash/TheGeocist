@@ -7,7 +7,7 @@ Units: head about 206 wide, centre (0, 0), +y down. Characters face viewer-left.
 import os, sys, subprocess
 
 INK = "#18151C"
-SW = 8
+SW = 10.5
 VB = (-230, -190, 460, 780)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -99,7 +99,7 @@ def painted(d, path, color, rim="#ffffff", rim_op=0.75, folds=(), dark_side=-1, 
     d.add(f'<path d="{path}" fill="none" {ink()}/>')
 
 
-def leg(d, pts, w=9):
+def leg(d, pts, w=9.5):
     (ax, ay), (bx, by), (cx, cy) = pts
     d.add(f'<path d="M {ax},{ay} Q {bx},{by} {cx},{cy}" fill="none" stroke="{INK}" stroke-width="{w}" stroke-linecap="round"/>')
 
@@ -153,11 +153,16 @@ def soft_brow(d, x, y, ang, w=20, color="#8E8A94", t=11):
     d.add(f'<path d="M {x-dx},{y-dy} L {x+dx},{y+dy}" stroke="#ffffff" stroke-width="{t*0.3}" stroke-linecap="round" opacity="0.35" transform="translate(-1,-2)"/>')
 
 
-def angry_eye(d, x, y, side, r=17):
-    """Black half-oval under a slanted lid (reference mayor)."""
-    t = 9 * side
-    d.add(f'<path d="M {x-r},{y-5-t*0.5} L {x+r},{y-5+t*0.5} Q {x+r*0.9},{y+r*0.95} {x},{y+r*0.95} Q {x-r*0.95},{y+r*0.9} {x-r},{y-5-t*0.5} Z" fill="{INK}"/>')
-    d.add(f'<circle cx="{x-r*0.25}" cy="{y+r*0.25}" r="{r*0.2}" fill="#ffffff" opacity="0.85"/>')
+def angry_eye(d, x, y, side, w=22, h=27, lid=42, slant=10):
+    """Reference eye: a thick slanted lid line with a narrow black drop hanging under it."""
+    t = slant * side          # side -1: the eye on viewer-left, lid rises outward
+    ly0, ly1 = y - t * 0.5, y + t * 0.5
+    def ly(xx):
+        return ly0 + (ly1 - ly0) * (xx - (x - lid / 2)) / lid
+    a, b = x - w / 2, x + w / 2
+    d.add(f'<path d="M {a},{ly(a)} L {b},{ly(b)} C {b+1},{ly(b)+h*0.8} {x+w*0.2},{y+h} {x},{y+h} '
+          f'C {x-w*0.2},{y+h} {a-1},{ly(a)+h*0.8} {a},{ly(a)} Z" fill="{INK}"/>')
+    d.add(f'<path d="M {x-lid/2},{ly0} L {x+lid/2},{ly1}" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
 
 
 def stache(d, x, y, color="#B5B1B9"):
@@ -171,11 +176,14 @@ def stache(d, x, y, color="#B5B1B9"):
     d.add(f'<path d="{p}" fill="none" {ink(4.5)}/>')
 
 
-def shout(d, x, y):
-    p = f"M {x-17},{y} Q {x},{y-6} {x+17},{y} Q {x+16},{y+30} {x},{y+30} Q {x-16},{y+30} {x-17},{y} Z"
-    d.add(f'<path d="{p}" fill="#6E1F2E" {ink(5)}/>')
-    d.add(f'<path d="M {x-10},{y+21} Q {x},{y+12} {x+10},{y+21} Q {x},{y+29} {x-10},{y+21} Z" fill="#E88D98"/>')
-    d.add(f'<path d="M {x-13},{y+1} Q {x},{y-3} {x+13},{y+1} L {x+12},{y+7} Q {x},{y+5} {x-12},{y+7} Z" fill="#ffffff"/>')
+def shout(d, x, y, rx=16, ry=19):
+    """Round open mouth like the reference: dark oval, teeth on top, pink tongue."""
+    cy = y + ry
+    cid = d.clip(f'<ellipse cx="{x}" cy="{cy}" rx="{rx}" ry="{ry}"/>')
+    d.add(f'<g clip-path="url(#{cid})"><ellipse cx="{x}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#5E1A28"/>'
+          f'<rect x="{x-rx}" y="{cy-ry}" width="{2*rx}" height="{ry*0.55}" fill="#ffffff"/>'
+          f'<ellipse cx="{x}" cy="{cy+ry*0.75}" rx="{rx*0.7}" ry="{ry*0.5}" fill="#EC8E9C"/></g>')
+    d.add(f'<ellipse cx="{x}" cy="{cy}" rx="{rx}" ry="{ry}" fill="none" {ink(5.5)}/>')
 
 
 def officer_cap(d, color="#56643A"):
@@ -198,10 +206,10 @@ def officer_cap(d, color="#56643A"):
     d.add(f'<path d="M -92,-60 Q 0,-46 92,-60" fill="none" stroke="#7A5A12" stroke-width="7"/>')
     d.add(f'<path d="M -92,-61 Q 0,-47 92,-61" fill="none" stroke="#E9BE45" stroke-width="3.4"/>')
     # visor: glossy black
-    vis = "M -102,-54 Q -40,-40 26,-50 Q -16,-14 -112,-28 Q -124,-44 -102,-54 Z"
+    vis = "M -102,-56 Q -40,-44 24,-52 Q -18,-32 -110,-40 Q -120,-50 -102,-56 Z"
     g = d.lin([(0, "#3E3A44"), (1, "#0E0C10")], 0, 0, 0, 1)
     d.add(f'<path d="{vis}" fill="{g}" {ink(6)}/>')
-    d.add(f'<path d="M -98,-40 Q -60,-32 -16,-38" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="0.55" stroke-linecap="round" {d.blur(2)}/>')
+    d.add(f'<path d="M -96,-46 Q -60,-40 -16,-44" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="0.55" stroke-linecap="round" {d.blur(2)}/>')
     # badge
     gb = d.rad([(0, "#FFE9A0"), (0.6, "#E2B53A"), (1, "#9C7414")], 0.35, 0.3, 0.8)
     d.add(f'<path d="M -34,-104 L -18,-80 L -34,-62 L -50,-80 Z" fill="{gb}" {ink(4)}/>')
@@ -217,13 +225,13 @@ def gold_button(d, x, y, r=6.5):
 
 def general():
     d = Doc("gen", seed=5)
-    top, bot, wt, wb = 90, 322, 176, 256
+    top, bot, wt, wb = 90, 354, 170, 258
     coat = "#56643A"
     # legs and boots first (behind the coat)
-    leg(d, [(-40, bot - 10), (-48, bot + 80), (-42, bot + 150)])
-    leg(d, [(38, bot - 10), (44, bot + 84), (40, bot + 162)])
-    boot(d, -42, bot + 140, w=46, h=64)
-    boot(d, 40, bot + 152, w=46, h=64)
+    leg(d, [(-44, bot - 10), (-52, bot + 60), (-44, bot + 112)])
+    leg(d, [(40, bot - 10), (46, bot + 66), (40, bot + 124)])
+    boot(d, -44, bot + 100, w=52, h=84)
+    boot(d, 40, bot + 112, w=52, h=84)
     # far arm, hand on the hip
     arm(d, [(wt/2 - 4, top + 48), (wt/2 + 52, top + 96), (wt/2 + 26, top + 150)])
     hand(d, wt/2 + 28, top + 152)
@@ -242,7 +250,7 @@ def general():
         d.add(f'<path d="{lap}" fill="none" stroke="{INK}" stroke-width="3.6" stroke-linejoin="round"/>')
         d.add(f'<path d="M {-wt/2},{top+50} Q -40,{top+66} -14,{top+92} M {wt/2},{top+50} Q 40,{top+66} 14,{top+92}" fill="none" stroke="{mix(coat, '#ffffff', 0.3)}" stroke-width="2.5" opacity="0.5"/>')
         # belt
-        by = top + 142
+        by = top + 150
         d.add(f'<path d="M {-wb/2},{by} Q 0,{by+8} {wb/2},{by} L {wb/2},{by+20} Q 0,{by+28} {-wb/2},{by+20} Z" fill="#5A3A22" stroke="{INK}" stroke-width="3.4"/>')
         gb = d.rad([(0, "#FFF0B0"), (0.6, "#E2B53A"), (1, "#8E6A10")], 0.35, 0.3, 0.8)
         d.add(f'<rect x="-16" y="{by-2}" width="32" height="28" rx="5" fill="{gb}" {ink(3.4)}/>')
@@ -265,7 +273,7 @@ def general():
         for s in (-1, 1):
             d.add(f'<path d="M {s*(wt/2-44)},{top+2} L {s*(wt/2+4)},{top+4} Q {s*(wt/2+10)},{top+16} {s*(wt/2+2)},{top+24} L {s*(wt/2-44)},{top+20} Z" fill="#D9A92E" {ink(3)}/>')
     painted(d, body, coat, rim="#E8F0C8", rim_op=0.6,
-            folds=[(-60, top + 170, bot), (-10, top + 170, bot), (50, top + 168, bot), (90, top + 164, bot - 10)],
+            folds=[(-62, top + 176, bot), (-12, top + 176, bot), (48, top + 174, bot), (92, top + 170, bot - 10)],
             inner=inner)
     # near arm: pointing forward
     arm(d, [(-wt/2 + 6, top + 50), (-wt/2 - 50, top + 70), (-wt/2 - 92, top + 58)])
@@ -274,11 +282,11 @@ def general():
     head(d)
     head_line(d)
     officer_cap(d, coat)
-    soft_brow(d, -48, -12, 0.42)
-    soft_brow(d, 30, -12, -0.42)
-    angry_eye(d, -46, 18, 1)
-    angry_eye(d, 28, 18, -1)
-    stache(d, -10, 52)
+    soft_brow(d, -44, -14, 0.22, w=22, t=8.5)
+    soft_brow(d, 26, -14, -0.22, w=22, t=8.5)
+    angry_eye(d, -42, 14, 1)
+    angry_eye(d, 24, 14, -1)
+    stache(d, -10, 56)
     shout(d, -10, 66)
     return d
 
