@@ -268,6 +268,11 @@ def mood_face(d, brow="#8E8A94", ey=14, my=58, bt=8.5):
     return True
 
 
+def turned(k, y=0):
+    """a group that slides with the head turn, so hat fronts, badges and stripes turn with the face"""
+    return f'<g transform="translate({FACE.get("turn", 0) * k},{y})">'
+
+
 def officer_cap(d, color="#56643A"):
     dark, lite = mix(color, INK, 0.4), mix(color, "#ffffff", 0.2)
     # band
@@ -290,11 +295,11 @@ def officer_cap(d, color="#56643A"):
     # visor: glossy black
     vis = "M -102,-56 Q -40,-44 24,-52 Q -18,-32 -110,-40 Q -120,-50 -102,-56 Z"
     g = d.lin([(0, "#3E3A44"), (1, "#0E0C10")], 0, 0, 0, 1)
-    d.add(f'<path d="{vis}" fill="{g}" {ink(6)}/>')
+    d.add(turned(16) + f'<path d="{vis}" fill="{g}" {ink(6)}/></g>')
     # badge
     gb = d.rad([(0, "#FFE9A0"), (0.6, "#E2B53A"), (1, "#9C7414")], 0.35, 0.3, 0.8)
-    d.add(f'<path d="M -34,-104 L -18,-80 L -34,-62 L -50,-80 Z" fill="{gb}" {ink(4)}/>')
-    d.add(f'<circle cx="-34" cy="-81" r="6" fill="#C23A2E" {ink(2)}/>')
+    d.add(turned(30) + f'<path d="M -34,-104 L -18,-80 L -34,-62 L -50,-80 Z" fill="{gb}" {ink(4)}/>'
+          f'<circle cx="-34" cy="-81" r="6" fill="#C23A2E" {ink(2)}/></g>')
 
 
 def gold_button(d, x, y, r=6.5):
@@ -484,9 +489,9 @@ def hard_hat(d, color="#D9A21F"):
     clean_shape(d, brim, color, light=0.3, dark=0.2)
     dome = (f"M -96,{cy} C -98,{cy-66} -56,{cy-86} 0,{cy-86} C 56,{cy-86} 98,{cy-66} 96,{cy} "
             f"C 64,{cy+20} -64,{cy+20} -96,{cy} Z")
-    clean_shape(d, dome, color, inner=lambda d: d.add(
+    clean_shape(d, dome, color, inner=lambda d: d.add(turned(34) +
         f'<path d="M -12,{cy-90} L 12,{cy-90} L 14,{cy+16} L -14,{cy+16} Z" fill="{mix(color, "#ffffff", 0.5)}"/>'
-        f'<path d="M -12,{cy-90} L -14,{cy+16} M 12,{cy-90} L 14,{cy+16}" stroke="{mix(color, INK, 0.3)}" stroke-width="2.5"/>'))
+        f'<path d="M -12,{cy-90} L -14,{cy+16} M 12,{cy-90} L 14,{cy+16}" stroke="{mix(color, INK, 0.3)}" stroke-width="2.5"/></g>'))
 
 
 def flight_helmet(d, shell="#F2F2F5", stripe="#D23A2E", visor="#E3A33C"):
@@ -494,10 +499,12 @@ def flight_helmet(d, shell="#F2F2F5", stripe="#D23A2E", visor="#E3A33C"):
         d.add(f'<ellipse cx="{x}" cy="8" rx="24" ry="32" fill="#C9CCD6" {ink()}/>')
     shellp = ("M -118,14 C -128,-86 -68,-146 0,-146 C 68,-146 128,-86 118,14 "
               "L 94,18 C 98,-34 62,-64 0,-64 C -62,-64 -98,-34 -94,18 Z")
-    clean_shape(d, shellp, shell, dark=0.25, inner=lambda d: d.add(
-        f'<path d="M -15,-160 L 15,-160 L 15,-60 L -15,-60 Z" fill="{stripe}"/>'))
+    clean_shape(d, shellp, shell, dark=0.25, inner=lambda d: d.add(turned(34) +
+        f'<path d="M -15,-160 L 15,-160 L 15,-60 L -15,-60 Z" fill="{stripe}"/></g>'))
     vis = "M -100,-42 C -92,-104 92,-104 100,-42 C 76,-72 -76,-72 -100,-42 Z"
+    d.add(turned(12))
     clean_shape(d, vis, visor, light=0.35, dark=0.3)
+    d.add('</g>')
     for x in (-98, 98):
         d.add(f'<circle cx="{x}" cy="-34" r="9" fill="#8A8F9C" {ink(5)}/>')
 
@@ -507,10 +514,12 @@ def hair_cap(d, color, front_y=-50, top_y=-120, quiff=10, part=True):
          f"C 62,{top_y-2} 114,-72 106,-2 C 98,-30 86,-50 60,-50 "
          f"C 30,{front_y+2} -30,{front_y+8} -72,{front_y} C -90,{front_y+6} -98,-24 -106,-4 Z")
     def inner(d):
-        if part:   # side parting and combed strands
+        if part:   # side parting and combed strands (they slide with the head turn)
+            d.add(turned(20))
             d.add(f'<path d="M -36,{top_y+8} Q -30,{front_y-20} -40,{front_y+4}" fill="none" {ink(5)}/>')
             for k in range(3):
                 d.add(f'<path d="M {-20+k*22},{top_y+18+k*3} Q {20+k*20},{top_y+8+k*4} {60+k*12},{top_y+34+k*10}" fill="none" stroke="{mix(color, "#ffffff", 0.25)}" stroke-width="3.5" stroke-linecap="round"/>')
+            d.add('</g>')
     clean_shape(d, p, color, light=0.3, dark=0.3, inner=inner)
 
 
@@ -519,8 +528,9 @@ def headset(d, color="#4C5260"):
     d.add(f'<path d="M -106,-6 C -114,-114 114,-114 106,-6" fill="none" stroke="{color}" stroke-width="9" stroke-linecap="round"/>')
     for x in (-122, 88):
         d.add(f'<rect x="{x}" y="-28" width="34" height="54" rx="13" fill="{color}" {ink()}/>')
-    d.add(f'<path d="M -106,20 Q -98,66 -46,66" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
-    d.add(f'<ellipse cx="-42" cy="66" rx="10" ry="8" fill="{INK}"/>')
+    t = FACE.get("turn", 0) * 26
+    d.add(f'<path d="M -106,20 Q {-98+t/2},66 {-46+t},66" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
+    d.add(f'<ellipse cx="{-42+t}" cy="66" rx="10" ry="8" fill="{INK}"/>')
 
 
 def glasses(d, xs, y, r=25):
@@ -534,7 +544,7 @@ def glasses(d, xs, y, r=25):
 def side_hair(d, color, back=1):
     cid = d.clip('<circle cx="0" cy="0" r="103"/>')
     p = f"M {back*66},-44 L {back*112},-50 L {back*112},44 Q {back*76},34 {back*70},24 Q {back*60},-10 {back*66},-44 Z"
-    d.add(f'<g clip-path="url(#{cid})"><path d="{p}" fill="{color}"/><path d="M {back*70},24 Q {back*60},-10 {back*66},-44" fill="none" {ink(5)}/></g>')
+    d.add(f'<g clip-path="url(#{cid})">' + turned(16) + f'<path d="{p}" fill="{color}"/><path d="M {back*70},24 Q {back*60},-10 {back*66},-44" fill="none" {ink(5)}/></g></g>')
 
 
 # ------------------------------------------------------------------ the other four
