@@ -1,4 +1,4 @@
-# Dipper short voice: Kokoro am_michael reads every line (the general and the engineer too) in his own plain voice.
+# Dipper short voice: Kokoro am_puck reads every line (the general and the engineer too) in his own plain voice.
 
 # usage: python3 make_voice.py <kokoro_dir> <speed> <out.wav> [target_s]
 # Read at a calm speed, then the whole read is time-squeezed (rubberband, pitch kept) to target_s, like the Japan short.
@@ -11,6 +11,7 @@ GAP = 0.14
 k = Kokoro(f"{D}/kokoro-v1.0.onnx", f"{D}/voices-v1.0.bin")
 # what Michael says where the caption text spells it out (letters, the clerk's misreading "kwacker")
 SAY = []
+VOICE = "am_puck"   # the user picked Puck from four samples
 def say(t):
     for a, b in SAY: t = t.replace(a, b)
     return t
@@ -33,7 +34,7 @@ out, marks, t = [], [], 0.0
 for role, text in lines:
     if role == "P":
         out += [np.zeros(int(24000 * float(text)), np.float32)]; t += float(text); continue
-    a, sr = k.create(say(text), voice="am_michael", speed=SPEED, lang="en-us", sentence_pause=0.2, clause_pause=0.08)
+    a, sr = k.create(say(text), voice=VOICE, speed=SPEED, lang="en-us", sentence_pause=0.2, clause_pause=0.08)
     a = trim(shift(a, sr, PITCH.get(role, 1.0)), sr)
     marks.append({"role": role, "text": text, "s": round(t, 3), "e": round(t + len(a) / sr, 3)})
     out += [a, np.zeros(int(sr * GAP), np.float32)]; t += len(a) / sr + GAP
