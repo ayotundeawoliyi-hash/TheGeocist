@@ -767,7 +767,51 @@ def radar():
     return d
 
 
-CHARS = {"rival": rival, "general": general, "eng": engineer, "pilot": pilot, "radar": radar}
+def ace():
+    """Apex Skyworks' test pilot (flies the golden jet): navy suit with gold harness, a gold helmet with a navy stripe,
+    clear confident eyes and an easy smile -- the opposite of the dipper's queasy pilot."""
+    d = Doc("ace", seed=19)
+    top, bot, wt, wb = 90, 354, 152, 200
+    suit = "#2C3B66"
+    stand(d, bot, "#1C1A20")
+    arm(d, [(wt/2 - 6, top + 46), (wt/2 + 34, top + 132), (wt/2 + 22, top + 206)])
+    hand(d, wt/2 + 22, top + 210)
+    def inner(d):
+        harn, dark = "#E9B530", mix(suit, INK, 0.35)
+        d.add(f'<path d="M -44,{top-10} L 30,{top-10} L 18,{top+14} L -7,{top+30} L -32,{top+14} Z" fill="#E7E2D2" stroke="{INK}" stroke-width="3.5"/>')
+        d.add(f'<path d="M -7,{top+30} L -7,{bot-20}" stroke="{dark}" stroke-width="4" stroke-dasharray="7 5"/>')
+        for x0 in (-54, 28):
+            d.add(f'<path d="M {x0},{top-10} L {x0+18},{top-10} L {x0+18+(x0>0)*6},{bot+20} L {x0-(x0<0)*6},{bot+20} Z" fill="{harn}" stroke="{INK}" stroke-width="3.5"/>')
+        y = top + 112
+        d.add(f'<rect x="-130" y="{y}" width="260" height="16" fill="{harn}" stroke="{INK}" stroke-width="3.5"/>')
+        d.add(f'<rect x="-20" y="{y-7}" width="26" height="30" rx="5" fill="#C9CDD6" {ink(4)}/>')
+        # Apex wing patch: a gold chevron on navy
+        d.add(f'<circle cx="60" cy="{top+56}" r="16" fill="#1D2A52" {ink(3.5)}/>')
+        d.add(f'<path d="M 48,{top+64} L 60,{top+46} L 72,{top+64} L 66,{top+64} L 60,{top+55} L 54,{top+64} Z" fill="#F2C443"/>')
+        d.add(f'<rect x="-98" y="{top+48}" width="32" height="14" rx="3" fill="#E9B530" {ink(3)}/>')
+        d.add(f'<rect x="-130" y="{bot-66}" width="260" height="16" fill="#1E2440" stroke="{INK}" stroke-width="3.5"/>')
+    painted(d, bell(top, bot, wt, wb), suit, rim="#C8D4F4", rim_op=0.6,
+            folds=[(-40, bot - 46, bot), (60, bot - 46, bot)], inner=inner)
+    # near arm: a relaxed thumbs-up height fist
+    arm(d, [(-wt/2 + 8, top + 46), (-wt/2 - 46, top + 96), (-wt/2 - 30, top + 30)])
+    hand(d, -wt/2 - 30, top + 24)
+    head(d)
+    head_line(d)
+    d.clean = True
+    flight_helmet(d, shell="#F2C443", stripe="#1D2A52", visor="#2F4C8A")
+    d.clean = False
+    face_mark(d)
+    if not mood_face(d, brow=INK, ey=16, my=58, bt=8):
+        soft_brow(d, -44, -16, -0.08, w=18, t=8, color=INK)
+        soft_brow(d, 24, -18, 0.18, w=18, t=8, color=INK)
+        lid_eye(d, -42, 16, w=18, h=24, lid=28, cover=0.22)
+        lid_eye(d, 24, 16, w=18, h=24, lid=28, cover=0.22)
+        line_mouth(d, "smile", -8, 58, w=40)
+        d.add(f'<path d="M 18,50 q 5,2 6,8" fill="none" {ink(4)}/>')     # a dimple: the easy grin
+    return d
+
+
+CHARS = {"rival": rival, "general": general, "eng": engineer, "pilot": pilot, "radar": radar, "ace": ace}
 
 
 
