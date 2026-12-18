@@ -42,7 +42,24 @@ export function shogunHall(o: { night?: boolean } = {}) {
     im.receiveShadow = true; im.castShadow = true; G.add(im);
   };
   box(G, 2 * HW + 0.6, 0.02, F - B + 0.6, "#3a2414", 0, -0.02, (F + B) / 2, 0, false);
-  mats(-HW, HW, D, F, 0, "navy");
+  // the hall floor: dark polished boards, a long indigo runner up the middle to wide steps at the dais
+  box(G, 2 * HW, 0.06, F - D, paintedWood({ base: "#4c3129", width: 0.3, metres: 2.4, grain: 1, variation: 0.06, seed: 8, rough: 0.35 }), 0, 0, (F + D) / 2, 0, false);
+  { const len = F - D - 0.75, rt = P.paint("runner", 256, 1024, (g, w, h) => { g.fillStyle = "#5a3018"; g.fillRect(0, 0, w, h); g.fillStyle = "#d9a640"; g.fillRect(14, 0, w - 28, h); g.fillStyle = "#27408f"; g.fillRect(30, 0, w - 60, h);
+      g.strokeStyle = "#d9a640"; for (const y of [h * 0.25, h * 0.75]) { g.lineWidth = 6; g.beginPath(); g.arc(w / 2, y, 62, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(w / 2, y, 48, 0, 7); g.stroke(); for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.5; g.fillStyle = "#d9a640"; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 22, y + Math.sin(a) * 22, 13, 0, 7); g.fill(); } }
+      g.fillStyle = "#c0392b"; for (let y = 0; y < h; y += 128) { g.beginPath(); g.arc(w / 2, y, 9, 0, 7); g.fill(); } });
+    const t = rt.clone(); t.repeat.set(1, len / 9.6); t.needsUpdate = true;
+    const rn = new THREE.Mesh(new THREE.PlaneGeometry(2.4, len), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); rn.rotation.x = -Math.PI / 2; rn.position.set(0, 0.066, F - len / 2); rn.receiveShadow = true; G.add(rn);
+    box(ink, 3.2, 0.12, 0.8, "#d8d2c6", 0, 0.06, D + 0.44, 0.01); box(ink, 3.2, 0.24, 0.4, "#d8d2c6", 0, 0.06, D + 0.26, 0.01);
+    box(G, 2.4, 0.01, 0.82, "#e0b83a", 0, 0.18, D + 0.44); box(G, 2.4, 0.01, 0.42, "#e0b83a", 0, 0.3, D + 0.26);
+    // pairs of thick red-lacquer pillars with gold bands on stone bases, each with a tall crest banner
+    const redL = new THREE.MeshStandardMaterial({ color: "#b32a26", roughness: 0.35 }), bt = P.paint("banner", 128, 400, (g, w, h) => { g.fillStyle = "#e6c23c"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b8302a"; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+      for (const y of [h * 0.3, h * 0.7]) { g.fillStyle = "#b8302a"; for (let k = 0; k < 3; k++) { const a = k * 2.094; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 16, y + Math.sin(a) * 16, 13, 0, 7); g.fill(); } g.lineWidth = 5; g.beginPath(); g.arc(w / 2, y, 38, 0, 7); g.stroke(); } });
+    const bm = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.8, side: THREE.DoubleSide });
+    for (const z of [3.6, -0.6, -4.6, -8.6]) for (const sx of [-1, 1]) { const x = sx * 2.75;
+      cyl(ink, 0.3, 0.3, CEIL, redL, x, 0, z, 28); cyl(ink, 0.42, 0.48, 0.28, "#d8d2c6", x, 0.06, z, 28);
+      cyl(ink, 0.33, 0.33, 0.22, GOLD, x, 0.34, z, 28); cyl(ink, 0.33, 0.33, 0.25, GOLD, x, COVE - 0.2, z, 28);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 2.3), bm); b.position.set(x - sx * 0.75, 3.0, z + 0.05); b.receiveShadow = true; G.add(b);
+      box(G, 0.85, 0.05, 0.05, GOLD, x - sx * 0.75, 4.15, z + 0.05); } }
   box(G, 2 * HW, DAIS - 0.06, D - B, beam, 0, 0, (D + B) / 2);
   mats(-HW, HW, B, D, DAIS - 0.06, "white");
   // the dais edge: a black lacquer beam with gold caps and fittings
@@ -135,7 +152,7 @@ export function shogunHall(o: { night?: boolean } = {}) {
     for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(2 * HW, run, 0.04), cm(2 * HW), true, true); const z = s > 0 ? (F + F - (HW - CW)) / 2 : (B + B + (HW - CW)) / 2; c.position.set(0, (COVE + CEIL) / 2, z); c.rotation.x = -s * ang; G.add(c); }
     const z0 = B + (HW - CW), z1 = F - (HW - CW), cz = (z0 + z1) / 2, cl = z1 - z0;
     const ct = P.paint("coffers", 512, 512, P.coffers); const ctr = ct.clone(); ctr.repeat.set((2 * CW) / 1.82, cl / 1.82); ctr.needsUpdate = true;
-    const ceil = mesh(new THREE.BoxGeometry(2 * CW, 0.04, cl), new THREE.MeshStandardMaterial({ map: ctr, roughness: 0.55 })); ceil.position.set(0, CEIL + 0.02, cz); G.add(ceil);
+    const ceil = mesh(new THREE.BoxGeometry(2 * CW, 0.04, cl), new THREE.MeshStandardMaterial({ map: ctr, roughness: 0.55, color: "#6c6c92" })); ceil.position.set(0, CEIL + 0.02, cz); G.add(ceil);
     const bat: THREE.BufferGeometry[] = [];
     for (let x = -CW; x <= CW + 1e-3; x += 0.91) { const g = new THREE.BoxGeometry(0.07, 0.08, cl); g.translate(x, CEIL - 0.04, cz); bat.push(g); }
     for (let z = z0; z <= z1 + 1e-3; z += 0.91) { const g = new THREE.BoxGeometry(2 * CW, 0.08, 0.07); g.translate(0, CEIL - 0.04, z); bat.push(g); }
@@ -146,12 +163,12 @@ export function shogunHall(o: { night?: boolean } = {}) {
   }
 
   // ---------------------------------------------------------------- lanterns: hanging gilt lanterns, floor lanterns, candle stands
-  const lpM = new THREE.MeshStandardMaterial({ map: P.paint("lpaper", 768, 256, (g, w, h) => P.lanternPaper(g, w, h, 6, false)), color: "#f2a860", emissive: "#ff8a30", emissiveMap: P.paint("lpaperE", 768, 256, (g, w, h) => P.lanternPaper(g, w, h, 6, true)), emissiveIntensity: night ? 1.3 : 0.62, roughness: 0.8 });
+  const lpM = new THREE.MeshStandardMaterial({ map: P.paint("lpaper", 768, 256, (g, w, h) => P.lanternPaper(g, w, h, 6, false)), color: "#ee5a34", emissive: "#ff4418", emissiveMap: P.paint("lpaperE", 768, 256, (g, w, h) => P.lanternPaper(g, w, h, 6, true)), emissiveIntensity: night ? 1.3 : 0.62, roughness: 0.8 });
   const addGlow = (p: THREE.Object3D, y: number, s: number, op: number, col = "#ffb866") => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false, toneMapped: false })); sp.position.y = y; sp.scale.setScalar(s); sp.renderOrder = 6; p.add(sp); return sp; };
   const pointAt = (p: THREE.Object3D, y: number, col: string, I: number, dist: number, glowS: number, glowOp: number) => {
     const L = new THREE.PointLight(col, I, dist, 1.7); L.position.y = y; p.add(L); const gl = addGlow(p, y, glowS, glowOp); lamps.push({ light: L, base: I, phase: r() * 6, glow: gl, gbase: glowOp }); };
   const hanging = (x: number, z: number, yb: number) => {
-    const g = new THREE.Group(); g.position.set(x, yb, z); g.scale.setScalar(1.2); ink.add(g);
+    const g = new THREE.Group(); g.position.set(x, yb, z); g.scale.setScalar(1.5); ink.add(g);
     const ts = mesh(new THREE.CylinderGeometry(0.012, 0.05, 0.24, 10), RED); ts.position.y = -0.17; g.add(ts);
     const kn = mesh(new THREE.SphereGeometry(0.03, 10, 8), GOLD); kn.position.y = -0.04; g.add(kn);
     const base = mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.06, 6), GOLD); base.position.y = 0.03; g.add(base);
@@ -161,10 +178,10 @@ export function shogunHall(o: { night?: boolean } = {}) {
     for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3, cu = mesh(new THREE.SphereGeometry(0.026, 8, 6), GOLD); cu.position.set(Math.sin(a) * 0.38, 0.52, Math.cos(a) * 0.38); g.add(cu); }
     const top = mesh(new THREE.SphereGeometry(0.05, 12, 8), GOLD); top.position.y = 0.76; g.add(top);
     const ring = mesh(new THREE.TorusGeometry(0.035, 0.01, 6, 14), GOLD); ring.position.y = 0.83; g.add(ring);
-    cyl(g, 0.01, 0.01, (CEIL - yb) / 1.2 - 0.86, LAC, 0, 0.86, 0, 6);
+    cyl(g, 0.01, 0.01, (CEIL - yb) / 1.5 - 0.86, LAC, 0, 0.86, 0, 6);
     pointAt(g, 0.26, "#ffb35c", night ? 5.5 : 2.2, 9, 1.5, night ? 0.55 : 0.28);
   };
-  for (const z of [2.75, -0.89, -4.53, -8.17]) for (const x of [-2.73, 2.73]) hanging(x, z, 2.62);
+  for (const z of [2.75, -0.89, -4.53, -8.17]) for (const x of [-1.75, 1.75]) hanging(x, z + 1.6, 2.7);
   const apT = P.paint("andon", 256, 256, (g, w, h) => { g.fillStyle = "#fff4dc"; g.fillRect(0, 0, w, h); g.strokeStyle = "#1c1113"; g.lineWidth = 12; g.strokeRect(0, 0, w, h); g.lineWidth = 4; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); });
   const apE = P.paint("andonE", 256, 256, (g, w, h) => { g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.strokeStyle = "#000"; g.lineWidth = 12; g.strokeRect(0, 0, w, h); g.lineWidth = 4; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); });
   const apM = new THREE.MeshStandardMaterial({ map: apT, emissive: "#ffc070", emissiveMap: apE, emissiveIntensity: night ? 1.8 : 0.9, roughness: 0.85 });
@@ -206,8 +223,8 @@ export function shogunHall(o: { night?: boolean } = {}) {
     const cm = new THREE.MeshStandardMaterial({ map: P.paint("silkP", 256, 256, (g, w, h, rr) => P.silk(g, w, h, rr, "#54306e")), roughness: 0.6 });
     const tray = new THREE.MeshStandardMaterial({ color: "#a0202a", roughness: 0.25 }), cup = new THREE.MeshStandardMaterial({ color: "#f2ece0", roughness: 0.35 }), tea = new THREE.MeshStandardMaterial({ color: "#7a9a3a", roughness: 0.2 });
     for (const sx of [-1, 1]) for (const z of [-1.6, -3.6, -5.6, -7.6]) {
-      box(ink, 0.72, 0.1, 0.72, cm, sx * 3.45, 0.06, z, 0.04);
-      const tx = sx * 2.75; box(ink, 0.34, 0.03, 0.34, tray, tx, 0.14, z + 0.1, 0.01);
+      box(ink, 0.72, 0.1, 0.72, cm, sx * 2.35, 0.06, z, 0.04);
+      const tx = sx * 1.65; box(ink, 0.34, 0.03, 0.34, tray, tx, 0.14, z + 0.1, 0.01);
       for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box(G, 0.03, 0.08, 0.03, tray, tx + dx * 0.14, 0.06, z + 0.1 + dz * 0.14);
       cyl(ink, 0.045, 0.035, 0.08, cup, tx, 0.17, z + 0.1, 16); cyl(G, 0.04, 0.04, 0.005, tea, tx, 0.243, z + 0.1, 16);
     }
