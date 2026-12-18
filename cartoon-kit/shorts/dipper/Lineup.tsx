@@ -5,7 +5,8 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCharacter, disposeCharacter, type Env } from "../../kit/character/build";
-import { applySiteLight } from "../../kit/character/paint";
+import { applySiteLight, LOOK } from "../../kit/character/paint";
+LOOK.flat = 0.72;   // flat 2D cartoon fill like the reference, only a soft shade on the side away from the light
 import { mountLight, paintedSky, palette, fog, worldMat, contactShadow } from "../../kit/light";
 import { POSES, SPOTS } from "./acting";
 
@@ -41,7 +42,7 @@ const Inner: React.FC<{ w: number; h: number; only?: string }> = ({ w, h, only }
   useLayoutEffect(() => {
     const gs = POSES.filter((c) => !only || c.id === only).map((c) => buildCharacter(c.pose(F), c.style, env));
     gs.forEach((g) => { g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; }); W.chars.add(g); });
-    applySiteLight(W.chars, { color: "#fff2e0", ambient: "#b8c6e6" });
+    applySiteLight(W.chars, { color: "#ffffff", ambient: "#e2e4f2" });
     invalidate();
     return () => gs.forEach((g) => { W.chars.remove(g); disposeCharacter(g); });
   });

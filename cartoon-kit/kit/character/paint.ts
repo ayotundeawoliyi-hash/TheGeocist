@@ -65,7 +65,10 @@ void main(){
 }`;
 
 export interface PaintOpts { color?: string; map?: THREE.Texture; shade?: [number, number, number]; bright?: number; rim?: number; sheen?: number; sheenBack?: number; paint?: number; light: [number, number, number]; side?: THREE.Side }
+/** global look switch: flat = 0 is the kit's painted 3D look; flat → 1 turns the shading, rim, sheen and brush wobble down to a flat 2D cartoon fill */
+export const LOOK = { flat: 0 };
 export function paintMat(o: PaintOpts): THREE.ShaderMaterial {
+  if (LOOK.flat > 0) { const f = LOOK.flat, k = 1 - f; o = { ...o, shade: (o.shade ?? [0.92, 0.89, 0.95]).map((v) => 1 - (1 - v) * k) as [number, number, number], bright: (o.bright ?? 0.02) * k, rim: (o.rim ?? 0.06) * k * 0.5, sheen: (o.sheen ?? 0) * k * 0.4, paint: (o.paint ?? 0) * k * 0.3 }; }
   return new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, side: o.side ?? THREE.FrontSide,
     uniforms: {
