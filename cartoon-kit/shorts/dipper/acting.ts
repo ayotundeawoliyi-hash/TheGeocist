@@ -15,11 +15,11 @@ export function stance(o: Stance): Pose3 {
 }
 
 /** a different idle per person: hands, weight, head rhythm and blink times */
-const IDLE: Record<string, { handR: V3; handL: V3; elbowOut?: boolean; weight: 1 | -1; period: number; blinks: number[]; headAmp: number; phase: number }> = {
+const IDLE: Record<string, { handR: V3; handL: V3; elbowOut?: boolean; open?: number; weight: 1 | -1; period: number; blinks: number[]; headAmp: number; phase: number }> = {
   eng:     { handR: [0.5, 0.42, 0.02], handL: [-0.5, 0.42, 0.02], elbowOut: true, weight: 1, period: 70, blinks: [22, 81, 140], headAmp: 0.18, phase: 0 },      // hands on hips, like the reference
   rival:   { handR: [0.38, 0.3, 0.32], handL: [-0.45, 0.3, -0.05], weight: -1, period: 90, blinks: [10, 66, 118], headAmp: 0.12, phase: 1.3 },
   general: { handR: [0.3, 0.32, -0.3], handL: [-0.3, 0.32, -0.3], weight: 1, period: 110, blinks: [45, 130], headAmp: 0.08, phase: 2.1 },             // hands behind the back
-  pilot:   { handR: [0.16, 0.55, 0.34], handL: [-0.16, 0.55, 0.34], weight: -1, period: 50, blinks: [5, 38, 60, 104, 140], headAmp: 0.22, phase: 0.6 }, // hands together on the belly, nervous
+  pilot:   { handR: [0.36, -0.08, 0.04], handL: [-0.4, 0.06, 0.06], open: -0.22, weight: -1, period: 50, blinks: [5, 38, 60, 104, 140], headAmp: 0.22, phase: 0.6 }, // hands together on the belly, nervous
   radar:   { handR: [0.55, 0.3, 0.12], handL: [-0.55, 0.3, 0.12], weight: 1, period: 80, blinks: [30, 99], headAmp: 0.25, phase: 3.0 },
 };
 export const SPOTS: Record<string, [number, number]> = { rival: [-4.4, 0.4], general: [-2.2, -0.3], eng: [0, 0.6], pilot: [2.2, -0.2], radar: [4.4, 0.3] };
@@ -28,7 +28,7 @@ export function idlePose(c: CastMember, f: number): Pose3 {
   const I = IDLE[c.id], t = (2 * Math.PI * f) / I.period + I.phase, at = SPOTS[c.id];
   const face: Face = { ...c.face, blink: blinkAt(f, I.blinks) };
   const out = I.elbowOut ? 1.4 : 1;
-  return stance({ at, turn: -at[0] * 0.035, weight: I.weight, open: 0.05, breath: 0.012 * Math.sin(t), lean: [0.02 * Math.sin(t * 0.5), 0.015 * Math.sin(t)],
+  return stance({ at, turn: -at[0] * 0.035, weight: I.weight, open: I.open ?? 0.05, breath: 0.012 * Math.sin(t), lean: [0.02 * Math.sin(t * 0.5), 0.015 * Math.sin(t)],
     head: { turn: I.headAmp * Math.sin(t * 0.5), tilt: 0.05 * Math.sin(t * 0.7), dy: 0.01 * Math.sin(t) },
     handR: I.handR, handL: I.handL, elbowR: dl(0, out, -0.1, -0.4), elbowL: dl(0, -out, -0.1, -0.4), face });
 }

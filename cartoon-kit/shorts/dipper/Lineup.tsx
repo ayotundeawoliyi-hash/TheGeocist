@@ -10,7 +10,7 @@ import { mountLight, paintedSky, palette, fog, worldMat, contactShadow } from ".
 import { POSES, SPOTS } from "./acting";
 
 export const D_SCALE = 0.5;
-const Inner: React.FC<{ w: number; h: number }> = ({ w, h }) => {
+const Inner: React.FC<{ w: number; h: number; only?: string }> = ({ w, h, only }) => {
   const F = useCurrentFrame();
   const { camera, scene, gl, advance, invalidate } = useThree(), cam = camera as THREE.PerspectiveCamera;
   const W = useMemo(() => {
@@ -33,12 +33,13 @@ const Inner: React.FC<{ w: number; h: number }> = ({ w, h }) => {
   useEffect(() => { advance(performance.now()); requestAnimationFrame(() => { advance(performance.now()); continueRender(handle); }); }, [handle, advance]);
   const wide = w > h;
   cam.fov = wide ? 30 : 42; cam.aspect = w / h; cam.near = 0.05; cam.far = 2500;
-  cam.position.set(0.15 * Math.sin(F / 60), 1.05, wide ? 7.6 : 8.8); cam.lookAt(0, 0.86, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  if (only) { const p = SPOTS[only]; const x = p[0] * D_SCALE, z = p[1] * D_SCALE; cam.fov = 30; cam.position.set(x + 0.05 * Math.sin(F / 60), 1.0, z + 4.4); cam.lookAt(x, 0.9, z); }
+  else { cam.position.set(0.15 * Math.sin(F / 60), 1.05, wide ? 7.6 : 8.8); cam.lookAt(0, 0.86, 0); } cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   W.L.fit(cam, 30, 8);
   const camD = W.chars.worldToLocal(cam.position.clone()), keyD = W.L.sunDir.clone();
   const env: Env = { cam: [camD.x, camD.y, camD.z], light: [keyD.x, keyD.y, keyD.z], shadow: "#2e3a78", shadowStrength: 0.45, shadowLength: 1.2 };
   useLayoutEffect(() => {
-    const gs = POSES.map((c) => buildCharacter(c.pose(F), c.style, env));
+    const gs = POSES.filter((c) => !only || c.id === only).map((c) => buildCharacter(c.pose(F), c.style, env));
     gs.forEach((g) => { g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; }); W.chars.add(g); });
     applySiteLight(W.chars, { color: "#fff2e0", ambient: "#b8c6e6" });
     invalidate();
@@ -46,8 +47,8 @@ const Inner: React.FC<{ w: number; h: number }> = ({ w, h }) => {
   });
   return null;
 };
-export const Lineup: React.FC<{ w: number; h: number }> = ({ w, h }) => (
+export const Lineup: React.FC<{ w: number; h: number; only?: string }> = ({ w, h, only }) => (
   <AbsoluteFill style={{ backgroundColor: "#cfe3f2" }}>
-    <ThreeCanvas width={w} height={h} shadows gl={{ antialias: true, stencil: false }} camera={{ fov: 30, near: 0.05, far: 2500 }}><Inner w={w} h={h} /></ThreeCanvas>
+    <ThreeCanvas width={w} height={h} shadows gl={{ antialias: true, stencil: false }} camera={{ fov: 30, near: 0.05, far: 2500 }}><Inner w={w} h={h} only={only} /></ThreeCanvas>
   </AbsoluteFill>
 );

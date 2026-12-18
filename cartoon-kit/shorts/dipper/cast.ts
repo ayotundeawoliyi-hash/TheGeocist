@@ -64,19 +64,26 @@ export const GENERAL: CastMember = {
   face: { eyes: "moon", lid: 0.32, mouth: "line", mouthScale: 0.9, brows: { ang: -0.24, height: -0.005 }, eyesY: 0.04 },
 };
 
-/** the PILOT: orange flight suit with a zip and a dark harness, ginger spiky hair, worried round eyes */
+/** the PILOT (the user's reference): white flight helmet with an orange stripe and a raised blue visor, sage-green flight suit,
+ *  orange harness straps (two over the shoulders, one across the chest, one diagonal), a radio on the chest, brown hair peeking out, small worried dot eyes */
 export const PILOT: CastMember = {
   id: "pilot",
   style: {
-    ...BASE, width: 0.82, size: 0.97, seed: 41,
-    clothes: [{ t: "plain", color: "#E2862C" }, { t: "strip", ang: 0, w: 0.035, s0: 0.3, s1: 1.4, color: "#C9CDD6" },
-      { t: "pocket", ang: 0.6, s: 1.1, w: 0.18, h: 0.14, color: "#CC7424" },
-      { t: "strip", ang: 0.42, w: 0.06, s0: 0.3, s1: 1.4, color: "#3A3236" }, { t: "strip", ang: -0.42, w: 0.06, s0: 0.3, s1: 1.4, color: "#3A3236" },
-      { t: "band", s0: 0.3, s1: 0.4, color: "#3A3236" }, { t: "band", s0: -0.1, s1: 0.3, color: "#D07A27" }],
-    hat: null,
-    hair: { color: "#D9622A", theta: 0.8, amp: 0.3, spikes: 7, tufts: 3, vol: 0.05 },
+    ...BASE, width: 0.74, size: 1.1, seed: 41,
+    clothes: [{ t: "plain", color: "#86A48E" },
+      { t: "panel", s0: 0.86, s1: 1.4, a: 0.11, color: "#F4F4EE" },                                                     // white collar
+      { t: "strip", ang: 0, w: 0.008, s0: 0.36, s1: 0.86, color: "#EEF3E8", dash: true }, { t: "stitch", s: 0.2, color: "#EEF3E8" },  // zip, hem stitch
+      { t: "pocket", ang: -0.62, s: 0.78, w: 0.15, h: 0.17, color: "#7A9883" }, { t: "strip", ang: -0.68, w: 0.022, s0: 0.74, s1: 0.86, color: "#30303A" },   // pen pocket
+      { t: "pocket", ang: 0.66, s: 0.8, w: 0.1, h: 0.09, color: "#3F6FB0" },                                            // badge
+      { t: "strip", ang: 0.34, w: 0.085, s0: 0.3, s1: 1.4, color: "#EE8A2A" }, { t: "strip", ang: -0.34, w: 0.085, s0: 0.3, s1: 1.4, color: "#EE8A2A" },
+      { t: "strip", ang: 0.34, w: 0.01, s0: 0.3, s1: 1.4, color: "#FFE0B0", dash: true }, { t: "strip", ang: -0.34, w: 0.01, s0: 0.3, s1: 1.4, color: "#FFE0B0", dash: true },
+      { t: "diag", a0: 0.8, s0: 1.3, a1: -1.05, s1: 0.32, w: 0.075, color: "#26262C" },
+      { t: "buttons", ang: -0.08, s0: 0.74, s1: 0.74, n: 1, r: 0.06, color: "#9EA6AE" }, { t: "buttons", ang: -0.08, s0: 0.74, s1: 0.74, n: 1, r: 0.024, color: "#3A3F48" },   // chest radio
+      { t: "band", s0: 0.28, s1: 0.35, color: "#EE8A2A" }, { t: "stitch", s: 0.315, color: "#FFE0B0" }, { t: "buttons", ang: 0, s0: 0.315, s1: 0.315, n: 1, r: 0.045, color: "#C9CDD6" }],
+    hat: { t: "helmet", color: "#F4F4F0", stripe: "#EE8A2A", visor: "#7FB8E6" },
+    hair: { color: "#7A4A2A", theta: 0.9, vol: 0.0, fall: { phi: -1.0, width: 0.38, length: 0.16 } },
   },
-  face: { eyes: "O", mouth: "wavy", mouthScale: 0.9, brows: { ang: 0.26, height: 0.04 }, eyesY: 0.02 },
+  face: { eyes: "dot", eyeSep: 1.3, mouth: "wavy", mouthScale: 0.7, brows: null, eyesY: -0.05 } as Face,
 };
 
 /** the RADAR MAN: grey-blue shirt, navy tie, a pen in the pocket, brown curly-top hair, wide ring eyes */

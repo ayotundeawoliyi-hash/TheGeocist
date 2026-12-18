@@ -7,7 +7,8 @@ import type { V3 } from "./skeleton";
 export type Hat =
   | { t: "straw"; color: string; band: string }
   | { t: "tricorn"; color: string; trim: string }
-  | { t: "hard"; color: string };   // construction hard hat: round dome, centre ridge, short brim with a longer front peak
+  | { t: "hard"; color: string }
+  | { t: "helmet"; color: string; stripe: string; visor: string };   // flight helmet: smooth dome down to the brow and the ears, a centre stripe, a raised visor on the front   // construction hard hat: round dome, centre ridge, short brim with a longer front peak
 /** Hair: a cap that reaches `theta` at the front (rad from the crown) with a spiky fringe and covers down to the nape at the back; `tufts` = spikes with volume; `fall` = long lock that drops over one eye. */
 export interface Hair { color: string; theta: number; amp?: number; spikes?: number; tufts?: number; vol?: number; fall?: { phi: number; width: number; length: number } }
 
@@ -51,6 +52,27 @@ export function makeHat(o: Hat, light: V3): THREE.Object3D {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.428, 0.445, 0.11, 48, 1, true), painted(o.band, light)); band.position.y = 0.13; g.add(band);
     for (const [yy, rr] of [[0.185, 0.426], [0.075, 0.448]]) { const a = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.012, 6, 56).rotateX(Math.PI / 2), ink); a.position.y = yy; g.add(a); }
     g.position.y = 0.235; g.rotation.x = -0.13;
+  } else if (o.t === "helmet") {
+    const HEL: P2[] = [[0, 0.44], [0.14, 0.432], [0.27, 0.4], [0.38, 0.34], [0.47, 0.25], [0.53, 0.13], [0.55, 0.03], [0.552, -0.02], [0.53, -0.035], [0.49, -0.03]];
+    const modHel: Mod = (r, y, phi) => { const b = Math.max(0, -Math.cos(phi)); return [r, y < 0.1 ? y - 0.22 * b * (0.1 - y) / 0.13 : y]; };   // a little lower at the back (over the nape)
+    g.add(new THREE.Mesh(lathe(HEL, 64, modHel), painted(o.color, light, [0.86, 0.8, 0.9])), new THREE.Mesh(lathe(inflate(HEL, 0.04), 64, modHel), inner));
+    // flat stripe painted along the crown, front to back: a thin shell just over the dome in two narrow wedges
+    const stripeGeo = (p0: number) => { const pos: number[] = [], idx: number[] = [], prof = HEL.slice(0, 7), n = prof.length, S = 6;
+      for (let i = 0; i < n; i++) for (let j = 0; j <= S; j++) { const half = 0.065 / Math.max(0.06, prof[i][0]), phi = p0 + (j / S - 0.5) * 2 * Math.min(half, 0.9), r = prof[i][0] + 0.012, y = prof[i][1] + 0.01;
+        pos.push(r * Math.sin(phi), y, r * Math.cos(phi)); }
+      for (let i = 0; i < n - 1; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); gg.setIndex(idx); gg.computeVertexNormals(); return gg; };
+    for (const p0 of [0, Math.PI]) g.add(new THREE.Mesh(stripeGeo(p0), paintMat({ color: o.stripe, shade: [0.8, 0.66, 0.6], bright: 0.04, rim: 0.1, paint: 1, light, side: THREE.DoubleSide })));
+    // raised visor: a curved shield on the front of the dome with an ink rim
+    const vis = new THREE.Group(), th0 = -0.85, th1 = 0.85, R0 = 0.57, R1 = 0.47, h = 0.17;
+    const vg = new THREE.CylinderGeometry(R1, R0, h, 32, 1, true, th0, th1 - th0); vis.add(new THREE.Mesh(vg, paintMat({ color: o.visor, shade: [0.7, 0.68, 0.86], bright: 0.1, rim: 0.2, sheen: 0.9, paint: 1, light, side: THREE.DoubleSide })));
+    const edge = (pts: THREE.Vector3[]) => vis.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 6, false), ink));
+    const arc = (R: number, y: number) => Array.from({ length: 21 }, (_, i) => { const t = th0 + ((th1 - th0) * i) / 20; return new THREE.Vector3(R * Math.sin(t), y, R * Math.cos(t)); });
+    edge(arc(R0, -h / 2)); edge(arc(R1, h / 2)); edge([new THREE.Vector3(R0 * Math.sin(th0), -h / 2, R0 * Math.cos(th0)), new THREE.Vector3(R1 * Math.sin(th0), h / 2, R1 * Math.cos(th0))]); edge([new THREE.Vector3(R0 * Math.sin(th1), -h / 2, R0 * Math.cos(th1)), new THREE.Vector3(R1 * Math.sin(th1), h / 2, R1 * Math.cos(th1))]);
+    vis.position.y = 0.2; g.add(vis);
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12), painted(o.color, light, [0.86, 0.8, 0.9])), ei = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 12), inner);
+      for (const m of [e, ei]) { m.scale.set(0.55, 1, 1); m.position.set(sd * 0.535, -0.08, 0.02); g.add(m); } }   // ear cups
+    g.scale.set(1.16, 1.0, 1.12); g.position.y = 0.2; g.rotation.x = -0.08;
   } else if (o.t === "hard") {
     g.add(new THREE.Mesh(lathe(HARD, 64, modHard), painted(o.color, light, [0.82, 0.64, 0.52])), new THREE.Mesh(lathe(inflate(HARD, 0.04), 64, modHard), inner));
     // centre ridge from the peak over the crown to the back, and a thin ink line where the dome meets the brim

@@ -8,7 +8,7 @@ export type V3 = [number, number, number];
 /** Foot: p = ankle (end of the leg stroke), heading = where the hook points (rad, 0 = +z), toe = hook pitch (rad, + = toe down). */
 export interface Foot { p: V3; heading: number; toe?: number }
 
-export type Eyes = "moon" | "line" | "chevron" | "O" | "arc" | "blank" | "ring" | "big";   // big: huge shiny eyes (creature)   // blank / ring: the "power glare" gag
+export type Eyes = "moon" | "line" | "chevron" | "O" | "arc" | "blank" | "ring" | "big" | "dot";   // big: huge shiny eyes (creature)   // blank / ring: the "power glare" gag
 export type Mouth = "smirk" | "line" | "wavy" | "teeth" | "o" | "laugh" | "smile" | "talk";
 /** Mouth shape while talking (sheet §6): width and height in D; teeth, tongue, round = flags. */
 export interface MouthShape { w: number; h: number; teeth?: number; tongue?: number; round?: number }
@@ -23,6 +23,7 @@ export interface Face {
   mouthOpen?: number;  // 0..1
   brows?: { ang: number; height: number } | null;
   eyesY?: number;      // D, + is down
+  eyeSep?: number;     // scale of the distance between the eyes (1 = standard)
   talk?: MouthShape;   // with mouth "talk"
   // --- optional face pieces; when missing the face is the standard one ---
   patch?: { p: number; raise?: number; tilt?: number };      // eye patch with strap: p = +1 over the character's left eye, −1 over the right one, in between = moving; raise (D) and tilt (rad)

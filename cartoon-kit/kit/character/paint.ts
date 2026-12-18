@@ -148,7 +148,9 @@ export type Layer =
   | { t: "tail"; ang: number; s0: number; s1: number; width: number; color: string }   // hanging end of a sash
   | { t: "buttons"; ang: number; s0: number; s1: number; n: number; r: number; color: string }
   | { t: "ribs"; s0: number; s1: number; n: number; color: string }
-  | { t: "strip"; ang: number; w: number; s0: number; s1: number; color: string }   // vertical strip (vest reflector, braces, zip): half-width w in rad
+  | { t: "strip"; ang: number; w: number; s0: number; s1: number; color: string; dash?: boolean }   // dash: a dashed stitch line instead of an inked strip   // vertical strip (vest reflector, braces, zip): half-width w in rad
+  | { t: "diag"; a0: number; s0: number; a1: number; s1: number; w: number; color: string }   // diagonal strap from (a0, s0) to (a1, s1), width w in D
+  | { t: "stitch"; s: number; color: string }                                         // dashed stitch line all round at height s
   | { t: "pocket"; ang: number; s: number; w: number; h: number; color: string };    // patch pocket: centre ang, top at s, half-width w (rad), height h (D)              // small curved lines on the sides (skinny body)
 export function clothesTex(layers: Layer[], len: number): THREE.Texture {
   const W = 1024, H = 640, c = canvas2d(W, H), x = c.getContext("2d")!;
@@ -174,9 +176,17 @@ export function clothesTex(layers: Layer[], len: number): THREE.Texture {
       x.fillStyle = k.color; x.lineWidth = T * 0.6;
       for (let i = 0; i < k.n; i++) { const s = k.n > 1 ? k.s0 + ((k.s1 - k.s0) * i) / (k.n - 1) : k.s0; x.beginPath(); x.ellipse(X(k.ang), Y(s), k.r * PX, (k.r * H) / len, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
       x.lineWidth = T;
+    } else if (k.t === "strip" && k.dash) {
+      x.save(); x.strokeStyle = k.color; x.lineWidth = T * 0.4; x.setLineDash([T * 1.4, T * 1.0]); x.beginPath(); x.moveTo(X(k.ang), Y(k.s1)); x.lineTo(X(k.ang), Y(k.s0)); x.stroke(); x.restore();
     } else if (k.t === "strip") {
       x.fillStyle = k.color; x.beginPath(); x.rect(X(k.ang - k.w), Y(k.s1) - 4, X(k.ang + k.w) - X(k.ang - k.w), Y(k.s0) - Y(k.s1) + 8); x.fill();
       for (const e of [-1, 1]) { x.beginPath(); x.moveTo(X(k.ang + e * k.w), Y(k.s1) - 4); x.lineTo(X(k.ang + e * k.w), Y(k.s0) + 4); x.stroke(); }
+    } else if (k.t === "diag") {
+      const ax = X(k.a0), ay = Y(k.s0), bx = X(k.a1), by = Y(k.s1), dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, hw = (k.w * H) / len / 2, nx = (-dy / l) * hw, ny = (dx / l) * hw;
+      x.fillStyle = k.color; x.beginPath(); x.moveTo(ax + nx, ay + ny); x.lineTo(bx + nx, by + ny); x.lineTo(bx - nx, by - ny); x.lineTo(ax - nx, ay - ny); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(ax + nx, ay + ny); x.lineTo(bx + nx, by + ny); x.moveTo(ax - nx, ay - ny); x.lineTo(bx - nx, by - ny); x.stroke();
+    } else if (k.t === "stitch") {
+      x.save(); x.strokeStyle = k.color; x.lineWidth = T * 0.45; x.setLineDash([T * 1.6, T * 1.2]); x.beginPath(); x.moveTo(0, Y(k.s)); x.lineTo(W, Y(k.s)); x.stroke(); x.restore();
     } else if (k.t === "pocket") {
       const x0 = X(k.ang - k.w), x1 = X(k.ang + k.w), y0 = Y(k.s), y1 = Y(k.s - k.h), r = Math.min(18, (y1 - y0) * 0.3);
       x.fillStyle = k.color; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y0); x.lineTo(x1, y1 - r); x.quadraticCurveTo(x1, y1, x1 - r, y1); x.lineTo(x0 + r, y1); x.quadraticCurveTo(x0, y1, x0, y1 - r); x.closePath(); x.fill(); x.stroke();
@@ -235,7 +245,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
   x.translate(N / 2, N / 2); x.scale(k, k);
   x.save(); x.beginPath(); x.ellipse(0, 0, 0.488, 0.488 * 0.93, 0, 0, Math.PI * 2); x.clip();
   x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = FACE_INK; x.fillStyle = FACE_INK;
-  const ey = (face.eyesY ?? 0.0) + dy, sep = 0.285 * comp, blink = Math.min(1, Math.max(0, face.blink ?? 0));
+  const ey = (face.eyesY ?? 0.0) + dy, sep = 0.285 * comp * (face.eyeSep ?? 1), blink = Math.min(1, Math.max(0, face.blink ?? 0));
   if (mark && mark.t === "patch") { // the patch strap crosses the head
     const ex = dx + (mark.side * sep) / 2; x.lineWidth = 0.02; x.beginPath(); x.moveTo(ex - mark.side * 0.8, ey - 0.3); x.lineTo(ex + mark.side * 0.4, ey + 0.15); x.stroke();
   }
@@ -274,6 +284,10 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
       // open, staring eye with a crimson ring iris and a small pupil
       x.save(); x.lineWidth = 0.016; x.fillStyle = "#fbfbf4"; x.beginPath(); x.ellipse(0, 0, 0.082, 0.07 * Math.max(ab, 0.1), 0, 0, Math.PI * 2); x.fill(); x.stroke();
       x.strokeStyle = "#E0101A"; x.lineWidth = 0.02; x.beginPath(); x.arc(0, 0, 0.036, 0, Math.PI * 2); x.stroke(); x.fillStyle = FACE_INK; x.beginPath(); x.arc(0, 0, 0.016, 0, Math.PI * 2); x.fill(); x.restore();
+    }
+    else if (kind === "dot") {
+      // small solid oval eyes (worried, simple): squash to a line on a blink
+      x.beginPath(); x.ellipse(0, 0, 0.05, 0.07 * Math.max(ab, 0.15), 0, 0, Math.PI * 2); x.fill();
     }
     else if (kind === "big") {
       // huge shiny eyes: light eyeball, sky-blue iris, big pupil and two highlights
