@@ -21,6 +21,7 @@ const { chromium } = require("playwright"); const fs = require("fs");
       if (!probe && fs.existsSync(fn)) continue;
       const u = (g - s.f0) / Math.max(1, N - 1), fin = s.i === LASTI ? 0 : 0.18; let e = u <= 1 ? (1 - fin) * (1 - Math.pow(1 - u, 2.2)) + fin * u : 1 + (u - 1) * (0.15 + fin);
       if (s.ease === 'in') e = u <= 1 ? Math.pow(u, 2.4) : 1 + (u - 1) * 2.4;   // a dive: speeds up into the cut
+      if (s.ease === 'io') e = u <= 1 ? 0.5 - 0.5 * Math.cos(Math.PI * u) : 1 + (u - 1) * 0.1;   // a long take: glides the whole way, never parks
       if (s.ease === 'lin') e = u;   // settles but keeps drifting (the last shot comes to rest)
       let c = s.c0.map((v, j) => v + (s.c1[j] - v) * e);
       if (s.arc) {   // Rick's orbit: the camera swings round what it looks at (angle, distance and height lerped about the target)

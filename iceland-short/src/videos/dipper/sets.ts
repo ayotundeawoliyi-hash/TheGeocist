@@ -67,6 +67,16 @@ const detailTex = () => once("det", () => { const t = canvasTex(256, 256, (g) =>
   for (let i = 0; i < 2600; i++) { const x = r() * 256, y = r() * 256, l = 4 + r() * 10, v = 150 + r() * 105; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1.5 + r() * 2;
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (r() - 0.5) * 4, y - l * 0.6, x + (r() - 0.5) * 6, y - l); g.stroke(); }
 }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t; });
+/** soft cloud shadows drifting over the land with the clouds (they move +x at 9 m/s): a tiling blob texture, 900 m a tile */
+const cloudShadowTex = () => once("cloudShTex", () => { const t = canvasTex(512, 512, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, 512, 512); const r = rng(23);
+    for (let i = 0; i < 22; i++) { const x = r() * 512, y = r() * 512, rr = 40 + r() * 60;
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + dx, y + dy, rr * 0.2, x + dx, y + dy, rr);
+        gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.6, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, rr, 0, 7); g.fill(); } } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t; });
+const CLOUD_FRAG = `{ float cs = texture2D(tCl, (vCw.xz - vec2(uWT * 9.0, 0.0)) / 900.0).r; cs = smoothstep(0.25, 0.75, cs);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.62, 0.8), cs); }`;
+const cloudy = (sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) => { sh.uniforms.tCl = { value: cloudShadowTex() }; sh.uniforms.uWT = WIND;
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCw; uniform sampler2D tCl; uniform float uWT;").replace("#include <map_fragment>", "#include <map_fragment>\n" + CLOUD_FRAG); };
 export function terrain(size = 4400, seg = 640, cx = 500, cz = 300) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz);
   const p = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute;
@@ -80,13 +90,40 @@ export function terrain(size = 4400, seg = 640, cx = 500, cz = 300) {
   const det = detailTex();
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tDet = { value: det };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp; varying vec3 vCw;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vCw = vWp;");
+    cloudy(sh);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp; uniform sampler2D tDet;")
       .replace("#include <map_fragment>", "#include <map_fragment>\n{ float dd = length(vWp - cameraPosition); vec3 dt = texture2D(tDet, vWp.xz / 3.0).rgb; vec3 dt2 = texture2D(tDet, vWp.xz / 17.0).rgb; diffuseColor.rgb *= mix(dt * 1.25, vec3(1.0), smoothstep(40.0, 260.0, dd)) * mix(dt2 * 1.2, vec3(1.0), smoothstep(300.0, 1200.0, dd)); }");
   };
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = true; return o;
 }
 
+/** wind: one shared clock for everything that sways (world().wind(t) sets it each frame). The patch bends a plant in
+ *  WORLD space after instancing, so a whole field leans the same way and gusts roll across it, like wind over wheat. */
+export const WIND = { value: 0 };
+export const windy = <M extends THREE.Material>(m: M, amp: number, freq: number, y0 = 0): M => {
+  m.onBeforeCompile = (sh) => { sh.uniforms.uWT = WIND;
+    cloudy(sh);
+    sh.vertexShader = "uniform float uWT; varying vec3 vCw;\n" + sh.vertexShader.replace("#include <project_vertex>", `
+      vec4 mvPosition = vec4(transformed, 1.0); float wsc = 1.0;
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition; wsc = length(instanceMatrix[1].xyz);
+      #endif
+      mvPosition = modelMatrix * mvPosition;
+      { vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #ifdef USE_INSTANCING
+        o = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #endif
+        float ph = uWT * ${freq.toFixed(3)} - o.x * 0.11 - o.z * 0.04;
+        float gust = 0.55 + 0.45 * sin(uWT * 0.7 - o.x * 0.018 + o.z * 0.007);
+        float k = ${amp.toFixed(4)} * gust * max(0.0, position.y - (${y0.toFixed(3)})) * wsc;
+        mvPosition.x += k * (0.6 + sin(ph) + 0.3 * sin(ph * 2.7 + 1.3));
+        mvPosition.z += k * 0.35 * cos(ph * 0.83 + 0.7); }
+      vCw = mvPosition.xyz;
+      mvPosition = viewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`); };
+  m.customProgramCacheKey = () => `wind${amp}_${freq}_${y0}`;
+  return m; };
 /** split points into ~400 m chunks so each instanced mesh is frustum-culled on its own */
 const chunks = <T extends number[]>(pts: T[], size = 400) => { const m = new Map<string, T[]>(); for (const p of pts) { const k = Math.floor(p[0] / size) + "," + Math.floor(p[1] / size); if (!m.has(k)) m.set(k, []); m.get(k)!.push(p); } return [...m.values()]; };
 /** toy trees (instanced): a short trunk under a crown of three soft lobes, each tree its own shade of green */
@@ -94,7 +131,7 @@ export function forest(p: THREE.Object3D, n: number, seed: number, area: (r: () 
   const r = rng(seed), all: number[][] = [];
   for (let i = 0; i < n * 3 && all.length < n; i++) { const a = area(r); if (a) all.push([a[0], a[1], (0.7 + r() * 0.6) * scale, r()]); }
   const lobe = once("lobe", () => new THREE.IcosahedronGeometry(1, 2)), tg = once("trunkG", () => new THREE.CylinderGeometry(0.2, 0.32, 2, 6));
-  const lm = once("lobeM", () => new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85 })), tm = once("trunkM", () => new THREE.MeshStandardMaterial({ color: "#7a4e2a", roughness: 0.9 }));
+  const lm = once("lobeM", () => windy(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85 }), 0.07, 1.3, -1)), tm = once("trunkM", () => new THREE.MeshStandardMaterial({ color: "#7a4e2a", roughness: 0.9 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const greens = ["#2f8a2e", "#3a9a34", "#47a83a", "#2a7a30", "#55b040", "#23702c"];
   for (const pts of chunks(all)) {
@@ -122,7 +159,7 @@ export function hedges(p: THREE.Object3D, x0: number, x1: number, z0: number, z1
     const a = fid(x, z), bx = fid(x + st, z), bz = fid(x, z + st);
     if ((a[0] !== bx[0] || a[1] !== bx[1] || a[0] !== bz[0] || a[1] !== bz[1]) && r() < 0.28 && !avoid(x, z)) pts.push([x + r() * 2, z + r() * 2, 1.7 + r() * 1.6]);
   }
-  const g = new THREE.IcosahedronGeometry(1, 1), m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 });
+  const g = new THREE.IcosahedronGeometry(1, 1), m = windy(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), 0.06, 1.5, -1);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   for (const ch of chunks(pts)) { const im = new THREE.InstancedMesh(g, m, ch.length);
     ch.forEach(([x, z, s], i) => { im.setMatrixAt(i, M.compose(P.set(x, H(x, z) + s * 0.55, z), Q, S.set(s * 1.3, s, s * 1.3))); C.setHSL(0.28 + r() * 0.05, 0.5, 0.24 + r() * 0.07); im.setColorAt(i, C); });
@@ -267,6 +304,7 @@ function followMe(p: THREE.Object3D, x: number, z: number, ry: number) {
   const fs = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.34), new THREE.MeshBasicMaterial({ map: label("FOLLOW ME", 256, 64, "#151515", "#f2c230", 34), side: THREE.DoubleSide })); fs.position.set(-0.3, 2.15, 0); fs.rotation.y = Math.PI / 2; g.add(fs);
   cyl(g, 0.03, 0.03, 0.3, dk, -0.3, 1.88, 0, 6);
   wheels(g, [[1.3, 0.82], [1.3, -0.82], [-1.3, 0.82], [-1.3, -0.82]], 0.36, 0.26);
+  return g;
 }
 function tug(p: THREE.Object3D, x: number, z: number, ry: number) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
@@ -277,6 +315,7 @@ function tug(p: THREE.Object3D, x: number, z: number, ry: number) {
   box(g, 0.7, 0.5, 0.8, dk, -0.6, 1.15, 0, 0.1); const wh = mesh(new THREE.TorusGeometry(0.2, 0.03, 6, 16), dk); wh.position.set(0.15, 1.6, 0); wh.rotation.y = Math.PI / 2; wh.rotation.x = 0.5; g.add(wh);
   lamps(g, 1.62, 0.75, [-0.6, 0.6], "#fffbe8", 0.1); const bc = mesh(new THREE.BoxGeometry(0.25, 0.14, 0.25), new THREE.MeshBasicMaterial({ color: "#ffa020" })); bc.position.set(-0.4, 2.57, 0); g.add(bc);
   wheels(g, [[1.0, 0.98], [1.0, -0.98], [-1.0, 0.98], [-1.0, -0.98]], 0.45, 0.34);
+  return g;
 }
 
 /** a hangar like the storybook base: a red corrugated arch roof, a cream plaster front with a brick base, a window
@@ -393,7 +432,11 @@ export function radarStation(p: THREE.Object3D, x: number, y: number, z: number,
     if (enemy) { c.fillStyle = "#1e1a1e"; c.fillRect(0, 60, 256, 40); c.fillStyle = "#f2c230"; c.beginPath(); c.arc(70, 80, 30, 0, 7); c.fill(); c.fillStyle = "#1e1a1e"; c.beginPath(); c.arc(80, 80, 24, 0, 7); c.fill(); }
     else { c.fillStyle = "#fff"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 18 : 44; c.lineTo(128 + Math.cos(a) * rr, 80 + Math.sin(a) * rr); } c.fill(); } });
   const fl = mesh(fg, new THREE.MeshStandardMaterial({ map: ftx, side: THREE.DoubleSide, roughness: 0.8 })); fl.position.set(12.45, B + 8.0, -10); G.add(fl);
-  return { G, dish };
+  // the flag ripples: travelling waves that grow toward the free end
+  const wave = (t: number) => { for (let k = 0; k < FP.count; k++) { const u = (FP.getX(k) + 1.4) / 2.8, yy = FP.getY(k);
+      FP.setZ(k, u * (0.32 * Math.sin(u * 7.5 - t * 7.0) + 0.1 * Math.sin(u * 13 - t * 11 + yy * 2)) + 0.12 * u); }
+    FP.needsUpdate = true; fg.computeVertexNormals(); };
+  return { G, dish, wave };
 }
 /** the radar tower: lattice legs, a platform, and a dish that turns (dish.rotation.y = t * speed) */
 export function radarTower(p: THREE.Object3D, x: number, y: number, z: number, h = 16) {
@@ -665,7 +708,7 @@ function city(p: THREE.Object3D, x0: number, x1: number, z: number, seed = 7) {
     for (let i = 0; i < 12; i++) { const a = r() * 6.28, d = rMax + (8 + r() * 8) * TS; cyp.push([hx + Math.cos(a) * d * SX, hz + Math.sin(a) * d]); }
   });
   p.add(Wm.build(mats.wall), Rm.build(mats.roof), Tm.build(mats.trim));
-  if (cyp.length) { const im = new THREE.InstancedMesh(once("cypG", () => new THREE.IcosahedronGeometry(1, 1)), once("cypM", () => new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 })), cyp.length * 2);
+  if (cyp.length) { const im = new THREE.InstancedMesh(once("cypG", () => new THREE.IcosahedronGeometry(1, 1)), once("cypM", () => windy(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), 0.03, 1.2, -1)), cyp.length * 2);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color(); let n = 0;
     for (const [x, zz] of cyp) for (let k = 0; k < (r() < 0.6 ? 2 : 1); k++) { const s = (0.9 + r() * 0.5) * TS, px = x + k * 2.8 * TS, pz = zz + (r() - 0.5) * 2 * TS;
       im.setMatrixAt(n, M.compose(P.set(px, H(px, pz) + 4.4 * s, pz), Q, S.set(1.5 * s, 5 * s, 1.5 * s))); im.setColorAt(n++, C.set(pick(["#2d5e34", "#356b3a", "#28553a", "#3a7040"]))); }
@@ -678,7 +721,7 @@ export function flowerBed(p: THREE.Object3D, x0: number, z0: number, x1: number,
   const per: number[][][] = cols.map(() => []);
   const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L;
   for (let i = 0; i < n; i++) { const u = r(), v = (r() - 0.5) * width, x = x0 + dx * u + nx * v, z = z0 + dz * u + nz * v; per[Math.floor(r() * cols.length)].push([x, z, 0.28 + r() * 0.2]); }
-  per.forEach((pts, ci) => { if (!pts.length) return; const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: cols[ci], roughness: 0.7 }), pts.length);
+  per.forEach((pts, ci) => { if (!pts.length) return; const im = new THREE.InstancedMesh(geo, windy(new THREE.MeshStandardMaterial({ color: cols[ci], roughness: 0.7 }), 0.09, 2.6, -1), pts.length);
     pts.forEach(([x, z, s], i) => im.setMatrixAt(i, M.compose(P.set(x, H(x, z) + 0.35 + s * 0.6, z), Q, S.set(s, s * 0.85, s)))); im.castShadow = true; p.add(im); });
   const leaf = new THREE.Mesh(new THREE.BoxGeometry(L, 0.5, width + 0.4), flat("#3f9a34", 0.8)); leaf.position.set((x0 + x1) / 2, 0.25, (z0 + z1) / 2); leaf.rotation.y = -Math.atan2(dz, dx); p.add(leaf);
 }
@@ -697,7 +740,7 @@ export function lamp(p: THREE.Object3D, x: number, z: number, dir = 1) {
 /** golden wheat: dense instanced tufts (thin cones) over a field rectangle */
 export function wheat(p: THREE.Object3D, x0: number, z0: number, x1: number, z1: number, n: number, seed = 4) {
   const r = rng(seed), geo = new THREE.ConeGeometry(0.34, 0.95, 6); geo.translate(0, 0.47, 0);
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: "#f2c430", roughness: 0.85 }), n), im2 = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: "#e2a81e", roughness: 0.85 }), n);
+  const im = new THREE.InstancedMesh(geo, windy(new THREE.MeshStandardMaterial({ color: "#f2c430", roughness: 0.85 }), 0.2, 2.1), n), im2 = new THREE.InstancedMesh(geo, windy(new THREE.MeshStandardMaterial({ color: "#e2a81e", roughness: 0.85 }), 0.2, 2.1), n);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
   for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), s = 0.8 + r() * 0.5; Q.setFromEuler(E.set((r() - 0.5) * 0.3, r() * 6, (r() - 0.5) * 0.3));
     (i % 2 ? im : im2).setMatrixAt(i >> 1, M.compose(P.set(x, H(x, z), z), Q, S.set(s, s, s))); }
@@ -771,8 +814,8 @@ export function world(o: { trees?: number } = {}) {
   for (let i = 0; i < 7; i++) clouds.push(cloud(G, -700 + i * 200 + r() * 60, 130 + r() * 60, -900 - r() * 400, 70 + r() * 40, 200 + i));
   G.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) m.receiveShadow = true; });
   // airfield props: windsock, fuel truck, cones, crates, a boarding ladder, a tow tractor
-  const sock = new THREE.Group(); sock.position.set(60, 0, 26); G.add(sock); cyl(sock, 0.08, 0.1, 6, flat("#e8e8e8", 0.4), 0, 0, 0, 8);
-  for (let k = 0; k < 5; k++) { const c = mesh(new THREE.CylinderGeometry(0.5 - k * 0.07, 0.43 - k * 0.07, 0.7, 14, 1, true), flat(k % 2 ? "#ffffff" : "#ff6a1a", 0.6)); c.rotation.z = Math.PI / 2 + 0.25; c.position.set(0.4 + k * 0.68, 5.7 - k * 0.17, 0); sock.add(c); }
+  const socks: THREE.Mesh[] = []; const sock = new THREE.Group(); sock.position.set(60, 0, 26); G.add(sock); cyl(sock, 0.08, 0.1, 6, flat("#e8e8e8", 0.4), 0, 0, 0, 8);
+  for (let k = 0; k < 5; k++) { const c = mesh(new THREE.CylinderGeometry(0.5 - k * 0.07, 0.43 - k * 0.07, 0.7, 14, 1, true), flat(k % 2 ? "#ffffff" : "#ff6a1a", 0.6)); c.rotation.z = Math.PI / 2 + 0.25; c.position.set(0.4 + k * 0.68, 5.7 - k * 0.17, 0); sock.add(c); socks.push(c); }
   fuelTruck(G, 18, -40, 0.5);
   for (const [cx, cz] of [[-48, -30], [-45, -30], [-42, -30], [10, -28], [13, -28], [-80, -34]]) { const cone = mesh(new THREE.ConeGeometry(0.28, 0.75, 14), flat("#ff6a1a", 0.5)); cone.position.set(cx, 0.375, cz); G.add(cone); box(G, 0.55, 0.06, 0.55, flat("#ff6a1a", 0.5), cx, 0, cz); }
   for (const [cx, cz, k] of [[-58, -70, 3], [-55, -72, 2], [24, -66, 4]]) for (let j = 0; j < k; j++) box(G, 1.2, 1.0, 1.2, flat(j % 2 ? "#6a8a4a" : "#7a9a54", 0.7), cx + (j % 2) * 1.3, Math.floor(j / 2) * 1.0, cz, 0.06);
@@ -803,7 +846,7 @@ export function world(o: { trees?: number } = {}) {
   sign(22, -15.6, 0, [["A", true], ["←09", false], ["27→", false]]); sign(-96, -15.6, 0, [["B", true], ["09→", false]]); sign(44, -15.6, 0, [["A1", false], ["↑", false]]);
   sign(-150, 15.6, Math.PI, [["09", false], ["|", true], ["27", false]]);
   // a red fire truck with a ladder and a light bar, a chequered follow-me car, a baggage-cart train, fuel drums
-  fireTruck(G, 64, -58, -0.4); followMe(G, 4, -27, 0.2);
+  fireTruck(G, 64, -58, -0.4); const fm = followMe(G, 4, -27.5, 0);
   const carts = new THREE.Group(); carts.position.set(-108, 0, -38); carts.rotation.y = 0.6; G.add(carts);
   box(carts, 2.2, 1.2, 1.4, flat("#2f7a4a", 0.5), 0, 0.3, 0, 0.15); box(carts, 0.8, 0.9, 1.2, flat("#2a2f3a", 0.4), -0.5, 1.5, 0, 0.08);
   for (let k = 1; k <= 3; k++) { box(carts, 2.4, 0.2, 1.5, flat("#9aa0a8", 0.4), k * 3.0, 0.5, 0); for (let j = 0; j < 3; j++) box(carts, 0.7, 0.55, 0.9, flat(["#c8783a", "#3a6ac8", "#8a5ab0", "#d8b040"][(k + j) % 4], 0.6), k * 3.0 - 0.8 + j * 0.8, 0.7, (j % 2 - 0.5) * 0.3, 0.06);
@@ -819,7 +862,15 @@ export function world(o: { trees?: number } = {}) {
     BD.forEach((b, i) => { const k = Math.sin(t * 9 * b[4] + b[3]); P.set(b[0] + t * 7, b[1] + 1.5 * Math.sin(t * 0.7 + b[3]), b[2] + 2 * Math.sin(t * 0.4 + i)); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
       birds.setMatrixAt(i, Mb.compose(P, Q, S.set(1.1, 0.25 + 1.2 * k, 1.1))); }); birds.instanceMatrix.needsUpdate = true; };
   flap(0);
-  return { G, dish: rt.dish, clouds, rotors, flap };
+  // everything that moves on its own: wind in the plants, the windsock, the station flag, the follow-me car on its rounds
+  const animate = (t: number) => {
+    WIND.value = t; rt.wave(t);
+    sock.rotation.y = 0.22 * Math.sin(t * 0.8) + 0.07 * Math.sin(t * 2.9);
+    socks.forEach((c, k) => { c.rotation.x = 0.05 * k * Math.sin(t * 8 + k * 0.9); c.position.y = 5.7 - k * 0.17 - 0.04 * k * (0.5 + 0.5 * Math.sin(t * 1.7)); });
+    fm.position.x = -20.75 + 3.5 * t; if (fm.position.x > 95) fm.position.x -= 200;
+  };
+  animate(0);
+  return { G, dish: rt.dish, clouds, rotors, flap, animate };
 }
 
 // ------------------------------------------------------------------ jets

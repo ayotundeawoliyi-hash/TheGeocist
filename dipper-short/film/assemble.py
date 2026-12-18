@@ -39,6 +39,19 @@ def zoom_blur(im, amt, cx=0.5, cy=0.5, n=7):
     return Image.fromarray((acc / n).clip(0, 255).astype(np.uint8))
 
 
+# ---- the grade (style gauge: the renders were too bright and flat, with lifted shadows and soft detail):
+# a gentle S curve that sinks the shadows, a little less saturation to pay for the added contrast, a light unsharp mask
+from scipy.interpolate import PchipInterpolator
+def _lut(pts):
+    xs, ys = zip(*pts); return list((np.clip(PchipInterpolator(xs, ys)(np.arange(256) / 255), 0, 1) * 255).round().astype(np.uint8)) * 3
+DAY = _lut([(0, 0), (0.15, 0.06), (0.5, 0.43), (0.85, 0.85), (1, 1)])
+NIGHT = _lut([(0, 0), (0.15, 0.10), (0.5, 0.47), (0.85, 0.86), (1, 1)])
+def grade(im, night):
+    a = np.asarray(im, np.float32); l = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    im = Image.fromarray(np.clip(l + (a - l) * 0.84, 0, 255).astype(np.uint8)).point(NIGHT if night else DAY)
+    return im.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
+
+
 def frame(n):
     s = next(s for s in shots if s["f0"] <= n < s["f1"]); im = Image.open(V + f"main/f{n:05d}.jpg").convert("RGB")
     d = n - s["f0"]
@@ -51,7 +64,7 @@ def frame(n):
         amt = 0.22 * (1 - abs(k + 0.5) / 9.5) ** 1.4
         for _ in range(3): im = zoom_blur(im, amt / 3, 0.5, 0.48, 6)     # three light passes: smooth streaks, no rings
         if -2 <= k <= 1: im = Image.blend(im, Image.new("RGB", im.size, (255, 255, 255)), 0.18 * (1 - abs(k + 0.5) / 2.5))
-    return im
+    return grade(im, "night=1" in s["scene"])
 
 
 for n in range(N):
@@ -115,7 +128,7 @@ mix = (vo + sfx)[None, :] + music * (1 - 0.45 * duck)[None, :]
 mix = mix / np.max(np.abs(mix)) * 0.89
 with wave.open(V + "mix_raw.wav", "wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix.T * 32767).astype(np.int16).tobytes())
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V + "mix_raw.wav", "-af", "acompressor=threshold=0.08:ratio=4:attack=4:release=120:makeup=2", V + "mix_c.wav"], check=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V + "mix_raw.wav", "-af", "acompressor=threshold=0.1:ratio=2.5:attack=6:release=150:makeup=1.6", V + "mix_c.wav"], check=True)
 mi = subprocess.run(["ffmpeg", "-hide_banner", "-i", V + "mix_c.wav", "-af", "loudnorm=I=-14:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
 gain = -14 - float(json.loads(mi[mi.rindex("{"):])["input_i"])
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V + "mix_c.wav", "-af", f"volume={gain:.2f}dB,alimiter=limit=0.85:level=disabled", V + "mix.wav"], check=True)

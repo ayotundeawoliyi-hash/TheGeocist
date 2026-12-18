@@ -33,10 +33,14 @@ WAR_G = (TW[0] + 1.05, TW[2] + 0.35)      # where the general stands so his poin
 
 # ---- cast
 HT = {"general": 1.9, "eng": 1.85, "rival": 1.85, "pilot": 1.85, "radar": 1.8}
-def C(cid, pos, keys=(), talk=(), flip=False, look=(), stick=False):
-    """look: [(t, target)] where the head turns: a cid in the shot, a world point, or 0 for straight ahead"""
-    return dict(cid=cid, pos=pos, keys=[(0, "base")] + list(keys), talk=list(talk), flip=flip, look=list(look), stick=stick)
-def F(cid, face, turn=0, stick=False):
+def C(cid, pos, keys=(), talk=(), flip=False, look=(), stick=False, pose=()):
+    """look: [(t, target)] where the head turns: a cid in the shot, a world point, or 0 for straight ahead;
+    pose: [(t, gesture)] arm gestures (mstyle POSES: wide fist hips / point shrug / present / down up), "" = resting arms"""
+    return dict(cid=cid, pos=pos, keys=[(0, "base")] + list(keys), talk=list(talk), flip=flip, look=list(look), stick=stick,
+                pose=[(0, "")] + list(pose))
+def F(cid, face, turn=0, stick=False, pose=""):
+    return F0(cid, face, turn, stick) + (f"__{pose}" if pose and not stick else "")
+def F0(cid, face, turn=0, stick=False):
     """sprite file for a face: base / open (mouth open) / blink / happy shock angry worried / proud (general), with the
     head turned left (-1) or right (+1) in the image; the general's pointer cards face ahead"""
     if stick:
@@ -53,67 +57,70 @@ HUG = lambda x0, v=120, clr=14, sway=0: f"hug:{x0}:{COURSE_Z}:{v}:{clr}:{sway}"
 GOLD = "line:-400:400:150:190"
 S = [
  # 0 "He built a jet for the air force, and it couldn't fly in a straight line."
- dict(t=(0.0, 3.33), sc=G + f"d={HUG(300)}|fol=d|dof=jet:12", c0=(-44, 11, 40, -3, 4, 0, 42), c1=(-9, 2.8, 13, 2.5, 1.1, 0, 38)),
+ dict(t=(0.0, 3.33), sc=G + f"d={HUG(300)}|fol=d|fw=0.72|dof=jet:12", c0=(-28, 7.5, 28, -2, 3.5, 0, 41), c1=(-9, 2.8, 13, 2.5, 1.1, 0, 38)),
  # 1 "It's bouncing like a yo-yo!" the general yelled
  dict(t=(3.33, 5.70), sc=G + "d=wob:-55:150:40:30:10:1.0|dof=-6:1.6:-50:14", c0=(-5.4, 0.95, -54.6, -6.0, 2.0, -50, 38), c1=(-5.6, 1.0, -54.0, -6.1, 2.0, -50, 37),
-      cast=[C("general", (-6, 0, -50), [(4.62, "angry")], talk=[(3.32, 4.61)], look=[(0, (-30, 30, 150)), (4.75, 0)])]),
+      cast=[C("general", (-6, 0, -50), [(4.62, "angry")], talk=[(3.32, 4.61)], look=[(0, (-30, 30, 150)), (4.75, 0)],
+              pose=[(3.36, "wide"), (3.95, "fist"), (4.4, "wide"), (4.8, "hips")])]),
  # 2 "Good." he said.
  dict(t=(5.70, 6.95), sc=G + "dof=-3.8:1.5:-49.6:14", c0=(-3.35, 1.5, -53.0, -3.8, 1.48, -49.6, 34), c1=(-3.5, 1.48, -52.4, -3.8, 1.48, -49.6, 32),
-      cast=[C("eng", (-3.8, 0, -49.6), [(6.2, "smirk")], talk=[(5.73, 6.17)], look=[(0, (-6, 1.7, -50)), (6.45, 0)])]),
+      cast=[C("eng", (-3.8, 0, -49.6), [(6.2, "smirk")], talk=[(5.73, 6.17)], look=[(0, (-6, 1.7, -50)), (6.45, 0)], pose=[(5.75, "point"), (6.5, "")])]),
  # 3 "So why would anyone want a jet that wobbles?"
  dict(t=(6.95, 9.22), sc=G + "d=wob:-70:-6:85:16:8:1.1", c0=(-10, 1.5, -57.5, 6, 7, -20, 52), c1=(-11, 1.9, -59, 8, 9, -20, 54),
-      cast=[C("general", (-6, 0, -50), [(0, "shock"), (8.0, "angry")], look=[(0, "eng")]), C("eng", (-3.8, 0, -49.6), [(0, "smirk")], look=[(0, "general"), (8.1, 0)])]),
+      cast=[C("general", (-6, 0, -50), [(0, "shock"), (8.0, "angry")], look=[(0, "eng")], pose=[(0, "wide"), (8.0, "fist")]),
+            C("eng", (-3.8, 0, -49.6), [(0, "smirk")], look=[(0, "general"), (8.1, 0)], pose=[(7.4, "shrug")])]),
  # 4 "The air force needed a jet that could sneak past enemy..."  (war room; dives into the model)
  dict(t=(9.22, 11.0), sc="war|dof=3.2:1.0:-0.1:10", ease="in", c0=(2.3, 1.75, 3.6, 3.35, 1.15, -0.1, 54),
       c1=(TW[0] - 0.35, TW[1] + 0.42, TW[2] + 0.55, TW[0], TW[1] + 0.16, TW[2], 36),
       cast=[C("general", (WAR_G[0], 0, WAR_G[1]), [(9.85, "angry")], stick=True),
-            C("eng", (2.5, 0, -2.35), [(10.3, "smirk")], look=[(0, "general")]), C("rival", (3.3, 0, -2.45), look=[(0, "general")])]),
+            C("eng", (2.5, 0, -2.35), [(10.3, "smirk")], look=[(0, "general")]), C("rival", (3.3, 0, -2.45), look=[(0, "general")], pose=[(9.55, "present")])]),
  # 5 "...radar."  (the real enemy radar on its hill, camera still diving)
  dict(t=(11.0, 12.40), sc=G + f"dof={ENEMY[0]}:{EB + 12}:{ENEMY[1]}:10", c0=(ENEMY[0] + 60, EB + 70, ENEMY[1] + 70, ENEMY[0], EB + 14, ENEMY[1], 42),
       c1=(ENEMY[0] + 26, EB + 6, ENEMY[1] + 30, ENEMY[0], EB + 12.5, ENEMY[1], 42)),
  # 6 "Two engineers would each build one, and the loser would never build another."
  dict(t=(12.40, 15.98), sc=G + "dof=-27.6:1.4:-63:14", fit=1, c0=(-22.5, 1.75, -53.5, -27.6, 1.0, -63, 44), c1=(-29, 1.7, -55.0, -27.6, 1.0, -63, 44), sw=-14,
-      cast=[C("eng", (-30.2, 0, -62.6), [(14.5, "smirk")], look=[(0, "general"), (14.0, "rival"), (15.0, 0)]), C("general", (-27.6, 0, -64.4), [(14.45, "angry")], look=[(0, 0), (12.9, "eng"), (13.9, "rival")]),
-            C("rival", (-25.0, 0, -62.9), look=[(0, "general"), (14.3, "eng")])]),
+      cast=[C("eng", (-30.2, 0, -62.6), [(14.5, "smirk")], look=[(0, "general"), (14.0, "rival"), (15.0, 0)], pose=[(14.6, "shrug")]),
+            C("general", (-27.6, 0, -64.4), [(14.45, "angry")], look=[(0, 0), (12.9, "eng"), (13.9, "rival")], pose=[(12.6, "wide"), (13.6, ""), (14.45, "fist")]),
+            C("rival", (-25.0, 0, -62.9), look=[(0, "general"), (14.3, "eng")], pose=[(14.3, "present")])]),
  # 7 "The first engineer's jet flew high, fast, and perfectly straight,"
- dict(t=(15.98, 19.40), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:10", c0=(-38, 7, 32, 2, 1, 0, 40), c1=(-7, 2.4, 12, 3, 1.0, 0, 38)),
+ dict(t=(15.98, 22.0), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:10", c0=(-24, 5, 22, 2, 1, 0, 40), c1=(6.8, 1.0, 4.9, 3.8, 0.5, 0, 34), ease="io"),
  # 8 "with the general's name painted on the nose in gold."
- dict(t=(19.40, 22.0), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:9", c0=(10, 1.8, 7.8, 3.9, 0.55, 0, 36), c1=(6.8, 1.0, 4.9, 3.8, 0.5, 0, 34)),
- # 9 "The general called it perfect, and the other one... the dipper,"
+  # 9 "The general called it perfect, and the other one... the dipper,"
  dict(t=(22.0, 24.40), sc=G + "pg=-40:-46.5:0|pd=-14:-54:0.25|dof=-35.8:1.4:-41.7:14", fit=1, c0=(-33.0, 1.7, -34.2, -35.8, 1.1, -41.7, 42), c1=(-35.5, 1.7, -34.0, -35.8, 1.1, -41.7, 42), sw=12,
-      cast=[C("general", (-37.0, 0, -41.5), [(0, "proud"), (23.45, "angry")], look=[(0, "rival"), (23.3, (-14, 2, -54))]), C("rival", (-34.6, 0, -41.9), [(22.75, "happy")], look=[(0, "general"), (23.5, (-14, 2, -54))])]),
+      cast=[C("general", (-37.0, 0, -41.5), [(0, "proud"), (23.45, "angry")], look=[(0, "rival"), (23.3, (-14, 2, -54))], pose=[(0, "hips"), (23.45, "fist")]),
+            C("rival", (-34.6, 0, -41.9), [(22.75, "happy")], look=[(0, "general"), (23.5, (-14, 2, -54))], pose=[(22.75, "present")])]),
  # 10 "because its pilot never flew without a sick bag."
  dict(t=(24.40, 27.07), sc=G + "pd=-14:-54:0.25|bags=-8.6:-48.6:14|dof=-10.4:1.3:-47.6:14", c0=(-7.0, 1.6, -41.6, -10.2, 1.35, -48, 40), c1=(-9.4, 1.55, -41.4, -10.2, 1.35, -48, 38), sw=-12,
-      cast=[C("pilot", (-10.6, 0, -47.6), [(25.1, "worried"), (26.4, "shock")], look=[(0, (-8.6, 0.3, -48.6)), (26.3, 0)])]),
+      cast=[C("pilot", (-10.6, 0, -47.6), [(25.1, "worried"), (26.4, "shock")], look=[(0, (-8.6, 0.3, -48.6)), (26.3, 0)], pose=[(25.1, "down"), (26.4, "up")])]),
  # 11 "Then came the war game. The golden jet was spotted miles away."
  dict(t=(27.07, 29.95), sc="radar|scope=blip|dof=0.4:1.5:-2.0:12", c0=(-0.9, 1.62, 1.9, 0.45, 1.25, -1.8, 50), c1=(-0.4, 1.58, 1.3, 0.5, 1.25, -1.8, 48),
-      cast=[C("radar", (1.0, 0, -1.35), [(29.1, "shock")], look=[(0, (0, 1.5, -2.5)), (29.05, 0)])]),
+      cast=[C("radar", (1.0, 0, -1.35), [(29.1, "shock")], look=[(0, (0, 1.5, -2.5)), (29.05, 0)], pose=[(29.1, "point")])]),
  # 12 "Practice missile, splat."
  dict(t=(29.95, 31.50), sc=G + f"g={GOLD}|t0=29.95|fol=g|gp=pilot|m1=g:30.2:31.04|dof=jet:9", c0=(-34, 9, 30, -6, 0, 0, 44), c1=(-18, 5, 24, 2, 0, 0, 42)),
  # 13 "The next day, two more. Splat, splat."
  dict(t=(31.50, 33.40), sc=G + "g=line:-400:385:150:190|g2=line:-430:415:150:184|t0=31.5|fol=g|gp=pilot|m1=g:31.8:32.46|m2=g2:32.15:32.84|dof=jet:7",
       c0=(-46, 12, 64, -10, -3, 18, 44), c1=(-30, 9, 58, -6, -3, 18, 44)),
  # 14 "But here's the strange part. The dipper had crossed the border twenty times,"
- dict(t=(33.40, 36.90), sc=G + f"d={HUG(950, 120, 13, 6)}|t0=33.4|fol=d|dof=jet:10", c0=(-30, 8, 28, 4, 3, 0, 42), c1=(9, 2.8, 14, 1.5, 1.1, 0, 40)),
+ dict(t=(33.40, 36.90), sc=G + f"d={HUG(950, 120, 13, 6)}|t0=33.4|fol=d|dof=jet:10", c0=(-20, 6, 22, 3, 2.5, 0, 42), c1=(9, 2.8, 14, 1.5, 1.1, 0, 40)),
  # 15 "and the radar screen hadn't blinked once."
  dict(t=(36.90, 38.98), sc="radar|scope=empty|dof=0.9:1.45:-1.8:12", c0=(2.3, 1.5, 1.8, 0.4, 1.2, -1.7, 48), c1=(1.9, 1.48, 1.2, 0.4, 1.2, -1.7, 46),
-      cast=[C("radar", (1.0, 0, -1.35), [(37.6, "worried")], flip=True, look=[(0, (0, 1.5, -2.5)), (37.9, 0)])]),
+      cast=[C("radar", (1.0, 0, -1.35), [(37.6, "worried")], flip=True, look=[(0, (0, 1.5, -2.5)), (37.9, 0)], pose=[(37.6, "shrug")])]),
  # 16 "So the general flew the golden jet himself. Higher, faster,"
- dict(t=(38.98, 42.48), sc=G + "g=line:-200:400:170:150:14|t0=38.98|fol=g|cock=1|dof=jet:9", c0=(7.5, 2.3, 8.5, 3.0, 0.9, 0, 36), c1=(3.6, 2.0, 7.0, 2.8, 0.9, 0, 38)),
- # 17 "and a paint missile turned his golden name bright pink."
- dict(t=(42.48, 45.16), sc=G + "g=line:-200:400:170:150:14|t0=38.98|fol=g|cock=1|cockshock=43.3|m1=g:42.6:43.3|pink=43.3|dof=jet:9",
-      c0=(10, 1.8, 8, 3.8, 0.4, 0, 38), c1=(6.8, 0.9, 5.2, 4.0, 0.3, 0, 32)),
+  # 17 "and a paint missile turned his golden name bright pink."
+ dict(t=(38.98, 45.16), sc=G + "g=line:-200:400:170:150:14|t0=38.98|fol=g|cock=1|cockshock=43.3|m1=g:42.6:43.3|pink=43.3|dof=jet:9",
+      c0=(7.5, 2.3, 8.5, 3.0, 0.9, 0, 36), c1=(6.8, 0.9, 5.2, 4.0, 0.3, 0, 32), ease="io"),
  # 18 "You see, radar sees in straight lines, like a flashlight. It can't see behind a hill."
  dict(t=(45.16, 49.40), sc=G + f"night=1|beam=46.6|d={HUG(1000, 60, 12)}", c0=(ENEMY[0] + 60, EB + 75, ENEMY[1] - 70, ENEMY[0] - 260, EB - 10, COURSE_Z, 50),
       c1=(ENEMY[0] + 25, EB + 60, ENEMY[1] - 45, ENEMY[0] - 330, EB - 14, COURSE_Z, 50)),
  # 19 "Fly high and you're lit up for miles,"
  dict(t=(49.40, 51.50), sc=G + "night=1|beam=45|lit=50.3|g=line:900:900:120:120|t0=49.4|fol=g|gp=pilot|dof=jet:8", c0=(-32, 8, 34, 4, 0, 0, 42), c1=(-18, 5, 28, 4, 0, 0, 42)),
  # 20 "but dip behind every hill and you stay in the shadows."
- dict(t=(51.50, 54.10), sc=G + f"night=1|beam=45|d={HUG(880, 110, 12)}|t0=51.5|fol=d|dof=jet:8", c0=(-26, 6, 30, 4, 2, 0, 42), c1=(-7, 2.6, 13, 3, 1.1, 0, 40)),
+ dict(t=(51.50, 54.10), sc=G + f"night=1|beam=45|d={HUG(880, 110, 12)}|t0=51.5|fol=d|dof=jet:8", c0=(-17, 4.5, 22, 4, 2, 0, 42), c1=(-7, 2.6, 13, 3, 1.1, 0, 40)),
  # 21 "The next morning, the general ordered ten more dippers and a lot more sick bags."
  dict(t=(54.10, 58.40), sc=G + "pd=" + ";".join(f"{x}:-62:0" for x in range(-70, 70, 14)) + "|bags=-1.2:-51.4:42|dof=-4.8:1.4:-50.6:12",
       c0=(-4.6, 1.5, -44.0, -4.6, 1.35, -50.8, 40), c1=(-4.6, 15, -24, -8, 1.5, -58, 52),
-      cast=[C("general", (-6.0, 0, -50.6), [(0, "proud")]), C("pilot", (-3.4, 0, -50.9), [(0, "worried"), (56.85, "shock")], look=[(0, "general"), (56.8, 0)])]),
+      cast=[C("general", (-6.0, 0, -50.6), [(0, "proud")], pose=[(0, "hips")]),
+            C("pilot", (-3.4, 0, -50.9), [(0, "worried"), (56.85, "shock")], look=[(0, "general"), (56.8, 0)], pose=[(0, "down"), (56.85, "up")])]),
 ]
 
 # ---- framing helpers (cast shots: keep heads and feet in frame)
@@ -180,11 +187,14 @@ for i, s in enumerate(S):
             if x not in urls: urls.append(x)
             return urls.index(x)
         keys = sorted(c["keys"], key=lambda q: q[0]); prev_face, hop0 = None, -99
+        poses = sorted(c["pose"], key=lambda q: q[0]); xf = []; amp_s, lean_s = 0.0, None
+        ph = k * 1.3 + i * 0.7; mot = 0.3 if c["stick"] else 1.0
         for f in range(f0, f1 + TAIL):
             t = f / FPS
             face = [q for q in keys if q[0] <= t][-1][1]
-            if prev_face is not None and face != prev_face: hop0 = f
-            prev_face = face
+            pose = [q for q in poses if q[0] <= t][-1][1]
+            if prev_face is not None and (face, pose) != prev_face: hop0 = f
+            prev_face = (face, pose)
             x, y, z = c["pos"]
             y += 0.012 * math.sin(2 * math.pi * t / 1.7 + k * 1.3)
             hf = f - hop0
@@ -194,9 +204,22 @@ for i, s in enumerate(S):
             if tk and face == "base": shown = "open" if mouth_open(f) else "base"
             elif face == "base" and (f + k * 37 + i * 11) % 105 < 3: shown = "blink"   # a blink every ~3.5 s
             tr = 0 if c["stick"] else turn_at(s, c, t)
-            if not os.path.exists(KIT + f"cards/{F(cid, shown, tr, c['stick'])}.png"): print("missing", F(cid, shown, tr, c["stick"])); shown, tr = "base", 0
-            idx.append(u(F(cid, shown, tr, c["stick"]))); pos.append([round(x, 4), round(y, 4), round(z, 4)]); flip.append(1 if c["flip"] else 0)
-        cards.append(dict(urls=urls, h=round(h, 4), sole=round(sole, 4), f0=f0, idx=idx, pos=pos, flip=flip))
+            if not os.path.exists(KIT + f"cards/{F(cid, shown, tr, c['stick'], pose)}.png"): print("missing", F(cid, shown, tr, c["stick"], pose)); shown, tr, pose = "base", 0, ""
+            idx.append(u(F(cid, shown, tr, c["stick"], pose))); pos.append([round(x, 4), round(y, 4), round(z, 4)]); flip.append(1 if c["flip"] else 0)
+            # body acting about the feet: breathing, a bounce on the loud syllables, stretch on the hop then a landing
+            # squash, an idle sway, a talking rock, and a lean toward whoever he looks at
+            br = 0.011 * math.sin(2 * math.pi * t / 1.9 + ph)
+            amp = min(1.0, _fr[min(f + 1, NF - 1)] / _pk) if tk else 0.0
+            amp_s += (amp - amp_s) * (0.6 if amp > amp_s else 0.25)
+            sy, sx = 1 + br + 0.035 * amp_s, 1 - 0.6 * br - 0.02 * amp_s
+            if 0 <= hf < 8: sy += 0.035 * math.sin(math.pi * hf / 8); sx -= 0.02 * math.sin(math.pi * hf / 8)
+            elif 8 <= hf < 13: q = math.sin(math.pi * (hf - 8) / 5); sy -= 0.05 * q; sx += 0.035 * q
+            rz = 0.009 * math.sin(2 * math.pi * t / 2.7 + ph) + (0.022 * math.sin(2 * math.pi * t / 0.95 + ph) if tk else 0)
+            lean = -0.035 * (-tr if c["flip"] else tr)
+            lean_s = lean if lean_s is None else lean_s + (lean - lean_s) * 0.18
+            rz += lean_s
+            xf.append([round(1 + (sx - 1) * mot, 4), round(1 + (sy - 1) * mot, 4), round(rz * mot, 4)])
+        cards.append(dict(urls=urls, h=round(h, 4), sole=round(sole, 4), f0=f0, idx=idx, pos=pos, flip=flip, xf=xf))
     json.dump(dict(cards=cards), open(KIT + f"cards/anim_{i}.json", "w"))
     sc = s["sc"].rstrip("|")
     if "t0=" not in sc: sc += f"|t0={a:.3f}"

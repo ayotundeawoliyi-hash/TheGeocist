@@ -3,6 +3,7 @@
 //   field   the airfield world.  d=/g=/g2=/g3= a flying jet: mode:x0:z:v:y[:amp[:per]] (from t0)
 //             hug: y = terrain + y (the dipper, amp = sideways weave m)   line: y + amp*(t-t0) (climb)   wob: y + amp*sin
 //           fol=d|g     camera offsets are relative to that jet
+//           fw=0.45     how much of the jet's own bounce the follow camera rides (the rest is smoothed)
 //           pd=x:z:ry;...  pg=x:z:ry;...  parked dippers / golden jets      bags=x:z:n   a pile of sick bags
 //           m1=g:tl:th  a paint missile launched at tl hits jet g at th (m2, m3 likewise); pink=th  name turns pink
 //           cock=1      the general rides in g's cockpit       night=1   the explanation's night
@@ -20,14 +21,14 @@ type Opt = Record<string, string>;
 const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|"); return [b, Object.fromEntries(r.map((s) => s.split("=") as [string, string]))]; };
 const num = (o: Opt, k: string, d: number) => (o[k] !== undefined ? +o[k] : d);
 
-type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[] };
+type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[]; xf?: number[][] };
 /** a picture of the 3D world (rendered from the field scene) for a room's window; the painted view if it is missing */
 const outsideView = (u: string) => new THREE.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => undefined);
 async function animCards(ctx: Ctx, i: string) {
   const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
   for (const c of spec.cards) {
     const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0));
-    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1 });
+    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined });
   }
 }
 const skyMat = (ctx: Ctx) => { let m: THREE.ShaderMaterial | null = null; ctx.scene.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh && o.renderOrder === -9 && x.material instanceof THREE.ShaderMaterial) m = x.material; }); return m as THREE.ShaderMaterial | null; };
@@ -170,20 +171,20 @@ async function build(name: string, ctx: Ctx) {
     const F: Record<string, Flight> = {};
     for (const k of ["d", "g", "g2", "g3"]) if (o[k]) { const J = jet(k === "d" ? "dipper" : "gold"); ctx.R.add(J); ctx.ink(J); F[k] = flight(o[k], t0, J); }
     // follow: x and z ride with the jet; y follows a smoothed height, so a bouncing jet visibly bobs in the frame
-    if (o.fol) { const f = F[o.fol]; ctx.onFrame((cam, t) => { const p = f.pos(t); FOCUS.copy(p); let y = 0; for (let k = -6; k <= 6; k++) y += f.pos(t + k * 0.22).y; cam.position.add(new THREE.Vector3(p.x, 0.55 * (y / 13) + 0.45 * p.y, p.z)); cam.updateMatrixWorld(); }); }
+    if (o.fol) { const f = F[o.fol]; ctx.onFrame((cam, t) => { const p = f.pos(t); FOCUS.copy(p); let y = 0; for (let k = -6; k <= 6; k++) y += f.pos(t + k * 0.22).y; const fw = o.fw ? +o.fw : 0.45; cam.position.add(new THREE.Vector3(p.x, (1 - fw) * (y / 13) + fw * p.y, p.z)); cam.updateMatrixWorld(); }); }
     ctx.onFrame((_c, t) => { for (const k in F) { place(F[k], t); F[k].J.burn(0.75 + 0.25 * Math.sin(t * 47 + k.length)); } });
     for (const k in F) for (const side of [1, -1]) contrail(ctx, F[k], side, o.night === "1");
     if (F.d) rider(ctx, F.d.J, ["cards/pilot_head.png", "cards/pilot_head_blink.png"], (t) => ((t * 30 + 40) % 100 < 3 ? 1 : 0));
     if (o.anim) await animCards(ctx, o.anim);
     const W = world(); ctx.R.add(W.G);
-    ctx.onFrame((_c, t) => { W.flap(t); W.dish.rotation.y = t * 1.3; for (const c of W.clouds) c.position.x = c.userData.x0 + t * 9; W.rotors.forEach((r, i) => (r.rotation.z = t * 1.1 + i)); });
+    ctx.onFrame((_c, t) => { W.flap(t); W.animate(t); W.dish.rotation.y = t * 1.3; for (const c of W.clouds) c.position.x = c.userData.x0 + t * 9; W.rotors.forEach((r, i) => (r.rotation.z = t * 1.1 + i)); });
     const ink = new THREE.Group(); ctx.R.add(ink);
     for (const [k, kind] of [["pd", "dipper"], ["pg", "gold"]] as const) if (o[k]) for (const s of o[k].split(";")) {
       const [x, z, ry] = s.split(":").map(Number); const J = jet(kind); J.gear.visible = true; J.position.set(x, 1.98, z); J.rotation.y = ry; ink.add(J);
       if (kind === "gold" && o.pink) J.setPink(1); }
     if (o.bags) { const [x, z, n] = o.bags.split(":").map(Number); bags(ink, x, z, n); }
     const en = radarStation(ink, ENEMY[0], H(ENEMY[0], ENEMY[2]) - 0.5, ENEMY[2], true);
-    ctx.onFrame((_c, t) => { en.dish.rotation.y = t * 0.9; });
+    ctx.onFrame((_c, t) => { en.dish.rotation.y = t * 0.9; en.wave(t + 1.7); });
     ctx.ink(ink);
     outdoor(ctx, night);
     // shadows: in a follow shot the sun's shadow box rides with the jet

@@ -22,7 +22,7 @@ export type Ctx = {
   noRiver: () => void;
   /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
-  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean }) => void;
+  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[] }) => void;
 };
 let BLOB: THREE.Texture | null = null;
 /** a soft round contact-shadow texture (dark centre, feathered edge), shared by every card */
@@ -68,7 +68,9 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
           (m.material as THREE.MeshBasicMaterial).map = t; (m.material as THREE.MeshBasicMaterial).needsUpdate = true;
           m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide });
         }));
-        frames.push((c) => m.lookAt(c.position.x, m.position.y, c.position.z));
+        // face the camera; then the body's own motion: squash/stretch about the feet [sx, sy] and a lean in the picture plane [rz]
+        frames.push((c, tt) => { m.lookAt(c.position.x, m.position.y, c.position.z);
+          if (anim?.xf) { const q = anim.xf(tt); m.scale.set((anim.flip?.(tt) ? -1 : 1) * q[0], q[1], 1); m.rotateZ(q[2]); } });
       } };
     await f(ctx);
     await RV.load("");

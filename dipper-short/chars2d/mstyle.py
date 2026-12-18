@@ -10,7 +10,7 @@ INK = "#18151C"
 SW = 10.5
 VB = (-230, -190, 460, 780)
 HERE = os.path.dirname(os.path.abspath(__file__))
-FACE = {"blink": False, "talk": False, "happy": False, "mood": None, "turn": 0, "stick": False}   # sprite variants for animation
+FACE = {"blink": False, "talk": False, "happy": False, "mood": None, "turn": 0, "stick": False, "pose": ""}   # sprite variants for animation
 
 
 def mix(a, b, t):
@@ -127,6 +127,36 @@ def arm(d, pts, w=9):
 
 def hand(d, x, y, r=19):
     d.add(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{INK}"/>')
+
+
+# arm gestures for acting (FACE["pose"]): (cid, pose, arm) -> (shoulder/elbow/hand points, hand centre[, hand r]).
+# Head centre is (0, 0), the coat top is y 90; every arm still starts on the shoulder outline.
+POSES = {
+    ("general", "wide", 0): ([(71, 138), (150, 112), (178, 50)], (180, 46)),
+    ("general", "wide", 1): ([(-69, 140), (-150, 112), (-178, 50)], (-180, 46)),
+    ("general", "fist", 1): ([(-69, 140), (-150, 130), (-150, 40)], (-150, 34), 22),
+    ("general", "hips", 0): ([(71, 138), (150, 180), (100, 244)], (100, 244)),
+    ("general", "hips", 1): ([(-69, 140), (-150, 180), (-100, 244)], (-100, 244)),
+    ("eng", "point", 1): ([(67, 136), (140, 120), (136, 30)], (136, 26)),
+    ("eng", "shrug", 0): ([(-67, 136), (-140, 190), (-160, 128)], (-162, 124)),
+    ("eng", "shrug", 1): ([(67, 136), (140, 190), (160, 128)], (162, 124)),
+    ("rival", "present", 1): ([(-67, 136), (-130, 180), (-170, 150)], (-172, 148)),
+    ("pilot", "down", 1): ([(-70, 136), (-112, 220), (-100, 292)], (-100, 296)),
+    ("pilot", "up", 0): ([(72, 136), (150, 100), (150, 20)], (150, 14)),
+    ("pilot", "up", 1): ([(-70, 136), (-150, 100), (-150, 20)], (-150, 14)),
+    ("radar", "point", 1): ([(-64, 136), (-140, 150), (-186, 112)], (-188, 110)),
+    ("radar", "shrug", 0): ([(66, 136), (138, 190), (158, 128)], (160, 124)),
+    ("radar", "shrug", 1): ([(-64, 136), (-138, 190), (-158, 128)], (-160, 124)),
+}
+POSE_SET = {"general": ("wide", "fist", "hips"), "eng": ("point", "shrug"), "rival": ("present",), "pilot": ("down", "up"), "radar": ("point", "shrug")}
+
+
+def posed(cid, k, pts, hp, r=19):
+    """the arm k of cid in the current pose (or its resting arm): (points, hand x, hand y, hand r)"""
+    p = POSES.get((cid, FACE.get("pose", ""), k))
+    if p:
+        return p[0], p[1][0], p[1][1], (p[2] if len(p) > 2 else 19)
+    return pts, hp[0], hp[1], r
 
 
 def boot(d, x, top, color="#1E1C22", w=46, h=72, toe=1):
@@ -317,8 +347,9 @@ def general():
     # legs and boots first (behind the coat)
     stand(d, bot)
     # far arm, hand on the hip
-    arm(d, [(wt/2 - 4, top + 48), (wt/2 + 52, top + 96), (wt/2 + 26, top + 150)])
-    hand(d, wt/2 + 28, top + 152)
+    p0 = posed("general", 0, [(wt/2 - 4, top + 48), (wt/2 + 52, top + 96), (wt/2 + 26, top + 150)], (wt/2 + 28, top + 152))
+    arm(d, p0[0])
+    hand(d, *p0[1:])
     # coat
     body = bell(top, bot, wt, wb)
     def inner(d):
@@ -360,7 +391,8 @@ def general():
             folds=[(-62, top + 176, bot), (-12, top + 176, bot), (48, top + 174, bot), (92, top + 170, bot - 10)],
             inner=inner)
     # near arm: pointing forward
-    arm(d, [(-wt/2 + 6, top + 50), (-wt/2 - 50, top + 70), (-wt/2 - 92, top + 58)])
+    p1 = posed("general", 1, [(-wt/2 + 6, top + 50), (-wt/2 - 50, top + 70), (-wt/2 - 92, top + 58)], (-wt/2 - 98, top + 58))
+    arm(d, p1[0])
     if FACE.get("stick"):
         # a long wooden map pointer with a brass tip, held out and down toward the table
         hx, hy = -wt/2 - 98, top + 58
@@ -369,7 +401,7 @@ def general():
         d.add(f'<path d="M {x0},{y0} L {x1},{y1}" stroke="#9A6634" stroke-width="7.5" stroke-linecap="round"/>')
         d.add(f'<path d="M {x0},{y0-2} L {x1},{y1-2}" stroke="#D49A5C" stroke-width="2" stroke-linecap="round" opacity="0.8"/>')
         d.add(f'<circle cx="{x1}" cy="{y1}" r="8" fill="#E2B53A" {ink(4)}/>')
-    hand(d, -wt/2 - 98, top + 58)
+    hand(d, *p1[1:])
     # head
     head(d)
     head_line(d)
@@ -554,8 +586,10 @@ def engineer():
     top, bot, wt, wb = 90, 354, 150, 190
     stand(d, bot, "#7A4A24", laced=True)
     hipY = top + 150
-    arm(d, [(-wt/2 + 8, top + 46), (-wt/2 - 50, top + 100), (-wt/2 - 6, hipY)])
-    arm(d, [(wt/2 - 8, top + 46), (wt/2 + 50, top + 100), (wt/2 + 6, hipY)])
+    pa = [posed("eng", 0, [(-wt/2 + 8, top + 46), (-wt/2 - 50, top + 100), (-wt/2 - 6, hipY)], (-wt/2 - 6, hipY)),
+          posed("eng", 1, [(wt/2 - 8, top + 46), (wt/2 + 50, top + 100), (wt/2 + 6, hipY)], (wt/2 + 6, hipY))]
+    for p in pa:
+        arm(d, p[0])
     vest, silver = "#C6D92E", "#DADFE6"
     def inner(d):
         jy = bot - 70
@@ -584,8 +618,8 @@ def engineer():
         d.add(f'<rect x="44" y="{jy+10}" width="12" height="50" rx="4" fill="#A8743C" {ink(3.5)}/>')
         d.add(f'<path d="M -10,{jy+20} L -10,{bot+10}" stroke="#6E5E40" stroke-width="3"/>')
     painted(d, bell(top, bot, wt, wb), vest, rim="#F6FFC8", inner=inner)
-    hand(d, -wt/2 - 6, hipY)
-    hand(d, wt/2 + 6, hipY)
+    for p in pa:
+        hand(d, *p[1:])
     head(d)
     side_hair(d, "#2E2622")
     head_line(d)
@@ -613,8 +647,9 @@ def rival():
     top, bot, wt, wb = 90, 354, 150, 184
     navy = "#2B3552"
     stand(d, bot, "#151318")
-    arm(d, [(wt/2 - 8, top + 46), (wt/2 + 26, top + 140), (wt/2 + 14, top + 216)])
-    hand(d, wt/2 + 14, top + 220)
+    p0 = posed("rival", 0, [(wt/2 - 8, top + 46), (wt/2 + 26, top + 140), (wt/2 + 14, top + 216)], (wt/2 + 14, top + 220))
+    arm(d, p0[0])
+    hand(d, *p0[1:])
     def inner(d):
         lap = mix(navy, INK, 0.4)
         d.add(f'<path d="M -36,{top-10} L 26,{top-10} L -5,{top+126} Z" fill="#F4F3F7"/>')
@@ -630,8 +665,9 @@ def rival():
             d.add(f'<path d="M {x0},{top+200} L {x0+44},{top+200}" stroke="{lap}" stroke-width="5"/>')
     painted(d, bell(top, bot, wt, wb), navy, rim="#B8C4E8", rim_op=0.6,
             folds=[(-50, top + 140, bot), (60, top + 140, bot)], inner=inner)
-    arm(d, [(-wt/2 + 8, top + 46), (-wt/2 - 26, top + 120), (-22, top + 86)])
-    hand(d, -20, top + 82)
+    p1 = posed("rival", 1, [(-wt/2 + 8, top + 46), (-wt/2 - 26, top + 120), (-22, top + 86)], (-20, top + 82))
+    arm(d, p1[0])
+    hand(d, *p1[1:])
     head(d)
     head_line(d)
     d.clean = True
@@ -652,8 +688,9 @@ def pilot():
     top, bot, wt, wb = 90, 354, 156, 206
     suit = "#5F80A8"
     stand(d, bot, "#24222A")
-    arm(d, [(wt/2 - 6, top + 46), (wt/2 + 40, top + 130), (wt/2 + 26, top + 204)])
-    hand(d, wt/2 + 26, top + 208)
+    p0 = posed("pilot", 0, [(wt/2 - 6, top + 46), (wt/2 + 40, top + 130), (wt/2 + 26, top + 204)], (wt/2 + 26, top + 208))
+    arm(d, p0[0])
+    hand(d, *p0[1:])
     def inner(d):
         harn, dark = "#F0B32E", mix(suit, INK, 0.35)
         d.add(f'<path d="M -46,{top-10} L 32,{top-10} L 20,{top+16} L -7,{top+34} L -34,{top+16} Z" fill="#B9BEC8" stroke="{INK}" stroke-width="3.5"/>')
@@ -670,8 +707,9 @@ def pilot():
         d.add(f'<rect x="-20" y="{bot-70}" width="26" height="24" rx="4" fill="#C9CDD6" {ink(3.5)}/>')
     painted(d, bell(top, bot, wt, wb), suit, rim="#DDE8F8", rim_op=0.6,
             folds=[(-40, bot - 46, bot), (60, bot - 46, bot)], inner=inner)
-    arm(d, [(-wt/2 + 8, top + 46), (-wt/2 - 50, top + 66), (-wt/2 - 50, top - 6)])
-    hand(d, -wt/2 - 50, top - 12)
+    p1 = posed("pilot", 1, [(-wt/2 + 8, top + 46), (-wt/2 - 50, top + 66), (-wt/2 - 50, top - 6)], (-wt/2 - 50, top - 12))
+    arm(d, p1[0])
+    hand(d, *p1[1:])
     head(d)
     head_line(d)
     d.clean = True
@@ -690,8 +728,9 @@ def radar():
     top, bot, wt, wb = 90, 354, 144, 180
     shirt = "#A9C4DE"
     stand(d, bot, "#6A4426")
-    arm(d, [(wt/2 - 6, top + 46), (wt/2 + 18, top + 140), (wt/2 + 10, top + 220)])
-    hand(d, wt/2 + 10, top + 224)
+    p0 = posed("radar", 0, [(wt/2 - 6, top + 46), (wt/2 + 18, top + 140), (wt/2 + 10, top + 220)], (wt/2 + 10, top + 224))
+    arm(d, p0[0])
+    hand(d, *p0[1:])
     def inner(d):
         dark = mix(shirt, INK, 0.4)
         for s in (-1, 1):
@@ -709,14 +748,15 @@ def radar():
         d.add(f'<rect x="-130" y="{bot-88}" width="260" height="15" fill="#1E1C22"/>')
         d.add(f'<rect x="-18" y="{bot-92}" width="24" height="22" rx="4" fill="#B9BEC8" {ink(3.5)}/>')
     painted(d, bell(top, bot, wt, wb), shirt, rim="#ffffff", rim_op=0.7, inner=inner)
-    arm(d, [(-wt/2 + 8, top + 46), (-wt/2 - 62, top + 10), (-114, 22)])
+    p1 = posed("radar", 1, [(-wt/2 + 8, top + 46), (-wt/2 - 62, top + 10), (-114, 22)], (-118, 24))
+    arm(d, p1[0])
     head(d)
     head_line(d)
     d.clean = True
     hair_cap(d, "#6B4A2E", quiff=4, part=False)
     headset(d)
     d.clean = False
-    hand(d, -118, 24)
+    hand(d, *p1[1:])
     face_mark(d)
     if not mood_face(d, brow="#4A3326", ey=12, my=54, bt=8):
         soft_brow(d, -44, -30, 0.25, w=16, t=8, color="#4A3326")
@@ -746,6 +786,19 @@ def render(names, outdir, scale=1.5):
             with open(svg, "w") as f:
                 f.write(CHARS[n]().svg())
             args += [svg, f"{outdir}/{name}.png"]
+        for pose in POSE_SET.get(n, ()):       # arm gestures: every face and head turn again, with the pose
+            FACE["pose"] = pose
+            for var0 in ("", "blink", "talk", "m_happy", "m_shock", "m_angry", "m_worried", "m_smirk") + (("happy", "talk_blink") if n == "general" else ()):
+              for tn in ("", "l", "r"):
+                var = "_".join(x for x in (var0, tn) if x)
+                FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
+                FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in var0, "talk" in var0, var0 == "happy"
+                FACE["mood"] = var0[2:] if var0.startswith("m_") else None
+                name = n + (f"_{var}" if var else "") + f"__{pose}"
+                with open(f"{outdir}/{name}.svg", "w") as f:
+                    f.write(CHARS[n]().svg())
+                args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
+            FACE["pose"] = ""
         if n == "general":     # the war room: the general with his map pointer
             FACE["stick"], FACE["turn"] = True, 0
             for var0 in ("", "talk", "talk_blink", "m_angry"):
