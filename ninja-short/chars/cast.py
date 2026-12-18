@@ -73,10 +73,11 @@ def hood(d, color, band="#C8352B"):
         for x in (-104, 104):
             d.add(f'<path d="M {x},-60 Q {x*0.98},-10 {x*0.94},40" fill="none" stroke="{mix(color, "#ffffff", 0.3)}" stroke-width="3" opacity="0.6"/>')
     clean_shape(d, shell, color, light=0.25, dark=0.4, inner=inner)
+    d.add(turned(-14))
     d.add(f'<path d="M 96,-66 L 150,-92 L 156,-66 L 112,-50 Z M 100,-52 L 148,-30 L 136,-8 L 104,-38 Z" fill="{band}" {ink(4.5)}/>')
     d.add(f'<path d="M -101,-50 C -84,-96 84,-96 101,-50 L 99,-28 C 80,-72 -80,-72 -99,-28 Z" fill="{band}" {ink(5)}/>')
     d.add(f'<path d="M -92,-52 C -70,-84 70,-84 92,-52" fill="none" stroke="{mix(band, "#ffffff", 0.4)}" stroke-width="3" opacity="0.7"/>')
-    d.add(f'<rect x="88" y="-64" width="24" height="26" rx="7" fill="{mix(band, INK, 0.25)}" {ink(4.5)}/>')
+    d.add(f'<rect x="88" y="-64" width="24" height="26" rx="7" fill="{mix(band, INK, 0.25)}" {ink(4.5)}/></g>')
 
 
 def war_hat(d, color="#24222A", crest_col=GOLD):
@@ -344,12 +345,24 @@ def servant2():
 CHARS = {"ninja": ninja, "ninja2": ninja2, "shogun": shogun, "guard": guard, "guard2": guard2, "guard3": guard3, "servant": servant, "servant2": servant2}
 
 
-def render(names, outdir, scale=1.5):
+VARS = ("", "blink", "talk", "talk2", "talk_blink", "m_smirk", "m_shock", "m_happy", "m_angry", "m_worried")
+
+
+def render(names, outdir, scale=1.5, variants=False):
+    """rest poses, or (variants=True) every face x head turn for animation: NAME[_face][_l|_r].png
+    face = blink / talk (mouth open) / talk_blink / m_<mood>; l, r = the head turned left or right"""
     os.makedirs(outdir, exist_ok=True); args = []
     for n in names:
-        with open(f"{outdir}/{n}.svg", "w") as f:
-            f.write(CHARS[n]().svg())
-        args += [f"{outdir}/{n}.svg", f"{outdir}/{n}.png"]
+        for v0 in (VARS if variants else ("",)):
+            for tn in (("", "l", "r") if variants else ("",)):
+                FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
+                FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in v0, (2 if "talk2" in v0 else "talk" in v0), False
+                FACE["mood"] = v0[2:] if v0.startswith("m_") else None
+                name = n + "".join("_" + x for x in (v0, tn) if x)
+                with open(f"{outdir}/{name}.svg", "w") as f:
+                    f.write(CHARS[n]().svg())
+                args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
+    FACE["blink"] = FACE["talk"] = False; FACE["mood"] = None; FACE["turn"] = 0
     subprocess.run(["node", os.path.join(HERE, "../../dipper-short/chars2d/render_svg.js"), str(scale)] + args, check=True)
 
 
@@ -366,5 +379,8 @@ def lineup(names, outdir):
 
 
 if __name__ == "__main__":
-    names = sys.argv[2:] or list(CHARS)
-    render(names, sys.argv[1]); lineup(names, sys.argv[1]); print("done")
+    var = "--variants" in sys.argv; argv = [a for a in sys.argv[1:] if a != "--variants"]
+    names = argv[1:] or list(CHARS)
+    render(names, argv[0], variants=var)
+    if not var: lineup(names, argv[0])
+    print("done")

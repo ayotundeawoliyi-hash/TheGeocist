@@ -483,8 +483,9 @@ def oval_eye(d, x, y, w=19, h=27):
 
 
 def line_mouth(d, kind, x, y, w=34):
-    if FACE["talk"]:
-        shout(d, x, y - 6, rx=w * 0.3, ry=w * 0.36)
+    if FACE["talk"]:   # talk = 1 half open, 2 wide open (lip flap alternates them)
+        k = 1.45 if FACE["talk"] == 2 else 1.0
+        shout(d, x, y - 6, rx=w * 0.3 * k, ry=w * 0.36 * k)
         return
     if kind == "smirk":
         p = f"M {x-w*0.55},{y} Q {x},{y+14} {x+w*0.5},{y-4} q 5,-3 7,-10"

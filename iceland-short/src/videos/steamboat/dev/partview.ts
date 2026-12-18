@@ -21,6 +21,8 @@ export type Ctx = {
   /** hide the river water, painted sky and halo (interiors) */
   noRiver: () => void;
   /** the harness camera, and a replacement for the final gl.render (post effects); it also removes the page vignette */
+  /** the scene light on the 2D cards (a colour the pictures are multiplied by); call it before card() */
+  cardTint: (c: string) => void;
   cam: THREE.PerspectiveCamera; setRender: (f: () => void) => void;
   /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
@@ -47,15 +49,15 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
   vig.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 70% at 50% 48%, rgba(0,0,0,0) 62%, rgba(40,20,10,0.28) 100%)";
   document.body.appendChild(vig);
   const frames: ((c: THREE.PerspectiveCamera, t: number) => void)[] = [], waits: Promise<unknown>[] = [];
-  let RENDER: (() => void) | null = null; let RV: River, SKY: [number, number] | null = null, hidden = false;
+  let RENDER: (() => void) | null = null; let CARD_TINT = "#ffffff"; let RV: River, SKY: [number, number] | null = null, hidden = false;
   const Wd = window as unknown as Record<string, unknown>;
   Wd.setup = async (name: string) => {
     RV = mountRiver(scene, gl);
     const f = scenes[name]; if (!f) throw new Error("no scene " + name + "; have " + Object.keys(scenes).join(", "));
     const ctx: Ctx = { scene, R, gl, river: RV, THREE, ink: (r, o) => inkOutline(r, { width: 0.02, min: 3.2, max: 7, ...o }), onFrame: (g) => frames.push(g), wait: (p) => waits.push(p),
-      noRiver: () => { hidden = true; }, cam, setRender: (f) => { RENDER = f; vig.style.display = "none"; },
+      noRiver: () => { hidden = true; }, cardTint: (c) => { CARD_TINT = c; }, cam, setRender: (f) => { RENDER = f; vig.style.display = "none"; },
       card: (url, x, y, z, h = 2.1, sole = 0.955, anim) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: CARD_TINT, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
         m.castShadow = false; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
         // the figure's shadow comes from an invisible twin turned square to the sun (same picture, same pose): the shadow
         // keeps its full shape whichever way the camera looks, instead of thinning to a line when the card turns edge-on
