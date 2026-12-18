@@ -317,7 +317,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     }
     else if (kind === "dot") {
       // small solid oval eyes (worried, simple): squash to a line on a blink
-      x.beginPath(); x.ellipse(0, 0, 0.05, 0.07 * Math.max(ab, 0.15), 0, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.ellipse(0, 0.004, 0.048, 0.074 * Math.max(ab, 0.15), 0, 0, Math.PI * 2); x.fill();
     }
     else if (kind === "big") {
       // huge shiny eyes: light eyeball, sky-blue iris, big pupil and two highlights

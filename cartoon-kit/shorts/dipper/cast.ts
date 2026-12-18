@@ -32,7 +32,7 @@ export const ENG: CastMember = {
     mark: { t: "glasses" },
     handColor: "#D7A867", boots: "#8A5328",
   },
-  face: { eyes: "moon", lid: 0.55, mouth: "smile", mouthScale: 0.8, brows: { ang: 0.05, height: 0.03 }, eyesY: 0.03 },
+  face: { eyes: "dot", eyeSep: 1.0, mouth: "smile", mouthScale: 0.8, brows: { ang: 0.05, height: 0.045 }, eyesY: 0.03 },
 };
 
 /** the RIVAL engineer: navy suit with lapels over a white shirt, gold tie with a clip, pocket square, slick black hair, smug */
@@ -51,7 +51,7 @@ export const RIVAL: CastMember = {
     hat: null,
     hair: { color: "#141018", theta: 0.62, amp: 0.04, spikes: 0, vol: 0.05, fall: { phi: 0.55, width: 0.42, length: 0.22 } },
   },
-  face: { eyes: "dot", eyeSep: 1.1, mouth: "smirk", mouthTilt: 0.18, brows: { ang: -0.2, height: -0.01 }, eyesY: 0.02 } as Face,
+  face: { eyes: "dot", eyeSep: 1.12, mouth: "smirk", mouthTilt: 0.18, brows: { ang: -0.18, height: 0.0 }, eyesY: 0.02 } as Face,
 };
 
 /** the GENERAL: olive tunic over a khaki shirt and tie, flap pockets with buttons, ribbon bars and a hanging star medal, name tag,
@@ -75,7 +75,7 @@ export const GENERAL: CastMember = {
     hair: { color: "#C9C9CF", theta: 0.55, amp: 0.03, spikes: 0, vol: 0.02 },
     mark: { t: "mustache" },
   },
-  face: { eyes: "O", mouth: "line", mouthScale: 0.9, brows: { ang: -0.26, height: 0.0 }, eyesY: 0.03 },
+  face: { eyes: "dot", eyeSep: 1.05, mouth: "line", mouthScale: 0.9, brows: { ang: -0.28, height: -0.01 }, eyesY: -0.06 },
 };
 
 /** the PILOT ("the dipper" pilot, our own design): slate-blue flight suit, mustard harness with stitching, grey collar, a radio with a coiled cord,
@@ -118,7 +118,7 @@ export const RADAR: CastMember = {
     hat: null,
     hair: { color: "#6A4428", theta: 0.7, amp: 0.05, spikes: 0, tufts: 4, vol: 0.07 },
   },
-  face: { eyes: "moon", lid: 0.95, mouth: "smile", mouthScale: 0.7, brows: { ang: 0.12, height: 0.035 }, eyesY: 0.02 } as Face,
+  face: { eyes: "dot", eyeSep: 1.2, mouth: "smile", mouthScale: 0.7, brows: { ang: 0.14, height: 0.04 }, eyesY: 0.01 } as Face,
 };
 
 export const CAST = [RIVAL, GENERAL, ENG, PILOT, RADAR];
