@@ -10,7 +10,7 @@ INK = "#18151C"
 SW = 10.5
 VB = (-230, -190, 460, 780)
 HERE = os.path.dirname(os.path.abspath(__file__))
-FACE = {"blink": False, "talk": False, "happy": False, "mood": None}   # sprite variants for animation
+FACE = {"blink": False, "talk": False, "happy": False, "mood": None, "turn": 0, "stick": False}   # sprite variants for animation
 
 
 def mix(a, b, t):
@@ -27,6 +27,8 @@ class Doc:
     def __init__(self, cid, seed=3):
         self.cid, self.defs, self.body, self.n = cid, [], [], 0
         self.over, self.clean = [], False
+        self.face_at = None
+        self.vb = VB
         self.defs.append(
             f'<filter id="{cid}_wob" x="-10%" y="-10%" width="120%" height="120%">'
             f'<feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="{seed}"/>'
@@ -62,10 +64,19 @@ class Doc:
         (self.over if self.clean else self.body).append(s)
 
     def svg(self, scale=1.0):
-        x, y, w, h = VB
+        x, y, w, h = self.vb
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w*scale:.0f}" height="{h*scale:.0f}" '
                 f'viewBox="{x} {y} {w} {h}"><defs>{"".join(self.defs)}</defs>'
-                f'<g filter="url(#{self.cid}_wob)">{"".join(self.body)}</g>{"".join(self.over)}</svg>')
+                f'<g filter="url(#{self.cid}_wob)">{self.body_svg()}</g>{"".join(self.over)}</svg>')
+
+    def body_svg(self):
+        """the head-turn trick of the reference: eyes, brows, glasses, moustache and mouth slide toward one side of the
+        round head (and squeeze a little), so a flat face reads as turned left or right"""
+        t = FACE.get("turn", 0)
+        if not t or self.face_at is None:
+            return "".join(self.body)
+        a, b = self.body[:self.face_at], self.body[self.face_at:]
+        return "".join(a) + f'<g transform="translate({t * 26},2) translate(-8,20) scale(0.9,1) translate(8,-20)">' + "".join(b) + "</g>"
 
 
 # ------------------------------------------------------------------ shapes
@@ -92,7 +103,9 @@ def painted(d, path, color, rim="#ffffff", rim_op=0.75, folds=(), dark_side=-1, 
         d.add(f'<path d="M {x},{y0} Q {x+3},{(y0+y1)/2} {x-2},{y1}" fill="none" stroke="{lite}" stroke-width="3" opacity="0.55" {d.blur(2)}/>')
         d.add(f'<path d="M {x+5},{y0+10} Q {x+8},{(y0+y1)/2} {x+3},{y1}" fill="none" stroke="{dark}" stroke-width="4" opacity="0.5" {d.blur(2)}/>')
     if inner:
+        d.add(f'<g transform="translate({FACE.get("turn", 0) * 12},0)">')
         inner(d)
+        d.add('</g>')
     # light rim inside the outline on the lit edge (reference: white rim on the robe's right side)
     # light rim on the lit (right) side and bottom-right only, like the reference robe
     rc = d.clip('<rect x="10" y="-400" width="400" height="1400"/>')
@@ -223,39 +236,35 @@ def laugh(d, x, y, w=44, h=34):
 
 
 def mood_face(d, brow="#8E8A94", ey=14, my=58, bt=8.5):
-    """A story expression in place of the character's resting face (FACE['mood']): happy / shock / angry / worried.
+    """A story reaction in place of the resting face (FACE['mood']), kept small and natural like the reference:
+    happy = content (sleepy lids, soft smile), shock = surprised (lids up, small o), angry = annoyed (slanted lids,
+    small frown), worried (lids tilted up inside, tight mouth), smirk (relaxed lids, one-sided smile).
     Eyes sit at x -42 and 24 like every resting face; returns False when no mood is set."""
     m = FACE.get("mood")
     if not m:
         return False
     if m == "happy":
-        soft_brow(d, -44, ey - 36, -0.16, w=18, t=bt, color=brow); soft_brow(d, 26, ey - 36, 0.16, w=18, t=bt, color=brow)
-        for ex in (-42, 24):
-            d.add(f'<path d="M {ex-15},{ey+6} Q {ex},{ey-12} {ex+15},{ey+6}" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>')
-        laugh(d, -9, my - 2)
+        soft_brow(d, -44, ey - 32, -0.08, w=18, t=bt, color=brow); soft_brow(d, 26, ey - 32, 0.08, w=18, t=bt, color=brow)
+        lid_eye(d, -42, ey, w=18, h=22, lid=30, cover=0.55); lid_eye(d, 24, ey, w=18, h=22, lid=30, cover=0.55)
+        d.add(f'<path d="M -26,{my+2} Q -8,{my+16} 12,{my+2}" fill="none" {ink(6)}/>')
     elif m == "shock":
-        soft_brow(d, -44, ey - 44, -0.3, w=17, t=bt, color=brow); soft_brow(d, 26, ey - 44, 0.3, w=17, t=bt, color=brow)
+        soft_brow(d, -44, ey - 38, -0.18, w=17, t=bt, color=brow); soft_brow(d, 26, ey - 38, 0.18, w=17, t=bt, color=brow)
         for ex in (-42, 24):
-            d.add(f'<ellipse cx="{ex}" cy="{ey}" rx="12" ry="17" fill="{INK}"/>')
-        shout(d, -9, my - 6, rx=13, ry=21)
+            d.add(f'<ellipse cx="{ex}" cy="{ey}" rx="12" ry="16" fill="{INK}"/>')
+        shout(d, -8, my - 2, rx=9, ry=11)
     elif m == "angry":
-        soft_brow(d, -42, ey - 22, 0.42, w=20, t=bt + 1, color=brow); soft_brow(d, 24, ey - 22, -0.42, w=20, t=bt + 1, color=brow)
-        angry_eye(d, -42, ey, 1, h=22); angry_eye(d, 24, ey, -1, h=22)
-        p = f"M -34,{my} L 16,{my} Q 20,{my+16} 14,{my+18} L -32,{my+18} Q -38,{my+16} -34,{my} Z"
-        d.add(f'<path d="{p}" fill="#ffffff" {ink(5.5)}/>')
-        d.add(f'<path d="M -34,{my+9} L 16,{my+9} M -22,{my} L -22,{my+18} M -9,{my} L -9,{my+18} M 4,{my} L 4,{my+18}" stroke="{INK}" stroke-width="3"/>')
+        soft_brow(d, -42, ey - 24, 0.3, w=19, t=bt + 1, color=brow); soft_brow(d, 24, ey - 24, -0.3, w=19, t=bt + 1, color=brow)
+        angry_eye(d, -42, ey - 2, 1, h=18, slant=8); angry_eye(d, 24, ey - 2, -1, h=18, slant=8)
+        d.add(f'<path d="M -22,{my+10} Q -8,{my} 6,{my+10}" fill="none" {ink(6)}/>')
+    elif m == "worried":
+        soft_brow(d, -44, ey - 30, -0.3, w=17, t=bt, color=brow); soft_brow(d, 26, ey - 30, 0.3, w=17, t=bt, color=brow)
+        lid_eye(d, -42, ey + 2, w=17, h=22, lid=28, cover=0.3, tilt=-6); lid_eye(d, 24, ey + 2, w=17, h=22, lid=28, cover=0.3, tilt=6)
+        line_mouth(d, "wavy", -8, my + 4, w=26)
     elif m == "smirk":
-        # a friendly, pleased smirk: his usual round eyes, relaxed brows (one a touch higher), a closed smile lifted on one side
-        soft_brow(d, -44, ey - 33, 0.08, w=18, t=bt, color=brow); soft_brow(d, 26, ey - 41, -0.16, w=18, t=bt, color=brow)
-        oval_eye(d, -42, ey, w=17, h=24); oval_eye(d, 24, ey, w=17, h=24)
+        soft_brow(d, -44, ey - 32, 0.06, w=18, t=bt, color=brow); soft_brow(d, 26, ey - 34, -0.06, w=18, t=bt, color=brow)
+        lid_eye(d, -42, ey, w=17, h=22, lid=29, cover=0.5); lid_eye(d, 24, ey, w=17, h=22, lid=29, cover=0.5)
         x = -8
         d.add(f'<path d="M {x-18},{my+8} Q {x-4},{my+11} {x+8},{my+8} Q {x+20},{my+5} {x+24},{my-6}" fill="none" {ink(6)}/>')
-        d.add(f'<path d="M {x+27},{my-11} q 4,5 1,11" fill="none" stroke="{INK}" stroke-width="3.5" stroke-linecap="round"/>')
-    elif m == "worried":
-        soft_brow(d, -44, ey - 30, -0.35, w=17, t=bt, color=brow); soft_brow(d, 26, ey - 30, 0.35, w=17, t=bt, color=brow)
-        for ex in (-42, 24):
-            d.add(f'<ellipse cx="{ex}" cy="{ey+2}" rx="9" ry="13" fill="{INK}"/>')
-        line_mouth(d, "wavy", -8, my + 2, w=34)
     return True
 
 
@@ -297,6 +306,7 @@ def gold_button(d, x, y, r=6.5):
 
 def general():
     d = Doc("gen", seed=5)
+    d.vb = (-380, -190, 760, 780)      # wider, so the pointer stick fits (centre unchanged)
     top, bot, wt, wb = 90, 354, 150, 214
     coat = "#56643A"
     # legs and boots first (behind the coat)
@@ -346,6 +356,14 @@ def general():
             inner=inner)
     # near arm: pointing forward
     arm(d, [(-wt/2 + 6, top + 50), (-wt/2 - 50, top + 70), (-wt/2 - 92, top + 58)])
+    if FACE.get("stick"):
+        # a long wooden map pointer with a brass tip, held out and down toward the table
+        hx, hy = -wt/2 - 98, top + 58
+        x0, y0, x1, y1 = hx + 22, hy - 12, hx - 196, hy + 104
+        d.add(f'<path d="M {x0},{y0} L {x1},{y1}" stroke="{INK}" stroke-width="15" stroke-linecap="round"/>')
+        d.add(f'<path d="M {x0},{y0} L {x1},{y1}" stroke="#9A6634" stroke-width="7.5" stroke-linecap="round"/>')
+        d.add(f'<path d="M {x0},{y0-2} L {x1},{y1-2}" stroke="#D49A5C" stroke-width="2" stroke-linecap="round" opacity="0.8"/>')
+        d.add(f'<circle cx="{x1}" cy="{y1}" r="8" fill="#E2B53A" {ink(4)}/>')
     hand(d, -wt/2 - 98, top + 58)
     # head
     head(d)
@@ -353,18 +371,16 @@ def general():
     d.clean = True
     officer_cap(d, coat)
     d.clean = False
+    face_mark(d)
     if mood_face(d):
         stache(d, -10, 56)
         return d
     if FACE.get("happy"):
         # proud: brows up, eyes squeezed into happy arcs, a wide open grin under the moustache
-        soft_brow(d, -44, -24, -0.18, w=22, t=8.5)
-        soft_brow(d, 26, -24, 0.18, w=22, t=8.5)
-        for ex in (-42, 24):
-            d.add(f'<path d="M {ex-15},{20} Q {ex},{2} {ex+15},{20}" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>')
-        d.add(f'<path d="M -40,70 Q -10,112 20,70 Q -10,80 -40,70 Z" fill="#5A1E24" {ink(5)}/>')
-        d.add(f'<path d="M -34,72 Q -10,80 14,72 L 12,78 Q -10,85 -32,78 Z" fill="#FFFFFF"/>')
-        d.add(f'<path d="M -22,92 Q -10,100 2,92 Q -10,86 -22,92 Z" fill="#E07A86"/>')
+        soft_brow(d, -44, -20, -0.1, w=22, t=8.5)
+        soft_brow(d, 26, -20, 0.1, w=22, t=8.5)
+        lid_eye(d, -42, 14, w=19, h=22, lid=32, cover=0.55); lid_eye(d, 24, 14, w=19, h=22, lid=32, cover=0.55)
+        d.add(f'<path d="M -30,74 Q -10,88 10,74" fill="none" {ink(6)}/>')
         stache(d, -10, 56)
         return d
     soft_brow(d, -44, -14, 0.22, w=22, t=8.5)
@@ -402,6 +418,24 @@ def drop_eye(d, x, y, w=20, h=18, lid=34, tilt=0):
     d.add(f'<path d="M {x-w/2},{y-tilt*0.2} L {x+w/2},{y+tilt*0.2} C {x+w/2+1},{y+h*0.8} {x+w*0.2},{y+h} {x},{y+h} '
           f'C {x-w*0.2},{y+h} {x-w/2-1},{y+h*0.8} {x-w/2},{y-tilt*0.2} Z" fill="{INK}"/>')
     d.add(f'<path d="M {x-lid/2},{y-tilt/2} L {x+lid/2},{y+tilt/2}" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
+
+
+def lid_eye(d, x, y, w=19, h=26, lid=30, cover=0.38, tilt=0):
+    """Reference eye: a black oval with a thick lid line across its top (calm, half-lidded). tilt > 0 lowers the
+    right end of the lid."""
+    w, h, lid = w * 1.5, h * 1.4, lid * 1.25
+    ly = y - h / 2 + h * cover
+    if FACE["blink"]:
+        d.add(f'<path d="M {x-lid/2},{ly-tilt/2} L {x+lid/2},{ly+tilt/2}" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
+        d.add(f'<path d="M {x-w/2},{ly+3} Q {x},{ly+11} {x+w/2},{ly+3}" fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>')
+        return
+    cid = d.clip(f'<path d="M {x-lid/2},{ly-tilt/2} L {x+lid/2},{ly+tilt/2} L {x+lid/2},{y+h} L {x-lid/2},{y+h} Z"/>')
+    d.add(f'<g clip-path="url(#{cid})"><ellipse cx="{x}" cy="{y}" rx="{w/2}" ry="{h/2}" fill="{INK}"/></g>')
+    d.add(f'<path d="M {x-lid/2},{ly-tilt/2} L {x+lid/2},{ly+tilt/2}" stroke="{INK}" stroke-width="7.5" stroke-linecap="round"/>')
+
+
+def face_mark(d):
+    d.face_at = len(d.body)
 
 
 def oval_eye(d, x, y, w=19, h=27):
@@ -547,19 +581,20 @@ def engineer():
     head_line(d)
     # pencil behind the ear
     d.clean = True
-    d.add(f'<g transform="rotate(-28 92 -12)"><rect x="66" y="-18" width="52" height="11" rx="3" fill="#F2C230" {ink(3)}/>'
+    d.add(f'<g transform="translate({FACE.get("turn", 0) * 20},2) rotate(-28 92 -12)"><rect x="66" y="-18" width="52" height="11" rx="3" fill="#F2C230" {ink(3)}/>'
           f'<path d="M 118,-18 L 132,-12.5 L 118,-7 Z" fill="#E9C9A0" {ink(3)}/></g>')
     hard_hat(d, "#EE7E22")
     d.clean = False
+    face_mark(d)
     if mood_face(d, brow=INK, bt=9):
-        glasses(d, (-42, 24), 14)
+        glasses(d, (-42, 24), 14, r=29)
     else:
         soft_brow(d, -44, -22, 0.12, w=17, t=9, color=INK)
         soft_brow(d, 24, -22, -0.12, w=17, t=9, color=INK)
-        oval_eye(d, -42, 14, w=17, h=24)
-        oval_eye(d, 24, 14, w=17, h=24)
-        glasses(d, (-42, 24), 14)
-        line_mouth(d, "smile", -8, 60, w=38)
+        lid_eye(d, -42, 14, w=17, h=22, lid=28, cover=0.42)
+        lid_eye(d, 24, 14, w=17, h=22, lid=28, cover=0.42)
+        glasses(d, (-42, 24), 14, r=29)
+        line_mouth(d, "smile", -8, 60, w=32)
     return d
 
 
@@ -592,6 +627,7 @@ def rival():
     d.clean = True
     hair_cap(d, "#A8542A", quiff=16)
     d.clean = False
+    face_mark(d)
     if not mood_face(d, brow=INK, ey=8, my=54, bt=8):
         soft_brow(d, -44, -24, -0.12, w=18, t=8, color=INK)
         soft_brow(d, 24, -24, 0.12, w=18, t=8, color=INK)
@@ -631,9 +667,10 @@ def pilot():
     d.clean = True
     flight_helmet(d)
     d.clean = False
+    face_mark(d)
     if not mood_face(d, brow=INK, ey=18, my=60, bt=8):
-        oval_eye(d, -42, 18)
-        oval_eye(d, 24, 18)
+        lid_eye(d, -42, 18, w=19, h=26, lid=30, cover=0.34, tilt=-3)
+        lid_eye(d, 24, 18, w=19, h=26, lid=30, cover=0.34, tilt=3)
         line_mouth(d, "wavy", -8, 60, w=36)
     return d
 
@@ -670,11 +707,12 @@ def radar():
     headset(d)
     d.clean = False
     hand(d, -118, 24)
+    face_mark(d)
     if not mood_face(d, brow="#4A3326", ey=12, my=54, bt=8):
         soft_brow(d, -44, -30, 0.25, w=16, t=8, color="#4A3326")
         soft_brow(d, 24, -30, -0.25, w=16, t=8, color="#4A3326")
-        oval_eye(d, -42, 10, w=23, h=32)
-        oval_eye(d, 24, 10, w=23, h=32)
+        lid_eye(d, -42, 10, w=21, h=30, lid=32, cover=0.3)
+        lid_eye(d, 24, 10, w=21, h=30, lid=32, cover=0.3)
         small_o(d, -8, 52)
     return d
 
@@ -687,15 +725,28 @@ def render(names, outdir, scale=1.5):
     os.makedirs(outdir, exist_ok=True)
     args = []
     for n in names:
-        for var in ("", "blink", "talk", "m_happy", "m_shock", "m_angry", "m_worried", "m_smirk") + (("happy", "talk_blink") if n == "general" else ()):
-            FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in var, "talk" in var, var == "happy"
-            FACE["mood"] = var[2:] if var.startswith("m_") else None
+        for var0 in ("", "blink", "talk", "m_happy", "m_shock", "m_angry", "m_worried", "m_smirk") + (("happy", "talk_blink") if n == "general" else ()):
+          for tn in ("", "l", "r"):
+            var = "_".join(x for x in (var0, tn) if x)
+            FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
+            FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in var0, "talk" in var0, var0 == "happy"
+            FACE["mood"] = var0[2:] if var0.startswith("m_") else None
             name = n + (f"_{var}" if var else "")
             svg = f"{outdir}/{name}.svg"
             with open(svg, "w") as f:
                 f.write(CHARS[n]().svg())
             args += [svg, f"{outdir}/{name}.png"]
-    FACE["blink"] = FACE["talk"] = FACE["happy"] = False; FACE["mood"] = None
+        if n == "general":     # the war room: the general with his map pointer
+            FACE["stick"], FACE["turn"] = True, 0
+            for var0 in ("", "talk", "talk_blink", "m_angry"):
+                FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in var0, "talk" in var0, False
+                FACE["mood"] = var0[2:] if var0.startswith("m_") else None
+                name = "general_stick" + (f"_{var0}" if var0 else "")
+                with open(f"{outdir}/{name}.svg", "w") as f:
+                    f.write(CHARS[n]().svg())
+                args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
+            FACE["stick"] = False
+    FACE["blink"] = FACE["talk"] = FACE["happy"] = False; FACE["mood"] = None; FACE["turn"] = 0
     subprocess.run(["node", os.path.join(HERE, "render_svg.js"), str(scale)] + args, check=True)
 
 

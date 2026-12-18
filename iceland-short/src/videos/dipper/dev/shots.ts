@@ -174,7 +174,7 @@ async function build(name: string, ctx: Ctx) {
     if (F.d) rider(ctx, F.d.J, ["cards/pilot_head.png", "cards/pilot_head_blink.png"], (t) => ((t * 30 + 40) % 100 < 3 ? 1 : 0));
     if (o.anim) await animCards(ctx, o.anim);
     const W = world(); ctx.R.add(W.G);
-    ctx.onFrame((_c, t) => { W.dish.rotation.y = t * 1.3; for (const c of W.clouds) c.position.x = c.userData.x0 + t * 9; W.rotors.forEach((r, i) => (r.rotation.z = t * 1.1 + i)); });
+    ctx.onFrame((_c, t) => { W.flap(t); W.dish.rotation.y = t * 1.3; for (const c of W.clouds) c.position.x = c.userData.x0 + t * 9; W.rotors.forEach((r, i) => (r.rotation.z = t * 1.1 + i)); });
     const ink = new THREE.Group(); ctx.R.add(ink);
     for (const [k, kind] of [["pd", "dipper"], ["pg", "gold"]] as const) if (o[k]) for (const s of o[k].split(";")) {
       const [x, z, ry] = s.split(":").map(Number); const J = jet(kind); J.gear.visible = true; J.position.set(x, 1.98, z); J.rotation.y = ry; ink.add(J);
@@ -206,7 +206,7 @@ async function build(name: string, ctx: Ctx) {
         if (o.pink && t >= +o.pink) T.J.setPink(1);
       });
     }
-    if (o.cock === "1" && F.g) { const sh = num(o, "cockshock", 1e9); rider(ctx, F.g.J, ["cards/general_head.png", "cards/general_head_blink.png", "cards/general_head_m_shock.png"], (t) => (t >= sh ? 2 : (t * 30) % 110 < 3 ? 1 : 0)); }
+    if (o.cock === "1" && F.g) { const sh = num(o, "cockshock", 1e9); rider(ctx, F.g.J, ["cards/general_head_talk.png", "cards/general_head_talk_blink.png", "cards/general_head_m_shock.png"], (t) => (t >= sh ? 2 : (t * 30) % 110 < 3 ? 1 : 0)); }
     else if (o.gp) for (const k of ["g", "g2", "g3"]) if (F[k]) rider(ctx, F[k].J, ["cards/pilot_head.png", "cards/pilot_head_blink.png"], (t) => ((t * 30 + 17) % 95 < 3 ? 1 : 0));
     // the explanation: the enemy radar's beam, a real spotlight from its dish (hills throw real shadows), with a glowing cone
     if (o.beam) {
@@ -229,13 +229,13 @@ async function build(name: string, ctx: Ctx) {
     if (o.anim) await animCards(ctx, o.anim);
     const R = radarRoom(); ctx.R.add(R.G); ctx.ink(R.G);
     ctx.noRiver(); const L = ctx.river.light;
-    L.move(new THREE.Vector3(0.3, 0.85, 0.45).normalize()); L.sun.intensity = 1.6; L.sun.color.set("#fff0d8"); L.sky.color.set("#d8ece8"); L.sky.groundColor.set("#6a6058"); L.sky.intensity = 1.5;
-    const glow = new THREE.PointLight("#7dffb0", 3.5, 4, 1.6); glow.position.set(0, 1.8, -1.9); ctx.R.add(glow);
+    L.move(new THREE.Vector3(0.3, 0.85, 0.45).normalize()); L.sun.intensity = 1.6; L.sun.color.set("#fff0d8"); L.sky.color.set("#f0ece4"); L.sky.groundColor.set("#6a6058"); L.sky.intensity = 1.5;
+    const glow = new THREE.PointLight("#7dffb0", 1.6, 3, 1.8); glow.position.set(0, 1.8, -1.9); ctx.R.add(glow);
     const fill = new THREE.PointLight("#ffe8c8", 7, 12, 1.4); fill.position.set(0, 3.2, 1.5); ctx.R.add(fill);
     const bg = new THREE.Color("#0d1a1c");
     ctx.onFrame((_c, t) => { ctx.scene.environmentIntensity = 0.35; ctx.scene.background = bg; ctx.scene.fog = null;
       const blips: [number, number, number][] = o.scope === "blip" ? [[-0.25, -0.45, 1.2], [-0.25 + 0.02 * Math.sin(t), -0.45, 0.6]] : [];
-      R.drawScope(t, blips); glow.intensity = 3.5 + (o.scope === "blip" ? 1.5 * Math.sin(t * 9) : 0); });
+      R.drawScope(t, blips); glow.intensity = 1.6 + (o.scope === "blip" ? 0.8 * Math.sin(t * 9) : 0); });
   } else if (base === "war") {
     if (o.anim) await animCards(ctx, o.anim);
     const W = warRoom(); ctx.R.add(W.G); ctx.ink(W.G, { width: 0.012, min: 1.6, max: 4 });
