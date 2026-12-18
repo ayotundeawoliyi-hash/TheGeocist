@@ -50,9 +50,9 @@ export const RIVAL: CastMember = {
       { t: "band", s0: -0.1, s1: 0.2, color: "#1E2A58" }],
     hat: null,
     hair: { color: "#141018", theta: 0.62, amp: 0.04, spikes: 0, vol: 0.05, fall: { phi: 0.55, width: 0.42, length: 0.22 } },
-    handColor: "#F6F2EA", boots: "#151218",
+    boots: "#151218",
   },
-  face: { eyes: "moon", lid: 0.38, mouth: "smirk", mouthTilt: 0.18, brows: { ang: -0.16, height: 0.01 }, eyesY: 0.03, look: 0.25 } as Face,
+  face: { eyes: "dot", eyeSep: 1.1, mouth: "smirk", mouthTilt: 0.18, brows: { ang: -0.2, height: -0.01 }, eyesY: 0.02 } as Face,
 };
 
 /** the GENERAL: olive tunic over a khaki shirt and tie, flap pockets with buttons, ribbon bars and a hanging star medal, name tag,
@@ -75,9 +75,9 @@ export const GENERAL: CastMember = {
     hat: null,
     hair: { color: "#C9C9CF", theta: 0.55, amp: 0.03, spikes: 0, vol: 0.02 },
     mark: { t: "mustache" },
-    handColor: "#F2F0E8", boots: "#3A2418",
+    boots: "#3A2418",
   },
-  face: { eyes: "moon", lid: 0.32, mouth: "line", mouthScale: 0.9, brows: { ang: -0.24, height: -0.005 }, eyesY: 0.04 },
+  face: { eyes: "O", mouth: "line", mouthScale: 0.9, brows: { ang: -0.26, height: 0.0 }, eyesY: 0.03 },
 };
 
 /** the PILOT ("the dipper" pilot, our own design): slate-blue flight suit, mustard harness with stitching, grey collar, a radio with a coiled cord,
@@ -98,7 +98,7 @@ export const PILOT: CastMember = {
       { t: "band", s0: 0.28, s1: 0.35, color: "#F0B32E" }, { t: "stitch", s: 0.315, color: "#FFF0C0" }, { t: "patch", ang: 0, s: 0.315, r: 0.045, color: "#C9CDD6" }],
     hat: { t: "helmet", color: "#F4F4F0", stripe: "#D23A2E", visor: "#E3A33C" },
     hair: { color: "#C9602E", theta: 0.9, vol: 0.0, fall: { phi: -1.0, width: 0.38, length: 0.16 } },
-    handColor: "#6B4A33", boots: "#2A272C",
+    boots: "#2A272C",
   },
   face: { eyes: "dot", eyeSep: 1.3, mouth: "wavy", mouthScale: 0.7, brows: null, eyesY: -0.05 } as Face,
 };
@@ -122,7 +122,7 @@ export const RADAR: CastMember = {
     hair: { color: "#6A4428", theta: 0.7, amp: 0.05, spikes: 0, tufts: 4, vol: 0.07 },
     boots: "#4A3428",
   },
-  face: { eyes: "ring", mouth: "smile", mouthScale: 0.7, brows: { ang: 0.1, height: 0.03 }, eyesY: 0.02 } as Face,
+  face: { eyes: "moon", lid: 0.95, mouth: "smile", mouthScale: 0.7, brows: { ang: 0.12, height: 0.035 }, eyesY: 0.02 } as Face,
 };
 
 export const CAST = [RIVAL, GENERAL, ENG, PILOT, RADAR];
