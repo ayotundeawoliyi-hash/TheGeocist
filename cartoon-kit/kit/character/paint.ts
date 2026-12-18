@@ -288,7 +288,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     if (m === "slashV") { slashEye(x, face, side); x.restore(); continue; }
     if (face.brows && m !== "slash") { // no brow over the slash: brow + lid + scar read as a double cross
       x.save(); x.translate(0, -0.118 - face.brows.height); x.rotate(side * face.brows.ang);
-      penStroke(x, -0.085, 0.004, 0, -0.014, 0.085, 0.004, 0.027); x.restore();
+      penStroke(x, -0.09, 0.004, 0, -0.016, 0.09, 0.004, 0.036); x.restore();
     }
     const kind = m === "slash" ? "slash" : blink > 0.92 ? "line" : face.eyes;
     if (kind === "slash") {
@@ -314,6 +314,20 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
       // open, staring eye with a crimson ring iris and a small pupil
       x.save(); x.lineWidth = 0.016; x.fillStyle = "#fbfbf4"; x.beginPath(); x.ellipse(0, 0, 0.082, 0.07 * Math.max(ab, 0.1), 0, 0, Math.PI * 2); x.fill(); x.stroke();
       x.strokeStyle = "#E0101A"; x.lineWidth = 0.02; x.beginPath(); x.arc(0, 0, 0.036, 0, Math.PI * 2); x.stroke(); x.fillStyle = FACE_INK; x.beginPath(); x.arc(0, 0, 0.016, 0, Math.PI * 2); x.fill(); x.restore();
+    }
+    else if (kind === "smug") {
+      // heavy-lidded smug eye: a thick, slightly slanted upper lid and a dark half-disc hanging under it, with a thin lower lid
+      x.save(); x.rotate(side * 0.08); x.scale(1.3, 1.3);
+      x.beginPath(); x.ellipse(0, 0.0, 0.078, 0.062 * Math.max(ab, 0.12), 0, 0, Math.PI); x.fill();
+      penStroke(x, -0.105, 0.006, 0, -0.012, 0.105, 0.006, 0.032);
+      x.lineWidth = 0.014; x.beginPath(); x.moveTo(-0.07, 0.07 * ab + 0.004); x.quadraticCurveTo(0, 0.095 * ab, 0.07, 0.07 * ab + 0.004); if (ab > 0.3) x.stroke();
+      x.restore();
+    }
+    else if (kind === "wide") {
+      // big round startled eye: white disc with a thick ink ring and a small pupil
+      const ry = 0.1 * Math.max(ab, 0.1);
+      x.save(); x.fillStyle = "#ffffff"; x.lineWidth = 0.024; x.beginPath(); x.ellipse(0, 0, 0.1, ry, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = FACE_INK; x.beginPath(); x.ellipse(0.004 * side, 0.01 * ab, 0.04, 0.04 * Math.max(ab, 0.1), 0, 0, Math.PI * 2); x.fill(); x.restore();
     }
     else if (kind === "dot") {
       // small solid oval eyes (worried, simple): squash to a line on a blink
