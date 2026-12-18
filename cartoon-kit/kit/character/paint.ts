@@ -150,7 +150,12 @@ export type Layer =
   | { t: "ribs"; s0: number; s1: number; n: number; color: string }
   | { t: "strip"; ang: number; w: number; s0: number; s1: number; color: string; dash?: boolean }   // dash: a dashed stitch line instead of an inked strip   // vertical strip (vest reflector, braces, zip): half-width w in rad
   | { t: "diag"; a0: number; s0: number; a1: number; s1: number; w: number; color: string }   // diagonal strap from (a0, s0) to (a1, s1), width w in D
-  | { t: "stitch"; s: number; color: string }                                         // dashed stitch line all round at height s
+  | { t: "stitch"; s: number; color: string }
+  | { t: "vneck"; s: number; depth: number; a: number; color: string }                 // V opening at the top: from ±a at height s down to the point at s − depth, filled with color (collar, lapels)
+  | { t: "coil"; ang: number; s0: number; s1: number; color: string }                  // coiled cord (radio, phone) hanging from s1 down to s0
+  | { t: "patch"; ang: number; s: number; r: number; color: string; mark?: "star" | "wing" | "bolt" | "cross"; markColor?: string }   // round sewn patch with a symbol
+  | { t: "tag"; ang: number; s: number; w: number; h: number; color: string }          // name tag: rectangle with two written lines
+  | { t: "square"; ang: number; s: number; w: number; color: string }                                         // dashed stitch line all round at height s
   | { t: "pocket"; ang: number; s: number; w: number; h: number; color: string };    // patch pocket: centre ang, top at s, half-width w (rad), height h (D)              // small curved lines on the sides (skinny body)
 export function clothesTex(layers: Layer[], len: number): THREE.Texture {
   const W = 1024, H = 640, c = canvas2d(W, H), x = c.getContext("2d")!;
@@ -187,6 +192,28 @@ export function clothesTex(layers: Layer[], len: number): THREE.Texture {
       x.beginPath(); x.moveTo(ax + nx, ay + ny); x.lineTo(bx + nx, by + ny); x.moveTo(ax - nx, ay - ny); x.lineTo(bx - nx, by - ny); x.stroke();
     } else if (k.t === "stitch") {
       x.save(); x.strokeStyle = k.color; x.lineWidth = T * 0.45; x.setLineDash([T * 1.6, T * 1.2]); x.beginPath(); x.moveTo(0, Y(k.s)); x.lineTo(W, Y(k.s)); x.stroke(); x.restore();
+    } else if (k.t === "vneck") {
+      x.fillStyle = k.color; x.beginPath(); x.moveTo(X(-k.a), Y(k.s) - 6); x.lineTo(X(k.a), Y(k.s) - 6); x.lineTo(X(k.a), Y(k.s)); x.quadraticCurveTo(X(k.a * 0.62), Y(k.s - k.depth * 0.45), X(0), Y(k.s - k.depth)); x.quadraticCurveTo(X(-k.a * 0.62), Y(k.s - k.depth * 0.45), X(-k.a), Y(k.s)); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(X(k.a), Y(k.s)); x.quadraticCurveTo(X(k.a * 0.62), Y(k.s - k.depth * 0.45), X(0), Y(k.s - k.depth)); x.quadraticCurveTo(X(-k.a * 0.62), Y(k.s - k.depth * 0.45), X(-k.a), Y(k.s)); x.stroke();
+    } else if (k.t === "coil") {
+      x.save(); x.strokeStyle = k.color; x.lineWidth = T * 0.5; const n = Math.max(4, Math.round((k.s1 - k.s0) / 0.035)), xc = X(k.ang), amp = 0.035 * PX;
+      x.beginPath(); for (let i = 0; i <= n * 6; i++) { const u = i / (n * 6), yy = Y(k.s1 - (k.s1 - k.s0) * u), xx = xc + amp * Math.sin(u * n * Math.PI * 2); if (i) x.lineTo(xx, yy); else x.moveTo(xx, yy); } x.stroke(); x.restore();
+    } else if (k.t === "patch") {
+      const cx = X(k.ang), cy = Y(k.s), rx = k.r * PX, ry = (k.r * H) / len;
+      x.fillStyle = k.color; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.fill(); x.lineWidth = T * 0.7; x.stroke();
+      x.save(); x.strokeStyle = k.markColor ?? "#ffffff"; x.fillStyle = k.markColor ?? "#ffffff"; x.lineWidth = T * 0.35; x.setLineDash([T * 0.6, T * 0.5]); x.beginPath(); x.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+      if (k.mark === "star") { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 0.22 : 0.52; x.lineTo(cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q); } x.closePath(); x.fill(); }
+      else if (k.mark === "wing") { for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + sd * rx * 0.3, cy - ry * 0.45, cx + sd * rx * 0.6, cy - ry * 0.15); x.quadraticCurveTo(cx + sd * rx * 0.35, cy + ry * 0.05, cx, cy + ry * 0.12); x.fill(); } x.beginPath(); x.arc(cx, cy, rx * 0.12, 0, 7); x.fill(); }
+      else if (k.mark === "bolt") { x.beginPath(); x.moveTo(cx + rx * 0.1, cy - ry * 0.55); x.lineTo(cx - rx * 0.25, cy + ry * 0.05); x.lineTo(cx + rx * 0.02, cy + ry * 0.05); x.lineTo(cx - rx * 0.1, cy + ry * 0.55); x.lineTo(cx + rx * 0.28, cy - ry * 0.08); x.lineTo(cx + rx * 0.0, cy - ry * 0.08); x.closePath(); x.fill(); }
+      else if (k.mark === "cross") { x.fillRect(cx - rx * 0.12, cy - ry * 0.45, rx * 0.24, ry * 0.9); x.fillRect(cx - rx * 0.45, cy - ry * 0.12, rx * 0.9, ry * 0.24); }
+      x.restore(); x.lineWidth = T;
+    } else if (k.t === "tag") {
+      const x0 = X(k.ang - k.w), x1 = X(k.ang + k.w), y0 = Y(k.s), y1 = Y(k.s - k.h);
+      x.fillStyle = k.color; x.lineWidth = T * 0.6; x.beginPath(); x.rect(x0, y0, x1 - x0, y1 - y0); x.fill(); x.stroke();
+      x.save(); x.strokeStyle = "#3a3440"; x.lineWidth = T * 0.35; for (const [f, l] of [[0.38, 0.75], [0.7, 0.5]]) { x.beginPath(); x.moveTo(x0 + (x1 - x0) * 0.14, y0 + (y1 - y0) * f); x.lineTo(x0 + (x1 - x0) * (0.14 + l * 0.72), y0 + (y1 - y0) * f); x.stroke(); } x.restore(); x.lineWidth = T;
+    } else if (k.t === "square") {   // pocket square peeking out of a breast pocket: two little points
+      const x0 = X(k.ang - k.w), x1 = X(k.ang + k.w), y0 = Y(k.s), h = (0.07 * H) / len;
+      x.fillStyle = k.color; x.lineWidth = T * 0.5; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (x1 - x0) * 0.3, y0 - h); x.lineTo(x0 + (x1 - x0) * 0.5, y0 - h * 0.45); x.lineTo(x0 + (x1 - x0) * 0.75, y0 - h * 1.1); x.lineTo(x1, y0); x.closePath(); x.fill(); x.stroke(); x.lineWidth = T;
     } else if (k.t === "pocket") {
       const x0 = X(k.ang - k.w), x1 = X(k.ang + k.w), y0 = Y(k.s), y1 = Y(k.s - k.h), r = Math.min(18, (y1 - y0) * 0.3);
       x.fillStyle = k.color; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y0); x.lineTo(x1, y1 - r); x.quadraticCurveTo(x1, y1, x1 - r, y1); x.lineTo(x0 + r, y1); x.quadraticCurveTo(x0, y1, x0, y1 - r); x.closePath(); x.fill(); x.stroke();
