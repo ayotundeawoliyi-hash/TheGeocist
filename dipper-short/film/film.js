@@ -5,7 +5,8 @@ const { chromium } = require("playwright"); const fs = require("fs");
   const [sj, out, w, h, k, n, probe] = process.argv.slice(2);
   for (const d of ["main", "tail", "probe"]) fs.mkdirSync(`${out}/${d}`, { recursive: true });
   const ALL = JSON.parse(fs.readFileSync(sj)), LASTI = ALL[ALL.length - 1].i;   // the last shot comes to rest
-  const shots = ALL.filter((s) => s.i % +n === +k);
+  const only = process.env.ONLY ? process.env.ONLY.split(",").map(Number) : null;   // ONLY=7,8 probes just those shots
+  const shots = ALL.filter((s) => (only ? only.includes(s.i) : true)).filter((_, j, a) => (only ? j % +n === +k : a[j].i % +n === +k));
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   for (const s of shots) {
     const p = await b.newPage({ viewport: { width: +w, height: +h } });
@@ -15,9 +16,10 @@ const { chromium } = require("playwright"); const fs = require("fs");
     await p.evaluate((sc) => window.setup(sc), s.scene);
     await p.waitForFunction("window.ready === true", null, { timeout: 300000 });
     const N = s.f1 - s.f0, last = s.f1 + (s.tail || 0), t0 = Date.now();
-    const list = probe ? [s.f0 + Math.round(+probe * (N - 1))] : Array.from({ length: last - s.f0 }, (_, j) => s.f0 + j);
+    const PR = probe ? probe.split(",").map(Number) : [];   // probe: one fraction, or several "0.1,0.5,0.9"
+    const list = probe ? PR.map((q) => s.f0 + Math.round(q * (N - 1))) : Array.from({ length: last - s.f0 }, (_, j) => s.f0 + j);
     for (const g of list) {
-      const fn = probe ? `${out}/probe/p${String(s.i).padStart(2, "0")}.jpg` : `${out}/${g < s.f1 ? "main" : "tail"}/f${String(g).padStart(5, "0")}.jpg`;
+      const fn = probe ? `${out}/probe/p${String(s.i).padStart(2, "0")}${PR.length > 1 ? "_" + list.indexOf(g) : ""}.jpg` : `${out}/${g < s.f1 ? "main" : "tail"}/f${String(g).padStart(5, "0")}.jpg`;
       if (!probe && fs.existsSync(fn)) continue;
       const u = (g - s.f0) / Math.max(1, N - 1), fin = s.i === LASTI ? 0 : 0.18; let e = u <= 1 ? (1 - fin) * (1 - Math.pow(1 - u, 2.2)) + fin * u : 1 + (u - 1) * (0.15 + fin);
       if (s.ease === 'in') e = u <= 1 ? Math.pow(u, 2.4) : 1 + (u - 1) * 2.4;   // a dive: speeds up into the cut

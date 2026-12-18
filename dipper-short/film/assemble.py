@@ -109,8 +109,12 @@ def beam(d=1.6):
     return (np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(2 * np.pi * np.cumsum(f * 3) / SR) + lp(rng.standard_normal(n), 30) * 0.6) * env(n, 0.3, 0.6) * 0.09
 def whoosh(d=0.9):
     n = int(d * SR); tt = np.arange(n) / SR; return sweep_noise(d, 30, 3) * 3 * np.sin(np.pi * tt / d) ** 1.5 * 0.16
-GAIN = {"jet": 0.6, "missile": 0.8, "splat": 2.0, "blip": 3.0, "beam": 1.5, "whoosh": 0.5}     # balance the effects against each other
-SND = {"jet": jet, "missile": missile, "splat": splat, "blip": blip, "beam": beam, "whoosh": whoosh}
+def slap(d=0.35):   # a hand slapping a sticker onto metal: a sharp crack, a dull thump and a little ring of the skin
+    n = int(d * SR); tt = np.arange(n) / SR; crack = lp(rng.standard_normal(n), 2) * np.exp(-tt * 70) * 1.6
+    thump = np.sin(2 * np.pi * 95 * tt) * np.exp(-tt * 28) * 0.9; ring = np.sin(2 * np.pi * 1650 * tt) * np.exp(-tt * 18) * 0.06
+    return (crack + thump + ring) * env(n, 0.001, 0.08) * 0.3
+GAIN = {"jet": 0.6, "missile": 0.8, "splat": 2.0, "blip": 3.0, "beam": 1.5, "whoosh": 0.5, "slap": 2.2}     # balance the effects against each other
+SND = {"jet": jet, "missile": missile, "splat": splat, "blip": blip, "beam": beam, "whoosh": whoosh, "slap": slap}
 sfx = np.zeros(L)
 def put(x, t):
     a = int(t * SR); b = min(L, a + len(x))

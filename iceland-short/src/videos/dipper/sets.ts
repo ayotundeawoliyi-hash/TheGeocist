@@ -874,18 +874,44 @@ export function world(o: { trees?: number } = {}) {
 }
 
 // ------------------------------------------------------------------ jets
+/** wet paint goo on a canvas: one wobbly body with spiky lobes, spray drops thrown outward (stretched along their flight),
+ *  drips running down (dir +1 = canvas down, -1 = up, 0 = both ways) ending in fat drops; a dark rim round the whole
+ *  union, a darker belly and a glossy highlight so it reads as thick wet paint, not a flat disc */
+export function goo(g: CanvasRenderingContext2D, cx: number, cy: number, R: number, seed: number, dir = 1, drips = 6) {
+  const r = rng(seed), P = new Path2D();
+  const N = 44, rr: number[] = []; for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; rr.push(R * (0.78 + 0.16 * Math.sin(a * 3 + seed) + 0.1 * Math.sin(a * 7 + seed * 2)) * (r() < 0.2 ? 1.22 + r() * 0.42 : 0.92 + r() * 0.12)); }
+  const pt = (i: number): [number, number] => { const a = (i / N) * Math.PI * 2, q = rr[(i + N) % N]; return [cx + Math.cos(a) * q * 1.18, cy + Math.sin(a) * q * 0.9]; };
+  { const [x0, y0] = pt(0), [x1, y1] = pt(1); P.moveTo((x0 + x1) / 2, (y0 + y1) / 2);
+    for (let i = 1; i <= N; i++) { const [x, y] = pt(i), [xn, yn] = pt(i + 1); P.quadraticCurveTo(x, y, (x + xn) / 2, (y + yn) / 2); } P.closePath(); }
+  for (let i = 0; i < 22; i++) { const a = r() * Math.PI * 2, d = R * (1.25 + r() * 0.85), s = R * (0.035 + r() * 0.09), x = cx + Math.cos(a) * d * 1.18, y = cy + Math.sin(a) * d * 0.9;
+    P.moveTo(x + Math.cos(a) * s * 2.2, y + Math.sin(a) * s * 2.2); P.ellipse(x, y, s * 2.2, s, a, 0, Math.PI * 2); }
+  const dl: [number, number, number, number][] = [];
+  for (let i = 0; i < drips; i++) { const sd = dir === 0 ? (i % 2 ? 1 : -1) : dir, x = cx + (r() - 0.5) * R * 1.7, w = R * (0.07 + r() * 0.08), L = R * (0.45 + r() * 1.25);
+    const y0 = cy + sd * R * 0.45, y1 = y0 + sd * L; dl.push([x, y1, w, sd]);
+    P.moveTo(x - w, y0); P.lineTo(x - w * 0.8, y1); P.arc(x, y1, w * 1.35, Math.PI, 0, sd > 0); P.lineTo(x + w, y0); P.closePath(); }
+  g.save(); g.lineJoin = "round"; g.strokeStyle = "#7a0c45"; g.lineWidth = Math.max(3, R * 0.07); g.stroke(P);
+  const gr = g.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R * 1.8); gr.addColorStop(0, "#ff7ac0"); gr.addColorStop(0.45, "#ff3d9e"); gr.addColorStop(1, "#d81f80");
+  g.fillStyle = gr; g.fill(P);
+  g.fillStyle = "rgba(255,225,240,0.85)"; g.beginPath(); g.ellipse(cx - R * 0.38, cy - R * 0.3, R * 0.3, R * 0.11, -0.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx - R * 0.02, cy - R * 0.5, R * 0.06, 0, 7); g.fill();
+  for (const [x, y, w] of dl) { g.beginPath(); g.arc(x - w * 0.4, y - w * 0.3, w * 0.35, 0, 7); g.fill(); }
+  g.restore();
+}
 const nameTex = (pink: number) => canvasTex(512, 128, (g) => {
   g.fillStyle = "#1d2a52"; g.beginPath(); g.roundRect(6, 14, 500, 100, 30); g.fill();
   g.font = "bold 70px DejaVu Sans, Arial";
   g.font = "bold 70px DejaVu Sans, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 8; g.strokeStyle = "#2a1a08"; g.strokeText("★ GENERAL ★", 256, 66);
   g.fillStyle = pink ? "#ff4fa8" : "#ffd447"; g.fillText("★ GENERAL ★", 256, 66);
-  if (pink) { const r = rng(5); g.fillStyle = "#ff3d9e"; for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(200 + r() * 160, 30 + r() * 70, 8 + r() * 30, 0, 7); g.fill(); } }
+  if (pink) { goo(g, 300, 52, 30, 5, 1, 4); goo(g, 120, 40, 17, 9, 1, 3); goo(g, 430, 70, 13, 13, 1, 2); }
 });
 /** the dipper's name band: red, rounded, bold white letters with a navy edge and a little up-down wave either side */
 const dipperTex = () => once("dipperTex", () => canvasTex(512, 128, (g) => {
-  g.fillStyle = "#d23a2e"; g.beginPath(); g.roundRect(4, 12, 504, 104, 34); g.fill();
-  g.lineWidth = 5; g.strokeStyle = "#f4f4f4"; g.beginPath(); g.roundRect(14, 22, 484, 84, 26); g.stroke();
+  g.translate(256, 64); g.rotate(-0.035); g.translate(-256, -64);
+  g.fillStyle = "rgba(0,0,0,0.18)"; g.beginPath(); g.roundRect(10, 16, 494, 102, 32); g.fill();
+  g.fillStyle = "#fbfbf6"; g.beginPath(); g.moveTo(40, 10); g.lineTo(468, 10); g.quadraticCurveTo(500, 10, 500, 42); g.lineTo(500, 82); g.quadraticCurveTo(500, 114, 468, 114); g.lineTo(40, 114); g.quadraticCurveTo(8, 114, 8, 82); g.lineTo(8, 42); g.quadraticCurveTo(8, 10, 40, 10); g.fill();
+  g.fillStyle = "#d23a2e"; g.beginPath(); g.moveTo(44, 20); g.lineTo(466, 20); g.quadraticCurveTo(490, 20, 490, 44); g.lineTo(490, 80); g.quadraticCurveTo(490, 104, 466, 104); g.lineTo(44, 104); g.quadraticCurveTo(18, 104, 18, 80); g.lineTo(18, 44); g.quadraticCurveTo(18, 20, 44, 20); g.fill();
+
   g.font = "bold 82px DejaVu Sans, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 10; g.strokeStyle = "#1d2a52"; g.strokeText("DIPPER", 256, 68); g.fillStyle = "#ffffff"; g.fillText("DIPPER", 256, 68);
   g.lineWidth = 7; g.strokeStyle = "#ffd447"; g.lineCap = "round";
@@ -898,16 +924,38 @@ const PROF = [[0.02, 7], [0.3, 6.4], [0.55, 5.3], [0.76, 3.6], [0.85, 1.6], [0.8
 export const rad = (x: number) => { for (let i = 0; i < PROF.length - 1; i++) { const [r0, y0] = PROF[i], [r1, y1] = PROF[i + 1]; if (x <= y0 && x >= y1) return r0 + ((r1 - r0) * (y0 - x)) / (y0 - y1); } return 0.5; };
 /** a decal wrapped on the fuselage: centred at x, `len` long, around the angle `ang` (0 = +z side, pi/2 = top) spanning `span` rad.
  *  The canvas is drawn landscape (text reads nose-ward on the +z side) and turned to run along the body. */
-export function decal(G: THREE.Object3D, draw: (g: CanvasRenderingContext2D) => void, x: number, len: number, ang: number, span: number, w = 512, h = 128) {
+export function decal(G: THREE.Object3D, draw: (g: CanvasRenderingContext2D) => void, x: number, len: number, angIn: number, span: number, w = 512, h = 128) {
+  const ang = -angIn;   // callers give the angle from +z towards the TOP; the turned cylinder counts towards the belly
   const c = document.createElement("canvas"); c.width = h; c.height = w; const g = c.getContext("2d")!;
-  g.translate(0, w); g.rotate(-Math.PI / 2); draw(g);
+  // on the far side (ang past the top) the canvas is turned half round, so the writing reads upright from that side too
+  const far = Math.cos(angIn) < 0; g.translate(0, w); g.rotate(-Math.PI / 2); if (far) { g.translate(w, h); g.rotate(Math.PI); } draw(g);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const geo = new THREE.CylinderGeometry(1, 1, len, 24, 24, true, ang - span / 2, span);
   { const P = geo.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const yy = P.getY(i), rr = rad(x + yy) + 0.018, l = Math.hypot(P.getX(i), P.getZ(i)); P.setXYZ(i, (P.getX(i) / l) * rr, yy, (P.getZ(i) / l) * rr); } geo.computeVertexNormals(); }
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.rotation.z = -Math.PI / 2; m.position.x = x; G.add(m); return m;
+  m.rotation.z = -Math.PI / 2; m.position.x = x; m.userData.far = far; (m.material as THREE.Material).userData.far = far; G.add(m); return m;
 }
-export type Jet = THREE.Group & { setPink: (k: number) => void; canopy: THREE.Object3D; gear: THREE.Group; splat: (k: number) => void; burn: (k: number) => void };
+/** a patch of the fuselage skin (centre x, `len` long, round the angle `ang` from +z towards the top, `span` wide) carrying a goo
+ *  splat. v runs round the body with the canvas top at the higher side, so the drips run DOWN the skin (dn 0 = a patch over the
+ *  top: drips run down both sides). uK (0..1) reveals it outward from the hit with a wobbly front. */
+function splatSkin(G: THREE.Object3D, x: number, len: number, ang: number, span: number, seed: number, dn: number) {
+  const W = 1024, Hh = 640, a0 = ang - span / 2, a1 = ang + span / 2;
+  const t = canvasTex(W, Hh, (g) => { goo(g, W * 0.5, Hh * 0.5, Hh * 0.24, seed, 0, 0);
+    const r = rng(seed + 7); for (let i = 0; i < 6; i++) { const sd = dn === 0 ? (i % 2 ? 1 : -1) : 1; goo(g, W * (0.3 + r() * 0.4), Hh * 0.5 + sd * Hh * (0.12 + r() * 0.08), Hh * (0.05 + r() * 0.05), seed * 10 + i, sd, 2); } });
+  t.anisotropy = 8;
+  const NX = 40, NA = 40, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= NX; i++) { const xx = x - len / 2 + (len * i) / NX, rr = rad(xx) + 0.024;
+    for (let j = 0; j <= NA; j++) { const th = a0 + (span * j) / NA; pos.push(xx, rr * Math.sin(th), rr * Math.cos(th));
+      // the canvas top is the higher side: on the +z side that is the larger angle, on the -z side the smaller
+      const v = dn < 0 ? 1 - j / NA : j / NA; uv.push(i / NX, dn === 0 ? j / NA : v); } }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const u = { value: -1 }, m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.18, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, emissive: new THREE.Color("#5a0028"), emissiveIntensity: 0.25 });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uK = u; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uK;").replace("#include <map_fragment>", `#include <map_fragment>
+    { vec2 d = (vMapUv - 0.5) * vec2(${(W / Hh).toFixed(3)}, 1.0); float an = atan(d.y, d.x); if (length(d) * (1.0 + 0.12 * sin(an * 7.0 + 1.3) + 0.07 * sin(an * 13.0)) > uK * 0.95) discard; }`); };
+  const mm = new THREE.Mesh(geo, m); mm.userData.u = u; mm.visible = false; mm.castShadow = false; mm.receiveShadow = true; G.add(mm); return mm;
+}
+export type Jet = THREE.Group & { setPink: (k: number) => void; slap: (k: number) => void; canopy: THREE.Object3D; gear: THREE.Group; splat: (k: number) => void; burn: (k: number) => void };
 /** the jet's skin: base colour, a lighter belly (counter-shading), panel lines with rivets, a little soot towards the tail.
  *  Mapped on the lathe: u runs round the body (u 0..0.5 = the belly), v from tail (0) to nose (1). */
 function skinTex(base: string, belly: string, line: string, seed: number) {
@@ -954,6 +1002,8 @@ const canopyTex = () => once("canopyTex", () => canvasTex(512, 512, (g) => {
 /** the bubble canopy (F-16 style). Every cross-section x is an ellipse (centre 0.8 r up, half-width w, top D g above the skin) and
  *  the glass is the part of it above the skin, so its foot lies exactly on the fuselage: low and pointed at the windscreen (F),
  *  highest over the pilot's head (P), tapering down into the spine (R), never wider than the body. */
+/** the name band's angle round the body: up between the wing root and the canopy foot */
+const NAME_A = 0.52;
 const CAN = { F: 4.78, P: 3.05, R: 1.22, D: 0.97, W: 0.58 };
 const canSec = (x: number) => { const u = x >= CAN.P ? (x - CAN.P) / (CAN.F - CAN.P) : (CAN.P - x) / (CAN.P - CAN.R), g = Math.max(0, 1 - u * u), r = rad(x), yc = 0.8 * r;
   return { yc, h: r + CAN.D * g - yc, w: CAN.W * Math.sqrt(g) }; };
@@ -979,7 +1029,7 @@ const canopyGeo = () => once("canopyGeo", () => {
   glass.setAttribute("aFoot", new THREE.Float32BufferAttribute(foot, 1)); glass.setIndex(idx); glass.computeVertexNormals();
   const n = glass.attributes.normal as THREE.BufferAttribute;   // the two tips are single points: they take the next row's normals
   for (const [t, s] of [[0, 1], [NX, NX - 1]]) for (let j = 0; j <= NA; j++) { const q = s * (NA + 1) + j; n.setXYZ(t * (NA + 1) + j, n.getX(q), n.getY(q), n.getZ(q)); }
-  const XW = 4.15, fw = canFoot(XW), arch: THREE.Vector3[] = []; for (let j = 0; j <= 24; j++) arch.push(canAt(XW, fw * ((2 * j) / 24 - 1), 0.012));
+  const XW = 2.15, fw = canFoot(XW), arch: THREE.Vector3[] = []; for (let j = 0; j <= 24; j++) arch.push(canAt(XW, fw * ((2 * j) / 24 - 1), 0.012));
   return { glass, frame: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...right, ...left.reverse()], true, "centripetal"), 240, 0.028, 8, true),
     arch: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arch, false, "centripetal"), 48, 0.024, 8, false) };
 });
@@ -1024,17 +1074,16 @@ export function jet(kind: "gold" | "dipper"): Jet {
   const pit = cyl(G, 0.018, 0.03, 1.0, steel, 0, 0, 0, 6); pit.rotation.z = -Math.PI / 2; pit.position.set(7.4, 0, 0);
   // dorsal spine from the canopy to the fin
   const sp = mesh(new THREE.CylinderGeometry(0.32, 0.38, 5.5, 16, 1, false, -Math.PI / 2, Math.PI), body); sp.rotation.z = Math.PI / 2; sp.position.set(-1.55, 0.62, 0); G.add(sp);
-  // canopy: a one-piece bubble whose foot sits on the skin, a thin frame round that foot and a small windscreen arch on the glass
+  // canopy: a one-piece bubble whose foot sits on the skin, a thin frame round that foot and a bow behind the seat
   const cg = canopyGeo(), can = mesh(cg.glass, canopyMat(), false); can.renderOrder = 5; can.customDepthMaterial = noShadow(); G.add(can); G.canopy = can;
   const mask = mesh(cg.glass, canopyMask(), false); mask.renderOrder = 4; mask.customDepthMaterial = noShadow(); G.add(mask);
   G.add(mesh(cg.frame, dark), mesh(cg.arch, dark));
-  box(G, 0.22, 0.6, 0.4, black, 2.2, 0.75, 0, 0.05);   // seat headrest
   // wings (leading-edge strakes, a sawtooth), tailplanes, fin with a rudder line, wingtip rails
   const wingShape = (pts: number[][]) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) sh.lineTo(q[0], q[1]); return sh; };
   const wing = (pts: number[][], th: number, m: THREE.Material, y: number) => { for (const sgn of [1, -1]) {
     const g = new THREE.ExtrudeGeometry(wingShape(pts.map(([a, b]) => [a, b * sgn])), { depth: th, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 });
     g.rotateX(Math.PI / 2); g.translate(0, y + th / 2, 0); G.add(mesh(g, m)); } };
-  wing([[4.6, 0.55], [2.4, 0.8], [-2.8, 0.75], [-4.5, 5.6], [-3.4, 5.7], [-2.6, 5.7]], 0.14, wm, -0.12);
+  wing([[1.7, 0.62], [-2.8, 0.72], [-4.5, 5.6], [-3.4, 5.7], [-2.6, 5.7]], 0.1, wm, -0.12);
   wing([[-4.9, 0.5], [-6.9, 0.5], [-7.4, 2.7], [-6.5, 2.75]], 0.1, wm, 0.02);
   const fin = new THREE.ExtrudeGeometry(wingShape([[-3.9, 0.55], [-6.9, 0.55], [-7.6, 3.6], [-6.5, 3.65]]), { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 }); fin.translate(0, 0, -0.06); G.add(mesh(fin, wm));
   const rud = box(G, 0.04, 2.6, 0.14, dark, -7.0, 1.0, 0); rud.rotation.z = -0.2;
@@ -1042,9 +1091,6 @@ export function jet(kind: "gold" | "dipper"): Jet {
     const aam = cyl(G, 0.09, 0.09, 2.6, flat("#f2f2f2", 0.4), 0, 0, 0, 10); aam.rotation.z = Math.PI / 2; aam.position.set(-3.3, -0.24, sgn * 5.72);
     const tip = mesh(new THREE.ConeGeometry(0.09, 0.4, 10), flat(gold ? "#1d2a52" : "#d23a2e", 0.4)); tip.rotation.z = -Math.PI / 2; tip.position.set(-1.8, -0.24, sgn * 5.72); G.add(tip);
     const nav = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: sgn > 0 ? "#3aff6a" : "#ff3a3a" })); nav.position.set(-3.5, -0.02, sgn * 5.85); G.add(nav); }
-  // intakes: a ramp box with a black mouth each side of the cockpit
-  for (const sgn of [1, -1]) { const ib = box(G, 3.2, 0.95, 0.62, body, 0.2, -0.75, sgn * 0.78, 0.12);
-    const mouth = box(G, 0.06, 0.78, 0.5, black, 1.82, -0.66, sgn * 0.8); void ib; void mouth; }
   // nozzle with petals, and the afterburner glow (scaled in flight by jet.burn)
   const noz = mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.9, 20, 1, true), flat("#3a3a42", 0.3)); noz.rotation.z = Math.PI / 2; noz.position.x = -7.25; G.add(noz);
   const inner = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ color: "#ff9a3a" })); inner.rotation.y = -Math.PI / 2; inner.position.x = -7.1; G.add(inner);
@@ -1053,16 +1099,18 @@ export function jet(kind: "gold" | "dipper"): Jet {
     fragmentShader: "varying vec2 vU; void main(){ float a = pow(1.0 - vU.y, 0.0) * pow(vU.y, 1.6); vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(0.5, 0.75, 1.0), vU.y * vU.y); gl_FragColor = vec4(c * a * 0.9, 1.0); }" }));
   flame.rotation.z = Math.PI / 2; flame.position.x = -7.7 - 1.6; G.add(flame); G.burn = (k: number) => { flame.visible = k > 0.01; flame.scale.set(1, k, 1); flame.position.x = -7.7 - 1.6 * k; };
   if (kind === "gold") {
-    const ring = mesh(new THREE.CylinderGeometry(rad(5.05) + 0.012, rad(4.8) + 0.012, 0.25, 36, 1, true), flat("#1d2a52", 0.5)); ring.rotation.z = -Math.PI / 2; ring.position.x = 4.92; G.add(ring);
+    const ring = mesh(new THREE.CylinderGeometry(rad(5.93) + 0.012, rad(5.68) + 0.012, 0.25, 36, 1, true), flat("#1d2a52", 0.5)); ring.rotation.z = -Math.PI / 2; ring.position.x = 5.8; G.add(ring);
     const mats: THREE.MeshStandardMaterial[] = [];
     const tex = [nameTex(0), nameTex(1)];
-    for (const a of [0, Math.PI]) { const d = decal(G, (g) => g.drawImage(tex[0].image as HTMLCanvasElement, 0, 0), 4.2, 2.3, a, 1.25); mats.push(d.material as THREE.MeshStandardMaterial); }
+    for (const a of [NAME_A, Math.PI - NAME_A]) { const d = decal(G, (g) => g.drawImage(tex[0].image as HTMLCanvasElement, 0, 0), 4.45, 2.15, a, 0.74); mats.push(d.material as THREE.MeshStandardMaterial); }
     G.setPink = (k) => { for (const m of mats) { const g = ((m.map as THREE.CanvasTexture).image as HTMLCanvasElement).getContext("2d")!; const want = k > 0.5 ? 1 : 0;
-      if (m.userData.pink !== want) { m.userData.pink = want; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 128, 512); g.translate(0, 512); g.rotate(-Math.PI / 2); g.drawImage(tex[want].image as HTMLCanvasElement, 0, 0); g.restore(); m.map!.needsUpdate = true; } } };
+      if (m.userData.pink !== want) { m.userData.pink = want; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 128, 512); g.translate(0, 512); g.rotate(-Math.PI / 2); if (m.userData.far) { g.translate(512, 128); g.rotate(Math.PI); } g.drawImage(tex[want].image as HTMLCanvasElement, 0, 0); g.restore(); m.map!.needsUpdate = true; } } };
+    G.slap = () => {};
   } else {
     G.setPink = () => {};
     // the name, big: a red band with white letters on both sides, and again on top of each wing for the high shots
-    for (const a of [0, Math.PI]) decal(G, (g) => g.drawImage(dipperTex().image as HTMLCanvasElement, 0, 0), 4.0, 2.7, a, 1.35);
+    const stk = [NAME_A, Math.PI - NAME_A].map((a) => decal(G, (g) => g.drawImage(dipperTex().image as HTMLCanvasElement, 0, 0), 4.4, 2.3, a, 0.78));
+    G.slap = (k) => { for (const m of stk) { m.visible = k >= 0; const s = k < 0.1 ? 1.22 - 0.27 * (k / 0.1) : k < 0.2 ? 0.95 + 0.05 * ((k - 0.1) / 0.1) : 1; m.scale.setScalar(s); } };
     for (const sg of [1, -1]) { const wg = new THREE.PlaneGeometry(2.5, 0.64); wg.rotateX(-Math.PI / 2); wg.rotateY(-Math.PI / 2);
       const wn = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: dipperTex(), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
       wn.position.set(-1.25, 0.035, sg * 2.65); G.add(wn); }
@@ -1076,12 +1124,9 @@ export function jet(kind: "gold" | "dipper"): Jet {
     cyl(gear, 0.07, 0.07, 1.3, strut, x, -1.95, z, 8);
     const w = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16), tyre); w.rotation.x = Math.PI / 2; w.position.set(x, -1.62, z); gear.add(w);
   }
-  // paint hits: pink blobs stuck on the fuselage and wing (k 0..1 grows them)
-  const pink = new THREE.MeshStandardMaterial({ color: "#ff3d9e", roughness: 0.3, emissive: new THREE.Color("#5a0028"), emissiveIntensity: 0.35 });
-  const sr = rng(kind === "gold" ? 3 : 8), blobs: THREE.Mesh[] = [];
-  for (let i = 0; i < 26; i++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), pink); const a = sr() * Math.PI * 2, x = 2.0 + sr() * 4.2;
-    const rr = x > 5.3 ? 0.55 : 0.86; b.position.set(x, Math.cos(a) * rr, Math.sin(a) * rr); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, Math.cos(a), Math.sin(a))); b.userData.s = 0.18 + sr() * 0.42; b.visible = false; G.add(b); blobs.push(b); }
-  G.splat = (k) => blobs.forEach((b, i) => { const q = Math.max(0, Math.min(1, k * 1.6 - i / 40)); b.visible = q > 0; b.scale.set(b.userData.s * q, b.userData.s * q * 0.35, b.userData.s * q); });
+  // paint hits: wet goo splats wrapped on the skin (nose top, both cheeks, wing root); k = (t - hit) / 0.35 spreads them
+  const gooP = [splatSkin(G, 5.45, 2.1, Math.PI / 2, Math.PI - 0.5, 3, 0), splatSkin(G, 3.0, 1.6, 0.42, 0.75, 4, 1), splatSkin(G, 3.2, 1.4, Math.PI - 0.42, 0.75, 6, -1)];
+  G.splat = (k) => { const K = k <= 0 ? -1 : k < 1 ? 0.6 * (1 - (1 - k) * (1 - k)) : 0.6 + 0.4 * Math.min(1, (k - 1) / 2.6); for (const m of gooP) { m.visible = K > 0; (m.userData.u as { value: number }).value = K; } };
   G.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return G;
 }
@@ -1102,12 +1147,14 @@ export function smokeTrail(p: THREE.Object3D, n = 60) {
   return (pts: THREE.Vector3[]) => balls.forEach((b, i) => { const q = pts[i]; b.visible = !!q; if (q) { const age = i / n; b.position.copy(q); b.scale.setScalar(0.35 + age * 1.6); (b.material as THREE.MeshStandardMaterial).opacity = 0.85 * (1 - age); } });
 }
 /** a pink paint splash: blobs thrown out from a point, k = 0..1 */
+/** flying paint: drawn goo drops (irregular, with a rim, a highlight and a little tail), never round balls */
+const dropTex = (i: number) => once("drop" + i, () => canvasTex(256, 256, (g) => goo(g, 128, 120, 40, 31 + i * 7, 1, 1)));
 export function splash(p: THREE.Object3D, seed = 1) {
-  const r = rng(seed), m = new THREE.MeshStandardMaterial({ color: "#ff3d9e", roughness: 0.35, emissive: new THREE.Color("#6a0030"), emissiveIntensity: 0.4, transparent: true });
-  const bits = Array.from({ length: 34 }, () => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), m); b.visible = false; p.add(b);
-    const v = new THREE.Vector3(r() - 0.5, r() - 0.3, r() - 0.5).normalize().multiplyScalar(3 + r() * 6); return { b, v, s: 0.25 + r() * 0.55 }; });
-  return (at: THREE.Vector3, k: number, drift: THREE.Vector3) => { m.opacity = Math.max(0, 1 - Math.max(0, k - 0.55) / 0.45);
-    for (const q of bits) { q.b.visible = k > 0 && k < 1; q.b.position.copy(at).addScaledVector(q.v, Math.pow(k, 0.6)).addScaledVector(drift, k); q.b.scale.setScalar(q.s * (1 - 0.4 * k)); } };
+  const r = rng(seed), mats = [0, 1, 2, 3, 4, 5].map((i) => new THREE.SpriteMaterial({ map: dropTex(i % 4), transparent: true, depthWrite: false, rotation: i * 1.05 }));
+  const bits = Array.from({ length: 48 }, (_, i) => { const b = new THREE.Sprite(mats[i % mats.length]); b.visible = false; p.add(b);
+    const v = new THREE.Vector3(r() - 0.5, r() - 0.3, r() - 0.5).normalize().multiplyScalar(2.5 + r() * 6.5); return { b, v, s: 0.22 + r() * 0.7 }; });
+  return (at: THREE.Vector3, k: number, drift: THREE.Vector3) => { const o = Math.max(0, 1 - Math.max(0, k - 0.55) / 0.45); for (const m of mats) m.opacity = o;
+    for (const q of bits) { q.b.visible = k > 0 && k < 1; q.b.position.copy(at).addScaledVector(q.v, Math.pow(k, 0.6)).addScaledVector(drift, k); const sc = q.s * (1 - 0.45 * k); q.b.scale.set(sc, sc, 1); } };
 }
 
 // ------------------------------------------------------------------ interiors

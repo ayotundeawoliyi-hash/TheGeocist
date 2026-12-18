@@ -22,7 +22,7 @@ export type Ctx = {
   noRiver: () => void;
   /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
-  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[] }) => void;
+  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[]; lift?: (t: number) => number }) => void;
 };
 let BLOB: THREE.Texture | null = null;
 /** a soft round contact-shadow texture (dark centre, feathered edge), shared by every card */
@@ -54,7 +54,11 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
       noRiver: () => { hidden = true; },
       card: (url, x, y, z, h = 2.1, sole = 0.955, anim) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
-        m.castShadow = true; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
+        m.castShadow = false; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
+        // the figure's shadow comes from an invisible twin turned square to the sun (same picture, same pose): the shadow
+        // keeps its full shape whichever way the camera looks, instead of thinning to a line when the card turns edge-on
+        const sh = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true }));
+        sh.castShadow = true; sh.renderOrder = -20; R.add(sh);
         // a soft contact shadow on the floor under the soles, so every figure stands ON the ground (never floats)
         const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * h, 0.3 * h), new THREE.MeshBasicMaterial({ map: blobTex(), color: "#1a0e14", transparent: true, opacity: 0.62, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.012, 0.02 * h); blob.renderOrder = 1; m.add(blob);
@@ -70,7 +74,11 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
         }));
         // face the camera; then the body's own motion: squash/stretch about the feet [sx, sy] and a lean in the picture plane [rz]
         frames.push((c, tt) => { m.lookAt(c.position.x, m.position.y, c.position.z);
-          if (anim?.xf) { const q = anim.xf(tt); m.scale.set((anim.flip?.(tt) ? -1 : 1) * q[0], q[1], 1); m.rotateZ(q[2]); } });
+          const sd = RV.light.sunDir; sh.geometry = m.geometry; sh.customDepthMaterial = m.customDepthMaterial; sh.position.copy(m.position);
+          sh.lookAt(m.position.x + sd.x, m.position.y, m.position.z + sd.z); sh.scale.copy(m.scale); sh.visible = m.visible;
+          if (anim?.xf) { const q = anim.xf(tt); m.scale.set((anim.flip?.(tt) ? -1 : 1) * q[0], q[1], 1); m.rotateZ(q[2]); sh.scale.set(q[0], q[1], 1); sh.rotateZ(q[2]); }
+          // in a jump the contact shadow stays on the ground and shrinks (the sun shadow detaches by itself)
+          if (anim?.lift) { const L = anim.lift(tt); blob.position.y = 0.012 - L; const k = Math.max(0.35, 1 - L * 2.6); blob.scale.set(k, k, 1); } });
       } };
     await f(ctx);
     await RV.load("");

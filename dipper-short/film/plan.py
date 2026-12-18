@@ -1,5 +1,6 @@
 # The dipper short's film plan: shots (dissolves between them, one zoom-dive), the animated cast per shot
-# (cards/anim_<i>.json): story expressions keyed on the narration's words, a little hop when a face changes, lip flap
+# (cards/anim_<i>.json): story expressions keyed on the narration's words, a small take when a face changes (real jumps
+# only on story beats: a startle, a cheer, the jump to slap the sticker), lip flap
 # on the spoken lines (mouth open from the voice's loudness), blinks every few seconds, an idle bob.
 # Writes $SP/dp/shots.json, events.json and the cards.
 import json, os, math, subprocess
@@ -33,11 +34,12 @@ WAR_G = (TW[0] + 1.05, TW[2] + 0.35)      # where the general stands so his poin
 
 # ---- cast
 HT = {"general": 1.9, "eng": 1.85, "rival": 1.85, "pilot": 1.85, "radar": 1.8}
-def C(cid, pos, keys=(), talk=(), flip=False, look=(), stick=False, pose=()):
+def C(cid, pos, keys=(), talk=(), flip=False, look=(), stick=False, pose=(), hop=()):
     """look: [(t, target)] where the head turns: a cid in the shot, a world point, or 0 for straight ahead;
-    pose: [(t, gesture)] arm gestures (mstyle POSES: wide fist hips / point shrug / present / down up), "" = resting arms"""
+    pose: [(t, gesture)] arm gestures (mstyle POSES: wide fist hips / point shrug / present / down up), "" = resting arms;
+    hop: [(t, dx, dz, height)] real jumps only where the story earns one (a startle, a cheer, the jump to the sticker)"""
     return dict(cid=cid, pos=pos, keys=[(0, "base")] + list(keys), talk=list(talk), flip=flip, look=list(look), stick=stick,
-                pose=[(0, "")] + list(pose))
+                pose=[(0, "")] + list(pose), hop=list(hop))
 def F(cid, face, turn=0, stick=False, pose=""):
     return F0(cid, face, turn, stick) + (f"__{pose}" if pose and not stick else "")
 def F0(cid, face, turn=0, stick=False):
@@ -55,13 +57,14 @@ def F0(cid, face, turn=0, stick=False):
 G = "field|"
 HUG = lambda x0, v=120, clr=14, sway=0: f"hug:{x0}:{COURSE_Z}:{v}:{clr}:{sway}"
 GOLD = "line:-400:400:150:190"
+SLAP, STK = 24.03, (-33.9, 2.3, -42.5)    # the sticker lands on "dipper"; where it goes on the parked dipper
 S = [
  # 0 "He built a jet for the air force, and it couldn't fly in a straight line."
  dict(t=(0.0, 3.33), sc=G + f"d={HUG(300)}|fol=d|fw=0.72|dof=jet:12", c0=(-28, 7.5, 28, -2, 3.5, 0, 41), c1=(-9, 2.8, 13, 2.5, 1.1, 0, 38)),
  # 1 "It's bouncing like a yo-yo!" the general yelled
  dict(t=(3.33, 5.70), sc=G + "d=wob:-55:150:40:30:10:1.0|dof=-6:1.6:-50:14", c0=(-5.4, 0.95, -54.6, -6.0, 2.0, -50, 38), c1=(-5.6, 1.0, -54.0, -6.1, 2.0, -50, 37),
       cast=[C("general", (-6, 0, -50), [(4.62, "angry")], talk=[(3.32, 4.61)], look=[(0, (-30, 30, 150)), (4.75, 0)],
-              pose=[(3.36, "wide"), (3.95, "fist"), (4.4, "wide"), (4.8, "hips")])]),
+              pose=[(3.36, "wide"), (3.95, "fist"), (4.4, "wide"), (4.8, "hips")], hop=[(3.86, 0, 0, 0.12)])]),
  # 2 "Good." he said.
  dict(t=(5.70, 6.95), sc=G + "dof=-3.8:1.5:-49.6:14", c0=(-3.35, 1.5, -53.0, -3.8, 1.48, -49.6, 34), c1=(-3.5, 1.48, -52.4, -3.8, 1.48, -49.6, 32),
       cast=[C("eng", (-3.8, 0, -49.6), [(6.2, "smirk")], talk=[(5.73, 6.17)], look=[(0, (-6, 1.7, -50)), (6.45, 0)], pose=[(5.75, "point"), (6.5, "")])]),
@@ -86,15 +89,17 @@ S = [
  dict(t=(15.98, 22.0), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:10", c0=(-24, 5, 22, 2, 1, 0, 40), c1=(6.8, 1.0, 4.9, 3.8, 0.5, 0, 34), ease="io"),
  # 8 "with the general's name painted on the nose in gold."
   # 9 "The general called it perfect, and the other one... the dipper,"
- dict(t=(22.0, 24.40), sc=G + "pg=-40:-46.5:0|pd=-14:-54:0.25|dof=-35.8:1.4:-41.7:14", fit=1, c0=(-33.0, 1.7, -34.2, -35.8, 1.1, -41.7, 42), c1=(-35.5, 1.7, -34.0, -35.8, 1.1, -41.7, 42), sw=12,
-      cast=[C("general", (-37.0, 0, -41.5), [(0, "proud"), (23.45, "angry")], look=[(0, "rival"), (23.3, (-14, 2, -54))], pose=[(0, "hips"), (23.45, "fist")]),
-            C("rival", (-34.6, 0, -41.9), [(22.75, "happy")], look=[(0, "general"), (23.5, (-14, 2, -54))], pose=[(22.75, "present")])]),
+ dict(t=(22.0, 24.40), sc=G + f"pg=-44.4:-47.0:0|pd=-29.5:-43.15:{math.pi:.5f}|slap={SLAP}|dof=-35.4:1.5:-42.0:14", fit=1,
+      c0=(-35.0, 1.75, -31.6, -35.6, 1.35, -42.0, 44), c1=(-34.4, 1.7, -32.8, -35.3, 1.4, -42.0, 42), sw=-8,
+      cast=[C("general", (-35.65, 0, -41.55), [(0, "proud"), (23.4, "angry")], flip=True, look=[(0, "rival"), (23.3, STK)], pose=[(0, "hips"), (23.62, "fist")],
+              hop=[(23.68, 0.6, -0.15, 0.26)]),
+            C("rival", (-37.95, 0, -41.35), [(22.75, "happy")], look=[(0, "general"), (24.0, STK)], pose=[(22.75, "present")], hop=[(22.7, 0, 0, 0.13)])]),
  # 10 "because its pilot never flew without a sick bag."
  dict(t=(24.40, 27.07), sc=G + "pd=-14:-54:0.25|bags=-8.6:-48.6:14|dof=-10.4:1.3:-47.6:14", c0=(-7.0, 1.6, -41.6, -10.2, 1.35, -48, 40), c1=(-9.4, 1.55, -41.4, -10.2, 1.35, -48, 38), sw=-12,
-      cast=[C("pilot", (-10.6, 0, -47.6), [(25.1, "worried"), (26.4, "shock")], look=[(0, (-8.6, 0.3, -48.6)), (26.3, 0)], pose=[(25.1, "down"), (26.4, "up")])]),
+      cast=[C("pilot", (-10.6, 0, -47.6), [(25.1, "worried"), (26.4, "shock")], look=[(0, (-8.6, 0.3, -48.6)), (26.3, 0)], pose=[(25.1, "down"), (26.4, "up")], hop=[(26.36, 0, 0, 0.14)])]),
  # 11 "Then came the war game. The golden jet was spotted miles away."
  dict(t=(27.07, 29.95), sc="radar|scope=blip|dof=0.4:1.5:-2.0:12", c0=(-0.9, 1.62, 1.9, 0.45, 1.25, -1.8, 50), c1=(-0.4, 1.58, 1.3, 0.5, 1.25, -1.8, 48),
-      cast=[C("radar", (1.0, 0, -1.35), [(29.1, "shock")], look=[(0, (0, 1.5, -2.5)), (29.05, 0)], pose=[(29.1, "point")])]),
+      cast=[C("radar", (1.0, 0, -1.35), [(29.1, "shock")], look=[(0, (0, 1.5, -2.5)), (29.05, 0)], pose=[(29.1, "point")], hop=[(29.06, 0, 0, 0.1)])]),
  # 12 "Practice missile, splat."
  dict(t=(29.95, 31.50), sc=G + f"g={GOLD}|t0=29.95|fol=g|gp=pilot|m1=g:30.2:31.04|dof=jet:9", c0=(-34, 9, 30, -6, 0, 0, 44), c1=(-18, 5, 24, 2, 0, 0, 42)),
  # 13 "The next day, two more. Splat, splat."
@@ -120,7 +125,7 @@ S = [
  dict(t=(54.10, 58.40), sc=G + "pd=" + ";".join(f"{x}:-62:0" for x in range(-70, 70, 14)) + "|bags=-1.2:-51.4:42|dof=-4.8:1.4:-50.6:12",
       c0=(-4.6, 1.5, -44.0, -4.6, 1.35, -50.8, 40), c1=(-4.6, 15, -24, -8, 1.5, -58, 52),
       cast=[C("general", (-6.0, 0, -50.6), [(0, "proud")], pose=[(0, "hips")]),
-            C("pilot", (-3.4, 0, -50.9), [(0, "worried"), (56.85, "shock")], look=[(0, "general"), (56.8, 0)], pose=[(0, "down"), (56.85, "up")])]),
+            C("pilot", (-3.4, 0, -50.9), [(0, "worried"), (56.85, "shock")], look=[(0, "general"), (56.8, 0)], pose=[(0, "down"), (56.85, "up")], hop=[(56.82, 0, 0, 0.15)])]),
 ]
 
 # ---- framing helpers (cast shots: keep heads and feet in frame)
@@ -186,19 +191,28 @@ for i, s in enumerate(S):
             x = f"cards/{x}.png"
             if x not in urls: urls.append(x)
             return urls.index(x)
-        keys = sorted(c["keys"], key=lambda q: q[0]); prev_face, hop0 = None, -99
+        keys = sorted(c["keys"], key=lambda q: q[0]); prev_face, take0 = None, -99
         poses = sorted(c["pose"], key=lambda q: q[0]); xf = []; amp_s, lean_s = 0.0, None
         ph = k * 1.3 + i * 0.7; mot = 0.3 if c["stick"] else 1.0
         for f in range(f0, f1 + TAIL):
             t = f / FPS
             face = [q for q in keys if q[0] <= t][-1][1]
             pose = [q for q in poses if q[0] <= t][-1][1]
-            if prev_face is not None and (face, pose) != prev_face: hop0 = f
+            if prev_face is not None and (face, pose) != prev_face: take0 = f
             prev_face = (face, pose)
             x, y, z = c["pos"]
             y += 0.012 * math.sin(2 * math.pi * t / 1.7 + k * 1.3)
-            hf = f - hop0
-            if 0 <= hf < 8: y += 0.07 * math.sin(math.pi * hf / 8)            # a little hop when the face changes
+            # real jumps: 3 frames crouch, ~10 frames in the air (moving by dx, dz), 5 frames landing squash; after it he
+            # stays where he landed
+            jsq, jst = 0.0, 0.0
+            for (ht, dx, dz, hh) in c["hop"]:
+                jf = f - round(ht * FPS); air = 9 + round(hh * 8)
+                if jf >= 3 + air: x += dx; z += dz
+                elif jf >= 3: ua = (jf - 3) / air; x += dx * ua; z += dz * ua; y += hh * math.sin(math.pi * ua); jst = 0.07 * (1 - 2 * ua) if ua < 0.5 else 0.0
+                elif jf >= 0: jsq = 0.06 * math.sin(math.pi * jf / 3)
+                lf = jf - 3 - air
+                if 0 <= lf < 6: jsq = 0.075 * math.sin(math.pi * lf / 6)
+            hf = f - take0
             shown = face
             tk = any(t0 <= t < t1 for t0, t1 in c["talk"])
             if tk and face == "base": shown = "open" if mouth_open(f) else "base"
@@ -212,8 +226,9 @@ for i, s in enumerate(S):
             amp = min(1.0, _fr[min(f + 1, NF - 1)] / _pk) if tk else 0.0
             amp_s += (amp - amp_s) * (0.6 if amp > amp_s else 0.25)
             sy, sx = 1 + br + 0.035 * amp_s, 1 - 0.6 * br - 0.02 * amp_s
-            if 0 <= hf < 8: sy += 0.035 * math.sin(math.pi * hf / 8); sx -= 0.02 * math.sin(math.pi * hf / 8)
-            elif 8 <= hf < 13: q = math.sin(math.pi * (hf - 8) / 5); sy -= 0.05 * q; sx += 0.035 * q
+            if 0 <= hf < 5: q = math.sin(math.pi * hf / 5); sy -= 0.03 * q; sx += 0.02 * q            # a small take on a new face
+            elif 5 <= hf < 10: q = math.sin(math.pi * (hf - 5) / 5); sy += 0.015 * q; sx -= 0.01 * q
+            sy += jst - jsq; sx += 0.7 * jsq - 0.5 * jst
             rz = 0.009 * math.sin(2 * math.pi * t / 2.7 + ph) + (0.022 * math.sin(2 * math.pi * t / 0.95 + ph) if tk else 0)
             lean = -0.035 * (-tr if c["flip"] else tr)
             lean_s = lean if lean_s is None else lean_s + (lean - lean_s) * 0.18
@@ -231,7 +246,7 @@ for t in (30.2, 31.8, 32.15, 42.6): EV.append((t, "missile"))
 for t in (31.04, 32.46, 32.84, 43.3): EV.append((t, "splat"))
 for t in (0.0, 6.95, 15.98, 33.4, 38.98): EV.append((t, "jet"))
 EV.append((46.6, "beam")); EV.append((29.1, "blip")); EV.append((50.3, "blip"))
-EV.append((10.95, "whoosh"))
+EV.append((10.95, "whoosh")); EV.append((SLAP, "slap"))
 json.dump(sorted(EV), open(SP + "dp/events.json", "w"))
 json.dump(shots, open(SP + "dp/shots.json", "w"))
 print(len(shots), "shots; last frame", shots[-1]["f1"])

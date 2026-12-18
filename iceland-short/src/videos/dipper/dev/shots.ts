@@ -27,8 +27,8 @@ const outsideView = (u: string) => new THREE.TextureLoader().loadAsync(u).then((
 async function animCards(ctx: Ctx, i: string) {
   const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
   for (const c of spec.cards) {
-    const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0));
-    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined });
+    const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0)), y0 = Math.min(...c.pos.map((q) => q[1])) + 0.012;
+    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined, lift: (t) => Math.max(0, c.pos[at(t)][1] - y0) });
   }
 }
 const skyMat = (ctx: Ctx) => { let m: THREE.ShaderMaterial | null = null; ctx.scene.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh && o.renderOrder === -9 && x.material instanceof THREE.ShaderMaterial) m = x.material; }); return m as THREE.ShaderMaterial | null; };
@@ -65,8 +65,8 @@ function bags(p: THREE.Object3D, x: number, z: number, n: number) {
 function rider(ctx: Ctx, J: Jet, urls: string[], pick: (t: number) => number) {
   const texs: THREE.Texture[] = [];
   urls.forEach((u, i) => ctx.wait(new THREE.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = THREE.SRGBColorSpace; texs[i] = t; })));
-  const h = 1.12, m = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.93, h), new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, toneMapped: false, side: THREE.DoubleSide }));
-  m.position.set(3.15, 1.08, 0); J.add(m);
+  const h = 1.2, m = new THREE.Mesh(new THREE.PlaneGeometry((h * 414) / 600, h), new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, toneMapped: false, side: THREE.DoubleSide }));
+  m.position.set(3.15, 1.1, 0); J.add(m);
   const wp = new THREE.Vector3();
   ctx.onFrame((cam, t) => { const tx = texs[pick(t)]; const mt = m.material as THREE.MeshBasicMaterial; if (tx && mt.map !== tx) { mt.map = tx; mt.needsUpdate = true; }
     J.updateMatrixWorld(true); m.getWorldPosition(wp); const q = J.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -169,7 +169,8 @@ async function build(name: string, ctx: Ctx) {
     const night = o.night === "1";
     // flights first (the follow camera must move before the cards turn to it)
     const F: Record<string, Flight> = {};
-    for (const k of ["d", "g", "g2", "g3"]) if (o[k]) { const J = jet(k === "d" ? "dipper" : "gold"); ctx.R.add(J); ctx.ink(J); F[k] = flight(o[k], t0, J); }
+    for (const k of ["d", "g", "g2", "g3"]) if (o[k]) { const J = jet(k === "d" ? "dipper" : "gold"); ctx.R.add(J); ctx.ink(J); F[k] = flight(o[k], t0, J);
+      if (t0 < 24) J.slap(-1); }   // before the general names it (24.0 s) the dipper has no sticker yet
     // follow: x and z ride with the jet; y follows a smoothed height, so a bouncing jet visibly bobs in the frame
     if (o.fol) { const f = F[o.fol]; ctx.onFrame((cam, t) => { const p = f.pos(t); FOCUS.copy(p); let y = 0; for (let k = -6; k <= 6; k++) y += f.pos(t + k * 0.22).y; const fw = o.fw ? +o.fw : 0.45; cam.position.add(new THREE.Vector3(p.x, (1 - fw) * (y / 13) + fw * p.y, p.z)); cam.updateMatrixWorld(); }); }
     ctx.onFrame((_c, t) => { for (const k in F) { place(F[k], t); F[k].J.burn(0.75 + 0.25 * Math.sin(t * 47 + k.length)); } });
@@ -181,17 +182,26 @@ async function build(name: string, ctx: Ctx) {
     const ink = new THREE.Group(); ctx.R.add(ink);
     for (const [k, kind] of [["pd", "dipper"], ["pg", "gold"]] as const) if (o[k]) for (const s of o[k].split(";")) {
       const [x, z, ry] = s.split(":").map(Number); const J = jet(kind); J.gear.visible = true; J.position.set(x, 1.98, z); J.rotation.y = ry; ink.add(J);
-      if (kind === "gold" && o.pink) J.setPink(1); }
+      if (kind === "gold" && o.pink) J.setPink(1);
+      if (o.slap) { const ts = +o.slap; ctx.onFrame((_c, t) => J.slap(t - ts)); } }
     if (o.bags) { const [x, z, n] = o.bags.split(":").map(Number); bags(ink, x, z, n); }
     const en = radarStation(ink, ENEMY[0], H(ENEMY[0], ENEMY[2]) - 0.5, ENEMY[2], true);
     ctx.onFrame((_c, t) => { en.dish.rotation.y = t * 0.9; en.wave(t + 1.7); });
     ctx.ink(ink);
     outdoor(ctx, night);
-    // shadows: in a follow shot the sun's shadow box rides with the jet
-    if (o.fol) { const L = ctx.river.light, f = F[o.fol]; const fit = L.fit;
+    // shadows: a fixed box per shot, snapped to whole texels in the sun's frame, so nothing gains or loses its shadow as the
+    // camera or the jet moves and the edges never crawl. Follow shots centre it on the jet, ground shots ahead of the camera.
+    { const L = ctx.river.light, fj = o.fol ? F[o.fol] : null, S = num(o, "sb", fj ? 190 : 90), N = L.sun.shadow.mapSize.x, tx = (2 * S) / N;
+      L.sun.shadow.bias = -0.0001; L.sun.shadow.normalBias = 0.03;
+      const ez = new THREE.Vector3(), ex = new THREE.Vector3(), ey = new THREE.Vector3(), ctr = new THREE.Vector3(), fwd = new THREE.Vector3();
       (L as unknown as { fit: (c: THREE.PerspectiveCamera, a?: number, b?: number) => void }).fit = (cam) => {
-        const p = f.J.position, c = L.sun.shadow.camera; L.sun.target.position.copy(p); L.sun.position.copy(p).addScaledVector(L.sunDir, 200);
-        c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 80; c.far = 380; c.updateProjectionMatrix(); L.sun.target.updateMatrixWorld(); L.sun.updateMatrixWorld(); void cam; void fit; }; }
+        ez.copy(L.sunDir).normalize(); ex.set(0, 1, 0).cross(ez).normalize(); ey.copy(ez).cross(ex).normalize();
+        if (fj) ctr.copy(fj.J.position);
+        else { cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); ctr.copy(cam.position).addScaledVector(fwd, S * 0.45); ctr.y = Math.min(cam.position.y, 30) * 0.3; }
+        const lx = Math.round(ctr.dot(ex) / tx) * tx, ly = Math.round(ctr.dot(ey) / tx) * tx, lz = ctr.dot(ez);
+        const foc = new THREE.Vector3().addScaledVector(ex, lx).addScaledVector(ey, ly).addScaledVector(ez, lz), c = L.sun.shadow.camera;
+        L.sun.target.position.copy(foc); L.sun.position.copy(foc).addScaledVector(ez, 400);
+        c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 150; c.far = 560; c.updateProjectionMatrix(); L.sun.target.updateMatrixWorld(); L.sun.updateMatrixWorld(); }; }
     // missiles
     for (const k of ["m1", "m2", "m3"]) if (o[k]) {
       const [tg, tl, th] = o[k].split(":"); const T = F[tg], tL = +tl, tH = +th; const M = missile(); ctx.R.add(M);
@@ -209,8 +219,8 @@ async function build(name: string, ctx: Ctx) {
         if (o.pink && t >= +o.pink) T.J.setPink(1);
       });
     }
-    if (o.cock === "1" && F.g) { const sh = num(o, "cockshock", 1e9); rider(ctx, F.g.J, ["cards/general_head_talk.png", "cards/general_head_talk_blink.png", "cards/general_head_m_shock.png"], (t) => (t >= sh ? 2 : (t * 30) % 110 < 3 ? 1 : 0)); }
-    else if (o.gp) for (const k of ["g", "g2", "g3"]) if (F[k]) rider(ctx, F[k].J, ["cards/pilot_head.png", "cards/pilot_head_blink.png"], (t) => ((t * 30 + 17) % 95 < 3 ? 1 : 0));
+    if (o.cock === "1" && F.g) { const sh = num(o, "cockshock", 1e9); rider(ctx, F.g.J, ["cards/general_bust.png", "cards/general_bust_blink.png", "cards/general_bust_shock.png"], (t) => (t >= sh ? 2 : (t * 30) % 110 < 3 ? 1 : 0)); }
+    else if (o.gp) for (const k of ["g", "g2", "g3"]) if (F[k]) rider(ctx, F[k].J, ["cards/ace_bust.png", "cards/ace_bust_blink.png"], (t) => ((t * 30 + 17) % 95 < 3 ? 1 : 0));
     // the explanation: the enemy radar's beam, a real spotlight from its dish (hills throw real shadows), with a glowing cone
     if (o.beam) {
       const ts = +o.beam, top = new THREE.Vector3(ENEMY[0] - 4, H(ENEMY[0], ENEMY[2]) + 14.2, ENEMY[2]);
