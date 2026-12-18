@@ -30,11 +30,11 @@ Then relight, with fewer and stronger sources:
 ## Step 3: characters (after the user approves one hall still and one prison still)
 Draw with `dipper-short/chars2d/mstyle.py` (the approved look: bell body, round white head, thick ink, black ball hands, soft painted
 shading, 3D-looking boots). Men only, brows on every face, nothing covering the face. New file `ninja-short/chars/cast.py`:
-- **ninja** (hero): dark indigo suit, hood pushed back off the face, red sash, straw sandals; sleepy and yawn faces.
+- **ninja** (hero, one of a pair): dark indigo suit, hood pushed back off the face, red sash, straw sandals; sleepy and yawn faces.
 - **shogun**: wide gold-and-black robe with crest, topknot, small moustache, fan; laugh and shock faces.
 - **guards x3** (different builds): lamellar chest, spear, tea cup pose; drooping-eyes and asleep faces.
 - **servants x2**: plain blue and brown robes, tea tray pose, bowed pose.
-- **rival ninja**: grey suit, scar brow, smug face.
+- **second ninja** (the hero's partner, they work together; no rival): shorter and rounder, dark green suit, different hair and brows.
 Each: rest/blink/talk, moods, head turns l/r, 2 to 3 arm poses. Send a lineup picture before building shots.
 Characters get the same light as the set: rim light on the lit side, ground contact shadow, warm tint near lanterns.
 

@@ -1,0 +1,42 @@
+// Light effects for the ninja sets: soft contact shade (GTAO), glow on lights (bloom), a grade (vignette, plum-tinted
+// shadows). mountPost(gl, scene, cam, o) -> render(): call it in place of gl.render(scene, cam).
+import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+
+export type PostOpt = { ao?: number; aoRadius?: number; bloom?: number; bloomAt?: number; vignette?: number; tint?: string; lift?: number; sat?: number };
+
+const Grade = {
+  uniforms: { tDiffuse: { value: null }, vig: { value: 0.5 }, tint: { value: new THREE.Color("#2d0a1a") }, lift: { value: 0.5 }, sat: { value: 1 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, lift, sat; uniform vec3 tint; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, sat);
+      float sh = pow(1.0 - clamp(l, 0.0, 1.0), 3.0); c.rgb += tint * sh * lift;                 // shadows are never black: they carry the tint
+      vec2 q = (vUv - vec2(0.5, 0.48)) * vec2(1.0, 0.82); float v = smoothstep(0.32, 0.86, length(q));
+      c.rgb = mix(c.rgb, c.rgb * (1.0 - vig) + tint * vig * 0.25, v); gl_FragColor = c; }`,
+};
+
+export function mountPost(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: PostOpt = {}) {
+  const sz = gl.getDrawingBufferSize(new THREE.Vector2());
+  const rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
+  const comp = new EffectComposer(gl, rt); comp.setPixelRatio(1); comp.setSize(sz.x, sz.y);
+  comp.addPass(new RenderPass(scene, cam));
+  const ao = new GTAOPass(scene, cam, sz.x, sz.y); ao.blendIntensity = o.ao ?? 1;
+  ao.updateGtaoMaterial({ radius: o.aoRadius ?? 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 16, screenSpaceRadius: false });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1.5, rings: 2, samples: 16 });
+  // sprites, glows, light shafts and character cards must not shade the room: hide everything transparent in the AO passes
+  const hid: THREE.Object3D[] = [];
+  ao.overrideVisibility = function () { scene.traverse((ob) => { const m = (ob as THREE.Mesh).material as THREE.Material | undefined;
+    if (!ob.visible) return; if ((ob as THREE.Points).isPoints || (ob as THREE.Line).isLine || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && (m.transparent || ((m as THREE.ShaderMaterial).isShaderMaterial && m.side === THREE.BackSide)))) { ob.visible = false; hid.push(ob); } }); };
+  ao.restoreVisibility = function () { for (const ob of hid) ob.visible = true; hid.length = 0; };
+  comp.addPass(ao);
+  const bloom = new UnrealBloomPass(sz.clone(), o.bloom ?? 0.5, 0.55, o.bloomAt ?? 0.9); comp.addPass(bloom);
+  comp.addPass(new OutputPass());
+  const g = new ShaderPass(Grade); g.uniforms.vig.value = o.vignette ?? 0.5; g.uniforms.tint.value = new THREE.Color(o.tint ?? "#2d0a1a").convertLinearToSRGB(); g.uniforms.lift.value = o.lift ?? 0.5; g.uniforms.sat.value = o.sat ?? 1; comp.addPass(g);
+  return { render: () => comp.render(), ao, bloom, grade: g };
+}

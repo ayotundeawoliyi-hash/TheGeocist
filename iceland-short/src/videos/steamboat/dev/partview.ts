@@ -20,6 +20,8 @@ export type Ctx = {
   wait: (p: Promise<unknown>) => void;
   /** hide the river water, painted sky and halo (interiors) */
   noRiver: () => void;
+  /** the harness camera, and a replacement for the final gl.render (post effects); it also removes the page vignette */
+  cam: THREE.PerspectiveCamera; setRender: (f: () => void) => void;
   /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
   card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[]; lift?: (t: number) => number }) => void;
@@ -45,13 +47,13 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
   vig.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 70% at 50% 48%, rgba(0,0,0,0) 62%, rgba(40,20,10,0.28) 100%)";
   document.body.appendChild(vig);
   const frames: ((c: THREE.PerspectiveCamera, t: number) => void)[] = [], waits: Promise<unknown>[] = [];
-  let RV: River, SKY: [number, number] | null = null, hidden = false;
+  let RENDER: (() => void) | null = null; let RV: River, SKY: [number, number] | null = null, hidden = false;
   const Wd = window as unknown as Record<string, unknown>;
   Wd.setup = async (name: string) => {
     RV = mountRiver(scene, gl);
     const f = scenes[name]; if (!f) throw new Error("no scene " + name + "; have " + Object.keys(scenes).join(", "));
     const ctx: Ctx = { scene, R, gl, river: RV, THREE, ink: (r, o) => inkOutline(r, { width: 0.02, min: 3.2, max: 7, ...o }), onFrame: (g) => frames.push(g), wait: (p) => waits.push(p),
-      noRiver: () => { hidden = true; },
+      noRiver: () => { hidden = true; }, cam, setRender: (f) => { RENDER = f; vig.style.display = "none"; },
       card: (url, x, y, z, h = 2.1, sole = 0.955, anim) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, fog: false, toneMapped: false }));
         m.castShadow = false; m.renderOrder = 2; m.position.set(x, y, z); R.add(m);
@@ -93,7 +95,7 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
     if (SKY) { const f = new THREE.Vector3(), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(f); ss = f.addScaledVector(rt, SKY[0]).addScaledVector(u, SKY[1]).normalize(); }
     for (const g of frames) g(cam, t);
     RV.update(t, cam, ss);
-    scene.updateMatrixWorld(true); gl.render(scene, cam);
+    scene.updateMatrixWorld(true); if (RENDER) RENDER(); else gl.render(scene, cam);
   };
   Wd.cam = (x: number, y: number, z: number, lx: number, ly: number, lz: number, fov = 60, t = 3) => frame([x, y, z], [lx, ly, lz], fov, isNaN(t) ? 3 : t);
   Wd.dbg = { scene, R, cam, THREE };

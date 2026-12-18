@@ -147,7 +147,7 @@ export function shogunHall(o: { night?: boolean } = {}) {
     for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(2 * HW, run, 0.04), cm(2 * HW), true, true); const z = s > 0 ? (F + F - (HW - CW)) / 2 : (B + B + (HW - CW)) / 2; c.position.set(0, (COVE + CEIL) / 2, z); c.rotation.x = -s * ang; G.add(c); }
     const z0 = B + (HW - CW), z1 = F - (HW - CW), cz = (z0 + z1) / 2, cl = z1 - z0;
     const ct = P.paint("coffers", 512, 512, P.coffers); const ctr = ct.clone(); ctr.repeat.set((2 * CW) / 1.82, cl / 1.82); ctr.needsUpdate = true;
-    const ceil = mesh(new THREE.BoxGeometry(2 * CW, 0.04, cl), new THREE.MeshStandardMaterial({ map: ctr, roughness: 0.6, emissive: "#ffffff", emissiveMap: ctr, emissiveIntensity: night ? 0.16 : 0.42 })); ceil.position.set(0, CEIL + 0.02, cz); G.add(ceil);
+    const ceil = mesh(new THREE.BoxGeometry(2 * CW, 0.04, cl), new THREE.MeshStandardMaterial({ map: ctr, roughness: 0.6, emissive: "#ffffff", emissiveMap: ctr, emissiveIntensity: night ? 0.1 : 0.2 })); ceil.position.set(0, CEIL + 0.02, cz); G.add(ceil);
     const bat: THREE.BufferGeometry[] = [];
     for (let x = -CW; x <= CW + 1e-3; x += 0.91) { const g = new THREE.BoxGeometry(0.07, 0.08, cl); g.translate(x, CEIL - 0.04, cz); bat.push(g); }
     for (let z = z0; z <= z1 + 1e-3; z += 0.91) { const g = new THREE.BoxGeometry(2 * CW, 0.08, 0.07); g.translate(0, CEIL - 0.04, z); bat.push(g); }
