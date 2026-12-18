@@ -77,7 +77,6 @@ def boot(ax, ay, f, s, W, col="#9a6a3a", tilt=0.0, sole=None, laces=False):
         y = gy - sh*(0.80 - k*0.17); x = ax + f*tw*0.35
         out += f'<path d="M {x - 7*s:.1f} {y - 5*s:.1f} L {x + 7*s:.1f} {y + 5*s:.1f} M {x - 7*s:.1f} {y + 5*s:.1f} L {x + 7*s:.1f} {y - 5*s:.1f}" stroke="#f0e2c4" stroke-width="{2.6*s:.1f}" stroke-linecap="round"/>'
     return out + "</g>"
-M.shoe = boot      # only the engineer wears shoes; every other man keeps Rick's stick feet
 
 def moustache_grey(x, y, W, H, s, f):
     return MO.grey_moustache(x, y, W, H, s, f)
@@ -182,15 +181,44 @@ def body_inner(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
 MO.body_inner = body_inner
 
 M.BUILDS["vest"] = dict(w=0.84, h=1.16, legs=0.74, egg=0.0)   # the user's engineer: a tall straight vest body, long legs
+# ---------------- the hero, drawn from the user's reference (eng_draw.py), plugged into the kit's layers ----------------
+import eng_draw as E
+_PREV2 = MO.body_inner
+def body_inner2(c, pose, cx=MO.CX, oy=MO.FOOT, face=None, hat=False):
+    if not c.get("custom"): return _PREV2(c, pose, cx, oy, face, hat)
+    g = dict(MO.geom(c, oy, cx)); f = c.get("face_dir", 1)
+    svg, hcy = E.figure(pose, cx, oy, g["W"], g["s"], f, face, c["hat"] if hat else None, g["H"])
+    g["hcy"] = hcy
+    return svg, g
+MO.body_inner = body_inner2
+_FACE2 = MO.face_svg
+def face_svg2(c, fn):
+    if c.get("custom"):
+        fn0 = fn; fn = lambda x, y, W, H, s, f: fn0(x + f*W*E.FACE_DX, y, W, H, s, f)
+    return _FACE2(c, fn)
+MO.face_svg = face_svg2
+def calm_talk(st):
+    eyes = lambda x, y, W, H, s, f: E.calm_eyes(x, y, W, H, s, f)
+    return R.talk_face(eyes, st, "smirk")
+def calm_blink(x, y, W, H, s, f):
+    return E.calm_eyes(x, y, W, H, s, f, lid=1.0) + E.calm_face(x, y, W, H, s, f).split("<!--m-->")[-1]
+ENG_FACES = E.all_faces()
+_RFACE = R.face
+def face_calm(kind, *a, **kw):
+    """"calm" = the reference's own resting face (calm_face in eng_draw.py); every other kind is the kit's"""
+    return E.expr("calm") if kind == "calm" else _RFACE(kind, *a, **kw)
+R.face = face_calm
+
 PK.STYLE.update({"eng": "lid", "rival": "sly", "general": "lid", "pilot": "full", "radar": "ring"})
 
 FACES = MO.ALL_FACES
 BASIC = ["rest", "point", "cross", "hips", "both_up", "shrug", "wave"]
 def faces(first): return [first] + [k for k in FACES if k != first]
 CAST = [
-    dict(id="eng", rest=(0.35, 0.0), mouth="smirk", look="smirk", seed=701, face_dir=1, torso="#4f86c9", pants="#2f3646", build="vest", scale=S,
-         hat=hard_hat(), torso_extra=hivis_vest(), eyes=MO.eyes_stern, acc=R.glasses, sleeves=("wrist", "#4f86c9", None),
-         show="hipsv", poses=BASIC + ["hipsv"] + MO.WALK, faces=faces("smirk"), talk=True, leg_len=1.08),
+    dict(id="eng", custom=True, rest=(0.35, 0.0), mouth="smirk", look="calm", seed=701, face_dir=1, torso="#4a86cf", pants="#2f3646", build="regular", scale=S,
+         hat=E.hard_hat(), acc=E.glasses, eyes=MO.eyes_stern, extra_faces=ENG_FACES,
+         show="hipsv", poses=["rest", "hipsv", "point", "both_up", "shrug", "wave", "cross"] + MO.WALK,
+         faces=["calm"], talk=False),
     dict(id="rival", rest=(0.2, 0.0), mouth="smirk", look="smirk", seed=702, face_dir=-1, torso="#22305a", pants="#1c2440", build="slim", scale=S,
          hat=HT.slick_hair("#1a1418"), torso_extra=C.office_suit("#22305a", -1, tie="#e9b949", square="#e9b949"), eyes=MO.eyes_plain,
          show="cross", poses=BASIC + ["present"] + MO.WALK, faces=faces("one_brow"), talk=True, leg_len=1.04),
@@ -205,7 +233,6 @@ CAST = [
          show="point", poses=BASIC + ["seat_rest", "seat_point"], faces=faces("worried"), talk=False),
 ]
 for _c in CAST: _c.update(MO.LEGS); _c.update(rick_feet=True, foot_len=0.13, toe_down=0, heel_r=0.45, hip=0.11, ankle=0.17, knee_bow=7, leg_w=11.0)
-CAST[0].update(gloves="#d9b07a", sleeves=None, rick_feet=False, shoes=dict(col="#9a6a3a", sole="#3a2a20", laces=True), leg_w=10.0)   # brown work boots, like the reference
 
 if __name__ == "__main__":
     os.makedirs(MO.OUT, exist_ok=True)
