@@ -48,6 +48,11 @@ DAY = _lut([(0, 0), (0.15, 0.06), (0.5, 0.43), (0.85, 0.85), (1, 1)])
 NIGHT = _lut([(0, 0), (0.15, 0.10), (0.5, 0.47), (0.85, 0.86), (1, 1)])
 def grade(im, night):
     a = np.asarray(im, np.float32); l = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    if night:   # moonlight: less colour, darker mids, a blue cast, so the ground never reads as daytime
+        a = l + (a - l) * 0.62
+        a = a * np.array([0.64, 0.72, 0.98], np.float32) + np.array([2, 5, 16], np.float32)
+        a = 255 * (np.clip(a, 0, 255) / 255) ** 1.12
+        l = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
     im = Image.fromarray(np.clip(l + (a - l) * 0.84, 0, 255).astype(np.uint8)).point(NIGHT if night else DAY)
     return im.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
 

@@ -60,7 +60,7 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
         const sh = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true }));
         sh.castShadow = true; sh.renderOrder = -20; R.add(sh);
         // a soft contact shadow on the floor under the soles, so every figure stands ON the ground (never floats)
-        const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * h, 0.3 * h), new THREE.MeshBasicMaterial({ map: blobTex(), color: "#1a0e14", transparent: true, opacity: 0.62, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.7 * h, 0.32 * h), new THREE.MeshBasicMaterial({ map: blobTex(), color: "#1a0e14", transparent: true, opacity: 0.82, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.012, 0.02 * h); blob.renderOrder = 1; m.add(blob);
         if (anim) { const texs: THREE.Texture[] = [];
           anim.urls.forEach((u, i) => waits.push(new THREE.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; texs[i] = t; })));

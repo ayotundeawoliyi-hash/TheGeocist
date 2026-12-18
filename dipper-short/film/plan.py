@@ -69,7 +69,7 @@ S = [
  dict(t=(5.70, 6.95), sc=G + "dof=-3.8:1.5:-49.6:14", c0=(-3.35, 1.5, -53.0, -3.8, 1.48, -49.6, 34), c1=(-3.5, 1.48, -52.4, -3.8, 1.48, -49.6, 32),
       cast=[C("eng", (-3.8, 0, -49.6), [(6.2, "smirk")], talk=[(5.73, 6.17)], look=[(0, (-6, 1.7, -50)), (6.45, 0)], pose=[(5.75, "point"), (6.5, "")])]),
  # 3 "So why would anyone want a jet that wobbles?"
- dict(t=(6.95, 9.22), sc=G + "d=wob:-70:-6:85:16:8:1.1", c0=(-10, 1.5, -57.5, 6, 7, -20, 52), c1=(-11, 1.9, -59, 8, 9, -20, 54),
+ dict(t=(6.95, 9.22), sc=G + "d=wob:-33:-20:34:12:4:1.1", c0=(-10, 1.5, -57.5, 6, 7, -20, 52), c1=(-11, 1.9, -59, 8, 9, -20, 54),
       cast=[C("general", (-6, 0, -50), [(0, "shock"), (8.0, "angry")], look=[(0, "eng")], pose=[(0, "wide"), (8.0, "fist")]),
             C("eng", (-3.8, 0, -49.6), [(0, "smirk")], look=[(0, "general"), (8.1, 0)], pose=[(7.4, "shrug")])]),
  # 4 "The air force needed a jet that could sneak past enemy..."  (war room; dives into the model)
@@ -86,19 +86,19 @@ S = [
             C("general", (-27.6, 0, -64.4), [(14.45, "angry")], look=[(0, 0), (12.9, "eng"), (13.9, "rival")], pose=[(12.6, "wide"), (13.6, ""), (14.45, "fist")]),
             C("rival", (-25.0, 0, -62.9), look=[(0, "general"), (14.3, "eng")], pose=[(14.3, "present")])]),
  # 7 "The first engineer's jet flew high, fast, and perfectly straight,"
- dict(t=(15.98, 22.0), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:10", c0=(-24, 5, 22, 2, 1, 0, 40), c1=(6.8, 1.0, 4.9, 3.8, 0.5, 0, 34), ease="io"),
+ dict(t=(15.98, 22.0), sc=G + f"g={GOLD}|t0=15.98|fol=g|gp=pilot|dof=jet:10", c0=(-24, 5, 22, 2, 1, 0, 40), c1=(7.6, 1.15, 5.6, 3.9, 0.55, 0, 38), ease="io"),
  # 8 "with the general's name painted on the nose in gold."
   # 9 "The general called it perfect, and the other one... the dipper,"
  dict(t=(22.0, 24.40), sc=G + f"pg=-44.4:-47.0:0|pd=-29.5:-43.15:{math.pi:.5f}|slap={SLAP}|dof=-35.4:1.5:-42.0:14", fit=1,
-      c0=(-35.0, 1.75, -31.6, -35.6, 1.35, -42.0, 44), c1=(-34.4, 1.7, -32.8, -35.3, 1.4, -42.0, 42), sw=-8,
+      c0=(-35.6, 1.45, -34.2, -35.9, 1.3, -41.8, 44), c1=(-35.0, 1.4, -35.0, -35.5, 1.35, -41.8, 42), sw=-8,
       cast=[C("general", (-35.65, 0, -41.55), [(0, "proud"), (23.4, "angry")], flip=True, look=[(0, "rival"), (23.3, STK)], pose=[(0, "hips"), (23.62, "fist")],
               hop=[(23.68, 0.6, -0.15, 0.26)]),
-            C("rival", (-37.95, 0, -41.35), [(22.75, "happy")], look=[(0, "general"), (24.0, STK)], pose=[(22.75, "present")], hop=[(22.7, 0, 0, 0.13)])]),
+            C("rival", (-37.35, 0, -41.3), [(22.75, "happy")], look=[(0, "general"), (24.0, STK)], pose=[(22.75, "present")], hop=[(22.7, 0, 0, 0.13)])]),
  # 10 "because its pilot never flew without a sick bag."
- dict(t=(24.40, 27.07), sc=G + "pd=-14:-54:0.25|bags=-8.6:-48.6:14|dof=-10.4:1.3:-47.6:14", c0=(-7.0, 1.6, -41.6, -10.2, 1.35, -48, 40), c1=(-9.4, 1.55, -41.4, -10.2, 1.35, -48, 38), sw=-12,
+ dict(t=(24.40, 27.07), sc=G + "pd=-14:-54:0.25|bags=-9.3:-48.7:20|dof=-10.4:1.3:-47.6:14", c0=(-7.0, 1.6, -41.6, -10.2, 1.35, -48, 40), c1=(-9.4, 1.55, -41.4, -10.2, 1.35, -48, 38), sw=-12,
       cast=[C("pilot", (-10.6, 0, -47.6), [(25.1, "worried"), (26.4, "shock")], look=[(0, (-8.6, 0.3, -48.6)), (26.3, 0)], pose=[(25.1, "down"), (26.4, "up")], hop=[(26.36, 0, 0, 0.14)])]),
  # 11 "Then came the war game. The golden jet was spotted miles away."
- dict(t=(27.07, 29.95), sc="radar|scope=blip|dof=0.4:1.5:-2.0:12", c0=(-0.9, 1.62, 1.9, 0.45, 1.25, -1.8, 50), c1=(-0.4, 1.58, 1.3, 0.5, 1.25, -1.8, 48),
+ dict(t=(27.07, 29.95), sc="radar|scope=blip|dof=0.4:1.5:-2.0:12", c0=(-0.9, 1.62, 2.2, 0.5, 1.25, -1.8, 56), c1=(-0.5, 1.58, 1.6, 0.55, 1.25, -1.8, 54),
       cast=[C("radar", (1.0, 0, -1.35), [(29.1, "shock")], look=[(0, (0, 1.5, -2.5)), (29.05, 0)], pose=[(29.1, "point")], hop=[(29.06, 0, 0, 0.1)])]),
  # 12 "Practice missile, splat."
  dict(t=(29.95, 31.50), sc=G + f"g={GOLD}|t0=29.95|fol=g|gp=pilot|m1=g:30.2:31.04|dof=jet:9", c0=(-34, 9, 30, -6, 0, 0, 44), c1=(-18, 5, 24, 2, 0, 0, 42)),
@@ -108,22 +108,22 @@ S = [
  # 14 "But here's the strange part. The dipper had crossed the border twenty times,"
  dict(t=(33.40, 36.90), sc=G + f"d={HUG(950, 120, 13, 6)}|t0=33.4|fol=d|dof=jet:10", c0=(-20, 6, 22, 3, 2.5, 0, 42), c1=(9, 2.8, 14, 1.5, 1.1, 0, 40)),
  # 15 "and the radar screen hadn't blinked once."
- dict(t=(36.90, 38.98), sc="radar|scope=empty|dof=0.9:1.45:-1.8:12", c0=(2.3, 1.5, 1.8, 0.4, 1.2, -1.7, 48), c1=(1.9, 1.48, 1.2, 0.4, 1.2, -1.7, 46),
-      cast=[C("radar", (1.0, 0, -1.35), [(37.6, "worried")], flip=True, look=[(0, (0, 1.5, -2.5)), (37.9, 0)], pose=[(37.6, "shrug")])]),
+ dict(t=(36.90, 38.98), sc="radar|scope=empty|dof=0.9:1.45:-1.8:12", c0=(2.0, 1.55, 2.2, 0.85, 1.2, -1.7, 52), c1=(1.7, 1.5, 1.6, 0.85, 1.2, -1.7, 50),
+      cast=[C("radar", (1.35, 0, -1.2), [(37.6, "worried")], flip=True, look=[(0, (0, 1.5, -2.5)), (37.9, 0)], pose=[(37.6, "shrug")])]),
  # 16 "So the general flew the golden jet himself. Higher, faster,"
   # 17 "and a paint missile turned his golden name bright pink."
  dict(t=(38.98, 45.16), sc=G + "g=line:-200:400:170:150:14|t0=38.98|fol=g|cock=1|cockshock=43.3|m1=g:42.6:43.3|pink=43.3|dof=jet:9",
-      c0=(7.5, 2.3, 8.5, 3.0, 0.9, 0, 36), c1=(6.8, 0.9, 5.2, 4.0, 0.3, 0, 32), ease="io"),
+      c0=(7.8, 2.3, 8.8, 3.4, 0.9, 0, 38), c1=(7.0, 1.0, 5.6, 3.7, 0.5, 0, 36), ease="io"),
  # 18 "You see, radar sees in straight lines, like a flashlight. It can't see behind a hill."
  dict(t=(45.16, 49.40), sc=G + f"night=1|beam=46.6|d={HUG(1000, 60, 12)}", c0=(ENEMY[0] + 60, EB + 75, ENEMY[1] - 70, ENEMY[0] - 260, EB - 10, COURSE_Z, 50),
       c1=(ENEMY[0] + 25, EB + 60, ENEMY[1] - 45, ENEMY[0] - 330, EB - 14, COURSE_Z, 50)),
  # 19 "Fly high and you're lit up for miles,"
  dict(t=(49.40, 51.50), sc=G + "night=1|beam=45|lit=50.3|g=line:900:900:120:120|t0=49.4|fol=g|gp=pilot|dof=jet:8", c0=(-32, 8, 34, 4, 0, 0, 42), c1=(-18, 5, 28, 4, 0, 0, 42)),
  # 20 "but dip behind every hill and you stay in the shadows."
- dict(t=(51.50, 54.10), sc=G + f"night=1|beam=45|d={HUG(880, 110, 12)}|t0=51.5|fol=d|dof=jet:8", c0=(-17, 4.5, 22, 4, 2, 0, 42), c1=(-7, 2.6, 13, 3, 1.1, 0, 40)),
+ dict(t=(51.50, 54.10), sc=G + f"night=1|beam=45|d={HUG(880, 110, 12)}|t0=51.5|fol=d|dof=jet:8", c0=(-17, 4.5, 22, 4, 2.2, 0, 42), c1=(-8.5, 2.6, 14.5, 3, 1.7, 0, 40)),
  # 21 "The next morning, the general ordered ten more dippers and a lot more sick bags."
- dict(t=(54.10, 58.40), sc=G + "pd=" + ";".join(f"{x}:-62:0" for x in range(-70, 70, 14)) + "|bags=-1.2:-51.4:42|dof=-4.8:1.4:-50.6:12",
-      c0=(-4.6, 1.5, -44.0, -4.6, 1.35, -50.8, 40), c1=(-4.6, 15, -24, -8, 1.5, -58, 52),
+ dict(t=(54.10, 58.40), sc=G + "pd=" + ";".join(f"{x}:-63:-0.9" for x in range(-72, 88, 16)) + "|bags=-1.6:-51.6:30|dof=-4.8:1.4:-50.6:12", ease="io",
+      c0=(-4.6, 1.45, -44.5, -4.6, 1.3, -50.8, 40), c1=(14, 7.5, -40, -28, 2.0, -63, 48),
       cast=[C("general", (-6.0, 0, -50.6), [(0, "proud")], pose=[(0, "hips")]),
             C("pilot", (-3.4, 0, -50.9), [(0, "worried"), (56.85, "shock")], look=[(0, "general"), (56.8, 0)], pose=[(0, "down"), (56.85, "up")], hop=[(56.82, 0, 0, 0.15)])]),
 ]

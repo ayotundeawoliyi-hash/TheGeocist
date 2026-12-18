@@ -51,15 +51,22 @@ function place(F: Flight, t: number) {
   F.J.position.copy(p);
   F.J.rotation.set(-Math.atan2(q.z - m.z, dx) * 2.2, -Math.atan2(q.z - m.z, dx), Math.atan2(q.y - m.y, dx), "YZX");
 }
-/** a pile of paper sick bags */
-const bagTex = () => canvasTex(128, 160, (g) => { g.fillStyle = "#d8b47e"; g.fillRect(0, 0, 128, 160); g.fillStyle = "#c49a60"; g.fillRect(0, 0, 128, 18);
-  g.font = "bold 24px DejaVu Sans, Arial"; g.textAlign = "center"; g.fillStyle = "#5a3a1a"; g.fillText("SICK", 64, 80); g.fillText("BAG", 64, 108); });
+/** a heap of paper sick bags: white airline bags with a crinkled body, a blue band and print, the top folded over twice */
+const bagTex = () => canvasTex(128, 192, (g) => { g.fillStyle = "#f3efe6"; g.fillRect(0, 0, 128, 192); const r = Math.sin;
+  g.strokeStyle = "rgba(120,110,95,0.25)"; g.lineWidth = 1; for (let i = 0; i < 14; i++) { g.beginPath(); const x = (i * 37) % 128, y = (i * 53) % 192; g.moveTo(x, y); g.lineTo(x + 18 * r(i), y + 30 + 8 * r(i * 2)); g.stroke(); }
+  g.fillStyle = "#2f63b8"; g.fillRect(0, 128, 128, 22); g.font = "bold 22px DejaVu Sans, Arial"; g.textAlign = "center"; g.fillText("SICK", 64, 74); g.fillText("BAG", 64, 100);
+  g.fillStyle = "#ffffff"; g.font = "bold 11px DejaVu Sans, Arial"; g.fillText("PLEASE USE", 64, 143); g.strokeStyle = "rgba(90,80,70,0.35)"; g.strokeRect(1, 1, 126, 190); });
 function bags(p: THREE.Object3D, x: number, z: number, n: number) {
-  const m = new THREE.MeshStandardMaterial({ map: bagTex(), roughness: 0.9 }), side = new THREE.MeshStandardMaterial({ color: "#d2ad76", roughness: 0.9 });
-  let k = 0; const mats = [side, side, side, side, m, m];
+  const m = new THREE.MeshStandardMaterial({ map: bagTex(), roughness: 0.95 }), side = new THREE.MeshStandardMaterial({ color: "#e9e4d8", roughness: 0.95 });
+  const body = new THREE.BoxGeometry(0.26, 0.34, 0.12, 2, 3, 1), Pp = body.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < Pp.count; i++) { const yy = Pp.getY(i); Pp.setZ(i, Pp.getZ(i) * (1 + 0.25 * (0.17 - yy))); Pp.setX(i, Pp.getX(i) * (1 + 0.04 * Math.sin(yy * 30))); } body.computeVertexNormals();
+  const flap = new THREE.BoxGeometry(0.26, 0.07, 0.05); flap.translate(0, 0.035, 0);
+  let k = 0; const mats = [side, side, side, side, m, side];
   for (let row = 0; k < n; row++) { const w = Math.max(1, Math.ceil(Math.sqrt(n)) - row); for (let i = 0; i < w && k < n; i++) for (let j = 0; j < w && k < n; j++, k++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.18), mats); b.position.set(x + (i - w / 2) * 0.32 + row * 0.16, 0.21 + row * 0.4, z + (j - w / 2) * 0.22 + row * 0.11);
-    b.rotation.y = Math.sin(k * 7.3) * 0.35; b.rotation.z = Math.sin(k * 3.1) * 0.08; b.castShadow = b.receiveShadow = true; p.add(b); } }
+    const g = new THREE.Group(); g.position.set(x + (i - w / 2) * 0.29 + row * 0.15 + Math.sin(k * 5.1) * 0.03, 0.17 + row * 0.33, z + (j - w / 2) * 0.17 + row * 0.08);
+    g.rotation.y = Math.sin(k * 7.3) * 0.4; g.rotation.z = Math.sin(k * 3.1) * 0.12; g.rotation.x = Math.sin(k * 2.3) * 0.1; p.add(g);
+    const b = new THREE.Mesh(body, mats); g.add(b); const f = new THREE.Mesh(flap, side); f.position.set(0, 0.17, 0.0); f.rotation.x = 1.3; g.add(f);
+    for (const o of [b, f]) { o.castShadow = o.receiveShadow = true; } } }
 }
 /** our general's head and shoulders in a cockpit, turned to the camera */
 function rider(ctx: Ctx, J: Jet, urls: string[], pick: (t: number) => number) {
@@ -76,8 +83,9 @@ function rider(ctx: Ctx, J: Jet, urls: string[], pick: (t: number) => number) {
 /** a wingtip vapour trail: a camera-facing ribbon through where the wingtip was over the last ~2.5 s (shows the
  *  dipper's yo-yo path and the golden jet's ruler-straight one) */
 function contrail(ctx: Ctx, F: Flight, side: number, night: boolean) {
-  const N = 70, dt = 0.04, pos = new Float32Array(N * 2 * 3), col = new Float32Array(N * 2 * 4), idx: number[] = [];
-  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  // three vertices across (edge, centre, edge): the vapour fades out to both edges, so it reads soft, not like tape
+  const N = 70, dt = 0.04, pos = new Float32Array(N * 3 * 3), col = new Float32Array(N * 3 * 4), idx: number[] = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 3, b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 4)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
   m.frustumCulled = false; ctx.R.add(m);
@@ -88,9 +96,9 @@ function contrail(ctx: Ctx, F: Flight, side: number, night: boolean) {
       const tt = t - i * dt; const p = F.pos(tt), q = F.pos(tt + 0.04), mm = F.pos(tt - 0.04), dx = q.x - mm.x;
       J.position.copy(p); J.rotation.set(-Math.atan2(q.z - mm.z, dx) * 2.2, -Math.atan2(q.z - mm.z, dx), Math.atan2(q.y - mm.y, dx), "YZX"); J.updateMatrix();
       const c = tip.clone().applyMatrix4(J.matrix); const dir = prev ? prev.clone().sub(c).normalize() : new THREE.Vector3(1, 0, 0);
-      const toCam = cam.position.clone().sub(c).normalize(), sv = dir.clone().cross(toCam).normalize(); const w = 0.12 + i * 0.012;
-      pos.set([c.x + sv.x * w, c.y + sv.y * w, c.z + sv.z * w, c.x - sv.x * w, c.y - sv.y * w, c.z - sv.z * w], i * 6);
-      const a = (night ? 0.25 : 0.6) * Math.min(1, i / 3) * (1 - i / N); col.set([1, 1, 1, a, 1, 1, 1, a], i * 8); prev = c;
+      const toCam = cam.position.clone().sub(c).normalize(), sv = dir.clone().cross(toCam).normalize(); const w = 0.2 + i * 0.022;
+      pos.set([c.x + sv.x * w, c.y + sv.y * w, c.z + sv.z * w, c.x, c.y, c.z, c.x - sv.x * w, c.y - sv.y * w, c.z - sv.z * w], i * 9);
+      const a = (night ? 0.2 : 0.45) * Math.min(1, i / 3) * Math.pow(1 - i / N, 1.4); col.set([1, 1, 1, 0, 1, 1, 1, a, 1, 1, 1, 0], i * 12); prev = c;
     }
     g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
   });
@@ -225,14 +233,14 @@ async function build(name: string, ctx: Ctx) {
     if (o.beam) {
       const ts = +o.beam, top = new THREE.Vector3(ENEMY[0] - 4, H(ENEMY[0], ENEMY[2]) + 14.2, ENEMY[2]);
       const aim = new THREE.Vector3(ENEMY[0] - 900, top.y - 34, COURSE_Z);
-      const spot = new THREE.SpotLight("#d8ffe0", 0, 2400, 0.24, 0.3, 0); spot.position.copy(top); spot.target.position.copy(aim); ctx.R.add(spot, spot.target);
+      const spot = new THREE.SpotLight("#d8ffe0", 0, 2400, 0.26, 0.9, 0); spot.position.copy(top); spot.target.position.copy(aim); ctx.R.add(spot, spot.target);
       spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 10; spot.shadow.camera.far = 2400; spot.shadow.bias = -0.0004;
       const len = 1100, cone = new THREE.Mesh(new THREE.ConeGeometry(Math.tan(0.24) * len, len, 48, 1, true), new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 1 } },
         vertexShader: "varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
         fragmentShader: "uniform float uK; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float a = 0.2 * pow(vU.y, 1.3) * pow(abs(dot(normalize(vN), normalize(vV))), 1.4) * uK; gl_FragColor = vec4(vec3(0.55, 1.0, 0.7) * a, 1.0); }" }));
       cone.geometry.translate(0, -len / 2, 0); const holder = new THREE.Group(); holder.position.copy(top); holder.add(cone); ctx.R.add(holder);
       holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), aim.clone().sub(top).normalize());
-      ctx.onFrame((_c, t) => { const k = Math.max(0, Math.min(1, (t - ts) / 0.5)); spot.intensity = 14 * k; cone.visible = k > 0; cone.scale.set(1, Math.max(0.001, k), 1); en.dish.rotation.y = -Math.PI / 2; });
+      ctx.onFrame((_c, t) => { const k = Math.max(0, Math.min(1, (t - ts) / 0.5)); spot.intensity = 9 * k; cone.visible = k > 0; cone.scale.set(1, Math.max(0.001, k), 1); en.dish.rotation.y = -Math.PI / 2; });
       if (o.lit && F.g) { const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (g) => { g.strokeStyle = "#ff3030"; g.lineWidth = 14; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.lineWidth = 6; for (const a of [0, 1.57, 3.14, 4.71]) { g.beginPath(); g.moveTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90); g.lineTo(128 + Math.cos(a) * 126, 128 + Math.sin(a) * 126); g.stroke(); } }), depthTest: false, transparent: true, fog: false, toneMapped: false }));
         ring.renderOrder = 5; ctx.R.add(ring); const gm = F.g.J; const lt = +o.lit;
         ctx.onFrame((_c, t) => { const k = t - lt; ring.visible = k > 0; ring.position.copy(gm.position); ring.scale.setScalar(0.32 * _c.position.distanceTo(gm.position) * (1 + 0.5 * Math.max(0, 1 - k * 3)) * (1 + 0.05 * Math.sin(t * 12)));

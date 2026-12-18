@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { box, cyl, mesh, rng, canvasTex, pbr } from "../barings/real";
 import { flatPaint } from "../steamboat/kit/painted_wood";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type V3 = [number, number, number];
 export const COURSE_Z = 900, BORDER = 1250, HILL = 200;
@@ -127,15 +127,29 @@ export const windy = <M extends THREE.Material>(m: M, amp: number, freq: number,
 /** split points into ~400 m chunks so each instanced mesh is frustum-culled on its own */
 const chunks = <T extends number[]>(pts: T[], size = 400) => { const m = new Map<string, T[]>(); for (const p of pts) { const k = Math.floor(p[0] / size) + "," + Math.floor(p[1] / size); if (!m.has(k)) m.set(k, []); m.get(k)!.push(p); } return [...m.values()]; };
 /** toy trees (instanced): a short trunk under a crown of three soft lobes, each tree its own shade of green */
+/** a clump of leaves: a sphere pushed in and out by a few overlapping bumps (smooth shaded), so a crown reads as foliage */
+const leafClump = (seed: number, det = 3) => once("clump" + seed + det, () => {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, det); g.deleteAttribute("normal"); g = mergeVertices(g);
+  const P = g.attributes.position as THREE.BufferAttribute, r = rng(seed), bumps = Array.from({ length: 9 }, () => [new THREE.Vector3(r() - 0.5, r() - 0.3, r() - 0.5).normalize(), 0.12 + r() * 0.16, 0.5 + r() * 0.4]);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); let k = 1 - 0.08;
+    for (const [d, a, w] of bumps as [THREE.Vector3, number, number][]) { const c = v.dot(d); if (c > 1 - w) k += a * Math.pow((c - (1 - w)) / w, 2); }
+    k += 0.035 * Math.sin(v.x * 11 + seed) * Math.sin(v.y * 9) * Math.sin(v.z * 10 - seed); if (v.y < -0.2) k *= 0.9 + 0.1 * (1 + v.y);
+    P.setXYZ(i, v.x * k, v.y * k * 0.92, v.z * k); }
+  g.computeVertexNormals(); return g; });
+/** leaves: soft light and dark leaf shapes on white (the instance colour tints it), so crowns are never plain */
+const leafTex = () => once("leafTex", () => { const t = canvasTex(256, 256, (g) => { g.fillStyle = "#d8d8d8"; g.fillRect(0, 0, 256, 256); const r = rng(77);
+  for (let i = 0; i < 900; i++) { const v = r() < 0.5 ? 150 + r() * 50 : 235 + r() * 20; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 3 + r() * 5, 1.6 + r() * 2.4, r() * 3, 0, 7); g.fill(); } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t; });
 export function forest(p: THREE.Object3D, n: number, seed: number, area: (r: () => number) => [number, number] | null, scale = 1) {
   const r = rng(seed), all: number[][] = [];
   for (let i = 0; i < n * 3 && all.length < n; i++) { const a = area(r); if (a) all.push([a[0], a[1], (0.7 + r() * 0.6) * scale, r()]); }
-  const lobe = once("lobe", () => new THREE.IcosahedronGeometry(1, 2)), tg = once("trunkG", () => new THREE.CylinderGeometry(0.2, 0.32, 2, 6));
-  const lm = once("lobeM", () => windy(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85 }), 0.07, 1.3, -1)), tm = once("trunkM", () => new THREE.MeshStandardMaterial({ color: "#7a4e2a", roughness: 0.9 }));
+  const lobe = leafClump(5), lobe2 = leafClump(9), lobe3 = leafClump(14), tg = once("trunkG", () => new THREE.CylinderGeometry(0.2, 0.34, 2, 8));
+  const lm = once("lobeM", () => windy(new THREE.MeshStandardMaterial({ color: "#ffffff", map: leafTex(), roughness: 0.85 }), 0.07, 1.3, -1)), tm = once("trunkM", () => new THREE.MeshStandardMaterial({ color: "#7a4e2a", roughness: 0.9 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const greens = ["#2f8a2e", "#3a9a34", "#47a83a", "#2a7a30", "#55b040", "#23702c"];
   for (const pts of chunks(all)) {
-    const c1 = new THREE.InstancedMesh(lobe, lm, pts.length), c2 = new THREE.InstancedMesh(lobe, lm, pts.length), c3 = new THREE.InstancedMesh(lobe, lm, pts.length), trunk = new THREE.InstancedMesh(tg, tm, pts.length);
+    const c1 = new THREE.InstancedMesh(lobe, lm, pts.length), c2 = new THREE.InstancedMesh(lobe2, lm, pts.length), c3 = new THREE.InstancedMesh(lobe3, lm, pts.length), trunk = new THREE.InstancedMesh(tg, tm, pts.length);
     pts.forEach(([x, z, s, h], i) => {
       const y = H(x, z);
       trunk.setMatrixAt(i, M.compose(P.set(x, y + 1 * s, z), Q, S.set(s, s, s)));
@@ -159,7 +173,7 @@ export function hedges(p: THREE.Object3D, x0: number, x1: number, z0: number, z1
     const a = fid(x, z), bx = fid(x + st, z), bz = fid(x, z + st);
     if ((a[0] !== bx[0] || a[1] !== bx[1] || a[0] !== bz[0] || a[1] !== bz[1]) && r() < 0.28 && !avoid(x, z)) pts.push([x + r() * 2, z + r() * 2, 1.7 + r() * 1.6]);
   }
-  const g = new THREE.IcosahedronGeometry(1, 1), m = windy(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), 0.06, 1.5, -1);
+  const g = leafClump(21), m = windy(new THREE.MeshStandardMaterial({ color: "#ffffff", map: leafTex(), roughness: 0.9 }), 0.06, 1.5, -1);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   for (const ch of chunks(pts)) { const im = new THREE.InstancedMesh(g, m, ch.length);
     ch.forEach(([x, z, s], i) => { im.setMatrixAt(i, M.compose(P.set(x, H(x, z) + s * 0.55, z), Q, S.set(s * 1.3, s, s * 1.3))); C.setHSL(0.28 + r() * 0.05, 0.5, 0.24 + r() * 0.07); im.setColorAt(i, C); });
@@ -225,7 +239,8 @@ function runwayTex(len: number) { return canvasTex(2048, 128, (g) => {
 const concrete = () => once("conc", () => { const t = canvasTex(512, 512, (g) => {
   g.fillStyle = "#a59e93"; g.fillRect(0, 0, 512, 512); const r = rng(3);
   for (let i = 0; i < 9000; i++) { const v = 130 + r() * 55; g.fillStyle = `rgba(${v + 6},${v},${v - 10},0.45)`; g.fillRect(r() * 512, r() * 512, 2, 2); }
-  for (let i = 0; i < 18; i++) { g.fillStyle = `rgba(60,52,44,${0.05 + r() * 0.08})`; g.beginPath(); g.ellipse(r() * 512, r() * 512, 10 + r() * 40, 6 + r() * 22, r() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(60,52,44,${0.04 + r() * 0.06})`; g.lineWidth = 1 + r() * 2; const x = r() * 512, y = r() * 512, a = r() * 0.3 - 0.15;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 40, y + 40 * a, x + 70 + r() * 60, y + 80 * a); g.stroke(); }
   g.strokeStyle = "rgba(78,70,62,0.55)"; g.lineWidth = 3; for (let k = 0; k <= 512; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 512); g.moveTo(0, k); g.lineTo(512, k); g.stroke(); }
 }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 6); return t; });
 
@@ -761,7 +776,7 @@ export function cloud(p: THREE.Object3D, x: number, y: number, z: number, s: num
   const geo = mergeGeometries(parts); const P = geo.attributes.position as THREE.BufferAttribute, col = new Float32Array(P.count * 3);
   const lo = new THREE.Color("#d3ddef"), hi = new THREE.Color("#ffffff"), c = new THREE.Color();
   for (let k = 0; k < P.count; k++) { const t = Math.min(1, Math.max(0, (P.getY(k) - s * 0.05) / (s * 0.9))); c.copy(lo).lerp(hi, Math.pow(t, 0.6)); col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; }
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));   // the parts keep their own smooth normals: no facets
   const m = once("cloudM", () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: new THREE.Color("#a2aec6"), emissiveIntensity: 0.6, fog: false }));
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.x0 = x; p.add(o); return o;
 }
@@ -778,11 +793,11 @@ export function world(o: { trees?: number } = {}) {
   const G = new THREE.Group();
   G.add(terrain());
   // runway, taxiway, apron
-  const rw = new THREE.Mesh(new THREE.PlaneGeometry(380, 26), new THREE.MeshStandardMaterial({ map: runwayTex(380), roughness: 0.9 }));
+  const rw = new THREE.Mesh(new THREE.PlaneGeometry(380, 26), new THREE.MeshStandardMaterial({ map: runwayTex(380), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   rw.rotation.x = -Math.PI / 2; rw.position.set(-10, 0.05, 0); rw.receiveShadow = true; G.add(rw);
-  const ap = new THREE.Mesh(new THREE.PlaneGeometry(200, 62), new THREE.MeshStandardMaterial({ map: concrete(), roughness: 0.9 }));
+  const ap = new THREE.Mesh(new THREE.PlaneGeometry(200, 62), new THREE.MeshStandardMaterial({ map: concrete(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
   ap.rotation.x = -Math.PI / 2; ap.position.set(-20, 0.04, -46); ap.receiveShadow = true; G.add(ap);
-  const tw = new THREE.Mesh(new THREE.PlaneGeometry(14, 16), new THREE.MeshStandardMaterial({ map: asphalt(), roughness: 0.9 }));
+  const tw = new THREE.Mesh(new THREE.PlaneGeometry(14, 16), new THREE.MeshStandardMaterial({ map: asphalt(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -7 }));
   tw.rotation.x = -Math.PI / 2; tw.position.set(30, 0.045, -18); G.add(tw);
   // apron yellow guide line
   const yl = new THREE.Mesh(new THREE.PlaneGeometry(180, 0.5), new THREE.MeshBasicMaterial({ color: "#f2c230" })); yl.rotation.x = -Math.PI / 2; yl.position.set(-20, 0.06, -30); G.add(yl);
@@ -813,14 +828,12 @@ export function world(o: { trees?: number } = {}) {
   for (let i = 0; i < 9; i++) clouds.push(cloud(G, -700 + i * 170 + r() * 60, 120 + r() * 60, 700 + r() * 500, 70 + r() * 40, 100 + i));
   for (let i = 0; i < 7; i++) clouds.push(cloud(G, -700 + i * 200 + r() * 60, 130 + r() * 60, -900 - r() * 400, 70 + r() * 40, 200 + i));
   G.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) m.receiveShadow = true; });
-  // airfield props: windsock, fuel truck, cones, crates, a boarding ladder, a tow tractor
+  // airfield props: windsock, fuel truck, cones, crates, a tow tractor
   const socks: THREE.Mesh[] = []; const sock = new THREE.Group(); sock.position.set(60, 0, 26); G.add(sock); cyl(sock, 0.08, 0.1, 6, flat("#e8e8e8", 0.4), 0, 0, 0, 8);
   for (let k = 0; k < 5; k++) { const c = mesh(new THREE.CylinderGeometry(0.5 - k * 0.07, 0.43 - k * 0.07, 0.7, 14, 1, true), flat(k % 2 ? "#ffffff" : "#ff6a1a", 0.6)); c.rotation.z = Math.PI / 2 + 0.25; c.position.set(0.4 + k * 0.68, 5.7 - k * 0.17, 0); sock.add(c); socks.push(c); }
   fuelTruck(G, 18, -40, 0.5);
   for (const [cx, cz] of [[-48, -30], [-45, -30], [-42, -30], [10, -28], [13, -28], [-80, -34]]) { const cone = mesh(new THREE.ConeGeometry(0.28, 0.75, 14), flat("#ff6a1a", 0.5)); cone.position.set(cx, 0.375, cz); G.add(cone); box(G, 0.55, 0.06, 0.55, flat("#ff6a1a", 0.5), cx, 0, cz); }
   for (const [cx, cz, k] of [[-58, -70, 3], [-55, -72, 2], [24, -66, 4]]) for (let j = 0; j < k; j++) box(G, 1.2, 1.0, 1.2, flat(j % 2 ? "#6a8a4a" : "#7a9a54", 0.7), cx + (j % 2) * 1.3, Math.floor(j / 2) * 1.0, cz, 0.06);
-  const lad = new THREE.Group(); lad.position.set(-12, 0, -58); G.add(lad); const ly = flat("#f2c230", 0.4);
-  for (const s2 of [-0.5, 0.5]) { const rail = box(lad, 0.1, 3.2, 0.1, ly, 0, 0, s2); rail.rotation.z = -0.5; } for (let k = 0; k < 6; k++) box(lad, 0.12, 0.06, 1.0, ly, 0.75 - k * 0.27, k * 0.48, 0);
   tug(G, -48, -40, -0.3);
   // runway edge lights, green threshold lights, red end lights, an approach light bar, PAPI lights and taxi signs
   const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 0.45, 6), flat("#f2f2f2", 0.5), 200), lens = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 260);
@@ -940,8 +953,8 @@ export function decal(G: THREE.Object3D, draw: (g: CanvasRenderingContext2D) => 
  *  top: drips run down both sides). uK (0..1) reveals it outward from the hit with a wobbly front. */
 function splatSkin(G: THREE.Object3D, x: number, len: number, ang: number, span: number, seed: number, dn: number) {
   const W = 1024, Hh = 640, a0 = ang - span / 2, a1 = ang + span / 2;
-  const t = canvasTex(W, Hh, (g) => { goo(g, W * 0.5, Hh * 0.5, Hh * 0.24, seed, 0, 0);
-    const r = rng(seed + 7); for (let i = 0; i < 6; i++) { const sd = dn === 0 ? (i % 2 ? 1 : -1) : 1; goo(g, W * (0.3 + r() * 0.4), Hh * 0.5 + sd * Hh * (0.12 + r() * 0.08), Hh * (0.05 + r() * 0.05), seed * 10 + i, sd, 2); } });
+  const t = canvasTex(W, Hh, (g) => { goo(g, W * 0.5, Hh * 0.5, Hh * 0.3, seed, 0, 0);
+    const r = rng(seed + 7); for (let i = 0; i < 6; i++) { const sd = dn === 0 ? (i % 2 ? 1 : -1) : 1; goo(g, W * (0.3 + r() * 0.4), Hh * 0.5 + sd * Hh * (0.12 + r() * 0.08), Hh * (0.07 + r() * 0.06), seed * 10 + i, sd, 2); } });
   t.anisotropy = 8;
   const NX = 40, NA = 40, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= NX; i++) { const xx = x - len / 2 + (len * i) / NX, rr = rad(xx) + 0.024;
@@ -965,7 +978,7 @@ function skinTex(base: string, belly: string, line: string, seed: number) {
     gr.addColorStop(0, belly); gr.addColorStop(0.42, belly); gr.addColorStop(0.58, base); gr.addColorStop(1, base);
     g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
     // soft mottling
-    const r = rng(seed); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},0.035)`; g.beginPath(); g.ellipse(r() * W, r() * Hh, 6 + r() * 30, 3 + r() * 12, r() * 3, 0, 7); g.fill(); }
+    const r = rng(seed); if (seed !== 3) for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},0.035)`; g.beginPath(); g.ellipse(r() * W, r() * Hh, 6 + r() * 30, 3 + r() * 12, r() * 3, 0, 7); g.fill(); }
     // soot towards the nozzle
     const sg = g.createLinearGradient(0, 0, 140, 0); sg.addColorStop(0, "rgba(20,18,22,0.55)"); sg.addColorStop(1, "rgba(20,18,22,0)"); g.fillStyle = sg; g.fillRect(0, 0, 140, Hh);
     // panel lines across and along the body, with rivet dots
@@ -980,9 +993,10 @@ function skinTex(base: string, belly: string, line: string, seed: number) {
   t.anisotropy = 8; return t;
 }
 const wingTex = (base: string, line: string) => { const t = canvasTex(256, 256, (g) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = line; g.lineWidth = 2; for (let x = 0; x <= 256; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } for (let y = 0; y <= 256; y += 96) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
-  g.fillStyle = line; for (let x = 0; x <= 256; x += 64) for (let y = 4; y < 256; y += 12) { g.beginPath(); g.arc(x + 4, y, 1.1, 0, 7); g.fill(); } });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); return t; };
+  const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, "rgba(255,255,255,0.10)"); gr.addColorStop(1, "rgba(0,0,0,0.08)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.globalAlpha = 0.45; g.strokeStyle = line; g.lineWidth = 1.4; for (const x of [0, 128]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } g.beginPath(); g.moveTo(0, 0); g.lineTo(256, 0); g.stroke();
+  g.fillStyle = line; for (const x of [0, 128]) for (let y = 6; y < 256; y += 16) { g.beginPath(); g.arc(x + 4, y, 0.9, 0, 7); g.fill(); } g.strokeRect(60, 150, 36, 22); g.globalAlpha = 1; });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.16, 0.16); return t; };
 
 /** canopy shine: white streaks only (the tint, the darker foot and the outline are done in the glass shader).
  *  x = across the bubble (0 = left foot, 0.5 = the crest, 1 = right foot), y = along it (top = the windscreen tip, bottom = the
@@ -1061,9 +1075,9 @@ export function jet(kind: "gold" | "dipper"): Jet {
   const G = new THREE.Group() as Jet;
   const gold = kind === "gold";
   const skin = gold ? skinTex("#f6c63c", "#f8d466", "rgba(150,96,10,0.55)", 3) : skinTex("#6f819b", "#b9c4d2", "rgba(28,34,48,0.5)", 8);
-  const body = gold ? new THREE.MeshStandardMaterial({ map: skin, roughness: 0.22, metalness: 0.75, emissive: new THREE.Color("#5a3600"), emissiveIntensity: 0.22, envMapIntensity: 1.6 })
+  const body = gold ? new THREE.MeshStandardMaterial({ map: skin, roughness: 0.16, metalness: 0.85, emissive: new THREE.Color("#6a4200"), emissiveIntensity: 0.3, envMapIntensity: 2.4 })
     : new THREE.MeshStandardMaterial({ map: skin, roughness: 0.55, metalness: 0.2 });
-  const wm = gold ? new THREE.MeshStandardMaterial({ map: wingTex("#f6c63c", "rgba(150,96,10,0.55)"), roughness: 0.24, metalness: 0.75, emissive: new THREE.Color("#5a3600"), emissiveIntensity: 0.22, envMapIntensity: 1.6 })
+  const wm = gold ? new THREE.MeshStandardMaterial({ map: wingTex("#f8cc44", "rgba(150,96,10,0.55)"), roughness: 0.16, metalness: 0.85, emissive: new THREE.Color("#6a4200"), emissiveIntensity: 0.3, envMapIntensity: 2.4 })
     : new THREE.MeshStandardMaterial({ map: wingTex("#6f819b", "rgba(28,34,48,0.5)"), roughness: 0.55, metalness: 0.2 });
   const dark = flat(gold ? "#8a6414" : "#3e4a5c", 0.5), steel = flat("#9aa2ae", 0.35), black = flat("#1c1c22", 0.5);
   // fuselage: the profile resampled evenly so the skin's v runs straight along the body
@@ -1087,10 +1101,14 @@ export function jet(kind: "gold" | "dipper"): Jet {
   wing([[-4.9, 0.5], [-6.9, 0.5], [-7.4, 2.7], [-6.5, 2.75]], 0.1, wm, 0.02);
   const fin = new THREE.ExtrudeGeometry(wingShape([[-3.9, 0.55], [-6.9, 0.55], [-7.6, 3.6], [-6.5, 3.65]]), { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 }); fin.translate(0, 0, -0.06); G.add(mesh(fin, wm));
   const rud = box(G, 0.04, 2.6, 0.14, dark, -7.0, 1.0, 0); rud.rotation.z = -0.2;
-  for (const sgn of [1, -1]) { const rail = cyl(G, 0.07, 0.07, 2.2, steel, 0, 0, 0, 8); rail.rotation.z = Math.PI / 2; rail.position.set(-3.6, -0.1, sgn * 5.72);
-    const aam = cyl(G, 0.09, 0.09, 2.6, flat("#f2f2f2", 0.4), 0, 0, 0, 10); aam.rotation.z = Math.PI / 2; aam.position.set(-3.3, -0.24, sgn * 5.72);
-    const tip = mesh(new THREE.ConeGeometry(0.09, 0.4, 10), flat(gold ? "#1d2a52" : "#d23a2e", 0.4)); tip.rotation.z = -Math.PI / 2; tip.position.set(-1.8, -0.24, sgn * 5.72); G.add(tip);
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: sgn > 0 ? "#3aff6a" : "#ff3a3a" })); nav.position.set(-3.5, -0.02, sgn * 5.85); G.add(nav); }
+  // wingtip: a slim practice missile on a pylon under the tip (body, ogive nose, four fins), a nav lens on the tip itself
+  for (const sgn of [1, -1]) { const wt = flat("#f2f2f2", 0.4);
+    const aam = mesh(new THREE.LatheGeometry([[0.001, -1.3], [0.085, -1.28], [0.09, 0.9], [0.07, 1.12], [0.035, 1.26], [0.001, 1.32]].map(([r, y]) => new THREE.Vector2(r, y)), 16), wt);
+    aam.rotation.z = -Math.PI / 2; aam.position.set(-3.3, -0.33, sgn * 5.5); G.add(aam);
+    box(G, 1.4, 0.16, 0.05, steel, -3.3, -0.2, sgn * 5.5, 0.02);
+    const band = mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.12, 16, 1, true), flat(gold ? "#1d2a52" : "#d23a2e", 0.4)); band.rotation.z = Math.PI / 2; band.position.set(-2.4, -0.33, sgn * 5.5); G.add(band);
+    for (const a of [0.785, 2.356, 3.927, 5.498]) { const fn = box(G, 0.3, 0.012, 0.16, wt, -4.45, -0.33 + Math.sin(a) * 0.13, sgn * 5.5 + Math.cos(a) * 0.13, 0.005); fn.rotation.x = -a; }
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8, 0, Math.PI), new THREE.MeshBasicMaterial({ color: sgn > 0 ? "#3aff6a" : "#ff3a3a" })); nav.position.set(-3.0, -0.05, sgn * 5.66); nav.rotation.y = sgn > 0 ? 0 : Math.PI; G.add(nav); }
   // nozzle with petals, and the afterburner glow (scaled in flight by jet.burn)
   const noz = mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.9, 20, 1, true), flat("#3a3a42", 0.3)); noz.rotation.z = Math.PI / 2; noz.position.x = -7.25; G.add(noz);
   const inner = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ color: "#ff9a3a" })); inner.rotation.y = -Math.PI / 2; inner.position.x = -7.1; G.add(inner);
@@ -1111,21 +1129,25 @@ export function jet(kind: "gold" | "dipper"): Jet {
     // the name, big: a red band with white letters on both sides, and again on top of each wing for the high shots
     const stk = [NAME_A, Math.PI - NAME_A].map((a) => decal(G, (g) => g.drawImage(dipperTex().image as HTMLCanvasElement, 0, 0), 4.4, 2.3, a, 0.78));
     G.slap = (k) => { for (const m of stk) { m.visible = k >= 0; const s = k < 0.1 ? 1.22 - 0.27 * (k / 0.1) : k < 0.2 ? 0.95 + 0.05 * ((k - 0.1) / 0.1) : 1; m.scale.setScalar(s); } };
-    for (const sg of [1, -1]) { const wg = new THREE.PlaneGeometry(2.5, 0.64); wg.rotateX(-Math.PI / 2); wg.rotateY(-Math.PI / 2);
-      const wn = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: dipperTex(), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
-      wn.position.set(-1.25, 0.035, sg * 2.65); G.add(wn); }
     for (const a of [0, Math.PI]) decal(G, (g) => g.drawImage(roundel().image as HTMLCanvasElement, 0, 0), -3.6, 1.1, a, 1.3, 128, 128);
     const stripe = mesh(new THREE.CylinderGeometry(rad(-5.35) + 0.012, rad(-5.85) + 0.012, 0.5, 36, 1, true), flat("#d23a2e", 0.5)); stripe.rotation.z = -Math.PI / 2; stripe.position.x = -5.6; G.add(stripe);
   }
   // landing gear (parked jets): nose wheel and two main wheels, fuselage bottom ~1.25 m up
   const gear = new THREE.Group(); G.add(gear); G.gear = gear; gear.visible = false;
   const tyre = flat("#26262c", 0.6), strut = flat("#c8ccd4", 0.4);
-  for (const [x, z] of [[4.2, 0], [-1.6, 1.3], [-1.6, -1.3]]) {
-    cyl(gear, 0.07, 0.07, 1.3, strut, x, -1.95, z, 8);
-    const w = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16), tyre); w.rotation.x = Math.PI / 2; w.position.set(x, -1.62, z); gear.add(w);
+  const chrome = flat("#e8ecf2", 0.15), hubM = flat("#b8bec8", 0.35);
+  for (const [x, z, s] of [[4.2, 0, 0.8], [-1.6, 1.3, 1], [-1.6, -1.3, 1]]) {
+    const top = z === 0 ? -0.6 : -0.16, bot = -1.25;   // the strut reaches up into the belly or the wing, never hangs in air
+    cyl(gear, 0.085, 0.085, top - bot, strut, x, (top + bot) / 2, z, 10); cyl(gear, 0.055, 0.055, 0.55, chrome, x, -1.45, z, 10);
+    const lk = box(gear, 0.05, 0.42, 0.05, strut, x + 0.12, -1.3, z, 0.01); lk.rotation.z = 0.35;
+    box(gear, 0.6, 0.05, 0.05, strut, x - 0.2, -0.95, z, 0.01).rotation.z = 0.7;
+    const r = 0.36 * s, tyreG = new THREE.LatheGeometry([[r * 0.55, -0.13], [r * 0.85, -0.135], [r * 0.98, -0.1], [r, 0], [r * 0.98, 0.1], [r * 0.85, 0.135], [r * 0.55, 0.13]].map(([a, b]) => new THREE.Vector2(a, b * s)), 24);
+    for (const sd of z === 0 ? [0.15, -0.15] : [0]) { const w = mesh(tyreG, tyre); w.rotation.x = Math.PI / 2; w.position.set(x, -1.98 + r, z + sd); gear.add(w);
+      const hb = mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.56, 0.24 * s, 16), hubM); hb.rotation.x = Math.PI / 2; hb.position.set(x, -1.98 + r, z + sd); gear.add(hb); }
+    if (z === 0) box(gear, 0.06, 0.06, 0.34, strut, x, -1.98 + r, 0, 0.01);
   }
   // paint hits: wet goo splats wrapped on the skin (nose top, both cheeks, wing root); k = (t - hit) / 0.35 spreads them
-  const gooP = [splatSkin(G, 5.45, 2.1, Math.PI / 2, Math.PI - 0.5, 3, 0), splatSkin(G, 3.0, 1.6, 0.42, 0.75, 4, 1), splatSkin(G, 3.2, 1.4, Math.PI - 0.42, 0.75, 6, -1)];
+  const gooP = [splatSkin(G, 5.4, 2.6, Math.PI / 2, Math.PI - 0.4, 3, 0), splatSkin(G, 3.0, 2.3, 0.4, 1.0, 4, 1), splatSkin(G, 3.2, 2.1, Math.PI - 0.4, 1.0, 6, -1)];
   G.splat = (k) => { const K = k <= 0 ? -1 : k < 1 ? 0.6 * (1 - (1 - k) * (1 - k)) : 0.6 + 0.4 * Math.min(1, (k - 1) / 2.6); for (const m of gooP) { m.visible = K > 0; (m.userData.u as { value: number }).value = K; } };
   G.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return G;
