@@ -91,6 +91,7 @@ V0, n2 = 16.62, round(2.9 * FPS)
 c2 = [card("shogun", (0, 0.36, -12.0), n2 + TAIL, step((0, ""), (1.55, "m_smirk")), step((0, 0), (1.7, -1), (2.4, 1)), talk=[(0.15, 1.45)], vt0=V0, seed=3),
       card("guard", (-0.95, 0, -8.3), n2 + TAIL, step((0, ""), (1.7, "m_happy")), step((0, 0), (0.35, 1)), seed=4),
       card("guard2", (1.0, 0, -8.5), n2 + TAIL, step((0, ""), (1.8, "m_happy")), step((0, 0), (0.5, -1)), seed=5)]
+for c in c2: c["f0"] = n1   # the renderer's clock is the film's, so cards start at the shot's first frame
 json.dump(dict(cards=c2), open(KIT + "cards/anim_p2.json", "w"))
 shots.append(dict(i=1, scene="hall|anim=p2", f0=n1, f1=n1 + n2, tail=TAIL, c0=[0.5, 1.35, -2.6, 0, 1.55, -10.5, 44], c1=[0.15, 1.4, -4.0, 0, 1.6, -10.5, 44], ease="io"))
 # 3 · the hall at 3 AM: eight officials, guards and servants doze on their feet (heavy lids, eyes shutting, a jolt
@@ -116,6 +117,7 @@ for j, (cid, x, z, fall) in enumerate(sleepers):
     c3.append(card(cid, (x, 0, z), n3, fc, step((0, 0)), seed=20 + j, fall=fall, droop=inward(x)))
 c3 += [card("ninja", (0.3, 0, -2.0), n3, step((0, "m_smirk"), (4.6, "m_happy")), step((0, 0), (1.0, 1), (1.9, -1), (3.4, 0)), seed=30, path=[(0, 0.3, -2.0), (5.4, 0.32, -8.6)], hops=[(3.08, 0.5)]),
        card("ninja2", (-0.3, 0, -1.3), n3, step((0, ""), (1.75, "m_shock"), (2.3, ""), (4.7, "m_happy")), step((0, 0), (1.7, -1), (2.6, 0)), seed=31, path=[(0, -0.3, -1.3), (5.4, -0.34, -8.2)], hops=[(3.35, 0.5)])]
+for c in c3: c["f0"] = F3
 json.dump(dict(cards=c3), open(KIT + "cards/anim_p3.json", "w"))
 shots.append(dict(i=2, scene="hall|night=1|loot=1|mess=1|anim=p3", f0=F3, f1=F3 + n3, tail=0, c0=[0.0, 1.8, -12.55, 0, 0.7, -4.0, 55], c1=[-0.2, 1.68, -12.4, 0, 0.66, -4.0, 55], ease="io"))
 json.dump(shots, open(KIT + "pv_shots.json", "w")); print("frames", n1, n2, n3)
