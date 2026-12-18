@@ -21,6 +21,8 @@ const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|
 const num = (o: Opt, k: string, d: number) => (o[k] !== undefined ? +o[k] : d);
 
 type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[] };
+/** a picture of the 3D world (rendered from the field scene) for a room's window; the painted view if it is missing */
+const outsideView = (u: string) => new THREE.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => undefined);
 async function animCards(ctx: Ctx, i: string) {
   const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
   for (const c of spec.cards) {
@@ -227,7 +229,7 @@ async function build(name: string, ctx: Ctx) {
     }
   } else if (base === "radar") {
     if (o.anim) await animCards(ctx, o.anim);
-    const R = radarRoom(); ctx.R.add(R.G); ctx.ink(R.G);
+    const R = radarRoom(await outsideView("views/radar.jpg")); ctx.R.add(R.G); ctx.ink(R.G);
     ctx.noRiver(); const L = ctx.river.light;
     L.move(new THREE.Vector3(0.3, 0.85, 0.45).normalize()); L.sun.intensity = 1.6; L.sun.color.set("#fff0d8"); L.sky.color.set("#f0ece4"); L.sky.groundColor.set("#6a6058"); L.sky.intensity = 1.5;
     const glow = new THREE.PointLight("#7dffb0", 1.6, 3, 1.8); glow.position.set(0, 1.8, -1.9); ctx.R.add(glow);
@@ -238,7 +240,7 @@ async function build(name: string, ctx: Ctx) {
       R.drawScope(t, blips); glow.intensity = 1.6 + (o.scope === "blip" ? 0.8 * Math.sin(t * 9) : 0); });
   } else if (base === "war") {
     if (o.anim) await animCards(ctx, o.anim);
-    const W = warRoom(); ctx.R.add(W.G); ctx.ink(W.G, { width: 0.012, min: 1.6, max: 4 });
+    const W = warRoom(await outsideView("views/war.jpg")); ctx.R.add(W.G); ctx.ink(W.G, { width: 0.012, min: 1.6, max: 4 });
     ctx.noRiver(); const L = ctx.river.light;
     L.move(new THREE.Vector3(0.35, 0.8, -0.5).normalize()); L.sun.intensity = 2.2; L.sun.color.set("#ffe6c0"); L.sky.color.set("#d8dcf0"); L.sky.groundColor.set("#8a6040"); L.sky.intensity = 1.6;
     const lampL = new THREE.PointLight("#ffd9a0", 11, 11, 1.3); lampL.position.set(0, 3.4, 0.5); ctx.R.add(lampL);

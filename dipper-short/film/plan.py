@@ -25,7 +25,7 @@ def H(x, z):
     return out * (roll * (1 - 0.7 * near) + row * near + 4)
 ENEMY = (1540, COURSE_Z - 20)
 EB = H(*ENEMY) - 0.5                       # enemy radar tower foot; dish top ~ +20
-MODEL_C, TABLE_Y = (799, COURSE_Z), 0.82
+MODEL_C, TABLE_Y = (890, COURSE_Z), 0.82
 def model_pt(x, y, z): return ((x - MODEL_C[0]) / 260, TABLE_Y + 0.004 + y / 260, (z - MODEL_C[1]) / 260)
 TW = model_pt(ENEMY[0], 0, ENEMY[1])      # the little radar on the war-room map (flat map, 1:260)
 
