@@ -152,7 +152,7 @@ MOON = "moon=-12:44"
 n = N(0); shot(0, f"castle|night=1|{MOON}", [
     card("ninja", n, (-0.55, RIDGE, -0.6), step((0, ""), (2.75, "m_smirk")), step((0, 0), (1.2, 1), (2.2, 0)), seed=1, res=0.6, act=keys((0, P("ninja", a0="hip", a1="rest", bob=10)), (1.1, P("ninja", a0="hip", a1="rest", bob=10)), (1.3, P("ninja", a0="hip", a1="point", bob=6, lean=-4), "back"), (2.3, P("ninja", a0="hip", a1="point", bob=6, lean=-4)), (2.6, P("ninja", a0="hip", a1="hip", bob=8, head=(6, 0, 0)), "back"))),
     card("ninja2", n, (0.55, RIDGE, -0.6), step((0, ""), (2.9, "m_happy")), step((0, 0), (1.3, -1), (2.5, 0)), hops=[(3.1, 0.2)], seed=2, res=0.6, act=keys((0, P("ninja2", **dict(SNEAK, bob=30))), (1.2, P("ninja2", **dict(SNEAK, bob=30))), (1.45, P("ninja2", **dict(SNEAK, bob=30), head=(0, 0, 10)), "snap"), (1.6, P("ninja2", **dict(SNEAK, bob=30))), (1.75, P("ninja2", **dict(SNEAK, bob=30), head=(0, 0, 10)), "snap"), (1.9, P("ninja2", **dict(SNEAK, bob=30))), (3.0, P("ninja2", a0="hip", a1="sneak", bob=32)), (3.12, P("ninja2", a0="up", a1="up", bob=-6), "snap"), (3.5, P("ninja2", a0="wave", a1="rest"), "back")))],
-    [0.6, 2.6, 14.5, 0, 4.2, -0.6, 44], [0.3, 8.6, 5.6, 0, 9.15, -0.6, 42])
+    [0.5, 6.9, 9.6, 0, 8.7, -0.6, 44], [0.3, 8.6, 5.6, 0, 9.15, -0.6, 42])
 
 # 1 · 3.92-6.62 "You see, the shogun had the toughest guards in the country."  The hall by day: push past three stern guards
 #     to the shogun fanning himself on his seat.
@@ -212,9 +212,9 @@ def jail_ninja(t):
 def jail_guard(t):
     return P("guard2", a0=((66, -6), (98 + 14 * math.sin(t * 17), -64)), spear=-6, lean=4 - 3 * abs(math.sin(t * 9)), head=(-10, 0, -5 + 4 * abs(math.sin(t * 18))))   # laughs and wags a finger at him
 n = N(6); shot(6, "prison", [
-    card("ninja2", n, (0.25, 0, -2.4), step((0, "talk2"), (0.5, "m_angry")), step((0, 0), (0.55, 1)), seed=61, res=0.8, act=jail_ninja),
-    card("guard2", n, (-0.5, 0, -0.5), step((0, "m_smirk"), (0.25, "m_happy")), step((0, 1)), seed=62, res=0.8, act=jail_guard)],
-    [0.1, 1.35, 2.6, 0, 1.25, -2.0, 44], [0.0, 1.35, 2.1, 0, 1.25, -2.0, 42])
+    card("ninja2", n, (0.68, 0, -1.72), step((0, "talk2"), (0.5, "m_angry")), step((0, 0), (0.55, 1)), seed=61, res=0.8, act=jail_ninja),
+    card("guard2", n, (-0.22, 0, -0.95), step((0, "m_smirk"), (0.25, "m_happy")), step((0, 1)), seed=62, res=0.8, act=jail_guard)],
+    [0.28, 1.55, 1.65, 0.3, 1.12, -1.6, 40], [0.32, 1.52, 1.2, 0.34, 1.12, -1.6, 40])
 
 # 7 · 15.6-18.12 "The shogun laughed. 'Nobody gets past my men.'"  He throws his head back laughing, then says his line,
 #     fan pointing (lip sync from the voice).

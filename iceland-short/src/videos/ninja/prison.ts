@@ -35,7 +35,7 @@ export function prison() {
   // the lattice: square timbers and rails, a door with iron straps and a big lock
   const doorX = -0.62, dw = 1.0;
   for (let x = -PW + 0.07; x <= PW; x += 0.44) { if (Math.abs(x - doorX) < dw / 2 + 0.1) continue; box(ink, 0.11, PH - 0.22, 0.13, timber, x, 0, CELL); }
-  for (const y of [0.06, 1.2, PH - 0.42]) box(ink, 2 * PW, 0.16, 0.17, rail, 0, y, CELL);
+  for (const y of [0.06, 0.62, PH - 0.42]) box(ink, 2 * PW, 0.16, 0.17, rail, 0, y, CELL);   // the middle rail sits low so faces behind the bars show
   for (const s of [-1, 1]) box(ink, 0.2, PH - 0.22, 0.2, rail, doorX + s * (dw / 2 + 0.06), 0, CELL + 0.01);
   const door = new THREE.Group(); door.position.set(doorX, 0, CELL + 0.09); ink.add(door);
   for (let k = 0; k < 4; k++) box(door, 0.12, 2.1, 0.1, timber, -dw / 2 + 0.14 + k * 0.27, 0.1, 0);
