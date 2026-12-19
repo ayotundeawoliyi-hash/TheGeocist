@@ -9,6 +9,22 @@ import * as P from "./paint";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 const V = (x: number, y: number) => new THREE.Vector2(x, y);
+// photo-scanned PBR sets (Poly Haven, CC0) served at tex/ph/<name>_<map>.jpg; stills wait on objectsReady()
+const PH_WAIT: Promise<unknown>[] = [];
+export const objectsReady = () => Promise.all(PH_WAIT);
+const PH_IMG = new Map<string, Promise<unknown>>();
+function phTex(file: string, srgb: boolean) {
+  let p = PH_IMG.get(file);
+  if (!p) { p = new THREE.ImageLoader().loadAsync("tex/ph/" + file); PH_IMG.set(file, p); }
+  const c = new THREE.Texture(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.anisotropy = 8; if (srgb) c.colorSpace = THREE.SRGBColorSpace;
+  PH_WAIT.push(p.then((img) => { c.image = img; c.needsUpdate = true; }).catch(() => {})); return c;
+}
+/** a real-texture material: albedo, normal and roughness maps from one scanned set, repeated (u, v), optionally tinted */
+export function phMat(name: string, u: number, v: number, o: { color?: THREE.ColorRepresentation; normal?: number; side?: THREE.Side; rot?: boolean } = {}) {
+  const maps = [phTex(name + "_Diffuse.jpg", true), phTex(name + "_nor_gl.jpg", false), phTex(name + "_Rough.jpg", false)];
+  for (const m of maps) { m.repeat.set(u, v); if (o.rot) { m.rotation = Math.PI / 2; } }
+  return new THREE.MeshStandardMaterial({ map: maps[0], normalMap: maps[1], roughnessMap: maps[2], roughness: 1, normalScale: new THREE.Vector2(o.normal ?? 1.2, o.normal ?? 1.2), color: o.color ?? "#ffffff", side: o.side ?? THREE.FrontSide });
+}
 let STONE: THREE.MeshStandardMaterial | null = null, ROPE: THREE.MeshStandardMaterial | null = null;
 /** weathered granite: grey speckle, darker rain streaks, lichen and moss blotches */
 export function stoneMat() {
@@ -142,95 +158,97 @@ export function taiko(G: THREE.Object3D, x: number, z: number, ry: number) {
   return g;
 }
 
-/** a Japanese well (ido): a round wall of fitted river stones in mortar, a flat stone rim, a slim notched wooden frame
- *  (igeta) on top, a round plank lid slid half off, two posts with a shingle roof, a pulley wheel, a rope down to a
- *  hanging bucket, a second bucket and a bamboo ladle on the frame, stepping stones and moss round the foot */
+/** a Japanese well (ido), built from photo-scanned stone and wood: a round wall of fitted stones, a ring of cut granite
+ *  rim stones, a deep dark shaft down to still water that softly mirrors the sky and roof, a cedar igeta frame, two
+ *  weathered posts with a board roof, a pulley, a rope slanting to a bucket resting on the frame, a second bucket, a
+ *  ladle and stepping stones */
 export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g); const r = rng(41);
-  const wallT = P.paint("wellStones", 1024, 256, (c, w, h, rr) => { c.fillStyle = "#5c574e"; c.fillRect(0, 0, w, h);
-    for (let y = 6; y < h; ) { const bh = 44 + rr() * 22; for (let x2 = -rr() * 60; x2 < w; ) { const bw = 60 + rr() * 70, v = 0.8 + rr() * 0.3, warm = rr();
-        const cx = x2 + bw / 2, cy = y + bh / 2, gr = c.createRadialGradient(cx - bw * 0.15, cy - bh * 0.25, 4, cx, cy, bw * 0.6);
-        gr.addColorStop(0, `rgb(${Math.round((138 + 14 * warm) * v)},${Math.round((132 + 6 * warm) * v)},${Math.round(118 * v)})`); gr.addColorStop(1, `rgb(${Math.round(92 * v)},${Math.round(88 * v)},${Math.round(80 * v)})`);
-        c.fillStyle = gr; c.beginPath(); c.ellipse(cx, cy, bw / 2 - 3, bh / 2 - 3, (rr() - 0.5) * 0.2, 0, 7); c.fill();
-        if (rr() < 0.35) { c.fillStyle = `rgba(80,110,50,${0.3 + rr() * 0.3})`; c.beginPath(); c.ellipse(cx + (rr() - 0.5) * bw * 0.4, cy + bh * 0.25, bw * 0.25, bh * 0.15, 0, 0, 7); c.fill(); }
-        x2 += bw; } y += bh; }
-    const dg = c.createLinearGradient(0, 0, 0, h); dg.addColorStop(0, "rgba(0,0,0,0)"); dg.addColorStop(1, "rgba(30,40,20,0.35)"); c.fillStyle = dg; c.fillRect(0, 0, w, h); }, 22);
-  wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(2, 1);
-  const wm = new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95 });
-  const outer = mesh(new THREE.CylinderGeometry(0.66, 0.7, 0.72, 40, 1, true), wm); outer.position.y = 0.36; g.add(outer);
-  const inner = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.72, 40, 1, true), new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95, side: THREE.BackSide, color: "#6a6a66" })); inner.position.y = 0.36; g.add(inner);
-  // the rim: flat cut stones round the top
-  const S = stoneMat();
-  const prof = [V(0.5, 0), V(0.74, 0), V(0.75, 0.05), V(0.73, 0.09), V(0.51, 0.09), V(0.49, 0.05), V(0.5, 0)];   // a ring of cut stones: open in the middle
-  for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, seg = mesh(new THREE.LatheGeometry(prof, 6, a0 + 0.015, Math.PI * 2 / 10 - 0.03), S); seg.position.y = 0.72; g.add(seg); }
-  // looking in: the shaft darkens with depth down to black water with a sky glint
-  const shaftT = P.paint("wellShaft", 64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.92)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, 25);
-  const shade = mesh(new THREE.CylinderGeometry(0.495, 0.495, 0.25, 32, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, opacity: 0.6, side: THREE.BackSide, depthWrite: false }), false); shade.position.y = 0.675; shade.userData.noPaint = true; g.add(shade);
-  const hole = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32), new THREE.MeshStandardMaterial({ color: "#0d1418", roughness: 0.9 })); hole.position.y = 0.77; g.add(hole);
-  // the water: a real mirror surface (it reflects the rim, roof, rope and sky above) broken by slow ripples spreading
-  // from a drip, deep green-teal where it shows through, darker in the shadow of the shaft walls; a leaf floating on it
+  const RIM_Y = 0.72, WATER_Y = 0.3;
+  // the wall: real fitted stones outside, the same stones (darker, damp) lining the shaft and going on below the water
+  const wallOut = phMat("japanese_stone_wall", 3, 0.58, { normal: 1.6, color: "#d8d6cc" });
+  const outer = mesh(new THREE.CylinderGeometry(0.66, 0.7, RIM_Y, 48, 1, true), wallOut); outer.position.y = RIM_Y / 2; g.add(outer);
+  const shaftH = RIM_Y + 0.8;
+  const inner = mesh(new THREE.CylinderGeometry(0.5, 0.5, shaftH, 48, 1, true), phMat("japanese_stone_wall", 1.7, 0.9, { side: THREE.BackSide, color: "#7c7e74", normal: 1.6 })); inner.position.y = RIM_Y - shaftH / 2; g.add(inner);
+  // the shaft gets darker with depth, with a wet dark band just above the water line
+  const shaftT = P.paint("wellShaft2", 64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.35, "rgba(4,8,6,0.35)"); gr.addColorStop(0.86, "rgba(4,8,6,0.72)"); gr.addColorStop(0.9, "rgba(2,5,4,0.9)"); gr.addColorStop(1, "rgba(0,0,0,0.95)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, 25);
+  const shadeH = RIM_Y + 0.09 - WATER_Y;
+  const shade = mesh(new THREE.CylinderGeometry(0.497, 0.497, shadeH, 40, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false }), false);
+  shade.position.y = WATER_Y + shadeH / 2; shade.userData.noPaint = true; g.add(shade);
+  // the rim: ten cut granite stones with thin joints, open in the middle
+  const RIM = phMat("granite_wall", 0.35, 0.22, { color: "#c8c6bc", normal: 1.4 });
+  const prof = [V(0.5, 0), V(0.74, 0), V(0.755, 0.035), V(0.75, 0.075), V(0.735, 0.09), V(0.515, 0.09), V(0.5, 0.075), V(0.495, 0.035), V(0.5, 0)];
+  for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, seg = mesh(new THREE.LatheGeometry(prof, 8, a0 + 0.012, Math.PI * 2 / 10 - 0.024), RIM); seg.position.y = RIM_Y + (r() - 0.5) * 0.008; g.add(seg); }
+  // the water: still and dark; it mirrors the bright sky and the roof only softly (blurred, greyed, strongest where you
+  // look across it), deep green-black where it shows through, darker against the walls; a slow drip ring and two leaves
   const WATER_SHADER = {
     name: "WellWater",
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uT: { value: 0 }, uDeep: { value: new THREE.Color(night ? "#04121a" : "#0d2a2c") } },
-    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP;
-      void main() { vP = position.xy; vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uT; uniform vec3 uDeep; varying vec4 vUv; varying vec2 vP;
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uT: { value: 0 }, uDeep: { value: new THREE.Color(night ? "#02080a" : "#0a1511") } },
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP; varying vec3 vW;
+      void main() { vP = position.xy; vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uT; uniform vec3 uDeep; varying vec4 vUv; varying vec2 vP; varying vec3 vW;
       void main() {
-        vec2 c = vec2(-0.12, 0.08); float d = length(vP - c);
-        float w = sin(d * 70.0 - uT * 5.0) * exp(-d * 5.0) * 0.8 + sin(vP.x * 23.0 + uT * 1.3) * 0.15 + sin(vP.y * 31.0 - uT * 1.7) * 0.12;
+        vec2 c = vec2(-0.14, 0.1); float d = length(vP - c);
+        float ph = fract(uT * 0.25) * 0.6;   // one drip ring spreading every four seconds
+        float w = sin((d - ph) * 90.0) * exp(-abs(d - ph) * 22.0) * (1.0 - ph / 0.6) * 0.6 + sin(vP.x * 17.0 + uT * 0.7) * 0.08 + sin(vP.y * 21.0 - uT * 0.9) * 0.07;
         vec2 dir = normalize(vP - c + 1e-4);
-        vec4 uv = vUv; uv.xy += dir * w * 0.012 * uv.w;
-        vec3 refl = texture2DProj(tDiffuse, uv).rgb;
-        float r = length(vP) / 0.5; float edge = smoothstep(0.55, 1.0, r);
-        vec3 col = mix(uDeep, refl * color, 0.72);
-        col += vec3(0.9, 0.95, 1.0) * pow(max(w, 0.0), 6.0) * 0.18;   // tiny glints on ripple crests
-        col *= 1.0 - edge * 0.55;
+        vec4 uv = vUv; uv.xy += dir * w * 0.006 * uv.w;
+        vec3 refl = vec3(0.0); float bl = 0.012 * uv.w;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) refl += texture2DProj(tDiffuse, uv + vec4(float(i) * bl, float(j) * bl, 0.0, 0.0)).rgb;
+        refl /= 25.0;
+        refl = mix(vec3(dot(refl, vec3(0.3, 0.55, 0.15))), refl, 0.55) * color;   // greyed, a touch green from the water
+        vec3 V = normalize(cameraPosition - vW); float fres = 0.02 + 0.98 * pow(1.0 - abs(V.y), 5.0);
+        float k = clamp(0.32 + fres * 1.6, 0.0, 0.85);
+        float r = length(vP) / 0.5; float edge = smoothstep(0.45, 1.0, r);
+        vec3 col = mix(uDeep, refl, k * (1.0 - edge * 0.6));
+        col += vec3(1.0, 0.97, 0.9) * pow(max(w, 0.0), 8.0) * 0.08;
+        col *= 1.0 - edge * 0.5;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` };
-  const water = new Reflector(new THREE.CircleGeometry(0.5, 48), { shader: WATER_SHADER as never, color: night ? "#7a9ab0" : "#a8c4c8", textureWidth: 512, textureHeight: 512, clipBias: 0.003, multisample: 0 });
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.55; water.userData.noPaint = true; water.userData.cutout = true; g.add(water);
-  const leafM = mesh(new THREE.CircleGeometry(0.045, 8), new THREE.MeshStandardMaterial({ color: "#b8862a", roughness: 0.6 })); leafM.scale.set(1, 0.45, 1); leafM.rotation.x = -Math.PI / 2; leafM.position.set(0.18, 0.553, -0.1); g.add(leafM);
-  g.userData.tick = (t: number) => { ((water.material as THREE.ShaderMaterial).uniforms.uT.value = t); leafM.position.x = 0.18 + 0.02 * Math.sin(t * 0.4); leafM.rotation.z = t * 0.08; };
-  hole.visible = false;
-  // the igeta: four slim beams crossing in a # with notched overhanging ends
-  const hin = new THREE.MeshStandardMaterial({ color: "#9a7650", roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: "#3c2a20", roughness: 0.8 });
-  for (const s2 of [-1, 1]) { box(g, 1.75, 0.09, 0.1, hin, 0, 0.8, s2 * 0.55); box(g, 0.1, 0.09, 1.75, hin, s2 * 0.55, 0.85, 0);
-    for (const e of [-1, 1]) { box(g, 0.02, 0.07, 0.11, dark, e * 0.8, 0.81, s2 * 0.55); box(g, 0.11, 0.07, 0.02, dark, s2 * 0.55, 0.86, e * 0.8); } }
-  // the lid: round, planks with two battens, slid half off and tilted onto the frame
-  const lidT = P.paint("wellLid", 256, 256, (c, w, h, rr) => { c.fillStyle = "#a88458"; c.fillRect(0, 0, w, h); for (let x2 = 0; x2 < w; x2 += 36) { c.fillStyle = "rgba(50,30,14,0.7)"; c.fillRect(x2, 0, 3, h); c.fillStyle = "rgba(255,230,180,0.1)"; c.fillRect(x2 + 4, 0, 8, h); }
-    for (let i = 0; i < 300; i++) { c.strokeStyle = `rgba(90,60,30,${rr() * 0.3})`; const xx = rr() * w; c.beginPath(); c.moveTo(xx, 0); c.lineTo(xx + 3, h); c.stroke(); } }, 23);
-  const lid = new THREE.Group(); lid.visible = false;   // (no lid: it hid the opening)
-  lid.add(mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.035, 32), new THREE.MeshStandardMaterial({ map: lidT, roughness: 0.8 })));
-  for (const bz of [-0.22, 0.22]) box(lid, 0.9, 0.04, 0.07, dark, 0, 0.017, bz);
-  const knob = mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), ropeMat()); knob.position.y = 0.04; lid.add(knob);
-  // posts, beam, shingle roof, pulley
-  for (const s2 of [-1, 1]) { box(g, 0.11, 2.3, 0.11, dark, s2 * 0.95, 0, 0); box(g, 0.2, 0.06, 0.2, S, s2 * 0.95, 0, 0); }
-  box(g, 2.1, 0.12, 0.12, dark, 0, 2.15, 0);
-  const roofT = P.paint("wellRoof2", 512, 256, (c, w, h, rr) => { c.fillStyle = "#4a3426"; c.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 26) for (let x2 = ((y / 26) % 2) * 20; x2 < w; x2 += 40) { const v = 0.8 + rr() * 0.4; c.fillStyle = `rgb(${Math.round(110 * v)},${Math.round(80 * v)},${Math.round(56 * v)})`; c.fillRect(x2 + 1, y + 1, 38, 24); c.fillStyle = "rgba(0,0,0,0.4)"; c.fillRect(x2 + 1, y + 21, 38, 4); } }, 24);
-  for (const s2 of [-1, 1]) { const rf = box(g, 2.5, 0.05, 0.95, new THREE.MeshStandardMaterial({ map: roofT, roughness: 0.85 }), 0, 0, 0); rf.position.set(0, 2.4, s2 * 0.4); rf.rotation.x = s2 * 0.55; }
-  box(g, 2.6, 0.1, 0.1, dark, 0, 2.54, 0);
+  const water = new Reflector(new THREE.CircleGeometry(0.5, 48), { shader: WATER_SHADER as never, color: night ? "#8aa0b0" : "#aab8a4", textureWidth: 512, textureHeight: 512, clipBias: 0.003, multisample: 0 });
+  water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; water.userData.noPaint = true; water.userData.cutout = true; g.add(water);
+  const leaves: THREE.Mesh[] = [];
+  for (const [lx, lz, lc] of [[0.18, -0.1, "#a8742a"], [-0.22, -0.2, "#7a6a2a"]] as [number, number, string][]) {
+    const lf = mesh(new THREE.CircleGeometry(0.04, 8), new THREE.MeshStandardMaterial({ color: lc, roughness: 0.6 })); lf.scale.set(1, 0.45, 1); lf.rotation.x = -Math.PI / 2; lf.position.set(lx, WATER_Y + 0.003, lz); g.add(lf); leaves.push(lf); }
+  g.userData.tick = (t: number) => { ((water.material as THREE.ShaderMaterial).uniforms.uT.value = t); leaves.forEach((lf, i) => { lf.position.x += 0; lf.rotation.z = t * (0.05 + i * 0.03) + i; }); };
+  // wood: cedar beams for the igeta (grain along the beam), weathered grey boards for the posts and roof
+  const beamX = phMat("old_planks_02", 0.12, 1, { rot: true, color: "#d8bc98" }), beamZ = phMat("old_planks_02", 1, 0.12, { color: "#d8bc98" });
+  const endG = new THREE.MeshStandardMaterial({ color: "#5a4230", roughness: 0.85 });
+  for (const s2 of [-1, 1]) { box(g, 1.75, 0.09, 0.1, beamX, 0, 0.81, s2 * 0.55); box(g, 0.1, 0.09, 1.75, beamZ, s2 * 0.55, 0.86, 0);
+    for (const e of [-1, 1]) { box(g, 0.012, 0.09, 0.1, endG, e * 0.875, 0.81, s2 * 0.55); box(g, 0.1, 0.09, 0.012, endG, s2 * 0.55, 0.86, e * 0.875); } }
+  const POST = phMat("old_planks_02", 0.12, 1, { color: "#8a7c70" }), BEAM = phMat("old_planks_02", 0.12, 1, { rot: true, color: "#8a7c70" });
+  const S = phMat("granite_wall", 0.3, 0.3, { color: "#b8b6ac" });
+  for (const s2 of [-1, 1]) { box(g, 0.11, 2.3, 0.11, POST, s2 * 0.95, 0, 0); const ft = mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.08, 9), S); ft.position.set(s2 * 0.95, 0.04, 0); g.add(ft); }
+  box(g, 2.1, 0.12, 0.12, BEAM, 0, 2.15, 0);
+  const ROOF = phMat("old_planks_02", 1.6, 0.6, { rot: true, color: "#9a8a7a", normal: 1.5 });
+  for (const s2 of [-1, 1]) { const rf = box(g, 2.5, 0.05, 0.95, ROOF, 0, 0, 0); rf.position.set(0, 2.4, s2 * 0.4); rf.rotation.x = s2 * 0.55; }
+  box(g, 2.6, 0.1, 0.1, BEAM, 0, 2.54, 0);
   const IRN = new THREE.MeshStandardMaterial({ color: "#2a2a30", roughness: 0.45, metalness: 0.6 });
-  const pul = mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 22), new THREE.MeshStandardMaterial({ color: "#6a4a30", roughness: 0.6 })); pul.position.set(0, 1.92, 0); g.add(pul);
+  const pul = mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 22), new THREE.MeshStandardMaterial({ color: "#5a4030", roughness: 0.6 })); pul.position.set(0, 1.92, 0); g.add(pul);
   const hub = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10), IRN); hub.rotation.x = Math.PI / 2; hub.position.set(0, 1.92, 0); g.add(hub);
   for (const s2 of [-1, 1]) box(g, 0.03, 0.2, 0.02, IRN, 0, 1.94, s2 * 0.05);
-  // rope: one side down into the well with a bucket hanging at the mouth, the other tied off on the post
-  const ropeA = mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 5), ropeMat()); ropeA.position.set(-0.1, 1.38, 0); g.add(ropeA);
-  const ropeB = mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.0, 5), ropeMat()); ropeB.position.set(0.1, 1.42, 0); ropeB.rotation.z = -0.05; g.add(ropeB);
-  const staves = new THREE.MeshStandardMaterial({ map: P.paint("staves", 128, 64, (c, w, h) => { c.fillStyle = "#9a7448"; c.fillRect(0, 0, w, h); for (let x2 = 0; x2 < w; x2 += 11) { c.fillStyle = "rgba(50,30,14,0.6)"; c.fillRect(x2, 0, 2, h); } }, 20), roughness: 0.8 });
-  const bucket = (p: THREE.Object3D, bx: number, by: number, bz: number, ry: number) => { const bk = new THREE.Group(); bk.position.set(bx, by, bz); bk.rotation.y = ry; p.add(bk);
-    const b = mesh(new THREE.CylinderGeometry(0.14, 0.115, 0.24, 16, 1, true), staves); b.position.y = 0.12; bk.add(b);
-    const bot = mesh(new THREE.CircleGeometry(0.115, 16), staves); bot.rotation.x = -Math.PI / 2; bot.position.y = 0.02; bk.add(bot);
+  // buckets: cedar staves with iron hoops; one rests on the frame with the rope slanting up to the pulley, so the
+  // opening stays clear to look into
+  const STAVE = phMat("old_planks_02", 1.2, 0.25, { color: "#e0b888" });
+  const bucket = (p: THREE.Object3D, bx: number, by: number, bz: number, ry: number, flop = 0) => { const bk = new THREE.Group(); bk.position.set(bx, by, bz); bk.rotation.y = ry; p.add(bk);
+    const b = mesh(new THREE.CylinderGeometry(0.14, 0.115, 0.24, 20, 1, true), STAVE); b.position.y = 0.12; bk.add(b);
+    const bi = mesh(new THREE.CylinderGeometry(0.132, 0.108, 0.235, 20, 1, true), new THREE.MeshStandardMaterial({ color: "#3a2c20", roughness: 0.9, side: THREE.BackSide })); bi.position.y = 0.12; bk.add(bi);
+    const bot = mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshStandardMaterial({ color: "#2a2018", roughness: 0.9 })); bot.rotation.x = -Math.PI / 2; bot.position.y = 0.03; bk.add(bot);
     for (const y of [0.05, 0.2]) { const t = mesh(new THREE.TorusGeometry(y > 0.1 ? 0.137 : 0.12, 0.008, 6, 20), IRN); t.rotation.x = Math.PI / 2; t.position.y = y; bk.add(t); }
-    const hd = mesh(new THREE.TorusGeometry(0.14, 0.007, 6, 16, Math.PI), IRN); hd.position.y = 0.24; bk.add(hd); return bk; };
-  bucket(g, -0.1, 0.62, 0, 0.3);
-  bucket(g, -0.62, 0.895, 0.62, 1.2);
-  const ladle = new THREE.Group(); ladle.position.set(0.55, 0.9, -0.55); ladle.rotation.y = -0.6; g.add(ladle);
+    const hd = mesh(new THREE.TorusGeometry(0.14, 0.007, 6, 16, Math.PI), IRN); hd.position.y = 0.24; hd.rotation.x = flop; bk.add(hd); return bk; };
+  const b1 = new THREE.Vector3(0.55, 0.905, -0.28); bucket(g, b1.x, b1.y, b1.z, Math.PI / 2 + 0.3);
+  const top = new THREE.Vector3(-0.1, 1.9, 0), end = b1.clone().add(new THREE.Vector3(0, 0.38, 0));
+  const ropeA = mesh(new THREE.CylinderGeometry(0.009, 0.009, top.distanceTo(end), 5), ropeMat()); ropeA.position.copy(top).add(end).multiplyScalar(0.5);
+  ropeA.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(end).normalize()); g.add(ropeA);
+  const ropeB = mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.92 - WATER_Y, 5), ropeMat()); ropeB.position.set(0.1, (1.92 + WATER_Y) / 2, 0); g.add(ropeB);
+  bucket(g, -0.62, 0.905, 0.62, 1.2, 0.5);   // resting: its handle leans over
+  const ladle = new THREE.Group(); ladle.position.set(-0.55, 0.905, -0.5); ladle.rotation.y = 2.2; g.add(ladle);
   const handle = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), "#c8b070"); handle.rotation.z = Math.PI / 2; handle.position.x = 0.2; ladle.add(handle);
   const cup = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.07, 12), "#c8b070"); cup.position.y = 0.03; ladle.add(cup);
-  // stepping stones and a little moss round the foot
-  for (const [sx, sz, sr] of [[0.2, 1.15, 0.22], [-0.45, 1.5, 0.2], [0.35, 1.85, 0.24], [1.05, 0.7, 0.18]] as number[][]) { const st = mesh(new THREE.CylinderGeometry(sr, sr * 1.05, 0.06, 9), S); st.position.set(sx, 0.03, sz); st.rotation.y = r() * 3; st.scale.z = 0.8; g.add(st); }
+  // stepping stones
+  for (const [sx, sz, sr] of [[0.2, 1.15, 0.22], [-0.45, 1.5, 0.2], [0.35, 1.85, 0.24], [1.05, 0.7, 0.18]] as number[][]) { const st = mesh(new THREE.CylinderGeometry(sr, sr * 1.05, 0.06, 11), S); st.position.set(sx, 0.03, sz); st.rotation.y = r() * 3; st.scale.z = 0.8; g.add(st); }
+  g.traverse((o) => (o.userData.noPaint = true));   // keep the scanned detail: no paint filter on the well
   return g;
 }
