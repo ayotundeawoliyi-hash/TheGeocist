@@ -164,9 +164,18 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, seg = mesh(new THREE.LatheGeometry(prof, 6, a0 + 0.015, Math.PI * 2 / 10 - 0.03), S); seg.position.y = 0.72; g.add(seg); }
   // looking in: the shaft darkens with depth down to black water with a sky glint
   const shaftT = P.paint("wellShaft", 64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.92)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, 25);
-  const shade = mesh(new THREE.CylinderGeometry(0.495, 0.495, 0.7, 32, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, side: THREE.BackSide, depthWrite: false }), false); shade.position.y = 0.42; shade.userData.noPaint = true; g.add(shade);
+  const shade = mesh(new THREE.CylinderGeometry(0.495, 0.495, 0.25, 32, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, opacity: 0.6, side: THREE.BackSide, depthWrite: false }), false); shade.position.y = 0.675; shade.userData.noPaint = true; g.add(shade);
   const hole = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32), new THREE.MeshStandardMaterial({ color: "#0d1418", roughness: 0.9 })); hole.position.y = 0.77; g.add(hole);
-  const water = mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({ color: night ? "#06101a" : "#0e1c22", roughness: 0.03, metalness: 0.5 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.12; g.add(water);
+  // the water: high in the shaft, clear teal with sky glints, slow ripple rings, a floating leaf
+  const waterT = P.paint("wellWater", 512, 512, (c, w, h, rr) => { const gr = c.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2); gr.addColorStop(0, night ? "#1e5a7a" : "#3a8a96"); gr.addColorStop(0.75, night ? "#123a56" : "#24606e"); gr.addColorStop(1, night ? "#08202e" : "#123844"); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.strokeStyle = "rgba(220,245,255,0.35)"; for (let k = 1; k < 6; k++) { c.lineWidth = 3; c.beginPath(); c.arc(w * 0.42, h * 0.46, k * 34, 0, 7); c.stroke(); }
+    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,255,255,${0.15 + rr() * 0.35})`; const x = rr() * w, y = rr() * h; c.fillRect(x, y, 10 + rr() * 30, 2); }
+    const sk = c.createLinearGradient(w * 0.2, 0, w * 0.8, h); sk.addColorStop(0, "rgba(200,235,255,0.35)"); sk.addColorStop(0.5, "rgba(200,235,255,0)"); c.fillStyle = sk; c.fillRect(0, 0, w, h); }, 26);
+  const water = mesh(new THREE.CircleGeometry(0.5, 40), new THREE.MeshStandardMaterial({ map: waterT, emissive: "#ffffff", emissiveMap: waterT, emissiveIntensity: 0.35, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.95 }), false);
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.55; water.userData.noPaint = true; g.add(water);
+  const leafM = mesh(new THREE.CircleGeometry(0.05, 8), new THREE.MeshStandardMaterial({ color: "#c8902a", roughness: 0.6 })); leafM.scale.set(1, 0.5, 1); leafM.rotation.x = -Math.PI / 2; leafM.position.set(0.18, 0.556, -0.1); g.add(leafM);
+  const rip = mesh(new THREE.RingGeometry(0.08, 0.095, 32), new THREE.MeshBasicMaterial({ color: "#e8f8ff", transparent: true, opacity: 0.5, depthWrite: false }), false); rip.rotation.x = -Math.PI / 2; rip.position.set(-0.1, 0.557, 0.05); rip.userData.noPaint = true; g.add(rip);
+  g.userData.tick = (t: number) => { const k = (t * 0.6) % 1; rip.scale.setScalar(1 + k * 4); (rip.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); leafM.position.x = 0.18 + 0.03 * Math.sin(t * 0.5); leafM.rotation.z = t * 0.1; };
   hole.visible = false;
   // the igeta: four slim beams crossing in a # with notched overhanging ends
   const hin = new THREE.MeshStandardMaterial({ color: "#9a7650", roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: "#3c2a20", roughness: 0.8 });
@@ -191,7 +200,7 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   const hub = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10), IRN); hub.rotation.x = Math.PI / 2; hub.position.set(0, 1.92, 0); g.add(hub);
   for (const s2 of [-1, 1]) box(g, 0.03, 0.2, 0.02, IRN, 0, 1.94, s2 * 0.05);
   // rope: one side down into the well with a bucket hanging at the mouth, the other tied off on the post
-  const ropeA = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.82, 5), ropeMat()); ropeA.position.set(-0.1, 1.5, 0); g.add(ropeA);
+  const ropeA = mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 5), ropeMat()); ropeA.position.set(-0.1, 1.38, 0); g.add(ropeA);
   const ropeB = mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.0, 5), ropeMat()); ropeB.position.set(0.1, 1.42, 0); ropeB.rotation.z = -0.05; g.add(ropeB);
   const staves = new THREE.MeshStandardMaterial({ map: P.paint("staves", 128, 64, (c, w, h) => { c.fillStyle = "#9a7448"; c.fillRect(0, 0, w, h); for (let x2 = 0; x2 < w; x2 += 11) { c.fillStyle = "rgba(50,30,14,0.6)"; c.fillRect(x2, 0, 2, h); } }, 20), roughness: 0.8 });
   const bucket = (p: THREE.Object3D, bx: number, by: number, bz: number, ry: number) => { const bk = new THREE.Group(); bk.position.set(bx, by, bz); bk.rotation.y = ry; p.add(bk);
@@ -199,7 +208,7 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
     const bot = mesh(new THREE.CircleGeometry(0.115, 16), staves); bot.rotation.x = -Math.PI / 2; bot.position.y = 0.02; bk.add(bot);
     for (const y of [0.05, 0.2]) { const t = mesh(new THREE.TorusGeometry(y > 0.1 ? 0.137 : 0.12, 0.008, 6, 20), IRN); t.rotation.x = Math.PI / 2; t.position.y = y; bk.add(t); }
     const hd = mesh(new THREE.TorusGeometry(0.14, 0.007, 6, 16, Math.PI), IRN); hd.position.y = 0.24; bk.add(hd); return bk; };
-  bucket(g, -0.1, 0.84, 0, 0.3);
+  bucket(g, -0.1, 0.62, 0, 0.3);
   bucket(g, -0.62, 0.895, 0.62, 1.2);
   const ladle = new THREE.Group(); ladle.position.set(0.55, 0.9, -0.55); ladle.rotation.y = -0.6; g.add(ladle);
   const handle = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), "#c8b070"); handle.rotation.z = Math.PI / 2; handle.position.x = 0.2; ladle.add(handle);

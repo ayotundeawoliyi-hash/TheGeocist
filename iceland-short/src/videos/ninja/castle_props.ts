@@ -77,7 +77,7 @@ export function castleProps(G: THREE.Group, night: boolean) {
   for (const s of [-1, 1]) for (const y of [0.35, 0.8]) { const rail = cyl(G, 0.035, 0.035, 17, dark, s * 6.06, y, 13.5, 6); rail.rotation.x = Math.PI / 2; rail.position.set(s * 6.06, y, 13.5); }
 
   // a stone well with a roof, a pulley and a bucket
-  well(G, 10.5, 9, night);
+  { const w = well(G, 10.5, 9, night); anims.push((t) => w.userData.tick?.(t)); }
 
   // paper lanterns (chochin) hanging from the gate lintel, glowing at night, swinging a little
   const lanterns: THREE.Group[] = [];
