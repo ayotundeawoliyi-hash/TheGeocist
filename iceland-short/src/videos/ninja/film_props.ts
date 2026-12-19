@@ -54,6 +54,28 @@ export function gardenRock(p: THREE.Object3D, x: number, z: number, r = 0.38, h 
   m.scale.set(r, h / 0.55, r * 0.85); m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m;
 }
 
+/** a pale moth that flutters in, lands on (x, y, z) - a guard's nose - at t0 + 0.6, takes off at t0 + 0.7, loops out of
+ *  frame and brushes past the nose again at t0 + 1.85 before leaving. Wings flap at ~14 Hz; a soft glow keeps it visible at night. */
+export function moth(p: THREE.Object3D, x: number, y: number, z: number, t0: number) {
+  const G = new THREE.Group(); p.add(G);
+  const mat = new THREE.MeshStandardMaterial({ color: "#f4ead2", emissive: "#a89870", emissiveIntensity: 0.5, side: THREE.DoubleSide, roughness: 0.8,
+    map: P.paint("mothwing", 128, 128, (g, w, h) => { g.fillStyle = "#f2e6c8"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(120,96,70,0.5)";
+      g.beginPath(); g.arc(w * 0.55, h * 0.45, 12, 0, 7); g.fill(); g.strokeStyle = "rgba(90,70,50,0.6)"; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, i * h / 3); g.stroke(); } }, 4) });
+  const wing = new THREE.Shape(); wing.moveTo(0, 0); wing.quadraticCurveTo(0.05, 0.045, 0.075, 0.02); wing.quadraticCurveTo(0.06, -0.03, 0, -0.012);
+  const wg = new THREE.ShapeGeometry(wing); const L = new THREE.Mesh(wg, mat), R = new THREE.Mesh(wg, mat); R.scale.x = -1;
+  const pl = new THREE.Group(), pr = new THREE.Group(); pl.add(L); pr.add(R); G.add(pl, pr);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.03, 4, 8), new THREE.MeshStandardMaterial({ color: "#6a5440" })); G.add(body);
+  const K: [number, number, number, number][] = [[-0.1, 0.7, 0.3, 0.25], [0.6, 0, 0, 0.05], [0.7, 0, 0, 0.05], [1.0, -0.55, 0.3, 0.25], [1.4, -1.1, 0.7, 0.35],
+    [1.6, 0.9, 0.25, 0.3], [1.85, 0.06, 0.03, 0.06], [2.2, -0.8, 0.6, 0.4], [2.5, -1.4, 0.9, 0.5]];
+  return (t: number) => { const u = t - t0; G.visible = u > -0.1 && u < 2.5;
+    if (!G.visible) return;
+    let i = 0; while (i < K.length - 2 && K[i + 1][0] < u) i++;
+    const a = K[i], b = K[i + 1], q = Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0]))), e = q * q * (3 - 2 * q);
+    const wob = u > 0.6 && u < 0.7 ? 0 : 1;
+    G.position.set(x + a[1] + (b[1] - a[1]) * e + wob * 0.02 * Math.sin(u * 23), y + a[2] + (b[2] - a[2]) * e + wob * 0.025 * Math.sin(u * 17 + 1), z + a[3] + (b[3] - a[3]) * e);
+    const fl = wob ? 0.9 * Math.sin(u * 88) : 0.25; pl.rotation.y = fl; pr.rotation.y = -fl; G.rotation.z = 0.3 * Math.sin(u * 5); };
+}
+
 // the curve: hours from 10 pm (left) to noon (right); alertness lowest at 3:30 am
 export const SCROLL = { x: 0, y: 1.5, z: -7.2, w: 1.3, h: 2.1 };
 export const alert = (hr: number) => 0.5 - 0.45 * Math.cos((2 * Math.PI * (hr - 3.5)) / 24);
