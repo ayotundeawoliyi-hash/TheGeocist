@@ -276,12 +276,12 @@ n = N(15); shot(15, f"castle|night=1|{MOON}|spears=1.15:2.5:-2.6:{CUTS[15] + 0.2
 
 # 16 · 33.08-34.5 "A teacup tipped over."  A guard dozes on his feet, cup in hand; his fingers go slack, the cup drops,
 #      lands with a splash (clink 33.66) and tips, the tea running out in a steaming puddle. The camera tilts down after it.
-G16 = (0.9, 0, 3.7); HAND = (0.0, 0.86); LAND = 33.66; REL = LAND - CUTS[16] - (2 * HAND[1] / 9.8) ** 0.5
+G16 = (0.9, 0, 3.7); HAND = (0.07, 0.66); LAND = 33.66; REL = LAND - CUTS[16] - (2 * HAND[1] / 9.8) ** 0.5
 CUP = (G16[0] + HAND[0] + 0.11, 0.02, G16[2] + 0.12); n = N(16)   # lands a hand-width right of where it fell from, clear of the spear butt
 shot(16, f"castle|night=1|{MOON}|cup={CUP[0]:.3f}:{CUP[1]}:{CUP[2]:.3f}:{LAND:.2f}:{HAND[1]}:-0.11", [
     card("guard2", n, G16, step((0, "blink")), seed=161, droop=1, res=0.9,
-         act=lambda t: dict(nod("guard2", t, 3, P("guard2", a0="cupdown", cup=0, a1="spear", spear=-18)), cup=0) if t < REL else
-             keys((REL, P("guard2", a0="cupdown", a1="spear", spear=-18, head=(-10, 0, 12))), (REL + 0.16, P("guard2", a0="hang", a1="spear", spear=-22, head=(-12, 0, 14), lean=3)))(t))],
+         act=lambda t: dict(nod("guard2", t, 3, P("guard2", a0="cupdown", cup=0, a1="spear", spear=-6)), cup=0) if t < REL else
+             keys((REL, P("guard2", a0="cupdown", a1="spear", spear=-6, head=(-10, 0, 12))), (REL + 0.16, P("guard2", a0="hang", a1="spear", spear=-9, head=(-12, 0, 14), lean=3)))(t))],
     [G16[0] + 0.35, 0.95, G16[2] + 1.7, G16[0] + 0.05, 0.85, G16[2], 34], [G16[0] + 0.38, 0.5, G16[2] + 1.25, G16[0] + 0.1, 0.1, G16[2] + 0.1, 32])
 
 # the sleepers: each ninja is laid flat on the mats, face up, seen from above (dev/shots.ts -> sleepers.ts `lie`), so from
@@ -373,14 +373,14 @@ def watch(t):
 shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.36:0.46|spears={RG[0] - 0.32:.2f}:{RG[1] + 0.28:.2f}:3.1416:-1000:0.2", [
     card(c, n, (x, 0, z), droop_face(j), seed=190 + j, droop=1, res=0.6, act=drooping(c, j, P(c, a0="hang", spear=0))) for j, (c, x, z) in enumerate(row)] + [
     card("guard", n, (RG[0], 0, RG[1]), step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.12, "blink"), (3.62, "m_shock"), (4.05, "blink")), seed=194, res=0.7,
-         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.15, RG[1] + 0.95)], ykeys=[(0, 0.0), (3.6, 0.0, "hold"), (3.7, 0.1), (3.9, 0.0, "fall")],
+         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] - 0.12, RG[1] + 0.95)], ykeys=[(0, 0.0), (3.6, 0.0, "hold"), (3.7, 0.1), (3.9, 0.0, "fall")],
          rkeys=[(0, 0), (3.62, 0), (3.95, -1.5, "fall")], snore=4.1,
          act=lambda t: dict(drooping("guard", 3, P("guard", a0=((44, 70), (34, 150)), a1=((40, 60), (40, 124)), spear="off", bob=12, feet=((-22, 0), (24, 0))))(t)) if t < 3.6 else
              keys((3.6, P("guard", a0="flailA", a1="flailB", spear="off", bob=20, feet=((-30, 10), (30, 30)), head=(6, 0, -6)), "snap"),
                   (3.95, P("guard", a0="out", a1=((70, 30), (130, 80)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "snap"))(t)),
     card("servant", n, (0, 0, 0), step((0, "m_happy"), (3.95, "m_shock"), (4.3, "m_happy")), step((0, 0), (3.95, 1)), seed=195, res=0.7, walk=True,
          path=[(0, 1.0, 3.6), (3.4, 0.95, 4.6), (3.95, 0.95, 4.6), (4.5, 1.05, 4.15)], act=watch)],
-    [1.9, 1.45, 9.2, 0.15, 0.8, 4.1, 46], [1.8, 1.38, 8.6, 0.45, 0.75, 4.3, 46])
+    [1.9, 1.45, 9.2, 0.15, 0.8, 4.1, 46], [1.68, 1.38, 8.6, 0.33, 0.75, 4.3, 46])
 
 # 20 · 44.96-47.62 "Your body cools down, your brain slows down"  Close on one guard: he shivers and hugs himself cold,
 #      then blinks slower and slower.
@@ -390,7 +390,7 @@ n = N(20); shot(20, "hall|night=1", [
 
 # 21 · 47.62-51.26 "and even the toughest guard can barely keep his eyes open."  Push in on the biggest guard: he fights
 #      his lids (scowl, shut, jolt, shut...), loses, and topples asleep on "open".
-n = N(21); shot(21, f"hall|night=1|moth=0.02:1.08:-7.85:{CUTS[21] + 0.68:.2f}|spears=-0.15:-8.15:-0.5:{CUTS[21] + 2.62:.3f}:0.25", [
+n = N(21); shot(21, f"hall|night=1|moth=0.02:1.08:-7.85:{CUTS[21] + 0.68:.2f}|spears=0.12:-8.15:-0.3:{CUTS[21] + 2.62:.3f}:0.25", [
     card("guard", n, (0.0, 0, -8.0), step((0, "m_angry"), (0.9, "blink"), (1.3, "m_shock"), (1.55, "m_angry"), (2.1, "blink"), (2.45, "m_shock"), (2.65, "blink")), seed=211, droop=1, res=1.0, act=(lambda f: (lambda t: dict(f(t), spear="off") if t >= 2.62 else f(t)))(keys((0, P("guard", a0="hang")), (0.85, P("guard", a0="hang")), (1.0, P("guard", a0="hip", head=(-6, 0, 6))), (1.3, P("guard", a0="hip", head=(4, 0, -4)), "snap"), (2.05, P("guard", a0="hip", head=(-8, 0, 8))), (2.45, P("guard", a0="hip", head=(4, 0, -4)), "snap"), (2.65, P("guard", a0="hang", spear=-10, head=(-14, 0, 14))), (3.2, P("guard", a0=((34, 60), (44, 124)), a1=((40, 52), (66, 112)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "in"))),
          rkeys=[(0, 0), (2.75, 0), (3.2, 1.5, "fall")], ykeys=[(0, 0), (2.75, 0), (3.2, 0.2, "fall")], snore=3.25, hops=[(1.3, 0.1)])],
     [0.0, 1.6, -4.4, 0, 1.45, -8.0, 40], [-0.6, 1.5, -4.3, -0.62, 0.45, -8.0, 46])

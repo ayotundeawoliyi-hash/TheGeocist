@@ -10,7 +10,7 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
   const G = new THREE.Group(); G.position.set(x, y, z); p.add(G);
   const piv = new THREE.Group(); piv.position.x = dir * 0.036; G.add(piv);   // the rim edge it tips over
   const cup = new THREE.Group(); cup.position.x = -dir * 0.036; piv.add(cup);
-  const glaze = new THREE.MeshPhysicalMaterial({ color: "#a8c4a0", roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1,
+  const glaze = new THREE.MeshPhysicalMaterial({ color: "#c4dcbc", roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.4,
     map: P.paint("celadon", 256, 128, (g, w, h, rr) => { g.fillStyle = "#b4ccaa"; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? "90,120,96" : "220,236,214"},${rr() * 0.12})`; g.fillRect(rr() * w, rr() * h, 2, 2); }
       g.strokeStyle = "rgba(60,80,70,0.25)"; g.lineWidth = 1; for (let i = 0; i < 40; i++) { const yy = rr() * h; g.beginPath(); g.moveTo(rr() * w, yy); g.lineTo(rr() * w, yy + (rr() - 0.5) * 20); g.stroke(); }   // crackle
@@ -101,7 +101,7 @@ export function gardenRock(p: THREE.Object3D, x: number, z: number, r = 0.38, h 
  *  frame and brushes past the nose again at t0 + 1.85 before leaving. Wings flap at ~14 Hz; a soft glow keeps it visible at night. */
 export function moth(p: THREE.Object3D, x: number, y: number, z: number, t0: number) {
   const G = new THREE.Group(); G.scale.setScalar(1.9); p.add(G);
-  const mat = new THREE.MeshStandardMaterial({ color: "#fff4dc", emissive: "#e8d8a8", emissiveIntensity: 0.8, side: THREE.DoubleSide, roughness: 0.8,
+  const mat = new THREE.MeshStandardMaterial({ color: "#fff4dc", emissive: "#e8d8a8", emissiveIntensity: 0.3, side: THREE.DoubleSide, roughness: 0.8,
     map: P.paint("mothwing", 128, 128, (g, w, h) => { g.fillStyle = "#f2e6c8"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(120,96,70,0.5)";
       g.beginPath(); g.arc(w * 0.55, h * 0.45, 12, 0, 7); g.fill(); g.strokeStyle = "rgba(90,70,50,0.6)"; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, i * h / 3); g.stroke(); } }, 4) });
   const wing = new THREE.Shape(); wing.moveTo(0, 0); wing.quadraticCurveTo(0.05, 0.045, 0.075, 0.02); wing.quadraticCurveTo(0.06, -0.03, 0, -0.012);
