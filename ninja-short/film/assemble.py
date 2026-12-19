@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 shots = json.load(open(SP + "njfilm/shots.json")); events = json.load(open(SP + "njfilm/events.json")); N = shots[-1]["f1"]
 caps = [(c["s"], c["e"], c["t"]) for c in json.load(open(os.path.join(HERE, "../voice/captions.json")))["caps"]]
 FONT = "/home/user/thegeocist/iceland-short/public/fonts/montserrat-latin-800-normal.woff2"
+MUSIC = "/root/.claude/uploads/14c48f94-a140-56ed-b6ca-442231532eb8/474dd784-Kevin_MacLeod_Sneaky_Snitch_1.mp3"   # Kevin MacLeod, CC BY 4.0 (credit in the description)
 MEME = "/root/.claude/uploads/14c48f94-a140-56ed-b6ca-442231532eb8/7a2f7347-AUGHHH_Snoring_Sound_Effect_-_Meme_Sound_Effect.mp4"
 fonts = {}
 
@@ -63,7 +64,9 @@ meme = load(MEME)[: int(3.0 * SR)]; meme *= np.concatenate([np.ones(len(meme) - 
 for t, k in events:
     if k == "clink": put(clink(), t, 0.55)
     if k == "meme": put(meme, t, 0.4)
-mix = vo + fx; mix = mix / np.max(np.abs(mix)) * 0.89
+mus = np.zeros(L); m_ = load(MUSIC); mus[:min(L, len(m_))] = m_[:L]; mus /= rms(mus); mus *= 10 ** (-9 / 20)   # the bed: 9 dB under the voice
+end = int((N / 30) * SR); fo = int(1.8 * SR); mus[end - fo:end] *= np.linspace(1, 0, fo); mus[end:] = 0; mus[:int(0.25 * SR)] *= np.linspace(0, 1, int(0.25 * SR))
+mix = vo + fx + mus; mix = mix / np.max(np.abs(mix)) * 0.89
 with wave.open(V + "mix_raw.wav", "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V + "mix_raw.wav", "-af", "acompressor=threshold=0.1:ratio=2.5:attack=6:release=150:makeup=1.6", "-ac", "2", V + "mix_c.wav"], check=True)
