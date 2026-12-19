@@ -407,7 +407,7 @@ def _guard(cid, seed, lace, wt, wb, bot, eyes, bulge=0, plates="#3A3742", chin=F
     def spear(hx, hy, ang, op=1.0):   # the spear sits in the near hand: it moves and turns with the hand
         g_ = RIG.get("grip", 0)   # the hand slides up the shaft: the tip comes closer to the hand
         d.add(f'<g opacity="{op}" transform="translate({hx - sx},{hy - top - 68}) rotate({ang} {sx} {top+68}) translate({-g_ * 0.05},{g_})">')
-        pole(d, sx + 10, bot + 190, sx - 14, -250)
+        pole(d, sx + 10, bot + 190 - g_, sx - 14, -250)   # choked up: the butt keeps its length behind the hand
         d.add(f'<path d="M {sx-14},-250 L {sx-30},-262 L {sx-20},-322 L {sx-2},-264 Z" fill="#D9DEE6" {ink(5)}/>')
         d.add(f'<path d="M {sx-20},-318 L {sx-15},-256" stroke="#ffffff" stroke-width="3" opacity="0.8"/>')
         d.add(f'<rect x="{sx-27}" y="-256" width="26" height="14" rx="4" fill="{GOLD}" {ink(4)}/>')

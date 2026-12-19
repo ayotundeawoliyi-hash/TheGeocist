@@ -182,14 +182,14 @@ n = N(3); shot(3, f"castle|night=1|{MOON}", [
                   (1.25, P("ninja", a0="up", a1="up", lean=-5, head=(-4, 0, 0)), "back"),
                   (1.9, P("ninja", a0="wave", a1="wave", lean=-4, head=(3, 0, 0))),                                                 # hands up: easy, easy
                   (2.6, P("ninja", a0="shrug", a1="wave", lean=-3, head=(-3, 0, 2))))),
-    card("guard", n, (-3.9, 0, 1.15), step((0, "m_angry")), path=[(0, -7.75, 1.97), (0.3, -7.85, 1.97), (0.42, -8.2, 1.97), (2.6, -8.2, 1.97)], seed=32, flip=step((0, 1)), res=1.2,
+    card("guard", n, (-3.9, 0, 1.15), step((0, "m_angry")), path=[(0, -7.97, 1.97), (0.3, -8.07, 1.97), (0.42, -8.39, 1.97), (2.6, -8.39, 1.97)], seed=32, res=1.2,
          act=spear_smear("guard", keys(
-             (0, P("guard", a1="spear_back", spear=-88, grip=260, bob=10, lean=6, feet=((10, 0), (-10, 0)))),
-             (0.3, P("guard", a1=((30, 60), (0, 52)), spear=-88, grip=260, bob=18, lean=10, feet=((16, 0), (-14, 0)))),              # wind up
-             (0.4, P("guard", a1=((62, -20), (166, -34)), spear=-84, grip=260, bob=8, lean=-12, feet=((-36, 0), (10, 0))), "snap"),                  # the thrust: 3 frames
-             (0.6, P("guard", a1=((60, -20), (158, -34)), spear=-84, grip=260, bob=8, lean=-10, feet=((-36, 0), (10, 0))), "out"),
-             (1.7, P("guard", a1=((60, -18), (156, -32)), spear=-84, grip=260, bob=6, lean=-8, head=(5, 0, 0), feet=((-36, 0), (10, 0)))),
-             (2.6, P("guard", a1=((56, -10), (140, -26)), spear=-85, grip=260, bob=6, lean=-6, head=(2, 0, 0), feet=((-30, 0), (10, 0))))))) ],
+             (0, P("guard", a1=((40, -60), (40, -150)), spear=-76, grip=260, bob=10, lean=6, feet=((10, 0), (-10, 0)))),
+             (0.3, P("guard", a1=((30, -70), (10, -170)), spear=-76, grip=260, bob=18, lean=10, feet=((16, 0), (-14, 0)))),              # wind up
+             (0.4, P("guard", a1=((70, -120), (130, -205)), spear=-76, grip=260, bob=8, lean=-8, feet=((-36, 0), (10, 0))), "snap"),                  # the thrust: 3 frames
+             (0.6, P("guard", a1=((70, -118), (128, -203)), spear=-76, grip=260, bob=8, lean=-6, feet=((-36, 0), (10, 0))), "out"),
+             (1.7, P("guard", a1=((70, -116), (127, -201)), spear=-76, grip=260, bob=6, lean=-6, head=(5, 0, 0), feet=((-36, 0), (10, 0)))),
+             (2.6, P("guard", a1=((66, -110), (120, -192)), spear=-77, grip=260, bob=6, lean=-5, head=(2, 0, 0), feet=((-30, 0), (10, 0))))))) ],
     [-8.95, 1.5, 6.9, -9.0, 1.35, 1.9, 40], [-9.0, 1.48, 6.3, -9.0, 1.35, 1.9, 38])
 
 # 4 · 11.72-13.4 "At one o'clock, his partner tried."  Low glide along the wall: the green ninja tiptoes along its foot.
