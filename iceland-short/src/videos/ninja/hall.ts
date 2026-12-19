@@ -77,7 +77,7 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     return new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.normal, roughness: 0.55 }); };
   const kokabeMat = (seed: number, len: number, hgt: number) => new THREE.MeshStandardMaterial({ map: P.paint(`kokabe|${seed}`, Math.round(len * 260), Math.round(hgt * 260), P.kokabe, seed), roughness: 0.45, metalness: 0.12 });
   const paperT = P.paint("paper", 256, 512, P.paper);
-  const paperMat = new THREE.MeshStandardMaterial({ map: paperT, emissive: night ? "#5aa8f0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: night ? 0.55 : 1.0, roughness: 0.9 });
+  const paperMat = new THREE.MeshStandardMaterial({ map: paperT, emissive: night ? "#5aa8f0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: night ? 0.85 : 1.0, roughness: 0.9 });
   /** a run of wall along one side between z0 and z1 (z0 > z1) on the floor at y0: posts, screens or paper doors, rails, transom */
   const wallRun = (side: -1 | 1, posts: number[], y0: number, kinds: (keyof typeof P.SCREENS)[], seed: number) => {
     const xw = side * HW, ry = side < 0 ? Math.PI / 2 : -Math.PI / 2, inward = -side;
