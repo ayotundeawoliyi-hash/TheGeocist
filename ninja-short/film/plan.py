@@ -341,11 +341,11 @@ shot(17, f"castle|night=1|{MOON}", [card(c, n, (x, 0, z), step((0, "blink")), se
 
 # 18 · 36.46-40.1 "So, why does this keep happening? Well, it's called the circadian low."  The hall at 3 AM: glide over
 #      officials slumped, servants asleep on the mats, a guard asleep standing.
-n = N(18); hs = [("official", 0.65, -5.9, 1.5), ("servant", -0.65, -7.9, -1.5), ("guard", -1.35, -7.0, 0), ("official2", 1.35, -8.7, 0),   # one sleeper per row, 2 m apart down the hall
-                 ("servant2", 0.6, -9.8, 1.5), ("guard3", 1.0, -11.0, 0)]
+n = N(18); hs = [("official", -0.75, -6.0, -1.5), ("servant", 0.35, -8.0, 1.5), ("guard", -1.2, -9.4, 0), ("official2", 1.45, -7.2, 0),   # sleepers zigzag, heads out: right / left / right, 2 m apart
+                 ("servant2", -0.35, -9.9, -1.5), ("guard3", 1.0, -11.0, 0)]
 shot(18, "hall|night=1|mess=1|warm=1", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
                                      snore=0.0 if r else None, droop=1 if x < 0 else -1, res=0.6, sag=(2.78, 1) if j == 2 else None, act=ASLEEP_LYING(c) if r else (lambda t, c=c, j=j: nod(c, t, j))) for j, (c, x, z, r) in enumerate(hs)],
-     [0.0, 2.3, -2.4, 0, 0.3, -8.0, 50], [0.0, 2.0, -4.8, 0, 0.25, -10.0, 50])
+     [0.0, 2.3, -2.4, 0, 0.3, -8.0, 50], [0.0, 2.1, -3.4, 0, 0.25, -9.4, 50])
 
 # 19 · 40.1-44.96 "Your body runs on a clock. Between two and five in the morning, it hits rock bottom."  The courtyard at
 #      night: a watchman walks the line of guards knocking his wooden clappers for the hours; at every knock all their
@@ -373,7 +373,7 @@ def watch(t):
 shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.34:0.5", [
     card(c, n, (x, 0, z), droop_face(j), seed=190 + j, droop=1, res=0.6, act=drooping(c, j, P(c, a0="hang", spear=0))) for j, (c, x, z) in enumerate(row)] + [
     card("guard", n, (RG[0], 0, RG[1]), step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.12, "blink"), (3.62, "m_shock"), (4.05, "blink")), seed=194, res=0.7,
-         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.12, RG[1] + 0.65)], ykeys=[(0, 0.17), (3.6, 0.17, "hold"), (3.9, 0.0, "fall")],
+         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.3, RG[1] + 0.95)], ykeys=[(0, 0.17), (3.6, 0.17, "hold"), (3.9, 0.0, "fall")],
          rkeys=[(0, 0), (3.62, 0), (3.95, -1.5, "fall")], snore=4.1,
          act=lambda t: dict(drooping("guard", 3, P("guard", a0=((44, 70), (34, 150)), a1="spear", spear=-28, feet=((-14, -6), (16, -2))))(t)) if t < 3.6 else
              keys((3.6, P("guard", a0="flailA", a1="flailB", spear="off", bob=20, feet=((-30, 10), (30, 30)), head=(6, 0, -6)), "snap"),
