@@ -33,9 +33,9 @@ async function build(name: string, ctx: Ctx) {
   let bg = "#0e0c22", fog: [string, number, number] = ["#3b2432", 12, 60], tint = "#2d0a1a", env = 0.1, anim: (t: number) => void = () => {}, motes: (t: number) => void = () => {};
   const post: { ao: number; bloom: number; bloomAt: number; vignette: number; lift: number; wash?: string; washK?: number } = { ao: 1, bloom: 0.45, bloomAt: 0.92, vignette: 0.5, lift: 0.45 };
   if (base === "prison") {
-    const Pz = prison(); ctx.R.add(Pz.G); paintify(Pz.G); anim = Pz.animate; tint = "#221737"; fog = ["#1a1636", 8, 30]; ctx.cardTint("#d6d0f0");
-    L.move(new THREE.Vector3(0.1, 0.75, -0.65).normalize()); L.sun.intensity = 0.9; L.sun.color.set("#93a4ff"); L.sky.color.set("#5a62d8"); L.sky.groundColor.set("#33224e"); L.sky.intensity = 1.1;
-    motes = dust(ctx.R, [0, 1.7, -1], [3, 1.6, 4], 300, "#b8c4ff");
+    const Pz = prison(); ctx.R.add(Pz.G); paintify(Pz.G); anim = Pz.animate; tint = "#0c3050"; bg = "#0a1c30"; fog = ["#16406a", 8, 30]; ctx.cardTint("#d8e8f4"); post.lift = 0.55; post.wash = "#7cc6ff"; post.washK = 0.5;
+    L.move(new THREE.Vector3(0.1, 0.75, -0.65).normalize()); L.sun.intensity = 0.9; L.sun.color.set("#a0d6ff"); L.sky.color.set("#4a96e2"); L.sky.groundColor.set("#163050"); L.sky.intensity = 1.0;
+    motes = dust(ctx.R, [0, 1.7, -1], [3, 1.6, 4], 300, "#c8e8ff");
   } else if (base === "castle") {
     const [mx, my] = (o.moon ?? "-40:150").split(":").map(Number), C = castle({ night, moon: [mx, my] }); ctx.R.add(C.G); paintify(C.G, 0.8); anim = C.animate; ctx.wait(C.skyReady);
     if (night) { L.move(new THREE.Vector3(mx, my, -340).normalize()); L.sun.intensity = 3.0; L.sun.color.set("#a4d6ff"); L.sky.color.set("#4fa2ea"); L.sky.groundColor.set("#1c3c5c"); L.sky.intensity = 1.7; tint = "#0c3050"; fog = ["#2c6aa8", 16, 150]; env = 0.08; ctx.cardTint("#cfe4f4"); post.bloom = 0.7; post.bloomAt = 0.8; post.lift = 0.6; post.wash = "#7cc6ff"; post.washK = 0.55; bg = "#1c4a80"; }

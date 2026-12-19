@@ -44,9 +44,9 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
   box(G, 2 * HW + 0.6, 0.02, F - B + 0.6, "#3a2414", 0, -0.02, (F + B) / 2, 0, false);
   // the hall floor: dark polished boards, a long indigo runner up the middle to wide steps at the dais
   box(G, 2 * HW, 0.06, F - D, paintedWood({ base: "#4c3129", width: 0.3, metres: 2.4, grain: 1, variation: 0.06, seed: 8, rough: 0.35 }), 0, 0, (F + D) / 2, 0, false);
-  { const len = F - D - 0.75, rt = P.paint("runner", 256, 1024, (g, w, h) => { g.fillStyle = "#5a3018"; g.fillRect(0, 0, w, h); g.fillStyle = "#d9a640"; g.fillRect(14, 0, w - 28, h); g.fillStyle = "#27408f"; g.fillRect(30, 0, w - 60, h);
+  { const len = F - D - 0.75, rt = P.paint("runner", 256, 1024, (g, w, h) => { g.fillStyle = "#5a3018"; g.fillRect(0, 0, w, h); g.fillStyle = "#d9a640"; g.fillRect(14, 0, w - 28, h); g.fillStyle = "#8a1c22"; g.fillRect(30, 0, w - 60, h);
       g.strokeStyle = "#d9a640"; for (const y of [h * 0.25, h * 0.75]) { g.lineWidth = 6; g.beginPath(); g.arc(w / 2, y, 62, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(w / 2, y, 48, 0, 7); g.stroke(); for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.5; g.fillStyle = "#d9a640"; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 22, y + Math.sin(a) * 22, 13, 0, 7); g.fill(); } }
-      g.fillStyle = "#c0392b"; for (let y = 0; y < h; y += 128) { g.beginPath(); g.arc(w / 2, y, 9, 0, 7); g.fill(); } });
+      g.fillStyle = "#e8b64c"; for (let y = 0; y < h; y += 128) { g.beginPath(); g.arc(w / 2, y, 9, 0, 7); g.fill(); } });
     const t = rt.clone(); t.repeat.set(1, len / 9.6); t.needsUpdate = true;
     const rn = new THREE.Mesh(new THREE.PlaneGeometry(2.4, len), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); rn.rotation.x = -Math.PI / 2; rn.position.set(0, 0.066, F - len / 2); rn.receiveShadow = true; G.add(rn);
     box(ink, 3.2, 0.12, 0.8, "#d8d2c6", 0, 0.06, D + 0.44, 0.01); box(ink, 3.2, 0.24, 0.4, "#d8d2c6", 0, 0.06, D + 0.26, 0.01);

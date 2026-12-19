@@ -13,9 +13,9 @@ export function prison() {
   const timber = paintedWood({ base: "#57392c", width: 0.14, metres: 1.4, vertical: true, grain: 1.4, variation: 0.08, seed: 4, rough: 0.7 });
   const rail = paintedWood({ base: "#4c3128", width: 0.16, metres: 1.6, grain: 1.4, variation: 0.08, seed: 6, rough: 0.7 });
   const IRON = new THREE.MeshStandardMaterial({ color: "#2c2e38", roughness: 0.45, metalness: 0.5 });
-  const stoneW = (sx: number, sy: number) => pbrTex(T.stone(), sx, sy, { tint: "#9a9ab8", rough: 0.9 });
+  const stoneW = (sx: number, sy: number) => pbrTex(T.stone(), sx, sy, { tint: "#98a8b0", rough: 0.9 });
   // floor: stone slabs in the corridor, packed earth with straw in the cell
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * PW, 6), pbrTex(T.slabs(), 6, 6, { tint: "#8d889e", rough: 0.9 })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, CELL + 3); fl.receiveShadow = true; G.add(fl);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * PW, 6), pbrTex(T.slabs(), 6, 6, { tint: "#8a969c", rough: 0.9 })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, CELL + 3); fl.receiveShadow = true; G.add(fl);
   const ef = new THREE.Mesh(new THREE.PlaneGeometry(2 * PW, CELL - BACK), pbrTex(T.plaster("#7a6a5a"), 3, 2, { rough: 1 })); ef.rotation.x = -Math.PI / 2; ef.position.set(0, 0.002, (CELL + BACK) / 2); ef.receiveShadow = true; G.add(ef);
   // walls and a beamed ceiling
   const back = box(G, 2 * PW + 0.6, PH, 0.3, stoneW(2.2, 1.2), 0, 0, BACK - 0.15); back.castShadow = false;
@@ -23,15 +23,15 @@ export function prison() {
   box(G, 2 * PW + 0.6, 0.2, 12, "#2a1c16", 0, PH, -1, 0, false);
   for (let z = BACK + 0.6; z < 4.6; z += 1.2) box(ink, 2 * PW, 0.22, 0.22, rail, 0, PH - 0.22, z);
   // the barred window: night sky and moon, iron bars, a stone frame; moonlight falls into the cell
-  const sky = P.paint("moonwin", 256, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#27348f"); gr.addColorStop(1, "#5a6fd6"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const sky = P.paint("moonwin", 256, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#1f5a8f"); gr.addColorStop(1, "#4a9ae0"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = "#fff"; for (let i = 0; i < 30; i++) g.fillRect((i * 97) % w, (i * 53) % h, 2, 2);
     const mg = g.createRadialGradient(165, 90, 0, 165, 90, 90); mg.addColorStop(0, "rgba(255,250,220,1)"); mg.addColorStop(0.42, "rgba(255,246,205,1)"); mg.addColorStop(0.5, "rgba(190,205,255,0.45)"); mg.addColorStop(1, "rgba(150,170,255,0)"); g.fillStyle = mg; g.fillRect(0, 0, w, h); });
   const wx = 0.62, wy = 2.2, win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false })); win.position.set(wx, wy, BACK + 0.012); G.add(win);
   for (let k = 0; k < 5; k++) cyl(ink, 0.03, 0.03, 0.9, IRON, wx - 0.44 + k * 0.22, wy - 0.45, BACK + 0.06, 8);
-  box(ink, 1.4, 0.16, 0.2, "#8c8ca8", wx, wy - 0.6, BACK + 0.08); box(ink, 1.4, 0.16, 0.2, "#8c8ca8", wx, wy + 0.45, BACK + 0.08);
-  for (const s of [-1, 1]) box(ink, 0.15, 0.9, 0.2, "#8c8ca8", wx + s * 0.63, wy - 0.45, BACK + 0.08);
-  beam(G, new THREE.Vector3(wx, wy, BACK + 0.2), new THREE.Vector3(-0.25, -0.75, 1), 1.0, 4.2, "#9db4ff", 0.55);
-  const moon = new THREE.SpotLight("#9fb2ff", 60, 12, 0.5, 0.6, 1.2); moon.position.set(wx + 0.3, wy + 0.6, BACK + 0.1); moon.target.position.set(wx - 0.8, 0, CELL + 0.5); G.add(moon, moon.target);
+  box(ink, 1.4, 0.16, 0.2, "#8a9aa4", wx, wy - 0.6, BACK + 0.08); box(ink, 1.4, 0.16, 0.2, "#8a9aa4", wx, wy + 0.45, BACK + 0.08);
+  for (const s of [-1, 1]) box(ink, 0.15, 0.9, 0.2, "#8a9aa4", wx + s * 0.63, wy - 0.45, BACK + 0.08);
+  beam(G, new THREE.Vector3(wx, wy, BACK + 0.2), new THREE.Vector3(-0.25, -0.75, 1), 1.0, 4.2, "#a8dcff", 0.55);
+  const moon = new THREE.SpotLight("#a8dcff", 60, 12, 0.5, 0.6, 1.2); moon.position.set(wx + 0.3, wy + 0.6, BACK + 0.1); moon.target.position.set(wx - 0.8, 0, CELL + 0.5); G.add(moon, moon.target);
   // the lattice: square timbers and rails, a door with iron straps and a big lock
   const doorX = -0.62, dw = 1.0;
   for (let x = -PW + 0.07; x <= PW; x += 0.44) { if (Math.abs(x - doorX) < dw / 2 + 0.1) continue; box(ink, 0.11, PH - 0.22, 0.13, timber, x, 0, CELL); }
@@ -57,7 +57,7 @@ export function prison() {
     box(ink, 0.05, 0.05, 0.3, IRON, x, y - 0.1, CELL + 0.1); cyl(ink, 0.11, 0.07, 0.2, IRON, x, y - 0.1, z, 10);
     const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLAME, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })); f.scale.set(0.3, 0.6, 1); f.position.set(x, y + 0.36, z); G.add(f);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: "#ff9a40", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.55, toneMapped: false })); gl.scale.setScalar(1.7); gl.position.copy(f.position); G.add(gl);
-    const L = new THREE.PointLight("#ff9a48", 7, 8, 1.6); L.position.set(x, y + 0.4, z + 0.25); G.add(L); fires.push({ L, f, ph: s * 2 }); }
+    const L = new THREE.PointLight("#ffc060", 7, 8, 1.6); L.position.set(x, y + 0.4, z + 0.25); G.add(L); fires.push({ L, f, ph: s * 2 }); }
   for (let i = 0; i < 16; i++) { const st = box(G, 0.3 + r() * 0.3, 0.012, 0.015, "#cdb56a", -1.6 + r() * 3.2, 0.004, CELL + 0.3 + r() * 1.6); st.rotation.y = r() * 3; }
   cyl(ink, 0.2, 0.2, 0.05, rail, 1.05, 0.42, CELL + 0.75, 14); for (let k = 0; k < 3; k++) { const a = k * 2.1; cyl(ink, 0.03, 0.03, 0.42, rail, 1.05 + Math.cos(a) * 0.13, 0, CELL + 0.75 + Math.sin(a) * 0.13, 8); }
   const kr = mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 18), IRON); kr.position.set(1.05, 0.49, CELL + 0.75); kr.rotation.x = Math.PI / 2; ink.add(kr);

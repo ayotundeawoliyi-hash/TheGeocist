@@ -9,6 +9,7 @@ import { castleProps } from "./castle_props";
 import { castleMore, plasterMat } from "./castle_more";
 import { pineTree, leafTree, grass, grassTime } from "./foliage";
 import { castleBuild, ishigakiMat } from "./castle_build";
+import { stoneLantern } from "./castle_objects";
 
 export const WALL_H = 4.4, CAP_Y = WALL_H + 0.55, ROOF: [number, number, number] = [0, 7.75, -0.6];   // ROOF: the gatehouse ridge (where the ninjas sit)
 
@@ -58,10 +59,8 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
   // stone lanterns down the path, each a real warm light at night
   const lamps: THREE.PointLight[] = [];
   for (const [x, z] of [[-3.2, 3.2], [3.2, 3.2], [-3.2, 10], [3.2, 10]]) { const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g);
-    cyl(g, 0.3, 0.36, 0.2, stone, 0, 0, 0, 6); cyl(g, 0.12, 0.14, 1.0, stone, 0, 0.2, 0, 8); cyl(g, 0.3, 0.2, 0.12, stone, 0, 1.2, 0, 6);
-    const fire = cyl(g, 0.2, 0.2, 0.34, new THREE.MeshStandardMaterial({ color: "#ffe2a8", emissive: "#ffa040", emissiveIntensity: night ? 2.4 : 0.3 }), 0, 1.32, 0, 6, false); fire.userData.noPaint = true;
-    const top = mesh(new THREE.ConeGeometry(0.42, 0.3, 6), stone); top.position.y = 1.81; g.add(top);
-    if (night) { const L = new THREE.PointLight("#ffc070", 3.5, 6, 1.6); L.position.y = 1.5; g.add(L); lamps.push(L); } }
+    stoneLantern(g, night, Math.round(x * 7 + z));
+    if (night) { const L = new THREE.PointLight("#ffc070", 3.5, 6, 1.6); L.position.y = 1.35; g.add(L); lamps.push(L); } }
   // the sky: a painted dome; at night stars and a big moon with a halo
   const sky = P.paint(night ? "skyN" : "skyD", 1024, 512, (g, w, h, rr) => { const gr = g.createLinearGradient(0, 0, 0, h);
     if (night) { gr.addColorStop(0, "#0a2a5c"); gr.addColorStop(0.55, "#1f5fae"); gr.addColorStop(1, "#5aa6dc"); } else { gr.addColorStop(0, "#1c5fd6"); gr.addColorStop(0.45, "#4a94ec"); gr.addColorStop(0.75, "#9ccbf6"); gr.addColorStop(1, "#f2ecdc"); }

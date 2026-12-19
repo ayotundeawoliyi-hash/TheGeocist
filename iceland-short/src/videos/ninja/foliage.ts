@@ -117,6 +117,6 @@ export function grass(G: THREE.Object3D, x0: number, x1: number, z0: number, z1:
 export function bush(G: THREE.Object3D, x: number, z: number, rad: number, seed: number, o: { night?: boolean; cols?: string[] } = {}) {
   const r = rng(seed), leaf = new THREE.MeshStandardMaterial({ map: tuftTex("leaf"), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 });
   const cols = (o.cols ?? (o.night ? ["#2a5440", "#22463a", "#356248"] : ["#3f7a34", "#4e8a3a", "#346a2e", "#5e9a44"])).map((c) => new THREE.Color(c));
-  const core = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.8, 12, 8), new THREE.MeshStandardMaterial({ color: o.night ? "#1a3a2c" : "#2a5a26", roughness: 1 })); core.position.set(x, rad * 0.45, z); core.scale.y = 0.6; G.add(core);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.55, 12, 8), new THREE.MeshStandardMaterial({ color: o.night ? "#10261e" : "#1c3c1a", roughness: 1 })); core.position.set(x, rad * 0.45, z); core.scale.y = 0.6; G.add(core);
   for (let k = 0; k < 3; k++) pad(G, leaf, new THREE.Vector3(x + (r() - 0.5) * rad, rad * (0.45 + r() * 0.2), z + (r() - 0.5) * rad * 0.6), rad * 0.8, rad * 0.5, rad * 0.7, 120, r, cols, 0.32);
 }

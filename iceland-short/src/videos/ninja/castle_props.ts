@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { box, cyl, mesh, rng } from "../barings/real";
 import * as P from "./paint";
+import { chochin, sakeBarrel, riceBale, taiko, well } from "./castle_objects";
 
 export function castleProps(G: THREE.Group, night: boolean) {
   const r = rng(77), anims: ((t: number) => void)[] = [];
@@ -39,11 +40,18 @@ export function castleProps(G: THREE.Group, night: boolean) {
     const bell = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.4, 14), new THREE.MeshStandardMaterial({ color: "#8a6a2a", roughness: 0.35, metalness: 0.7 })); bell.position.set(0, 6.9, 0); g.add(bell);
     for (let k = 0; k < 7; k++) box(g, 0.08, 0.06, 0.5, wood, 0.6, 0.4 + k * 0.75, 1.15); }   // a ladder
 
-  // a spear rack against the wall with five spears
-  { const g = new THREE.Group(); g.position.set(6.6, 0, 1.0); G.add(g);
-    for (const x of [-0.9, 0.9]) box(g, 0.1, 1.6, 0.1, wood, x, 0, 0); box(g, 2.0, 0.1, 0.14, wood, 0, 1.4, 0); box(g, 2.0, 0.1, 0.14, wood, 0, 0.3, 0);
-    for (let k = 0; k < 5; k++) { const x = -0.7 + k * 0.35; const sh = cyl(g, 0.025, 0.025, 3.1, dark, x, 0.05, 0.06, 6); sh.rotation.z = 0.04;
-      const tip = mesh(new THREE.ConeGeometry(0.05, 0.36, 4), iron); tip.position.set(x + 0.06, 3.32, 0.06); g.add(tip); } }
+  // a spear rack against the wall: a footboard with sockets for the butts, a top rail with pegs, five lacquered
+  // spears leaning in it, brass collars, bright blades, two still in their black sheaths
+  { const g = new THREE.Group(); g.position.set(6.6, 0, 1.15); G.add(g);
+    const LQ = new THREE.MeshStandardMaterial({ color: "#3a1418", roughness: 0.25 }), BRS = new THREE.MeshStandardMaterial({ color: "#c99a3e", roughness: 0.3, metalness: 0.7 }), BLADE = new THREE.MeshStandardMaterial({ color: "#d4d8e0", roughness: 0.15, metalness: 0.95 });
+    for (const x of [-1.0, 1.0]) { box(g, 0.1, 2.2, 0.1, wood, x, 0, -0.1); box(g, 0.14, 0.1, 0.34, dark, x, 0, 0.02); }
+    box(g, 2.2, 0.12, 0.3, dark, 0, 0, 0.02); box(g, 2.2, 0.1, 0.12, wood, 0, 2.0, -0.1); box(g, 2.2, 0.06, 0.08, wood, 0, 1.1, -0.1);
+    for (let k = 0; k < 5; k++) { const x = -0.76 + k * 0.38, sp = new THREE.Group(); sp.position.set(x, 0.1, 0.04); sp.rotation.x = -0.05; g.add(sp);
+      const sh = mesh(new THREE.CylinderGeometry(0.022, 0.026, 3.0, 10), LQ); sh.position.y = 1.5; sp.add(sh);
+      for (const y of [0.04, 2.7, 2.98]) { const c = mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.06, 12), BRS); c.position.y = y; sp.add(c); }
+      const bl = mesh(new THREE.ConeGeometry(0.036, 0.46, 4), BLADE); bl.scale.z = 0.3; bl.position.y = 3.24; sp.add(bl);
+      if (k % 2 === 1) { const shth = mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.42, 10), LQ); shth.position.y = 3.21; sp.add(shth); const tie = mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 12), BRS); tie.rotation.x = Math.PI / 2; tie.position.y = 3.06; sp.add(tie); }
+      const peg = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), dark); peg.rotation.x = Math.PI / 2; peg.position.set(x + 0.05, 2.06, 0.0); g.add(peg); } }
 
   // sake casks: straw-wrapped barrels with rope ties and a painted label, stacked in a pyramid by the gate
   const caskTex = P.paint("cask", 256, 128, (c, w, h, rr) => { c.fillStyle = "#d8c08a"; c.fillRect(0, 0, w, h);
@@ -54,20 +62,13 @@ export function castleProps(G: THREE.Group, night: boolean) {
   const cask = (x: number, y: number, z: number, ry: number) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; G.add(g);
     const b = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.62, 20), [caskM, lid, lid]); b.position.y = 0.31; g.add(b);
     for (const yy of [0.08, 0.54]) { const t = mesh(new THREE.TorusGeometry(0.345, 0.022, 6, 24), rope); t.rotation.x = Math.PI / 2; t.position.y = yy; g.add(t); } };
-  for (const [x, y, z] of [[-3.6, 0, 1.3], [-4.3, 0, 1.4], [-5.0, 0, 1.3], [-3.95, 0.62, 1.35], [-4.65, 0.62, 1.35], [-4.3, 1.24, 1.35]]) cask(x, y, z, r() * 6);
+  void cask; { let k = 0; for (const [x, y, z] of [[-3.6, 0, 1.3], [-4.35, 0, 1.4], [-5.1, 0, 1.3], [-3.97, 0.645, 1.35], [-4.72, 0.645, 1.35], [-4.35, 1.29, 1.35]]) sakeBarrel(G, x, y, z, 0.3 + r() * 0.5 - 0.25, k++); }
 
   // rice-straw bales (tawara) in a heap on the other side
-  for (const [x, y, z] of [[3.8, 0, 1.4], [4.5, 0, 1.6], [4.15, 0.42, 1.5], [4.9, 0, 1.2]]) { const g = new THREE.Group(); g.position.set(x, y + 0.24, z); g.rotation.y = 0.2 + r() * 0.3; G.add(g);
-    const b = mesh(new THREE.CapsuleGeometry(0.24, 0.42, 6, 14), straw); b.rotation.z = Math.PI / 2; g.add(b);
-    for (const xx of [-0.22, 0, 0.22]) { const t = mesh(new THREE.TorusGeometry(0.245, 0.02, 6, 18), rope); t.rotation.y = Math.PI / 2; t.position.x = xx; g.add(t); } }
+  for (const [x, y, z] of [[3.8, 0, 1.4], [4.65, 0, 1.6], [4.2, 0.44, 1.5], [5.3, 0, 1.2]]) riceBale(G, x, y, z, 0.2 + r() * 0.3);
 
-  // the taiko alarm drum on a wooden stand, beaters resting on top
-  { const g = new THREE.Group(); g.position.set(8.6, 0, 3.2); g.rotation.y = -0.5; G.add(g);
-    for (const x of [-0.5, 0.5]) box(g, 0.1, 1.2, 0.5, wood, x, 0, 0);
-    const d = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 28), [new THREE.MeshStandardMaterial({ color: "#7a2a1e", roughness: 0.5 }), new THREE.MeshStandardMaterial({ color: "#e6d8b8", roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: "#e6d8b8", roughness: 0.9 })]);
-    d.rotation.z = Math.PI / 2; d.position.y = 1.25; g.add(d);
-    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; for (const s of [-1, 1]) { const st = mesh(new THREE.SphereGeometry(0.025, 6, 5), iron); st.position.set(s * 0.33, 1.25 + Math.sin(a) * 0.56, Math.cos(a) * 0.56); g.add(st); } }
-    for (const s of [-1, 1]) { const b = cyl(g, 0.025, 0.03, 0.5, wood, s * 0.15, 1.82, 0, 6); b.rotation.z = Math.PI / 2 + s * 0.2; } }
+  // the taiko alarm drum on its stand
+  taiko(G, 8.6, 3.2, -0.5);
 
   // a bamboo fence along the path on both sides
   const bamboo = new THREE.MeshStandardMaterial({ color: "#a89a52", roughness: 0.6 });
@@ -75,20 +76,15 @@ export function castleProps(G: THREE.Group, night: boolean) {
     cyl(G, 0.05, 0.05, h, bamboo, s * 6.0, 0, z, 6, false); }
   for (const s of [-1, 1]) for (const y of [0.35, 0.8]) { const rail = cyl(G, 0.035, 0.035, 17, dark, s * 6.06, y, 13.5, 6); rail.rotation.x = Math.PI / 2; rail.position.set(s * 6.06, y, 13.5); }
 
-  // a stone well with a roof frame, a rope and a bucket
-  { const g = new THREE.Group(); g.position.set(10.5, 0, 9); G.add(g);
-    const ring = mesh(new THREE.CylinderGeometry(0.7, 0.75, 0.8, 8, 1, true), stone); ring.position.y = 0.4; g.add(ring); box(g, 1.3, 0.04, 1.3, "#141824", 0, 0.62, 0);
-    for (const s of [-1, 1]) box(g, 0.1, 2.0, 0.1, wood, s * 0.75, 0, 0); box(g, 1.7, 0.1, 0.1, wood, 0, 2.0, 0);
-    const rf = mesh(new THREE.ConeGeometry(1.25, 0.5, 4), new THREE.MeshStandardMaterial({ color: "#5a3e2a", roughness: 0.9 })); rf.rotation.y = Math.PI / 4; rf.scale.z = 0.6; rf.position.y = 2.35; g.add(rf);
-    cyl(g, 0.01, 0.01, 1.2, rope, 0, 0.85, 0, 4); const bk = cyl(g, 0.15, 0.12, 0.24, wood, 0.95, 0, 0.3, 12); bk.rotation.z = 0.1; }
+  // a stone well with a roof, a pulley and a bucket
+  well(G, 10.5, 9, night);
 
   // paper lanterns (chochin) hanging from the gate lintel, glowing at night, swinging a little
   const lanterns: THREE.Group[] = [];
   const lpaper = new THREE.MeshStandardMaterial({ map: P.paint("chochin", 128, 128, (c, w, h) => { c.fillStyle = "#e9392a"; c.fillRect(0, 0, w, h); c.strokeStyle = "rgba(0,0,0,0.25)"; c.lineWidth = 2; for (let y = 6; y < h; y += 11) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = "#1a1418"; c.font = "bold 50px serif"; c.textAlign = "center"; c.fillText("御", w / 2, h * 0.66); }, 9),
     emissive: new THREE.Color("#ff6a30"), emissiveIntensity: night ? 1.2 : 0.15, roughness: 0.8 });
   for (const x of [-1.5, 1.5]) { const g = new THREE.Group(); g.position.set(x, 4.1, 0.75); G.add(g);
-    cyl(g, 0.008, 0.008, 0.3, iron, 0, -0.3, 0, 4); const l = mesh(new THREE.SphereGeometry(0.28, 20, 14), lpaper); l.scale.y = 1.35; l.position.y = -0.7; l.userData.noPaint = true; g.add(l);
-    for (const y of [-0.33, -1.07]) cyl(g, 0.16, 0.16, 0.06, dark, 0, y, 0, 14);
+    void lpaper; chochin(g, night, x < 0 ? "御" : "城");
     if (night) { const L = new THREE.PointLight("#ff8a4a", 2.2, 3.5, 1.6); L.position.y = -0.7; g.add(L); }
     lanterns.push(g); }
   anims.push((t) => lanterns.forEach((g, i) => (g.rotation.z = 0.05 * Math.sin(t * 1.3 + i * 1.7))));
