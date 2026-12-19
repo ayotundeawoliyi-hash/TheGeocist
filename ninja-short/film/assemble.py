@@ -1,4 +1,4 @@
-# The ninja short's assembly: 8-frame dissolves between shots (each shot's tail frames under the next shot's first),
+# The ninja short's assembly: 8-frame action joins between shots (whips, zoom punches, a flash; the old shot's tail frames),
 # Rick-style captions (one or two words at a time), and the sound the user asked for, nothing else: the Puck voice, a
 # cup clink on each teacup (20.5 s, 33.7 s) and the user's "AUGHHH" meme clip on the roof fall. -14 LUFS, 1080p + 4K.
 #   python3 assemble.py [frames_dir]
@@ -27,15 +27,86 @@ def caption(im, t):
     d.text((x, y), c[2], font=f, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 0, 0, 255))
     return Image.alpha_composite(im.convert("RGBA"), lay).convert("RGB")
 
+# the join INTO shot j: whip pans (L/R/D: the old shot flies out, the new one flies in behind it, smeared with motion
+# blur at the fastest point), zoom punches (the camera rams through into the next shot), a white flash into the morning,
+# and plain dissolves only where the clock jumps or next to the locked opening shot.
+TRANS = {1: "dis", 2: "dis", 3: "zoom", 4: "L", 5: "R", 6: "fly", 7: "fly", 8: "zoom", 9: "R", 10: "fly", 11: "R", 12: "dis",
+         13: "zoom", 14: "fly", 15: "R", 16: "D", 17: "R", 18: "fly", 19: "fly", 20: "fly", 21: "zoom", 22: "fly", 23: "fly",
+         24: "D", 25: "R"}
+# fly-throughs between places: over ~1 s the camera glides (accelerating) into a point of the old shot (P, fractions of
+# the frame: a door, a window, a face), passes through, and glides out (decelerating) of a point of the new shot (Q).
+FLY = {6: ((0.5, 0.42), (0.5, 0.55)), 7: ((0.62, 0.5), (0.36, 0.36)), 10: ((0.5, 0.33), (0.5, 0.62)), 14: ((0.5, 0.88), (0.5, 0.45)),
+       18: ((0.58, 0.52), (0.42, 0.22)), 19: ((0.84, 0.3), (0.5, 0.42)), 20: ((0.5, 0.16), (0.5, 0.36)), 22: ((0.84, 0.36), (0.5, 0.45)),
+       23: ((0.5, 0.42), (0.5, 0.4))}
+KA, KB, ZA, ZB = 12, 12, 3.2, 2.4
+def zoom_at(im, z, cx, cy):
+    W, H = im.size; w, h = W / z, H / z; x = min(max(cx * W - w / 2, 0), W - w); y = min(max(cy * H - h / 2, 0), H - h)
+    return im.resize((W, H), Image.BILINEAR, box=(x, y, x + w, y + h))
+def fly_a(im, j, u, tl):   # u frames from the cut (negative before it)
+    s = (u + KA) / (KA + tl); z = 1 + (ZA - 1) * s ** 2.2; e = s * s * (3 - 2 * s); (px, py) = FLY[j][0]
+    out = zoom_at(im, z, 0.5 + (px - 0.5) * e, 0.5 + (py - 0.5) * e)
+    pk = float(np.exp(-((u - tl / 2) / 5) ** 2)); return Image.blend(out, zoom_at(out, 1.05, 0.5, 0.5), 0.45 * pk) if pk > 0.05 else out
+def fly_b(im, j, u, tl):
+    s = u / (tl + KB); z = 1 + (ZB - 1) * (1 - s) ** 2.2; e = s * s * (3 - 2 * s); (qx, qy) = FLY[j][1]
+    out = zoom_at(im, z, qx + (0.5 - qx) * e, qy + (0.5 - qy) * e)
+    pk = float(np.exp(-((u - tl / 2) / 5) ** 2)); return Image.blend(out, zoom_at(out, 1.05, 0.5, 0.5), 0.45 * pk) if pk > 0.05 else out
+def smear(a, k, axis):
+    """box motion blur of k pixels along axis (0 = vertical, 1 = horizontal)"""
+    k = int(k)
+    if k < 2: return a
+    c = np.cumsum(np.pad(a, [(k // 2 + 1, k - k // 2 - 1) if ax == axis else (0, 0) for ax in range(3)], mode="edge"), axis=axis, dtype=np.float32)
+    hi = np.take(c, range(k, c.shape[axis]), axis=axis); lo = np.take(c, range(0, c.shape[axis] - k), axis=axis)
+    return (hi - lo) / k
+def zoomed(im, z):
+    W, H = im.size; w, h = int(W / z), int(H / z)
+    return im.crop(((W - w) // 2, (H - h) // 2, (W - w) // 2 + w, (H - h) // 2 + h)).resize((W, H), Image.BILINEAR)
+def join(A, B, p, kind):
+    e = p * p * (3 - 2 * p); sp = np.sin(np.pi * p)
+    if kind in ("L", "R", "D"):
+        ax = 1 if kind != "D" else 0; size = 1080 if ax else 1920; sgn = -1 if kind in ("L", "D") else 1
+        off = int(round(e * size)) * sgn   # A moves by off, B follows one frame-width behind
+        a = np.asarray(A, np.float32); b = np.asarray(B, np.float32)
+        both = np.concatenate([a, b] if sgn < 0 else [b, a], axis=ax)
+        start = (-off) if sgn < 0 else (size - off)
+        win = np.take(both, range(start, start + size), axis=ax)
+        win = smear(win, 6 + 150 * sp, ax)
+        return Image.fromarray(np.clip(win, 0, 255).astype(np.uint8))
+    if kind == "zoom":
+        a = zoomed(A, 1 + 0.9 * e); b = zoomed(B, 1.5 - 0.5 * e)
+        ga = Image.blend(Image.blend(a, zoomed(a, 1.05), 0.5 * sp), zoomed(a, 1.1), 0.33 * sp); gb = Image.blend(Image.blend(b, zoomed(b, 1.05), 0.5 * sp), zoomed(b, 1.1), 0.33 * sp)
+        return Image.blend(ga, gb, min(1, max(0, (p - 0.38) / 0.24)))
+    if kind == "zoomout":
+        a = zoomed(A, 1 - 0.0 * e) if False else A
+        a = a.resize((int(1080 / (1 + 0.6 * e)), int(1920 / (1 + 0.6 * e))), Image.BILINEAR); ca = Image.new("RGB", (1080, 1920)); ca.paste(a, ((1080 - a.width) // 2, (1920 - a.height) // 2))
+        b = zoomed(B, 1.35 - 0.35 * e)
+        return Image.blend(Image.blend(ca, B, 0.0), b, min(1, max(0, (p - 0.15) / 0.55)))
+    if kind == "flash":
+        mid = Image.blend(A, B, e); w = Image.new("RGB", A.size, (255, 250, 240))
+        return Image.blend(mid, w, 0.9 * float(np.exp(-((p - 0.45) / 0.17) ** 2)))
+    return Image.blend(A, B, p)
+
 def frame(n):
     j = next(j for j, s in enumerate(shots) if s["f0"] <= n < s["f1"]); s = shots[j]
     im = Image.open(V + f"main/f{n:05d}.jpg").convert("RGB"); d = n - s["f0"]
     if j > 0:
         tl = shots[j - 1].get("tail", 0)
-        if d < tl and os.path.exists(V + f"tail/f{n:05d}.jpg"):
-            im = Image.blend(Image.open(V + f"tail/f{n:05d}.jpg").convert("RGB"), im, (d + 1) / (tl + 1))
+        if TRANS.get(j) == "fly" and d < tl + KB:
+            if d < tl:
+                A = fly_a(Image.open(V + f"tail/f{n:05d}.jpg").convert("RGB"), j, d, tl); B = fly_b(im, j, d, tl)
+                a = min(1.0, max(0.0, (d - 1) / (tl - 3))); a = a * a * (3 - 2 * a); im = Image.blend(A, B, a)
+                if j == 23: im = Image.blend(im, Image.new("RGB", im.size, (255, 248, 232)), 0.75 * float(np.exp(-((d - tl / 2) / 2.2) ** 2)))   # the door opens onto morning light
+            else: im = fly_b(im, j, d, tl)
+        elif d < tl and os.path.exists(V + f"tail/f{n:05d}.jpg"):
+            im = join(Image.open(V + f"tail/f{n:05d}.jpg").convert("RGB"), im, (d + 1) / (tl + 1), TRANS.get(j, "dis"))
+    if j + 1 < len(shots) and TRANS.get(j + 1) == "fly" and n >= s["f1"] - KA:
+        im = fly_a(im, j + 1, n - s["f1"], shots[j].get("tail", 8))
     return im.filter(ImageFilter.UnsharpMask(radius=2, percent=50, threshold=2))
 
+if os.environ.get("PREVIEW"):   # PREVIEW=j1,j2: contact strips of those joins only
+    for j in map(int, os.environ["PREVIEW"].split(",")):
+        f0 = shots[j]["f0"]; ims = [frame(n).resize((216, 384)) for n in range(f0 - 12, f0 + 21, 3)]
+        W = Image.new("RGB", (216 * len(ims), 384)); [W.paste(x, (i * 216, 0)) for i, x in enumerate(ims)]; W.save(SP + f"prO/join{j:02d}.jpg")
+    sys.exit()
 missing = [n for n in range(N) if not os.path.exists(V + f"main/f{n:05d}.jpg")]
 if missing: sys.exit(f"missing {len(missing)} frames, first {missing[:5]}")
 
