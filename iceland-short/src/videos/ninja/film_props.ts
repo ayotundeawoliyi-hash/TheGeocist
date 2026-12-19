@@ -135,7 +135,7 @@ export function houseFly(p: THREE.Object3D, cx: number, cy: number, cz: number, 
     const m = new THREE.Mesh(new THREE.ShapeGeometry(wing), wingM); m.rotation.x = -s * Math.PI / 2; g.add(m); g.position.set(0.004, 0.006, 0); G.add(g); }
   const spot = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.22, depthWrite: false }));
   spot.rotation.x = -Math.PI / 2; p.add(spot);
-  G.scale.setScalar(1.6);
+  G.scale.setScalar(3.0);
   const fpos = (t: number) => new THREE.Vector3(
     cx + 0.2 * Math.sin(1.7 * t) + 0.07 * Math.sin(5.3 * t + 1) + 0.04 * Math.sign(Math.sin(2.1 * t)) * Math.abs(Math.sin(9 * t)),
     cy + 0.06 * Math.sin(2.3 * t) + 0.03 * Math.sin(7.1 * t + 2),

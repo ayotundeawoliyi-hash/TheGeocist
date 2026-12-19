@@ -417,7 +417,7 @@ n = N(23); shot(23, "bedroom", [
 # 24 · 56.8-59.4 "to two ninjas snoring on his floor."  Down from the shogun to the floor: both ninjas fast asleep on their
 #      backs on the mats at the foot of his futon (the red one on a cushion, the yellow one reaching for the chest), snoring
 #      Z z z; the shogun stares, hands to his mouth.
-n = N(24); shot(24, f"{SLEEP_SCENE}|fly=-0.35:0.42:0.45:0:0:0:-100:-100", [
+n = N(24); shot(24, f"{SLEEP_SCENE}|fly=-0.95:0.55:0.25:0:0:0:-100:-100", [
     card("shogun", n, (0.35, -0.5, -1.55), step((0, "m_shock")), step((0, 0), (1.2, -1)), seed=241, pose=step((0, "nf")), res=1.0, act=keys((0, P("shogun", fan="off", a0="up", a1="up", head=(-6, 0, -6))), (0.5, P("shogun", fan="off", a0="up", a1="up", head=(-4, 0, -6))), (0.9, P("shogun", fan="off", a0="mouth", a1="mouth"), "back"))),
     asleep("ninja", n, RED_FEET, RED_RY, lambda t: red_pose(), step(*snoring(0, 3.0)), 242, tilt=0.1, zzz=[(0.1, 2.9)]),
     asleep("ninja2", n, YEL_FEET, YEL_RY, lambda t: yel_pose(), step((0, "blink"), *snoring(0.4, 3.0)), 243, zzz=[(0.45, 2.9)], ph=1.7)],
@@ -427,7 +427,7 @@ n = N(24); shot(24, f"{SLEEP_SCENE}|fly=-0.35:0.42:0.45:0:0:0:-100:-100", [
 #      the shogun looks from one to the other; on "not even the ninjas" the red one opens his eyes, lifts his head, sees him,
 #      and flops back asleep.
 def red_peek(t): return 0.11 * max(0.0, min(1.0, (t - 2.45) / 0.15, (3.25 - t) / 0.25))   # lifts his head off the cushion, then flops back
-n = N(25); shot(25, f"{SLEEP_SCENE}|fly=-0.3:0.4:0.5:-0.42:0.1:0.62:{CUTS[25] + 0.7:.2f}:{CUTS[25] + 2.4:.2f}", [
+n = N(25); shot(25, f"{SLEEP_SCENE}|fly=-0.95:0.5:0.3:-0.43:0.23:-0.03:{CUTS[25] + 1.2:.2f}:{CUTS[25] + 2.42:.2f}", [
     card("shogun", n, (0.35, -0.5, -1.55), step((0, "m_worried")), step((0, -1), (0.9, 0), (1.5, 1), (2.2, -1)), seed=251, pose=step((0, "nf")), res=1.0, act=lambda t: P("shogun", fan="off", a0="belly", a1=((46, 86), (-30 + 10 * math.sin(t * 7), 120)), head=(4 * math.sin(t * 2), 0, 2))),
     asleep("ninja", n, RED_FEET, RED_RY, keys((0, red_pose()), (2.45, red_pose()), (2.6, red_pose(head=(0, 0, -12)), "snap"), (3.05, red_pose(head=(0, 0, -12))), (3.3, red_pose(), "in")),
            step(*snoring(0, 2.5), (2.55, "m_shock"), (3.1, "blink"), *snoring(3.3, 4.2)), 252, tilt=0.1, tk=red_peek, zzz=[(0.0, 2.4), (3.35, 4.2)], ph=0.9),
