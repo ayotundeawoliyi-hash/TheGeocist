@@ -10,7 +10,7 @@ import * as P from "./paint";
 import { plasterMat } from "./castle_more";
 
 export const CW = 1.35, CH = 2.75, END = -17;
-export function corridor(o: { night?: boolean } = {}) {
+export function corridor(o: { night?: boolean; open?: number } = {}) {
   const night = o.night !== false, G = new THREE.Group(), r = rng(71), anims: ((t: number) => void)[] = [];
   const len = 3 - END, mid = (3 + END) / 2;
   const hinoki = paintedWood({ base: "#b98a52", width: 0.16, metres: 1.8, vertical: true, grain: 1.3, variation: 0.06, edge: 0.08, seed: 13, rough: 0.6 });
@@ -79,9 +79,15 @@ export function corridor(o: { night?: boolean } = {}) {
   // the shogun's door at the end: two gold fusuma painted with a pine, black lacquer frames, round pulls, a carved transom
   { const z = END, ppm = 300, pt = P.paint("doorpine", Math.round(1.3 * ppm), Math.round(1.95 * ppm), P.SCREENS.pine, 31);
     for (const s of [-1, 1]) { const t = pt.clone(); t.needsUpdate = true; t.repeat.set(0.5, 1); t.offset.set(s < 0 ? 0 : 0.5, 0);
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.06, 1.98), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.25 })); d.position.set(s * CW / 2, 1.04, z + 0.03); G.add(d);
-      box(G, CW, 0.05, 0.05, LAC, s * CW / 2, 0.03, z + 0.04); box(G, CW, 0.05, 0.05, LAC, s * CW / 2, 2.02, z + 0.04); box(G, 0.05, 2.0, 0.05, LAC, s * (CW - 0.02), 0.04, z + 0.04); box(G, 0.05, 2.0, 0.05, LAC, s * 0.03, 0.04, z + 0.04);
-      const pull = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 18), GOLD); pull.rotation.x = Math.PI / 2; pull.position.set(s * 0.18, 1.0, z + 0.05); G.add(pull); }
+      const lf = new THREE.Group(); G.add(lf);   // each leaf slides on its own: open=<time> parts them
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.06, 1.98), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.25 })); d.position.set(s * CW / 2, 1.04, z + 0.03); lf.add(d);
+      box(lf, CW, 0.05, 0.05, LAC, s * CW / 2, 0.03, z + 0.04); box(lf, CW, 0.05, 0.05, LAC, s * CW / 2, 2.02, z + 0.04); box(lf, 0.05, 2.0, 0.05, LAC, s * (CW - 0.02), 0.04, z + 0.04); box(lf, 0.05, 2.0, 0.05, LAC, s * 0.03, 0.04, z + 0.04);
+      const pull = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 18), GOLD); pull.rotation.x = Math.PI / 2; pull.position.set(s * 0.18, 1.0, z + 0.05); lf.add(pull);
+      if (o.open != null) { const t0 = o.open; anims.push((tt) => { const u = Math.min(1, Math.max(0, (tt - t0) / 0.45)); lf.position.x = s * 0.55 * (1 - (1 - u) ** 3); }); } }
+    if (o.open != null) {   // what the parted doors show: the shogun's lamp-lit room, warm and soft
+      const gt = P.paint("roomglow", 256, 256, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h * 0.55, w * 0.75); gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(0.5, "#d89a50"); gr.addColorStop(1, "#5a3420"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = "rgba(60,30,16,0.55)"; g.fillRect(0, h * 0.78, w, h * 0.22); g.fillStyle = "rgba(255,240,210,0.5)"; g.fillRect(w * 0.18, h * 0.3, w * 0.12, h * 0.3); }, 5);
+      const rg = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2.05), new THREE.MeshStandardMaterial({ map: gt, emissive: "#ffffff", emissiveMap: gt, emissiveIntensity: night ? 0.9 : 0.6, roughness: 1 })); rg.position.set(0, 1.02, z - 0.0); G.add(rg); }
     box(G, 2 * CW, 0.12, 0.12, hinoki, 0, 2.05, z + 0.06);
     const tr = P.paint("ranmaC", 1024, 330, (g, w, h, rr) => P.ranma(g, w, h, rr, false), 7); const rm = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, CH - 2.17), new THREE.MeshStandardMaterial({ map: tr, roughness: 0.5, metalness: 0.2 })); rm.position.set(0, (CH + 2.17) / 2, z + 0.02); G.add(rm);
     const L = new THREE.PointLight("#ffc474", night ? 2.2 : 1, 4, 1.4); L.position.set(0, 1.6, z + 1.2); G.add(L);   // a lamp burning inside: the door glows warm at its seams

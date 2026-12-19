@@ -16,16 +16,20 @@ import { corridor, END } from "../corridor";
 import { bedroom } from "../bedroom";
 import { teacup, clockScroll, gardenRock, moth, hallLanterns } from "../film_props";
 import { mountPost } from "../post";
+import { lieCard, type Lie, type LieCard } from "../sleepers";
+import { zabuton } from "../softgoods";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
 import * as P from "../paint";
 
 type Opt = Record<string, string>;
 const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|"); return [b, Object.fromEntries(r.map((s) => s.split("=") as [string, string]))]; };
-type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[]; xf?: number[][]; flat?: boolean };
+type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[]; xf?: number[][]; flat?: boolean; lie?: Lie };
+let TINT = "#ffffff", LAYER = 0;   // the card light and layer of this scene (kept for the sleepers laid on the floor)
 async function animCards(ctx: Ctx, i: string) {
   const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
   for (const c of spec.cards) {
+    if (c.lie) { lieCard(ctx, c as LieCard, TINT, LAYER); continue; }   // asleep on the floor, face up (sleepers.ts)
     const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0)), y0 = Math.min(...c.pos.map((q) => q[1])) + 0.012;
     ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined, lift: (t) => Math.max(0, c.pos[at(t)][1] - y0), flat: c.flat });
   }
@@ -33,6 +37,7 @@ async function animCards(ctx: Ctx, i: string) {
 
 async function build(name: string, ctx: Ctx) {
   const [base, o] = parse(name), night = o.night === "1", L = ctx.river.light; ctx.noRiver();
+  { const ct = ctx.cardTint, cl = ctx.cardLayer; ctx.cardTint = (c) => { TINT = c; ct(c); }; ctx.cardLayer = (n) => { LAYER = n; cl(n); }; }
   let bg = "#0e0c22", fog: [string, number, number] = ["#3b2432", 12, 60], tint = "#2d0a1a", env = 0.1, anim: (t: number) => void = () => {}, motes: (t: number) => void = () => {};
   const post: { ao: number; bloom: number; bloomAt: number; vignette: number; lift: number; gam?: number; wash?: string; washK?: number } = { ao: 1, bloom: 0.45, bloomAt: 0.92, vignette: 0.5, lift: 0.45 };
   if (base === "prison") {
@@ -57,7 +62,7 @@ async function build(name: string, ctx: Ctx) {
     { const sp = new THREE.SpotLight(night ? "#ffc474" : "#ffe6b8", night ? 9 : 30, 12, 0.34, 0.85, 1.2); sp.position.set(0, 4.2, SEAT[2] + 4.2); sp.target.position.set(0, 1.2, SEAT[2] - 0.3); H.G.add(sp, sp.target); }
     fog = [night ? "#1e4a78" : "#3b2432", night ? 8 : 10, 46]; motes = dust(ctx.R, [0, 2, -4], [5, 2, 9], 600, night ? "#ffc890" : "#ffe0b0");
   } else if (base === "corridor") {
-    const Cd = corridor({ night }); ctx.R.add(Cd.G); paintify(Cd.G); anim = Cd.animate; void END;
+    const Cd = corridor({ night, open: o.open ? Number(o.open) : undefined }); ctx.R.add(Cd.G); paintify(Cd.G); anim = Cd.animate; void END;
     L.move(new THREE.Vector3(0.85, 0.45, 0.2).normalize()); L.sun.intensity = night ? 1.2 : 4; L.sun.color.set(night ? "#a0d2ff" : "#ffe0b0");
     L.sky.color.set(night ? "#4a96e2" : "#c8d8f0"); L.sky.groundColor.set(night ? "#1a3456" : "#6a4a3a"); L.sky.intensity = night ? 0.8 : 1.0;
     tint = "#0c3050"; bg = "#0e2440"; env = 0.12; ctx.cardTint("#d8e8f4"); post.lift = 0.6; if (night) { post.wash = "#7cc6ff"; post.washK = 0.45; }
@@ -74,6 +79,8 @@ async function build(name: string, ctx: Ctx) {
   if (o.cup) { const [cx, cy, cz, ct, hy, hx] = o.cup.split(":").map(Number), tip = teacup(ctx.R, cx, cy, cz, ct, 1, hy || 0, hx || 0); const prev = anim; anim = (t) => { prev(t); tip(t); }; }
   if (o.rock) { const [rx, rz, rr, rh] = o.rock.split(":").map(Number); gardenRock(ctx.R, rx, rz, rr || 0.38, rh || 0.42); }
   if (o.scroll === "1") clockScroll(ctx.R);
+  // zab=x:z:ry:rrggbb;... extra floor cushions on the mats (the sleeping ninjas' pillows)
+  if (o.zab) o.zab.split(";").forEach((q, k) => { const [zx, zz, zr, zc] = q.split(":"); const g = zabuton(ctx.R, +zx, +zz, +zr || 0, "#" + (zc || "7a1a2a"), 70 + k); g.position.y = 0.06; paintify(g); });
   if (o.moth) { const [mx, my, mz, mt] = o.moth.split(":").map(Number), fly = moth(ctx.R, mx, my, mz, mt); const prev = anim; anim = (t) => { prev(t); fly(t); }; }
   if (o.warm === "1") {   // warm paper-lantern light down the hall (the 3 AM glide): orange pools instead of the blue wash
     post.washK = 0.18; post.wash = "#ffb070"; tint = "#2a1808"; ctx.cardTint("#ffe6c8"); fog = ["#3a2a30", 8, 40];

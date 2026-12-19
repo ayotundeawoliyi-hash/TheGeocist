@@ -62,7 +62,7 @@
  {
   "role": "N",
   "text": "Then, at three... a guard's head started to droop. Then another. A teacup tipped over.",
-  "s": 29.996,
+  "s": 29.876,
   "e": 34.518
  },
  {
@@ -85,7 +85,7 @@
  },
  {
   "role": "N",
-  "text": "Your body cools down, your brain slows down... and even the toughest guard can barely keep his eyes open.",
+  "text": "Your temperature drops, and your brain goes foggy... and even the toughest guard can barely keep his eyes open.",
   "s": 45.008,
   "e": 51.277
  },

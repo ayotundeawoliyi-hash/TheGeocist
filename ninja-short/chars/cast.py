@@ -199,10 +199,10 @@ def clapper(d, x, y, k, mode):
     (the blocks meet, three short strike marks fly off)"""
     a = -14 if k == 0 else 14
     g = d.lin([(0, "#D9A86A"), (1, "#8A5A2E")])
-    d.add(f'<g transform="rotate({a} {x} {y})"><rect x="{x-11}" y="{y-74}" width="22" height="78" rx="4" fill="{g}" {ink(4.5)}/>'
-          f'<path d="M {x-4},{y-66} L {x-4},{y-8}" stroke="#F2D2A0" stroke-width="3" opacity="0.6"/></g>')
+    d.add(f'<g transform="rotate({a} {x} {y})"><rect x="{x-16}" y="{y-108}" width="32" height="114" rx="5" fill="{g}" {ink(5)}/>'
+          f'<path d="M {x-6},{y-98} L {x-6},{y-10}" stroke="#F2D2A0" stroke-width="4" opacity="0.6"/></g>')
     if k == 0:
-        d.add(f'<path d="M {x},{y-74} q 30,-34 60,-4" fill="none" stroke="#C8302A" stroke-width="4"/>')
+        d.add(f'<path d="M {x},{y-108} q 36,-40 72,-6" fill="none" stroke="#C8302A" stroke-width="5"/>')
         if mode == 2:
             for ang in (-60, -20, 20):
                 import math as _m
