@@ -109,7 +109,8 @@ export function castleProps(G: THREE.Group, night: boolean) {
     sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, night ? "rgba(16,56,104,0.5)" : "rgba(140,150,190,0.4)"); g.fillStyle = sh; g.fillRect(0, 0, w, h);   // shaded belly
   }, 60 + k);
   const clouds: THREE.Sprite[] = [], cr = rng(5);
-  for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(i % 4), fog: false, toneMapped: false, depthWrite: false, transparent: true, opacity: night ? 0.75 : 1 }));
+  // (the painted clouds are retired: the sky photo in castle.ts carries real ones)
+  for (let i = 0; i < 0; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(i % 4), fog: false, toneMapped: false, depthWrite: false, transparent: true, opacity: night ? 0.75 : 1 }));
     const wd = 70 + cr() * 90; sp.scale.set(wd, wd / 2, 1); sp.position.set(-260 + cr() * 520, 45 + cr() * 70, -250 - cr() * 110); sp.userData.x0 = sp.position.x; sp.renderOrder = -1; G.add(sp); clouds.push(sp); }
   anims.push((t) => clouds.forEach((c) => { const x = c.userData.x0 - t * 2.2; c.position.x = ((x + 300) % 600 + 600) % 600 - 300; }));
 

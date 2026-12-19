@@ -30,11 +30,11 @@ export function plasterMat(len: number, h: number, seed = 1) {
 }
 
 /** instanced boxes / cylinders laid from a list of matrices */
-function inst(G: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], cast = true) {
+export function inst(G: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], cast = true) {
   const im = new THREE.InstancedMesh(geo, mat, mats.length); mats.forEach((m, i) => im.setMatrixAt(i, m));
   im.castShadow = cast; im.receiveShadow = true; G.add(im); return im;
 }
-const M4 = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s = 1) =>
+export const M4 = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s = 1) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(s, s, s));
 
 /** a flame painted on a canvas: a soft teardrop, white-hot core, orange body, red tips */
@@ -60,10 +60,15 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
   { const W = 2 * GW + 4.0, z0 = 1.6, z1 = -0.6, y0 = 6.45, y1 = 8.0, z2 = -2.8;
     const roofG = new THREE.Group(); G.add(roofG);
     const slope = (za: number, zb: number) => { const L = Math.hypot(zb - za, y1 - y0), ang = Math.atan2(y1 - y0, za - zb);
-      const base = mesh(new THREE.BoxGeometry(W, 0.08, L), "#2a2d3a"); base.position.set(0, (y0 + y1) / 2, (za + zb) / 2); base.rotation.x = za > zb ? -ang : ang; roofG.add(base);
+      const base = mesh(new THREE.BoxGeometry(W, 0.08, L), "#2a2d3a"); base.position.set(0, (y0 + y1) / 2, (za + zb) / 2); base.rotation.x = za > zb ? ang : -ang; roofG.add(base);
+      // the underside seen from the ground: warm plank boards with close rafters (taruki), not a black slab
+      const sof = mesh(new THREE.BoxGeometry(W - 0.04, 0.03, L), wood); sof.position.y = -0.06; base.add(sof);
+      const tk: THREE.Matrix4[] = []; for (let x = -W / 2 + 0.15; x < W / 2; x += 0.3) tk.push(M4(x, -0.12, 0));
+      inst(base, new THREE.BoxGeometry(0.07, 0.09, L), darkWood, tk);
+      const fas = mesh(new THREE.BoxGeometry(W, 0.16, 0.05), new THREE.MeshStandardMaterial({ color: "#efe6d2", roughness: 0.7 })); fas.position.set(0, -0.02, za > zb ? L / 2 : -L / 2); base.add(fas);   // a pale fascia board at the eave
       const mats: THREE.Matrix4[] = [];   // round tile rows running down the slope
       for (let x = -W / 2 + 0.11; x < W / 2; x += 0.22) mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, (y0 + y1) / 2 + 0.06 * Math.cos(ang), (za + zb) / 2 + (za > zb ? 0.06 : -0.06) * Math.sin(ang)),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 + (za > zb ? -ang : ang), 0, 0)), new THREE.Vector3(1, L, 1)));
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 + (za > zb ? ang : -ang), 0, 0)), new THREE.Vector3(1, L, 1)));
       inst(roofG, new THREE.CylinderGeometry(0.075, 0.075, 1, 8, 1, false, Math.PI / 2, Math.PI), tileMat, mats);
       const ends: THREE.Matrix4[] = [];   // round tile ends along the eave
       for (let x = -W / 2 + 0.11; x < W / 2; x += 0.22) ends.push(M4(x, y0 - 0.02, za + (za > zb ? 0.02 : -0.02), Math.PI / 2, 0, 0));

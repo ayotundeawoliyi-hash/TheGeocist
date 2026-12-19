@@ -11,6 +11,7 @@ import { shogunHall, HW, SEAT, DAIS, D } from "../hall";
 import { prison } from "../prison";
 import { castle } from "../castle";
 import { hallProps } from "../hall_props";
+import { corridor, END } from "../corridor";
 import { mountPost } from "../post";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
@@ -36,7 +37,7 @@ async function build(name: string, ctx: Ctx) {
     L.move(new THREE.Vector3(0.1, 0.75, -0.65).normalize()); L.sun.intensity = 0.9; L.sun.color.set("#93a4ff"); L.sky.color.set("#5a62d8"); L.sky.groundColor.set("#33224e"); L.sky.intensity = 1.1;
     motes = dust(ctx.R, [0, 1.7, -1], [3, 1.6, 4], 300, "#b8c4ff");
   } else if (base === "castle") {
-    const [mx, my] = (o.moon ?? "-40:150").split(":").map(Number), C = castle({ night, moon: [mx, my] }); ctx.R.add(C.G); paintify(C.G, 0.8); anim = C.animate;
+    const [mx, my] = (o.moon ?? "-40:150").split(":").map(Number), C = castle({ night, moon: [mx, my] }); ctx.R.add(C.G); paintify(C.G, 0.8); anim = C.animate; ctx.wait(C.skyReady);
     if (night) { L.move(new THREE.Vector3(mx, my, -340).normalize()); L.sun.intensity = 3.0; L.sun.color.set("#a4d6ff"); L.sky.color.set("#4fa2ea"); L.sky.groundColor.set("#1c3c5c"); L.sky.intensity = 1.7; tint = "#0c3050"; fog = ["#2c6aa8", 16, 150]; env = 0.08; ctx.cardTint("#cfe4f4"); post.bloom = 0.7; post.bloomAt = 0.8; post.lift = 0.6; post.wash = "#7cc6ff"; post.washK = 0.55; bg = "#1c4a80"; }
     else { L.move(new THREE.Vector3(-0.5, 0.7, 0.6).normalize()); L.sun.intensity = 5; L.sun.color.set("#fff0d0"); L.sky.color.set("#bcd6ff"); L.sky.groundColor.set("#8a7a70"); L.sky.intensity = 1.0; fog = ["#cfe0f4", 60, 400]; env = 0.25; post.lift = 0.25; post.vignette = 0.35; ctx.cardTint("#f4efe6"); bg = "#8cc4f6"; }
   } else if (base === "hall") {
@@ -52,6 +53,12 @@ async function build(name: string, ctx: Ctx) {
       const dir = new THREE.Vector3(-0.82, -0.25, -0.5).normalize(); for (const z of [4.2, 0.6, -3.0, -6.6]) beam(H.G, new THREE.Vector3(HW - 0.3, 1.9, z), dir, 0.75, 8, "#ffd9a0", 0.16); }
     { const sp = new THREE.SpotLight(night ? "#ffc474" : "#ffe6b8", night ? 9 : 30, 12, 0.34, 0.85, 1.2); sp.position.set(0, 4.2, SEAT[2] + 4.2); sp.target.position.set(0, 1.2, SEAT[2] - 0.3); H.G.add(sp, sp.target); }
     fog = [night ? "#1e4a78" : "#3b2432", night ? 8 : 10, 46]; motes = dust(ctx.R, [0, 2, -4], [5, 2, 9], 600, night ? "#ffc890" : "#ffe0b0");
+  } else if (base === "corridor") {
+    const Cd = corridor({ night }); ctx.R.add(Cd.G); paintify(Cd.G); anim = Cd.animate; void END;
+    L.move(new THREE.Vector3(0.85, 0.45, 0.2).normalize()); L.sun.intensity = night ? 1.2 : 4; L.sun.color.set(night ? "#a0d2ff" : "#ffe0b0");
+    L.sky.color.set(night ? "#4a96e2" : "#c8d8f0"); L.sky.groundColor.set(night ? "#1a3456" : "#6a4a3a"); L.sky.intensity = night ? 0.8 : 1.0;
+    tint = "#0c3050"; bg = "#0e2440"; env = 0.12; ctx.cardTint("#d8e8f4"); post.lift = 0.6; if (night) { post.wash = "#7cc6ff"; post.washK = 0.45; }
+    fog = ["#1e4a78", 6, 30]; motes = dust(ctx.R, [0, 1.4, -6], [1.2, 1.3, 9], 300, "#ffd8a8");
   } else throw new Error("no scene " + base);
   if (o.sun) L.sun.intensity = +o.sun; if (o.sky) L.sky.intensity = +o.sky;
   L.sun.shadow.radius = 3.5; ctx.gl.shadowMap.type = THREE.PCFSoftShadowMap;

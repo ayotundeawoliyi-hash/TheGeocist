@@ -83,20 +83,33 @@ export function leafTree(G: THREE.Object3D, x: number, z: number, h: number, see
 }
 
 /** grass: instanced clumps of blade cards over a ground rectangle, avoiding keep-out boxes */
+const GRASS_T: { value: number }[] = [];
+/** advance the wind in every grass field (call from the set's animate with the film time) */
+export function grassTime(t: number) { GRASS_T.forEach((u) => (u.value = t)); }
+/** a lush grass field like Rick's: clumps of thin blades, dark at the root, bright yellow-green at the tips, swaying */
 export function grass(G: THREE.Object3D, x0: number, x1: number, z0: number, z1: number, n: number, seed: number, o: { night?: boolean; avoid?: [number, number, number, number][] } = {}) {
   const r = rng(seed);
-  const tex = P.paint("blades", 256, 256, (g, w, h, rr) => { g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 110; i++) { const x = w * (0.05 + rr() * 0.9), L = h * (0.35 + rr() * 0.6), bend = (rr() - 0.5) * 50, sh = 0.55 + rr() * 0.45;
-      const gr = g.createLinearGradient(0, h, 0, h - L); gr.addColorStop(0, `rgb(${Math.round(190 * sh)},${Math.round(205 * sh)},${Math.round(170 * sh)})`); gr.addColorStop(1, `rgb(${Math.round(255 * sh)},${Math.round(255 * sh)},${Math.round(230 * sh)})`);
-      g.fillStyle = gr; g.beginPath(); g.moveTo(x - 4, h); g.quadraticCurveTo(x + bend * 0.4, h - L * 0.6, x + bend, h - L); g.quadraticCurveTo(x + bend * 0.4 + 2, h - L * 0.6, x + 4, h); g.fill(); } }, 44);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 });
-  const geo = new THREE.PlaneGeometry(0.5, 0.36); geo.translate(0, 0.18, 0);
-  const im = new THREE.InstancedMesh(geo, mat, n * 2), m = new THREE.Matrix4(), q = new THREE.Quaternion(), cols = (o.night ? ["#2e5a40", "#264c38", "#3a6a48"] : ["#5a9a3c", "#4a8a34", "#72aa48", "#3e7a30", "#88b452"]).map((c) => new THREE.Color(c));
-  let i = 0;
-  while (i < n * 2) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
-    if (o.avoid?.some(([ax0, ax1, az0, az1]) => x > ax0 && x < ax1 && z > az0 && z < az1)) continue;
-    const s = 0.45 + r() * 0.6, a = r() * 3.14, c = cols[Math.floor(r() * cols.length)];
-    for (const da of [0, Math.PI / 2]) { q.setFromEuler(new THREE.Euler(0, a + da, 0)); m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)); im.setMatrixAt(i, m); im.setColorAt(i, c); i++; } }
+  const tex = P.paint("blades2", 512, 512, (g, w, h, rr) => { g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const x = w * (0.04 + rr() * 0.92), L = h * (0.22 + Math.pow(rr(), 1.7) * 0.76) * (1 - Math.abs(x / w - 0.5) * 0.9), bend = (rr() - 0.5) * 90, sh = 0.7 + rr() * 0.3, bw = 3 + rr() * 4, warm = rr();
+      const gr = g.createLinearGradient(0, h, 0, h - L); gr.addColorStop(0, `rgb(${Math.round(70 * sh)},${Math.round(90 * sh)},${Math.round(60 * sh)})`); gr.addColorStop(0.45, `rgb(${Math.round(200 * sh)},${Math.round(215 * sh)},${Math.round(170 * sh)})`);
+      gr.addColorStop(1, `rgb(${Math.round((235 + 20 * warm) * sh)},${Math.round(255 * sh)},${Math.round((190 - 60 * warm) * sh)})`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x - bw, h); g.quadraticCurveTo(x + bend * 0.35, h - L * 0.6, x + bend, h - L); g.quadraticCurveTo(x + bend * 0.35 + bw * 0.4, h - L * 0.6, x + bw, h); g.fill(); } }, 45);
+  const tU = { value: 0 }; GRASS_T.push(tU);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 });
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uT = tU; sh.vertexShader = "uniform float uT;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float k = max(position.y, 0.0) / 0.5;
+      float wv = sin(uT * 1.7 + wp0.x * 0.35 + wp0.z * 0.2) * 0.6 + sin(uT * 3.1 + wp0.x * 1.3) * 0.25;
+      transformed.x += wv * 0.09 * k * k; transformed.z += wv * 0.04 * k * k;`); };
+  const geo = new THREE.PlaneGeometry(0.5, 0.4); geo.translate(0, 0.2, 0);
+  const im = new THREE.InstancedMesh(geo, mat, n * 2), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const cols = (o.night ? ["#2e6a52", "#25584a", "#3a7a5a", "#2a5e58"] : ["#7cc242", "#94cc48", "#5fae3a", "#a8d458", "#6aa83c", "#86bc3e"]).map((c) => new THREE.Color(c));
+  let i = 0, cx = 0, cz = 0, left = 0, cc = cols[0];
+  while (i < n * 2) {
+    if (left <= 0) { cx = x0 + r() * (x1 - x0); cz = z0 + r() * (z1 - z0); left = 4 + Math.floor(r() * 9); cc = cols[Math.floor(r() * cols.length)]; }   // a new clump
+    const x = cx + (r() + r() - 1) * 0.55, z = cz + (r() + r() - 1) * 0.45; left--;
+    if (x < x0 || x > x1 || z < z0 || z > z1 || o.avoid?.some(([ax0, ax1, az0, az1]) => x > ax0 && x < ax1 && z > az0 && z < az1)) { if (r() < 0.3) left = 0; continue; }
+    const s = 0.55 + r() * 0.75, a = r() * 3.14, c = cc.clone().offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.08);
+    const tx = (r() - 0.5) * 0.5, tz = (r() - 0.5) * 0.5; for (const da of [0, Math.PI / 2]) { q.setFromEuler(new THREE.Euler(tx, a + da, tz)); m.compose(new THREE.Vector3(x, -0.02, z), q, new THREE.Vector3(s, s * (0.6 + r() * 0.8), s)); im.setMatrixAt(i, m); im.setColorAt(i, c); i++; } }
   im.receiveShadow = true; im.userData.cutout = true; im.userData.noPaint = true; G.add(im); return im;
 }
 
