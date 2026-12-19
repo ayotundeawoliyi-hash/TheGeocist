@@ -245,3 +245,52 @@ export function hallLanterns(p: THREE.Object3D, pts: number[][]) {
   }
   return (t: number) => lights.forEach((L, i) => { L.intensity = 2.6 * (1 + 0.06 * Math.sin(t * 9.1 + i * 2) + 0.04 * Math.sin(t * 23.7 + i)); });
 }
+
+/** a lacquer tea tray slipping from a sleeper's hand at time t0: it drops from height y0 (tilted toward dir), slaps flat on
+ *  the floor with two small bounces and a little skid; the cup is thrown off, tumbles, rolls to rest on its side and the
+ *  tea spreads in a pool.  dir = travel heading in the floor plane (atan2(dz, dx)). */
+export function fallingTray(root: THREE.Object3D, x: number, y0: number, z: number, t0: number, dir = 1.57, ry = 0.3, fy = 0) {
+  const p = new THREE.Group(); p.position.y = fy; root.add(p); y0 -= fy;   // fy: the floor surface height
+  const ink = new THREE.MeshBasicMaterial({ color: "#241726", side: THREE.BackSide });
+  const red = new THREE.MeshStandardMaterial({ color: "#1c1214", roughness: 0.2 }), blk = new THREE.MeshStandardMaterial({ color: "#d8a838", roughness: 0.3, metalness: 0.5 });   // black lacquer, gold rim: reads on the red carpet
+  const cream = new THREE.MeshStandardMaterial({ color: "#f2ece0", roughness: 0.35 }), green = new THREE.MeshStandardMaterial({ color: "#7a9a3a", roughness: 0.15 });
+  const outl = (m: THREE.Mesh, k = 1.06) => { const o = new THREE.Mesh(m.geometry, ink); o.scale.setScalar(k); m.add(o); };
+  const ux = Math.cos(dir), uz = Math.sin(dir);
+  // the tray
+  const T = new THREE.Group(); p.add(T);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.31), red); base.castShadow = true; T.add(base); outl(base, 1.04);
+  for (const [w, d, px, pz] of [[0.46, 0.018, 0, 0.146], [0.46, 0.018, 0, -0.146], [0.018, 0.31, 0.221, 0], [0.018, 0.31, -0.221, 0]] as number[][]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), blk); r.position.set(px, 0.022, pz); r.castShadow = true; T.add(r); }
+  // the cup (rides on the tray, then flies off)
+  const C = new THREE.Group(); p.add(C);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.085, 18), cream); cup.castShadow = true; C.add(cup); outl(cup, 1.08);
+  const teaTop = new THREE.Mesh(new THREE.CircleGeometry(0.036, 16), green); teaTop.rotation.x = -Math.PI / 2; teaTop.position.y = 0.03; C.add(teaTop);
+  // pool + a few splash drops
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshStandardMaterial({ color: "#6f8f32", roughness: 0.08, transparent: true, opacity: 0.9 }));
+  pool.rotation.x = -Math.PI / 2; pool.userData.noPaint = true; p.add(pool);
+  const drops: THREE.Mesh[] = []; for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), green); d.userData.noPaint = true; p.add(d); drops.push(d); }
+  // tray motion: fall (gravity), tilt settles to flat, bounces 30% then 12%, skid decays
+  const g = 9.8, tf = Math.sqrt((2 * (y0 - 0.01)) / g);
+  const trayY = (u: number) => { if (u < tf) return y0 - 0.5 * g * u * u;
+    let v = g * tf * 0.3, s = u - tf; const b1 = (2 * v) / g; if (s < b1) return 0.01 + v * s - 0.5 * g * s * s;
+    s -= b1; v *= 0.4; const b2 = (2 * v) / g; if (s < b2) return 0.01 + v * s - 0.5 * g * s * s; return 0.01; };
+  const skid = (u: number) => 0.22 * (1 - Math.exp(-u * 3.2));
+  // cup: launched off at landing, tumbles and rolls to rest
+  const cl = tf, cv = 0.55, cvy = 0.8;
+  return (t: number) => {
+    const u = Math.max(0, t - t0), on = t >= t0 - 30;
+    T.visible = C.visible = on; const s = skid(u);
+    const tilt = u < tf ? 0.5 * (1 - u / tf) + 0.15 : Math.max(0, 0.15 * Math.cos((u - tf) * 18) * Math.exp(-(u - tf) * 7));
+    T.position.set(x + ux * s, trayY(u) + 0.009, z + uz * s); T.rotation.set(0, ry, 0); T.rotateOnWorldAxis(new THREE.Vector3(-uz, 0, ux), t < t0 ? 0.65 : tilt);
+    if (t < t0) { T.position.y = y0; }
+    if (u < cl) { C.position.set(T.position.x, T.position.y + 0.05, T.position.z); C.rotation.set(0, 0, 0); C.rotateOnWorldAxis(new THREE.Vector3(-uz, 0, ux), t < t0 ? 0.65 : 0.5 * (1 - u / tf) + 0.15); teaTop.visible = true; }
+    else { const v = u - cl, run = cv * (1 - Math.exp(-v * 2.2)) / 2.2;
+      const yy = Math.max(0.035, 0.06 + cvy * v - 0.5 * g * v * v);
+      C.position.set(T.position.x + ux * (0.12 + run), yy, T.position.z + uz * (0.12 + run));
+      C.rotation.set(0, ry + 0.8, 0); C.rotateOnWorldAxis(new THREE.Vector3(-uz, 0, ux), Math.min(Math.PI / 2, v * 9)); teaTop.visible = v < 0.05; }
+    const pv = u - cl; pool.visible = pv > 0.05; const pr = 0.03 + 0.2 * (1 - Math.exp(-Math.max(0, pv) * 1.6));
+    pool.scale.set(pr * 1.3, pr, 1); pool.position.set(T.position.x + ux * 0.2, 0.006, T.position.z + uz * 0.2);
+    drops.forEach((d, i) => { const a = i * 1.05 + 0.4, dv = pv; d.visible = dv > 0 && dv < 0.35;
+      d.position.set(T.position.x + ux * 0.15 + Math.cos(a) * dv * 0.7, Math.max(0.01, 0.05 + 1.4 * dv - 0.5 * g * dv * dv * 2), T.position.z + uz * 0.15 + Math.sin(a) * dv * 0.7); });
+  };
+}

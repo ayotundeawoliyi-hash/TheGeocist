@@ -343,7 +343,7 @@ shot(17, f"castle|night=1|{MOON}|spears=-1.3:1.45:3.1416:-1000:0.2;2.6:2.5:0.0:-
 #      officials slumped, servants asleep on the mats, a guard asleep standing.
 n = N(18); hs = [("official", -0.75, -6.0, -1.5), ("servant", 0.35, -8.0, 1.5), ("guard", -1.2, -9.4, 0), ("official2", 1.45, -7.2, 0),   # sleepers zigzag, heads out: right / left / right, 2 m apart
                  ("servant2", -0.35, -9.9, -1.5), ("guard3", 1.0, -11.0, 0)]
-shot(18, "hall|night=1|mess=1|warm=1", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
+shot(18, f"hall|night=1|mess=1|warm=1|trays=-0.45:0.32:-7.75:{CUTS[18] + 1.2:.2f}:0.5:0.3;0.2:0.32:-9.65:{CUTS[18] + 2.3:.2f}:1.57:-0.4", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
                                      snore=0.0 if r else None, droop=1 if x < 0 else -1, res=0.6, sag=(2.78, 1) if j == 2 else None, act=ASLEEP_LYING(c) if r else (lambda t, c=c, j=j: nod(c, t, j))) for j, (c, x, z, r) in enumerate(hs)],
      [0.0, 2.3, -2.4, 0, 0.3, -8.0, 50], [0.0, 2.1, -3.4, 0, 0.25, -9.4, 50])
 

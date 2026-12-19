@@ -41,7 +41,8 @@ export function hallProps(G: THREE.Group, o: { loot?: boolean; mess?: boolean; n
     anims.push((t) => { L.intensity = (o.night ? 7 : 3) * (1 + 0.12 * Math.sin(t * 2.1)); gold.emissiveIntensity = (o.night ? 0.55 : 0.15) * (1 + 0.25 * Math.sin(t * 2.1)); });
   }
 
-  if (o.mess) {
+  const Gr = G;
+  if (o.mess) { const G = new THREE.Group(); G.position.y = 0.066; Gr.add(G);   // everything sits on the board floor (top at 0.066)
     // tea trays left on the floor, cups tipped over with a little puddle of spilled tea
     const cup = (x: number, z: number, tipped: boolean) => { const c = cyl(G, 0.05, 0.04, 0.08, cream, x, 0, z, 16);
       if (tipped) { c.rotation.z = Math.PI / 2; c.rotation.y = r() * 6; c.position.y = 0.05;
@@ -53,7 +54,7 @@ export function hallProps(G: THREE.Group, o: { loot?: boolean; mess?: boolean; n
     { const f = new THREE.Group(); f.position.set(0.7, 0.07, -5.6); f.rotation.z = Math.PI / 2; f.rotation.y = 0.6; G.add(f);
       const body = mesh(new THREE.SphereGeometry(0.07, 16, 12), cream); body.scale.y = 1.2; f.add(body); cyl(f, 0.025, 0.03, 0.1, cream, 0, 0.06, 0, 12); }
     // spears dropped across the floor by the guards who fell asleep
-    for (const [x, z, ry] of [[-1.6, -6.9, 0.25], [1.5, -10.0, -0.3], [-1.8, -11.0, 1.2]] as number[][]) { const s = new THREE.Group(); s.position.set(x, 0.03, z); s.rotation.y = ry; G.add(s);
+    for (const [x, z, ry] of [[-2.05, -6.6, 1.35], [1.5, -10.0, -0.3], [-1.8, -11.0, 1.2]] as number[][]) { const s = new THREE.Group(); s.position.set(x, 0.03, z); s.rotation.y = ry; G.add(s);
       const sh = cyl(s, 0.025, 0.025, 2.6, wood, 0, 0, 0, 8); sh.rotation.z = Math.PI / 2; sh.position.set(0, 0, 0);
       const tip = mesh(new THREE.ConeGeometry(0.045, 0.32, 4), iron); tip.rotation.z = -Math.PI / 2; tip.position.set(1.45, 0, 0); s.add(tip); }
   }

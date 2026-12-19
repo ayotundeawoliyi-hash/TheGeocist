@@ -14,7 +14,7 @@ import { objectsReady } from "../castle_objects";
 import { hallProps } from "../hall_props";
 import { corridor, END } from "../corridor";
 import { bedroom } from "../bedroom";
-import { teacup, clockScroll, gardenRock, moth, hallLanterns, houseFly, fallingSpear } from "../film_props";
+import { teacup, clockScroll, gardenRock, moth, hallLanterns, houseFly, fallingSpear, fallingTray } from "../film_props";
 import { mountPost } from "../post";
 import { lieCard, type Lie, type LieCard } from "../sleepers";
 import { zabuton } from "../softgoods";
@@ -82,6 +82,7 @@ async function build(name: string, ctx: Ctx) {
   // zab=x:z:ry:rrggbb;... extra floor cushions on the mats (the sleeping ninjas' pillows)
   if (o.zab) o.zab.split(";").forEach((q, k) => { const [zx, zz, zr, zc] = q.split(":"); const g = zabuton(ctx.R, +zx, +zz, +zr || 0, "#" + (zc || "7a1a2a"), 70 + k); g.position.y = 0.06; paintify(g); });
   if (o.spears) { for (const sp of o.spears.split(";")) { const v = sp.split(":").map(Number), f = fallingSpear(ctx.R, v[0], v[1], v[2], v[3], v[4] ?? 0.2, v[5] || 1.8, v[6] || 0); const prev = anim; anim = (t) => { prev(t); f(t); }; } }
+  if (o.trays) { for (const tr of o.trays.split(";")) { const v = tr.split(":").map(Number), ft = fallingTray(ctx.R, v[0], v[1], v[2], v[3], v[4] ?? 1.57, v[5] ?? 0.3, v[6] ?? (base === "hall" ? 0.066 : 0)); const prev = anim; anim = (t) => { prev(t); ft(t); }; } }
   if (o.fly) { const v = o.fly.split(":").map(Number), hf = houseFly(ctx.R, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]); const prev = anim; anim = (t) => { prev(t); hf(t); }; }
   if (o.moth) { const [mx, my, mz, mt] = o.moth.split(":").map(Number), fly = moth(ctx.R, mx, my, mz, mt); const prev = anim; anim = (t) => { prev(t); fly(t); }; }
   if (o.warm === "1") {   // warm paper-lantern light down the hall (the 3 AM glide): orange pools instead of the blue wash
