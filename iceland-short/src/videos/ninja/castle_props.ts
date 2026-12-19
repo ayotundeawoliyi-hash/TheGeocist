@@ -19,6 +19,8 @@ export function castleProps(G: THREE.Group, night: boolean) {
     cyl(g, 0.045, 0.06, 6.2, dark, 0, 0, 0, 8); box(g, 0.9, 0.05, 0.05, dark, 0.42, 5.9, 0);
     const tex = P.paint("nobori" + seed, 128, 512, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h);
       c.fillStyle = "rgba(255,255,255,0.9)"; c.fillRect(0, 0, w, 26); for (let y = 40; y < h; y += 90) { c.beginPath(); c.arc(w / 2, y + 30, 26, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(w / 2, y + 30, 14, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,0.9)"; }
+      // the channel mark, woven small and faint down the edge beside the crests (reads only if you look for it)
+      c.save(); c.translate(w - 16, h - 30); c.rotate(-Math.PI / 2); c.font = "bold 17px Georgia, serif"; c.fillStyle = "rgba(255,255,255,0.34)"; c.fillText("@TheGeocist", 0, 0); c.restore();
       for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.05})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, seed);
     const geo = new THREE.PlaneGeometry(0.8, 3.6, 8, 24); geo.translate(0.42, 5.9 - 1.8, 0);
     const base = (geo.attributes.position.array as Float32Array).slice();

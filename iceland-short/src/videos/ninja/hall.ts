@@ -53,7 +53,8 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     box(G, 2.4, 0.01, 0.82, "#e0b83a", 0, 0.18, D + 0.44); box(G, 2.4, 0.01, 0.42, "#e0b83a", 0, 0.3, D + 0.26);
     // pairs of thick red-lacquer pillars with gold bands on stone bases, each with a tall crest banner
     const redL = new THREE.MeshStandardMaterial({ color: "#b32a26", roughness: 0.35 }), bt = P.paint("banner", 128, 400, (g, w, h) => { g.fillStyle = "#e6c23c"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b8302a"; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
-      for (const y of [h * 0.3, h * 0.7]) { g.fillStyle = "#b8302a"; for (let k = 0; k < 3; k++) { const a = k * 2.094; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 16, y + Math.sin(a) * 16, 13, 0, 7); g.fill(); } g.lineWidth = 5; g.beginPath(); g.arc(w / 2, y, 38, 0, 7); g.stroke(); } });
+      for (const y of [h * 0.3, h * 0.7]) { g.fillStyle = "#b8302a"; for (let k = 0; k < 3; k++) { const a = k * 2.094; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 16, y + Math.sin(a) * 16, 13, 0, 7); g.fill(); } g.lineWidth = 5; g.beginPath(); g.arc(w / 2, y, 38, 0, 7); g.stroke(); }
+      g.font = "bold 13px Georgia, serif"; g.textAlign = "center"; g.fillStyle = "rgba(184,48,42,0.45)"; g.fillText("@TheGeocist", w / 2, h - 18); });   // the channel mark at the hem, faint
     const bm = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.8, side: THREE.DoubleSide });
     for (const z of [3.6, -0.6, -4.6, -8.6]) for (const sx of [-1, 1]) { const x = sx * 2.75;
       cyl(ink, 0.3, 0.3, CEIL, redL, x, 0, z, 28); cyl(ink, 0.42, 0.48, 0.28, "#d8d2c6", x, 0.06, z, 28);
