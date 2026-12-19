@@ -14,7 +14,7 @@ import { objectsReady } from "../castle_objects";
 import { hallProps } from "../hall_props";
 import { corridor, END } from "../corridor";
 import { bedroom } from "../bedroom";
-import { teacup, clockScroll } from "../film_props";
+import { teacup, clockScroll, gardenRock } from "../film_props";
 import { mountPost } from "../post";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
@@ -71,7 +71,8 @@ async function build(name: string, ctx: Ctx) {
     motes = dust(ctx.R, [0, 1.3, -0.9], [2.4, 1.2, 2.6], 260, night ? "#ffd8a8" : "#fff0d0");
   } else throw new Error("no scene " + base);
   // story props: cup=x:y:z:t (a teacup that tips over at film time t), scroll=1 (the body-clock scroll in the hall)
-  if (o.cup) { const [cx, cy, cz, ct] = o.cup.split(":").map(Number), tip = teacup(ctx.R, cx, cy, cz, ct); const prev = anim; anim = (t) => { prev(t); tip(t); }; }
+  if (o.cup) { const [cx, cy, cz, ct, hy, hx] = o.cup.split(":").map(Number), tip = teacup(ctx.R, cx, cy, cz, ct, 1, hy || 0, hx || 0); const prev = anim; anim = (t) => { prev(t); tip(t); }; }
+  if (o.rock) { const [rx, rz, rr, rh] = o.rock.split(":").map(Number); gardenRock(ctx.R, rx, rz, rr || 0.38, rh || 0.42); }
   if (o.scroll === "1") clockScroll(ctx.R);
   if (o.sun) L.sun.intensity = +o.sun; if (o.sky) L.sky.intensity = +o.sky;
   L.sun.shadow.radius = 3.5; ctx.gl.shadowMap.type = THREE.PCFSoftShadowMap;

@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import * as P from "./paint";
 
-export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: number, dir = 1) {
+export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: number, dir = 1, hy = 0, hx = 0) {
+  // hy > 0: the cup slips from a hand at height hy (x offset hx), falls, lands at t0 (tea splashes) and then tips
   const G = new THREE.Group(); G.position.set(x, y, z); p.add(G);
   const piv = new THREE.Group(); piv.position.x = dir * 0.036; G.add(piv);   // the rim edge it tips over
   const cup = new THREE.Group(); cup.position.x = -dir * 0.036; piv.add(cup);
@@ -19,12 +20,38 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
   const tea = new THREE.Mesh(new THREE.CircleGeometry(0.031, 32), new THREE.MeshStandardMaterial({ color: "#6a8a2a", roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.064; cup.add(tea);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshPhysicalMaterial({ color: "#7a8a30", roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(dir * 0.12, 0.006, 0.02); pool.scale.set(0.001, 0.001, 1); G.add(pool);
+  const fallT = hy > 0 ? Math.sqrt((2 * hy) / 9.8) : 0;
+  const drops: { m: THREE.Mesh; v: THREE.Vector3 }[] = [];
+  const dm = new THREE.MeshPhysicalMaterial({ color: "#8aa83a", roughness: 0.05, clearcoat: 1 });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.3 * Math.sin(i * 7), sp = 0.5 + 0.5 * ((i * 37) % 10) / 10;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.006 + 0.004 * (i % 3), 8, 6), dm); m.visible = false; G.add(m);
+    drops.push({ m, v: new THREE.Vector3(Math.cos(a) * sp * 0.9, 1.1 + 0.9 * ((i * 53) % 10) / 10, Math.sin(a) * sp * 0.9) }); }
   return (t: number) => { const u = t - t0;
+    if (hy > 0) { const fu = t - (t0 - fallT); G.visible = fu >= 0;
+      const q = Math.min(1, Math.max(0, fu / fallT)); G.position.y = y + hy * (1 - q * q); G.position.x = x + hx * (1 - q);
+      cup.rotation.z = u < 0 ? -dir * 0.45 * Math.sin(Math.PI * q) : 0;   // it wobbles as it falls
+      for (const d of drops) { const w = u; d.m.visible = w > 0 && w < 0.42;
+        if (d.m.visible) d.m.position.set(dir * 0.04 + d.v.x * w, 0.07 + d.v.y * w - 4.9 * w * w, d.v.z * w); }
+      if (u < 0) return; }
     let a = 0;
     if (u > 0) { const q = Math.min(1, u / 0.22); a = q * q * (Math.PI / 2 - 0.12); if (u > 0.22) a = Math.PI / 2 - 0.12 + 0.05 * Math.sin(Math.min(1, (u - 0.22) / 0.3) * Math.PI) * Math.exp(-(u - 0.22) * 4); }
     piv.rotation.z = -dir * a; tea.visible = u < 0.15;
     const roll = u > 0.3 ? Math.min(0.06, (u - 0.3) * 0.12) : 0; G.position.x = x + dir * roll;
     const k = u > 0.15 ? Math.min(1, (u - 0.15) / 1.1) : 0; const s = 0.001 + 0.2 * Math.sqrt(k); pool.scale.set(s * 1.4, s, 1); };
+}
+
+/** a garden rock: a lumpy grey stone, flattish top at about h, castShadow (a guard sits on it) */
+export function gardenRock(p: THREE.Object3D, x: number, z: number, r = 0.38, h = 0.42) {
+  const geo = new THREE.IcosahedronGeometry(1, 3); const pos = geo.attributes.position; const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i);
+    const n = 1 + 0.12 * Math.sin(v.x * 5.1 + v.z * 3.3) + 0.08 * Math.sin(v.y * 7.7 + v.x * 2.1) + 0.05 * Math.sin(v.z * 11.3);
+    v.multiplyScalar(n); if (v.y > 0.55) v.y = 0.55 + (v.y - 0.55) * 0.3; if (v.y < -0.2) v.y = -0.2; pos.setXYZ(i, v.x, v.y, v.z); }
+  geo.computeVertexNormals();
+  const tex = P.paint("rockskin", 256, 256, (g, w, hh, rr) => { g.fillStyle = "#8d8f92"; g.fillRect(0, 0, w, hh);
+    for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? "40,44,52" : "210,214,220"},${rr() * 0.18})`; g.fillRect(rr() * w, rr() * hh, 3, 3); }
+    g.fillStyle = "rgba(70,110,60,0.35)"; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rr() * w, hh * (0.6 + rr() * 0.4), 4 + rr() * 10, 0, 7); g.fill(); } }, 4);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: "#ffffff", map: tex, roughness: 0.95 }));
+  m.scale.set(r, h / 0.55, r * 0.85); m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m;
 }
 
 // the curve: hours from 10 pm (left) to noon (right); alertness lowest at 3:30 am

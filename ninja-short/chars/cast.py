@@ -174,6 +174,7 @@ def rig_arm(d, k, shoulder, default, hand_default, r=19):
     if front: was, d.body = d.body, d.post
     arm(d, pts); hand(d, hp[0], hp[1], r)
     if RIG.get("cup") == k: tea_cup(d, hp[0], hp[1])
+    if RIG.get("clap"): clapper(d, hp[0], hp[1], k, RIG["clap"])
     if front: d.body = was
     return hp
 
@@ -191,6 +192,22 @@ def tea_cup(d, x, y):
     d.add(f'<path d="M {x-24},{y-40} L {x+24},{y-40} L {x+16},{y-6} L {x-16},{y-6} Z" fill="{g}" {ink(4.5)}/>'
           f'<ellipse cx="{x}" cy="{y-40}" rx="24" ry="6" fill="#A8C878" {ink(3)}/>'
           f'<path d="M {x-6},{y-52} q -8,-10 0,-20 q 8,-10 0,-18" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.6" stroke-linecap="round"/>')
+
+
+def clapper(d, x, y, k, mode):
+    """a night watchman's hyoshigi: a wooden clapper block in each ball hand, joined by a cord; mode 2 = the knock
+    (the blocks meet, three short strike marks fly off)"""
+    a = -14 if k == 0 else 14
+    g = d.lin([(0, "#D9A86A"), (1, "#8A5A2E")])
+    d.add(f'<g transform="rotate({a} {x} {y})"><rect x="{x-11}" y="{y-74}" width="22" height="78" rx="4" fill="{g}" {ink(4.5)}/>'
+          f'<path d="M {x-4},{y-66} L {x-4},{y-8}" stroke="#F2D2A0" stroke-width="3" opacity="0.6"/></g>')
+    if k == 0:
+        d.add(f'<path d="M {x},{y-74} q 30,-34 60,-4" fill="none" stroke="#C8302A" stroke-width="4"/>')
+        if mode == 2:
+            for ang in (-60, -20, 20):
+                import math as _m
+                c, s_ = _m.cos(_m.radians(ang - 90)), _m.sin(_m.radians(ang - 90))
+                d.add(f'<path d="M {x + 30 + c*70:.0f},{y - 60 + s_*70:.0f} L {x + 30 + c*110:.0f},{y - 60 + s_*110:.0f}" stroke="#FFF2B0" stroke-width="8" stroke-linecap="round"/>')
 
 
 def rig_mark(d, what):
