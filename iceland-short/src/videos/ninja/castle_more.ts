@@ -78,15 +78,40 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
       inst(roofG, new THREE.BoxGeometry(0.09, 0.1, 0.9), darkWood, raf);
     };
     slope(z0, z1); slope(z2, z1);
-    box(roofG, W + 0.3, 0.34, 0.42, "#2a2d3a", 0, y1 - 0.08, z1); box(roofG, W + 0.4, 0.1, 0.5, tileMat, 0, y1 + 0.24, z1);   // the ridge
-    for (const s of [-1, 1]) { // gables: a white triangle with a dark timber edge, and a fish on each ridge end
-      const sh = new THREE.Shape(); sh.moveTo(z0 - 0.3, y0 + 0.05); sh.lineTo(z1, y1 - 0.05); sh.lineTo(z2 + 0.3, y0 + 0.05); sh.closePath();
-      const gm = mesh(new THREE.ShapeGeometry(sh), plasterMat(3, 2, 4)); gm.rotation.y = s * Math.PI / 2; gm.position.x = s * (W / 2 - 0.5); roofG.add(gm);
-      const fish = new THREE.Group(); fish.position.set(s * (W / 2 - 0.1), y1 + 0.3, z1); fish.scale.setScalar(0.6); roofG.add(fish);
+    // the ridge (munagawara): a dark core, four stacked rows of flat noshi tiles stepping in (each row a thin lit line),
+    // a round cap tile on top, and tall demon tiles (onigawara) at both ends that sweep up, the gold fish on them
+    const noshi = new THREE.MeshStandardMaterial({ color: night ? "#5a6a80" : "#646c7c", roughness: 0.4, metalness: 0.25 });
+    box(roofG, W + 0.1, 0.2, 0.56, "#23262f", 0, y1 - 0.08, z1);
+    box(roofG, W - 0.1, 0.36, 0.3, "#1c1f27", 0, y1 + 0.1, z1);
+    for (let i = 0; i < 4; i++) box(roofG, W - 0.04 - i * 0.04, 0.065, 0.48 - i * 0.05, noshi, 0, y1 + 0.12 + i * 0.085, z1);
+    const cap = mesh(new THREE.CylinderGeometry(0.12, 0.12, W - 0.2, 14), tileMat); cap.rotation.z = Math.PI / 2; cap.position.set(0, y1 + 0.5, z1); roofG.add(cap);
+    const capR: THREE.Matrix4[] = []; for (let x = -W / 2 + 0.3; x < W / 2 - 0.2; x += 0.34) capR.push(M4(x, y1 + 0.5, z1, 0, 0, Math.PI / 2));
+    inst(roofG, new THREE.TorusGeometry(0.125, 0.012, 6, 16), noshi, capR.map((m) => m.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))));
+    // the roof line along each slope: barge boards (hafu) and a row of round tiles along the verge, so the gable ends
+    // don't show a flat cut
+    const yAt = (z: number) => z >= z1 ? y0 + (y1 - y0) * (z0 - z) / (z0 - z1) : y0 + (y1 - y0) * (z - z2) / (z1 - z2);
+    for (const s of [-1, 1]) {
+      // gable: plaster triangle tucked under the roof line, dark timber frame, a hanging gegyo board at the apex
+      // (rotating the shape by +90° flips z, so on the +x side the outline is drawn with -z; that flip was the old bug
+      // that pushed the triangle out through the tiles)
+      const sh = new THREE.Shape(), zA = z0 - 0.5, zB = z2 + 0.5, F = (z: number) => (s > 0 ? -z : z);
+      sh.moveTo(F(zA), yAt(zA) - 0.14); sh.lineTo(F(z1), y1 - 0.14); sh.lineTo(F(zB), yAt(zB) - 0.14); sh.lineTo(F(zB), y0 - 0.25); sh.lineTo(F(zA), y0 - 0.25); sh.closePath();
+      const gm = mesh(new THREE.ShapeGeometry(sh), plasterMat(3, 2, 4)); gm.rotation.y = s * Math.PI / 2; gm.position.x = s * (W / 2 - 0.35); gm.position.z = 0; roofG.add(gm);
+      for (const [za, zb] of [[z0 + 0.05, z1], [z2 - 0.05, z1]]) { const L = Math.hypot(zb - za, yAt(zb) - yAt(za)), mid = (za + zb) / 2;
+        const hb = mesh(new THREE.BoxGeometry(0.07, 0.26, L), darkWood); hb.position.set(s * (W / 2 + 0.02), yAt(mid) - 0.04, mid); hb.rotation.x = Math.atan2(yAt(zb) - yAt(za), za - zb) * (za > zb ? 1 : -1); roofG.add(hb);
+        const vt = mesh(new THREE.CylinderGeometry(0.09, 0.09, L, 10), noshi); vt.position.set(s * (W / 2 - 0.06), yAt(mid) + 0.12, mid); vt.rotation.x = Math.PI / 2 + hb.rotation.x; roofG.add(vt); }
+      const gg = new THREE.Shape(); gg.moveTo(-0.22, 0); gg.quadraticCurveTo(0, 0.12, 0.22, 0); gg.lineTo(0.16, -0.32); gg.quadraticCurveTo(0, -0.42, -0.16, -0.32); gg.closePath();
+      const gge = mesh(new THREE.ExtrudeGeometry(gg, { depth: 0.05, bevelEnabled: false }), darkWood); gge.rotation.y = s * Math.PI / 2; gge.position.set(s * (W / 2 + 0.06), y1 - 0.12, z1); roofG.add(gge);
+      // onigawara: a tall plate with a rounded, curling top, framed by a raised rim, and a round boss
+      const og = new THREE.Shape(); og.moveTo(-0.36, 0); og.lineTo(-0.36, 0.5); og.bezierCurveTo(-0.36, 0.86, -0.12, 0.98, 0, 0.84); og.bezierCurveTo(0.12, 0.98, 0.36, 0.86, 0.36, 0.5); og.lineTo(0.36, 0); og.closePath();
+      const ogm = mesh(new THREE.ExtrudeGeometry(og, { depth: 0.12, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2, curveSegments: 16 }), tileMat);
+      ogm.rotation.y = s * Math.PI / 2; ogm.position.set(s * (W / 2 - 0.08), y1 - 0.1, z1); roofG.add(ogm);
+      const boss = mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.06, 18), noshi); boss.rotation.z = Math.PI / 2; boss.position.set(s * (W / 2 + 0.07), y1 + 0.32, z1); roofG.add(boss);
+      // the sweep: the ridge ends lift a little toward the demon tiles
+      const sw = mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.7, 12), tileMat); sw.rotation.z = Math.PI / 2 - s * 0.35; sw.position.set(s * (W / 2 - 0.42), y1 + 0.58, z1); roofG.add(sw);
+      const fish = new THREE.Group(); fish.position.set(s * (W / 2 - 0.15), y1 + 0.72, z1); fish.scale.setScalar(0.55); roofG.add(fish);
       const body = mesh(new THREE.SphereGeometry(0.22, 12, 10), GOLD); body.scale.set(1, 1.6, 0.8); body.position.y = 0.32; fish.add(body);
       const tail = mesh(new THREE.ConeGeometry(0.2, 0.5, 6), GOLD); tail.position.set(-s * 0.18, 0.72, 0); tail.rotation.z = s * 0.9; fish.add(tail);
-      const end = box(roofG, 0.3, 0.5, 0.56, "#2a2d3a", s * (W / 2 + 0.05), y1 - 0.05, z1);   // onigawara
-      void end;
     }
     for (const x of [-1.8, 1.8]) box(roofG, 0.24, 0.16, 4.6, darkWood, x * (W / 4.2), y0 - 0.28, -0.6);   // beams under the eaves
   }
