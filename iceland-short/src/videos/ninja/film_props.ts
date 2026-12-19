@@ -61,20 +61,20 @@ export function gardenRock(p: THREE.Object3D, x: number, z: number, r = 0.38, h 
   const geo = new THREE.IcosahedronGeometry(1, 3); const pos = geo.attributes.position; const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i);
     const n = 1 + 0.12 * Math.sin(v.x * 5.1 + v.z * 3.3) + 0.08 * Math.sin(v.y * 7.7 + v.x * 2.1) + 0.05 * Math.sin(v.z * 11.3);
-    v.multiplyScalar(n); if (v.y > 0.55) v.y = 0.55 + (v.y - 0.55) * 0.3; if (v.y < -0.2) v.y = -0.2; pos.setXYZ(i, v.x, v.y, v.z); }
+    v.multiplyScalar(n); if (v.y > 0.42) v.y = 0.42 + (v.y - 0.42) * 0.15; if (v.y < -0.2) v.y = -0.2; pos.setXYZ(i, v.x, v.y, v.z); }
   geo.computeVertexNormals();
-  const tex = P.paint("rockskin", 256, 256, (g, w, hh, rr) => { g.fillStyle = "#8d8f92"; g.fillRect(0, 0, w, hh);
+  const tex = P.paint("rockskin", 256, 256, (g, w, hh, rr) => { g.fillStyle = "#9a9288"; g.fillRect(0, 0, w, hh);
     for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? "40,44,52" : "210,214,220"},${rr() * 0.18})`; g.fillRect(rr() * w, rr() * hh, 3, 3); }
-    g.fillStyle = "rgba(70,110,60,0.35)"; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rr() * w, hh * (0.6 + rr() * 0.4), 4 + rr() * 10, 0, 7); g.fill(); } }, 4);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: "#ffffff", map: tex, roughness: 0.95 }));
-  m.scale.set(r, h / 0.55, r * 0.85); m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m;
+    g.fillStyle = "rgba(80,120,50,0.55)"; for (let i = 0; i < 70; i++) { g.beginPath(); g.arc(rr() * w, hh * (0.6 + rr() * 0.4), 4 + rr() * 10, 0, 7); g.fill(); } }, 4);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: "#c8bcae", map: tex, roughness: 0.95 }));
+  m.scale.set(r * 1.25, h / 0.45, r * 0.9); m.rotation.y = 0.6; m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m;
 }
 
 /** a pale moth that flutters in, lands on (x, y, z) - a guard's nose - at t0 + 0.6, takes off at t0 + 0.7, loops out of
  *  frame and brushes past the nose again at t0 + 1.85 before leaving. Wings flap at ~14 Hz; a soft glow keeps it visible at night. */
 export function moth(p: THREE.Object3D, x: number, y: number, z: number, t0: number) {
-  const G = new THREE.Group(); p.add(G);
-  const mat = new THREE.MeshStandardMaterial({ color: "#f4ead2", emissive: "#a89870", emissiveIntensity: 0.5, side: THREE.DoubleSide, roughness: 0.8,
+  const G = new THREE.Group(); G.scale.setScalar(1.9); p.add(G);
+  const mat = new THREE.MeshStandardMaterial({ color: "#fff4dc", emissive: "#e8d8a8", emissiveIntensity: 0.8, side: THREE.DoubleSide, roughness: 0.8,
     map: P.paint("mothwing", 128, 128, (g, w, h) => { g.fillStyle = "#f2e6c8"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(120,96,70,0.5)";
       g.beginPath(); g.arc(w * 0.55, h * 0.45, 12, 0, 7); g.fill(); g.strokeStyle = "rgba(90,70,50,0.6)"; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, i * h / 3); g.stroke(); } }, 4) });
   const wing = new THREE.Shape(); wing.moveTo(0, 0); wing.quadraticCurveTo(0.05, 0.045, 0.075, 0.02); wing.quadraticCurveTo(0.06, -0.03, 0, -0.012);

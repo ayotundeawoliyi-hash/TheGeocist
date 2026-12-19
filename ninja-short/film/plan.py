@@ -342,7 +342,7 @@ def drooping(c, j, base):
         return dict(base, head=(-5 * kk, 0, 4.5 * kk), lean=1.6 * kk, spear=base.get("spear", 0) - 6 * kk)
     return f
 def droop_face(j): return step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.1 + 0.03 * j, "blink"))
-ROCK = (-0.42, 4.72); RG = (-0.42, 4.8)
+RG = (-0.42, 4.8); ROCK = (RG[0] + 0.02, RG[1] - 0.3)   # the rock sits just behind him; he perches on its front edge, feet dangling
 n = N(19); row = [("guard2", 0.0, 4.2), ("guard3", 0.42, 3.6), ("guard", 0.84, 3.0)]   # a line receding to the right
 def watch(t):
     clap = 2 if any(k <= t < k + 0.1 for k in KN) else 1
@@ -351,17 +351,17 @@ def watch(t):
                              (4.2, P("servant", tray="off", a0="shrug", a1="shrug", clap=1, head=(-6, 0, 0)), "back"))(t)
     a = ((40, 40), (-52, 40)) if hit else ((54, 16), (22, 0)) if up else ((50, 30), (12, 30))
     return P("servant", tray="off", a0=a, a1=a, clap=clap, cycle="walk" if t < 3.4 else None)
-shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]}:{ROCK[1]}:0.3:0.4", [
+shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.34:0.5", [
     card(c, n, (x, 0, z), droop_face(j), seed=190 + j, droop=1, res=0.6, act=drooping(c, j, P(c, a0="hang", spear=0))) for j, (c, x, z) in enumerate(row)] + [
     card("guard", n, (RG[0], 0, RG[1]), step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.12, "blink"), (3.62, "m_shock"), (4.05, "blink")), seed=194, res=0.7,
-         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.25, RG[1] + 0.3)], ykeys=[(0, 0.4), (3.6, 0.4, "hold"), (3.9, 0.0, "fall")],
-         rkeys=[(0, 0), (3.62, 0), (3.95, 1.5, "fall")], snore=4.1,
-         act=lambda t: dict(drooping("guard", 3, P("guard", a0="hang", a1="spear", spear=-20, bob=56, feet=((-40, 0), (40, 0))))(t)) if t < 3.6 else
+         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.12, RG[1] + 0.65)], ykeys=[(0, 0.17), (3.6, 0.17, "hold"), (3.9, 0.0, "fall")],
+         rkeys=[(0, 0), (3.62, 0), (3.95, -1.5, "fall")], snore=4.1,
+         act=lambda t: dict(drooping("guard", 3, P("guard", a0=((44, 70), (34, 150)), a1="spear", spear=-28, feet=((-14, -6), (16, -2))))(t)) if t < 3.6 else
              keys((3.6, P("guard", a0="flailA", a1="flailB", spear="off", bob=20, feet=((-30, 10), (30, 30)), head=(6, 0, -6)), "snap"),
                   (3.95, P("guard", a0="out", a1=((70, 30), (130, 80)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "snap"))(t)),
     card("servant", n, (0, 0, 0), step((0, "m_happy"), (3.95, "m_shock"), (4.3, "m_happy")), step((0, 0), (3.95, 1)), seed=195, res=0.7, walk=True,
-         path=[(0, 1.45, 3.0), (3.4, 0.5, 4.85)], act=watch)],
-    [2.6, 1.5, 8.6, 0.2, 0.9, 3.9, 46], [2.25, 1.42, 7.9, 0.15, 0.85, 4.0, 46])
+         path=[(0, 1.7, 3.4), (3.4, 1.0, 5.0)], act=watch)],
+    [1.9, 1.45, 9.2, -0.05, 0.8, 4.1, 46], [1.8, 1.38, 8.6, 0.18, 0.75, 4.3, 46])
 
 # 20 · 44.96-47.62 "Your body cools down, your brain slows down"  Close on one guard: he shivers and hugs himself cold,
 #      then blinks slower and slower.
@@ -371,7 +371,7 @@ n = N(20); shot(20, "hall|night=1", [
 
 # 21 · 47.62-51.26 "and even the toughest guard can barely keep his eyes open."  Push in on the biggest guard: he fights
 #      his lids (scowl, shut, jolt, shut...), loses, and topples asleep on "open".
-n = N(21); shot(21, f"hall|night=1|moth=0.0:1.55:-7.9:{CUTS[21] + 0.68:.2f}", [
+n = N(21); shot(21, f"hall|night=1|moth=0.02:1.08:-7.85:{CUTS[21] + 0.68:.2f}", [
     card("guard", n, (0.0, 0, -8.0), step((0, "m_angry"), (0.9, "blink"), (1.3, "m_shock"), (1.55, "m_angry"), (2.1, "blink"), (2.45, "m_shock"), (2.65, "blink")), seed=211, droop=1, res=1.0, act=keys((0, P("guard", a0="hang")), (0.85, P("guard", a0="hang")), (1.0, P("guard", a0=FAR_EYE, head=(-6, 0, 6))), (1.3, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.05, P("guard", a0=FAR_EYE, head=(-8, 0, 8))), (2.45, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.65, P("guard", a0="hang", spear=-10, head=(-14, 0, 14))), (3.2, P("guard", a0="out", a1=((70, 30), (130, 80)), spear=-60, head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "in")),
          rkeys=[(0, 0), (2.75, 0), (3.2, 1.5, "fall")], snore=3.25, hops=[(1.3, 0.1)])],
     [0.0, 1.6, -4.4, 0, 1.45, -8.0, 40], [0.0, 1.45, -5.0, 0, 0.75, -8.0, 42])
