@@ -235,15 +235,21 @@ def shogun():
         p = f"M {s*30},{top-12} L {s*(wt/2+62)},{top-30} L {s*(wt/2+40)},{top+30} L {s*(wt/2-6)},{top+44} Z"
         painted(d, p, wing, rim="#FFF1C0", rim_op=0.5, dark_side=-1)
         d.add(f'<path d="M {s*52},{top-10} L {s*(wt/2+8)},{top+34}" stroke="{mix(wing, INK, 0.4)}" stroke-width="3"/>')
-    a1 = [(-wt/2 + 4, top + 52), (-wt/2 - 50, top + 104), (-wt/2 - 70, top + 60)]
-    arm(d, a1)
+    if FACE.get("fan") == "off":   # no fan: the near arm hangs relaxed at his side
+        a1 = [(-wt/2 + 4, top + 52), (-wt/2 - 52, top + 112), (-wt/2 - 40, top + 176)]
+        arm(d, a1); hand(d, -wt/2 - 40, top + 178)
+    else:
+        a1 = [(-wt/2 + 4, top + 52), (-wt/2 - 50, top + 104), (-wt/2 - 70, top + 60)]
+        arm(d, a1)
     # a folding fan held up in the near hand
     fx, fy = -wt/2 - 74, top + 54
-    ribs = "".join(f'<path d="M {fx},{fy} L {fx - 84*__import__("math").cos(a):.1f},{fy - 84*__import__("math").sin(a):.1f}" stroke="{INK}" stroke-width="2.4"/>' for a in [0.25 + k*0.21 for k in range(7)])
-    d.add(f'<g transform="rotate({ {0: 0, 1: 22, 2: 40}.get(FACE.get("fan"), 0) } {fx} {fy})">')   # FACE["fan"]: the wrist flicks the fan
-    d.add(f'<path d="M {fx},{fy} L {fx-82},{fy-20} A 84 84 0 0 1 {fx-22},{fy-81} Z" fill="#F4EFE2" {ink(5)}/>' + ribs)
-    d.add(f'<circle cx="{fx-48}" cy="{fy-44}" r="15" fill="#C8352B"/></g>')
-    hand(d, fx, fy)
+    if FACE.get("fan") == "off": fx = None
+    if fx is not None:
+        ribs = "".join(f'<path d="M {fx},{fy} L {fx - 84*__import__("math").cos(a):.1f},{fy - 84*__import__("math").sin(a):.1f}" stroke="{INK}" stroke-width="2.4"/>' for a in [0.25 + k*0.21 for k in range(7)])
+        d.add(f'<g transform="rotate({ {0: 0, 1: 22, 2: 40}.get(FACE.get("fan"), 0) } {fx} {fy})">')   # FACE["fan"]: the wrist flicks the fan
+        d.add(f'<path d="M {fx},{fy} L {fx-82},{fy-20} A 84 84 0 0 1 {fx-22},{fy-81} Z" fill="#F4EFE2" {ink(5)}/>' + ribs)
+        d.add(f'<circle cx="{fx-48}" cy="{fy-44}" r="15" fill="#C8352B"/></g>')
+        hand(d, fx, fy)
     head(d); head_line(d)
     d.clean = True; court_cap(d); d.clean = False
     face_mark(d)
@@ -479,7 +485,8 @@ def render(names, outdir, scale=1.5, variants=False):
 
 
 POSESETS = {   # pose -> (FACE overrides, faces)
-    "shogun": {f"fan{k}": ({"fan": k}, ("", "blink", "talk", "talk2", "talk_blink", "m_happy", "m_smirk")) for k in (0, 1, 2)},
+    "shogun": {**{f"fan{k}": ({"fan": k}, ("", "blink", "talk", "talk2", "talk_blink", "m_happy", "m_smirk")) for k in (0, 1, 2)},
+               "nf": ({"fan": "off"}, ("", "blink", "talk", "talk2", "talk_blink", "m_happy", "m_smirk", "m_shock", "m_worried", "m_angry"))},
     "guard": {"th": ({"spear": -86}, ("", "blink", "m_angry", "m_smirk", "m_happy"))},
 }
 POSESETS["guard2"] = POSESETS["guard3"] = POSESETS["guard"]

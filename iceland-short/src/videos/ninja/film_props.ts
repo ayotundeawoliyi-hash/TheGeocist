@@ -1,0 +1,77 @@
+// THE NINJA SHORT · two story props for the film.
+// teacup(): a celadon yunomi of green tea on the stone that tips over at time t0 (rolls about its rim, a little bounce,
+// a rock to rest) and spills a growing pool of tea.  clockScroll(): the painted hanging scroll of the body clock, the
+// night curve sinking lowest between two and five; the little guard card slides down it (positions from SCROLL_CURVE).
+import * as THREE from "three";
+import * as P from "./paint";
+
+export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: number, dir = 1) {
+  const G = new THREE.Group(); G.position.set(x, y, z); p.add(G);
+  const piv = new THREE.Group(); piv.position.x = dir * 0.036; G.add(piv);   // the rim edge it tips over
+  const cup = new THREE.Group(); cup.position.x = -dir * 0.036; piv.add(cup);
+  const glaze = new THREE.MeshPhysicalMaterial({ color: "#a8c4a0", roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1,
+    map: P.paint("celadon", 256, 128, (g, w, h, rr) => { g.fillStyle = "#b4ccaa"; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? "90,120,96" : "220,236,214"},${rr() * 0.12})`; g.fillRect(rr() * w, rr() * h, 2, 2); }
+      g.strokeStyle = "rgba(60,80,70,0.25)"; g.lineWidth = 1; for (let i = 0; i < 40; i++) { const yy = rr() * h; g.beginPath(); g.moveTo(rr() * w, yy); g.lineTo(rr() * w, yy + (rr() - 0.5) * 20); g.stroke(); }   // crackle
+      const gr = g.createLinearGradient(0, h * 0.8, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(150,110,70,0.9)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 4) });
+  const pts = [[0.0, 0], [0.026, 0], [0.027, 0.006], [0.024, 0.008], [0.03, 0.012], [0.036, 0.05], [0.038, 0.078], [0.036, 0.08], [0.033, 0.078], [0.031, 0.05], [0.026, 0.014], [0, 0.012]].map(([a, b]) => new THREE.Vector2(a, b));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), glaze); body.castShadow = true; body.receiveShadow = true; cup.add(body);
+  const tea = new THREE.Mesh(new THREE.CircleGeometry(0.031, 32), new THREE.MeshStandardMaterial({ color: "#6a8a2a", roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.064; cup.add(tea);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshPhysicalMaterial({ color: "#7a8a30", roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(dir * 0.12, 0.006, 0.02); pool.scale.set(0.001, 0.001, 1); G.add(pool);
+  return (t: number) => { const u = t - t0;
+    let a = 0;
+    if (u > 0) { const q = Math.min(1, u / 0.22); a = q * q * (Math.PI / 2 - 0.12); if (u > 0.22) a = Math.PI / 2 - 0.12 + 0.05 * Math.sin(Math.min(1, (u - 0.22) / 0.3) * Math.PI) * Math.exp(-(u - 0.22) * 4); }
+    piv.rotation.z = -dir * a; tea.visible = u < 0.15;
+    const roll = u > 0.3 ? Math.min(0.06, (u - 0.3) * 0.12) : 0; G.position.x = x + dir * roll;
+    const k = u > 0.15 ? Math.min(1, (u - 0.15) / 1.1) : 0; const s = 0.001 + 0.2 * Math.sqrt(k); pool.scale.set(s * 1.4, s, 1); };
+}
+
+// the curve: hours from 10 pm (left) to noon (right); alertness lowest at 3:30 am
+export const SCROLL = { x: 0, y: 1.5, z: -7.2, w: 1.3, h: 2.1 };
+export const alert = (hr: number) => 0.5 - 0.45 * Math.cos((2 * Math.PI * (hr - 3.5)) / 24);
+/** a point on the painted curve in world metres, hr in [-2, 12] */
+export function curvePt(hr: number): [number, number] { const u = (hr + 2) / 14; return [SCROLL.x - 0.48 + 0.96 * u, SCROLL.y - 0.62 + 1.12 * alert(hr)]; }
+
+export function clockScroll(p: THREE.Object3D) {
+  const { x, y, z, w, h } = SCROLL, PX = 512, PY = Math.round((512 * h) / w);
+  const map = P.paint("clockscroll", PX, PY, (g, W, H, rr) => {
+    // aged paper with a silk mount (blue-grey brocade bands top and bottom)
+    g.fillStyle = "#e9dcc0"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? "120,90,50" : "255,250,235"},${rr() * 0.06})`; g.fillRect(rr() * W, rr() * H, 1 + rr() * 3, 1 + rr() * 3); }
+    for (const [y0, hh] of [[0, 0.12], [0.88, 0.12]]) { g.fillStyle = "#3a4a6a"; g.fillRect(0, y0 * H, W, hh * H); g.fillStyle = "rgba(220,190,110,0.5)";
+      for (let i = 0; i < 60; i++) { const cx = rr() * W, cy = (y0 + rr() * hh) * H; g.beginPath(); g.arc(cx, cy, 2 + rr() * 3, 0, 7); g.fill(); } }
+    g.fillStyle = "#c9a85a"; g.fillRect(0, 0.12 * H, W, 4); g.fillRect(0, 0.88 * H - 4, W, 4);
+    // world (m) -> canvas
+    const X = (wx: number) => ((wx - (x - w / 2)) / w) * W, Y = (wy: number) => ((y + h / 2 - wy) / h) * H;
+    // night wash: deep blue from 10 pm to 6 am fading into dawn, the low hours (2-5) a darker band
+    const [n0] = curvePt(-2), [n1] = curvePt(6), [n2] = curvePt(12), [b0] = curvePt(2), [b1] = curvePt(5);
+    const top = Y(y + 0.62), bot = Y(y - 0.66);
+    const sky = g.createLinearGradient(X(n0), 0, X(n2), 0); sky.addColorStop(0, "rgba(40,60,120,0.55)"); sky.addColorStop((n1 - n0) / (n2 - n0) - 0.08, "rgba(40,60,120,0.45)"); sky.addColorStop((n1 - n0) / (n2 - n0) + 0.06, "rgba(240,180,90,0.35)"); sky.addColorStop(1, "rgba(250,220,140,0.2)");
+    g.fillStyle = sky; g.fillRect(X(n0), top, X(n2) - X(n0), bot - top);
+    g.fillStyle = "rgba(20,24,60,0.35)"; g.fillRect(X(b0), top, X(b1) - X(b0), bot - top);
+    // moon and sun painted in the corners of the picture
+    g.fillStyle = "#f4efd8"; g.beginPath(); g.arc(X(n0) + 30, top + 30, 16, 0, 7); g.fill(); g.fillStyle = "rgba(40,60,120,0.9)"; g.beginPath(); g.arc(X(n0) + 38, top + 25, 14, 0, 7); g.fill();
+    g.fillStyle = "#e0602a"; g.beginPath(); g.arc(X(n2) - 30, top + 30, 15, 0, 7); g.fill();
+    // axis and hour marks in ink
+    g.strokeStyle = "#2a1e18"; g.lineWidth = 3; g.beginPath(); g.moveTo(X(n0), bot); g.lineTo(X(n2), bot); g.stroke();
+    g.font = "bold 22px serif"; g.fillStyle = "#2a1e18"; g.textAlign = "center";
+    for (let hr = -2; hr <= 12; hr += 2) { const [px] = curvePt(hr); g.beginPath(); g.moveTo(X(px), bot); g.lineTo(X(px), bot + 9); g.stroke(); const lab = ((hr + 24) % 12) || 12; g.fillText(String(lab), X(px), bot + 32); }
+    g.font = "bold 18px serif"; g.fillText("AM", X(curvePt(4)[0]), bot + 54);
+    // the curve: a thick red brush line, wobbling slightly like ink
+    g.strokeStyle = "#b8231c"; g.lineCap = "round"; g.lineJoin = "round";
+    for (const [lw, al] of [[11, 0.25], [7, 0.95]] as const) { g.lineWidth = lw; g.globalAlpha = al; g.beginPath();
+      for (let k = 0; k <= 140; k++) { const hr = -2 + (14 * k) / 140, [px, py] = curvePt(hr); const wob = Math.sin(k * 0.9) * 0.6; k ? g.lineTo(X(px), Y(py) + wob) : g.moveTo(X(px), Y(py)); } g.stroke(); }
+    g.globalAlpha = 1;
+    // a red seal stamp at the bottom
+    g.fillStyle = "rgba(190,30,30,0.85)"; g.fillRect(W - 70, Y(y - 0.78) - 10, 40, 40); g.fillStyle = "#e9dcc0"; g.font = "bold 26px serif"; g.fillText("刻", W - 50, Y(y - 0.78) + 20);
+  }, 12);
+  const G = new THREE.Group(); p.add(G);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.9 })); paper.position.set(x, y, z); paper.receiveShadow = true; G.add(paper);
+  for (const [yy, r] of [[y + h / 2 + 0.02, 0.025], [y - h / 2 - 0.03, 0.035]]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w + 0.12, 16), new THREE.MeshStandardMaterial({ color: "#3a2416", roughness: 0.5 })); rod.rotation.z = Math.PI / 2; rod.position.set(x, yy, z + 0.01); rod.castShadow = true; G.add(rod);
+    for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.4, r * 1.4, 0.04, 16), new THREE.MeshStandardMaterial({ color: "#c9a04a", roughness: 0.3, metalness: 0.7 })); cap.rotation.z = Math.PI / 2; cap.position.set(x + s * (w / 2 + 0.07), yy, z + 0.01); G.add(cap); }
+  }
+  const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x - w / 2 + 0.1, y + h / 2 + 0.03, z + 0.01), new THREE.Vector3(x, y + h / 2 + 0.35, z), new THREE.Vector3(x + w / 2 - 0.1, y + h / 2 + 0.03, z + 0.01)]), 20, 0.006, 6), new THREE.MeshStandardMaterial({ color: "#6a3a2a" })); G.add(cord);
+  return G;
+}

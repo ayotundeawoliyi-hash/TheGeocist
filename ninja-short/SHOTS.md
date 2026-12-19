@@ -1,5 +1,5 @@
 # Ninja short: second-by-second plan (voice 62.7 s, Puck)
-Sound: voice, cup clink (20.5 s, 33.6 s), meme "AUGHHH" (32.5 s, 57.8 s). Nothing else.
+Sound: voice, cup clink (20.5 s, 33.7 s), meme "AUGHHH" only on the roof fall (34.9 s). Nothing else. Built in film/plan.py (shots 0-25; the roof fall is shot 17).
 Camera: one smooth glide or push per shot, never still, no shake. Joins: dissolves or follow-the-object.
 
 | # | Time (s) | Words | Set / camera | What happens | Faces |

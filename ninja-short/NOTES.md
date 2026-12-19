@@ -13,3 +13,6 @@
 - Deliver 1080p + 4K. Be careful with credits: judge agents only if worth it.
 - Sound (user, final): NO sound effects except the cup clink and the meme sound (the "AUGHHH" clip). Voice + those two only.
 - Before building the film, the user wants the second-by-second plan (SHOTS.md) to approve.
+- The shogun holds his fan only where he uses it (fanning on his seat, pointing on his line); no fan otherwise, never in bed.
+- Meme "AUGHHH" sound only on the roof fall (34.9 s, the green ninja slips off the gate eave); not on the ninjas' snoring.
+- "No errors": check every shot's stills before the full render.

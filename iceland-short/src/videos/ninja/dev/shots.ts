@@ -14,6 +14,7 @@ import { objectsReady } from "../castle_objects";
 import { hallProps } from "../hall_props";
 import { corridor, END } from "../corridor";
 import { bedroom } from "../bedroom";
+import { teacup, clockScroll } from "../film_props";
 import { mountPost } from "../post";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
@@ -21,12 +22,12 @@ import * as P from "../paint";
 
 type Opt = Record<string, string>;
 const parse = (name: string): [string, Opt] => { const [b, ...r] = name.split("|"); return [b, Object.fromEntries(r.map((s) => s.split("=") as [string, string]))]; };
-type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[]; xf?: number[][] };
+type AnimCard = { urls: string[]; h: number; sole: number; f0: number; idx: number[]; pos: number[][]; flip: number[]; xf?: number[][]; flat?: boolean };
 async function animCards(ctx: Ctx, i: string) {
   const spec = (await (await fetch(`cards/anim_${i}.json`)).json()) as { cards: AnimCard[] };
   for (const c of spec.cards) {
     const at = (t: number) => Math.max(0, Math.min(c.idx.length - 1, Math.round(t * 30) - c.f0)), y0 = Math.min(...c.pos.map((q) => q[1])) + 0.012;
-    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined, lift: (t) => Math.max(0, c.pos[at(t)][1] - y0) });
+    ctx.card(c.urls[c.idx[0]], c.pos[0][0], c.pos[0][1], c.pos[0][2], c.h, c.sole, { urls: c.urls, pick: (t) => c.idx[at(t)], pos: (t) => c.pos[at(t)], flip: (t) => c.flip[at(t)] === 1, xf: c.xf ? (t) => c.xf![at(t)] : undefined, lift: (t) => Math.max(0, c.pos[at(t)][1] - y0), flat: c.flat });
   }
 }
 
@@ -69,6 +70,9 @@ async function build(name: string, ctx: Ctx) {
       bg = "#2a1a14"; env = 0.2; ctx.cardTint("#f6efe6"); post.lift = 0.3; fog = ["#d8c8b0", 10, 40]; }
     motes = dust(ctx.R, [0, 1.3, -0.9], [2.4, 1.2, 2.6], 260, night ? "#ffd8a8" : "#fff0d0");
   } else throw new Error("no scene " + base);
+  // story props: cup=x:y:z:t (a teacup that tips over at film time t), scroll=1 (the body-clock scroll in the hall)
+  if (o.cup) { const [cx, cy, cz, ct] = o.cup.split(":").map(Number), tip = teacup(ctx.R, cx, cy, cz, ct); const prev = anim; anim = (t) => { prev(t); tip(t); }; }
+  if (o.scroll === "1") clockScroll(ctx.R);
   if (o.sun) L.sun.intensity = +o.sun; if (o.sky) L.sky.intensity = +o.sky;
   L.sun.shadow.radius = 3.5; ctx.gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const usePost = o.post !== "0"; if (usePost) ctx.cardLayer(1);

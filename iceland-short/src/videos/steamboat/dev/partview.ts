@@ -27,7 +27,7 @@ export type Ctx = {
   cam: THREE.PerspectiveCamera; setRender: (f: () => void) => void;
   /** one of OUR 2D characters as a card (a PNG from sb_cards.composite, soles at `sole` of its height), standing at
    *  (x, y, z), h metres tall, turned to the camera every frame, casting its silhouette's shadow */
-  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[]; lift?: (t: number) => number }) => void;
+  card: (url: string, x: number, y: number, z: number, h?: number, sole?: number, anim?: { urls: string[]; pick: (t: number) => number; pos?: (t: number) => number[]; flip?: (t: number) => boolean; xf?: (t: number) => number[]; lift?: (t: number) => number; flat?: boolean }) => void;
 };
 let BLOB: THREE.Texture | null = null;
 /** a soft round contact-shadow texture (dark centre, feathered edge), shared by every card */
@@ -81,7 +81,9 @@ export function preview(scenes: Record<string, (ctx: Ctx) => void | Promise<void
         frames.push((c, tt) => { m.lookAt(c.position.x, m.position.y, c.position.z);
           const sd = RV.light.sunDir; sh.geometry = m.geometry; sh.customDepthMaterial = m.customDepthMaterial; sh.position.copy(m.position);
           sh.lookAt(m.position.x + sd.x, m.position.y, m.position.z + sd.z); sh.scale.copy(m.scale); sh.visible = m.visible;
-          if (anim?.xf) { const q = anim.xf(tt); m.scale.set((anim.flip?.(tt) ? -1 : 1) * q[0], q[1], 1); m.rotateZ(q[2]); sh.scale.set(q[0], q[1], 1); sh.rotateZ(q[2]); }
+          if (anim?.xf) { const q = anim.xf(tt); m.scale.set((anim.flip?.(tt) ? -1 : 1) * q[0], q[1], 1); m.rotateZ(q[2]); sh.scale.set(q[0], q[1], 1); sh.rotateZ(q[2]);
+            blob.visible = Math.abs(q[2]) < 0.5; }   // lying down: the round contact shadow would stand up on edge, so drop it
+          if (anim?.flat) { blob.visible = false; sh.visible = false; }   // a figure drawn on a painting: no shadows of its own
           // in a jump the contact shadow stays on the ground and shrinks (the sun shadow detaches by itself)
           if (anim?.lift) { const L = anim.lift(tt); blob.position.y = 0.012 - L; const k = Math.max(0.35, 1 - L * 2.6); blob.scale.set(k, k, 1); } });
       } };
