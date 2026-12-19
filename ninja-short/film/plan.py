@@ -141,7 +141,7 @@ shots, events = [], [(20.5, "clink"), (33.66, "clink")]
 def shot(i, scene, cards, c0, c1, ease="io", tail=TAIL):
     f0, f1 = F[i], F[i + 1]
     for c in cards: c["f0"] = f0
-    json.dump(dict(cards=cards), open(KIT + f"cards/anim_s{i}.json", "w"))
+    _fn = KIT + f"cards/anim_s{i}.json"; json.dump(dict(cards=cards), open(_fn + ".tmp", "w")); os.replace(_fn + ".tmp", _fn)   # atomic: a running render never reads half a file
     shots.append(dict(i=i, scene=scene + f"|anim=s{i}", f0=f0, f1=f1, tail=tail if i < len(CUTS) - 2 else 0, c0=c0, c1=c1, ease=ease))
 def N(i): return F[i + 1] - F[i] + TAIL
 RIDGE = 8.47   # top of the gatehouse ridge tiles (castle_more.ts)
@@ -284,6 +284,25 @@ shot(16, f"castle|night=1|{MOON}|cup={CUP[0]:.3f}:{CUP[1]}:{CUP[2]:.3f}:{LAND:.2
              keys((REL, P("guard2", a0="cupdown", a1="spear", spear=-18, head=(-10, 0, 12))), (REL + 0.16, P("guard2", a0="hang", a1="spear", spear=-22, head=(-12, 0, 14), lean=3)))(t))],
     [G16[0] + 0.35, 0.95, G16[2] + 1.7, G16[0] + 0.05, 0.85, G16[2], 34], [G16[0] + 0.3, 0.5, G16[2] + 1.25, G16[0] + 0.02, 0.1, G16[2] + 0.1, 32])
 
+# the sleepers: each ninja is laid flat on the mats, face up, seen from above (dev/shots.ts -> sleepers.ts `lie`), so from
+# the high camera he reads as a man asleep on his back on the floor: limbs flopped, chest rising and falling, the mask
+# puffing with each snore and cartoon Z z z drifting up from his head. feet = where his soles are (x, z); ry = the way his
+# head points (0 = toward the futon, + = toward the chest side); tilt raises the head end onto a cushion.
+ZH = {"ninja": 1.31, "ninja2": 1.2, "guard": 1.32, "guard2": 1.32, "guard3": 1.32, "official": 1.3, "official2": 1.3, "official3": 1.3, "servant": 1.25, "servant2": 1.25}   # soles to the middle of the face, metres
+def snoring(t0, t1, period=0.8):   # mouth open / shut under the mask, eyes shut
+    return [(t0 + k * period, "talk_blink" if k % 2 == 0 else "blink") for k in range(int((t1 - t0) / period) + 1)]
+def asleep(cid, n, feet, ry, act, face, seed, tilt=0.0, tk=None, zzz=(), breath=2.6, ph=0.0, y=0.06, **kw):
+    c = card(cid, n, (feet[0], 0, feet[1]), face, seed=seed, act=act, res=0.9, **kw)
+    for f, q in enumerate(c["xf"]):   # the breath: the chest widens and the body lengthens a touch, slowly
+        b_ = math.sin(2 * math.pi * f / FPS / breath + ph); q[0] = round(q[0] * (1 + 0.035 * b_), 4); q[1] = round(q[1] * (1 + 0.012 * b_), 4)
+    c["lie"] = dict(ry=ry, tilt=tilt, zh=ZH[cid], zzz=[list(z) for z in zzz], y=y)
+    if tk: c["lie"]["tk"] = [round(tk(f / FPS), 4) for f in range(n)]
+    return c
+RED_FEET, RED_RY, YEL_FEET, YEL_RY = (-0.55, 1.3), 0.0, (-1.47, 1.22), -0.16
+def red_pose(**kw): return P("ninja", a1="scratch", a0=((78, 22), (150, 46)), feet=((-26, 0), (40, 24)), **kw)   # one hand behind his head, the other flopped out
+def yel_pose(**kw): return P("ninja2", a0="belly", a1=((64, 30), (118, 40)), feet=((-34, 0), (22, 0)), head=(10, 0, 0), **kw)   # a hand on his belly, the other flopped against the chest
+SLEEP_SCENE = "bedroom|zab=-0.55:-0.3:0.05:8a2030"   # the cushion he stole from the shogun, under the red one's head
+
 # 17 · 34.5-36.46 "And the ninjas walked right past them."  The gate, wide: the green ninja creeps along the gate roof eave,
 #      slips, and falls flat on the grass (the meme sound); nobody wakes. The red one hops down neatly, helps... no, just
 #      steps over him; the green one gets up and both stroll between the snoring guards.
@@ -322,8 +341,8 @@ shot(17, f"castle|night=1|{MOON}", [card(c, n, (x, 0, z), step((0, "blink")), se
 
 # 18 · 36.46-40.1 "So, why does this keep happening? Well, it's called the circadian low."  The hall at 3 AM: glide over
 #      officials slumped, servants asleep on the mats, a guard asleep standing.
-n = N(18); hs = [("official", -1.7, -5.0, 1.5), ("servant", 1.7, -5.9, -1.5), ("guard", -1.35, -7.4, 0), ("official2", 1.35, -7.8, 0),
-                 ("servant2", -0.45, -9.5, 1.5), ("official3", 0.45, -9.9, -1.5), ("guard3", 0.9, -11.0, 0)]
+n = N(18); hs = [("official", 0.65, -5.9, 1.5), ("servant", -0.65, -7.9, -1.5), ("guard", -1.35, -7.0, 0), ("official2", 1.35, -8.7, 0),   # one sleeper per row, 2 m apart down the hall
+                 ("servant2", 0.6, -9.8, 1.5), ("guard3", 1.0, -11.0, 0)]
 shot(18, "hall|night=1|mess=1|warm=1", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
                                      snore=0.0 if r else None, droop=1 if x < 0 else -1, res=0.6, sag=(2.78, 1) if j == 2 else None, act=ASLEEP_LYING(c) if r else (lambda t, c=c, j=j: nod(c, t, j))) for j, (c, x, z, r) in enumerate(hs)],
      [0.0, 2.3, -2.4, 0, 0.3, -8.0, 50], [0.0, 2.0, -4.8, 0, 0.25, -10.0, 50])
@@ -394,24 +413,6 @@ n = N(23); shot(23, "bedroom", [
          rkeys=[(0, 0), (1.2, 0), (1.5, 0.05), (1.9, 0)])],
     [1.6, 1.15, 0.9, 0.35, 0.4, -1.4, 45], [1.35, 1.05, 0.5, 0.35, 0.45, -1.4, 43])
 
-# the sleepers: each ninja is laid flat on the mats, face up, seen from above (dev/shots.ts -> sleepers.ts `lie`), so from
-# the high camera he reads as a man asleep on his back on the floor: limbs flopped, chest rising and falling, the mask
-# puffing with each snore and cartoon Z z z drifting up from his head. feet = where his soles are (x, z); ry = the way his
-# head points (0 = toward the futon, + = toward the chest side); tilt raises the head end onto a cushion.
-ZH = {"ninja": 1.31, "ninja2": 1.2}   # soles to the middle of the face, metres
-def snoring(t0, t1, period=0.8):   # mouth open / shut under the mask, eyes shut
-    return [(t0 + k * period, "talk_blink" if k % 2 == 0 else "blink") for k in range(int((t1 - t0) / period) + 1)]
-def asleep(cid, n, feet, ry, act, face, seed, tilt=0.0, tk=None, zzz=(), breath=2.6, ph=0.0, **kw):
-    c = card(cid, n, (feet[0], 0, feet[1]), face, seed=seed, act=act, res=0.9, **kw)
-    for f, q in enumerate(c["xf"]):   # the breath: the chest widens and the body lengthens a touch, slowly
-        b_ = math.sin(2 * math.pi * f / FPS / breath + ph); q[0] = round(q[0] * (1 + 0.035 * b_), 4); q[1] = round(q[1] * (1 + 0.012 * b_), 4)
-    c["lie"] = dict(ry=ry, tilt=tilt, zh=ZH[cid], zzz=[list(z) for z in zzz], y=0.06)
-    if tk: c["lie"]["tk"] = [round(tk(f / FPS), 4) for f in range(n)]
-    return c
-RED_FEET, RED_RY, YEL_FEET, YEL_RY = (-0.55, 1.3), 0.0, (-1.47, 1.22), -0.16
-def red_pose(**kw): return P("ninja", a1="scratch", a0=((78, 22), (150, 46)), feet=((-26, 0), (40, 24)), **kw)   # one hand behind his head, the other flopped out
-def yel_pose(**kw): return P("ninja2", a0="belly", a1=((64, 30), (118, 40)), feet=((-34, 0), (22, 0)), head=(10, 0, 0), **kw)   # a hand on his belly, the other flopped against the chest
-SLEEP_SCENE = "bedroom|zab=-0.55:-0.3:0.05:8a2030"   # the cushion he stole from the shogun, under the red one's head
 
 # 24 · 56.8-59.4 "to two ninjas snoring on his floor."  Down from the shogun to the floor: both ninjas fast asleep on their
 #      backs on the mats at the foot of his futon (the red one on a cushion, the yellow one reaching for the chest), snoring
