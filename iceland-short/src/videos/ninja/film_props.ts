@@ -153,6 +153,31 @@ export function houseFly(p: THREE.Object3D, cx: number, cy: number, cz: number, 
     spot.position.set(pos.x, 0.07, pos.z); spot.scale.setScalar(Math.max(0.4, 1.2 - pos.y * 1.5)); (spot.material as THREE.MeshBasicMaterial).opacity = 0.18 * Math.max(0.2, 1 - pos.y * 1.4); };
 }
 
+/** a guard's spear let go as he falls asleep: a rigid pole that topples about its butt under gravity (theta'' = 3g/2L sin theta),
+ *  slaps onto the ground, bounces twice and lies still. (x, z) = the butt on the ground, dir = the compass way the tip falls
+ *  (radians, atan2(dz, dx)), t0 = the moment the hand lets go (film time), th0 = how far it already leans then. Before t0 it is
+ *  hidden (the card still draws the spear in his hand); t0 far in the past = a spear already lying on the ground. */
+export function fallingSpear(p: THREE.Object3D, x: number, z: number, dir: number, t0: number, th0 = 0.2, L = 1.8, y0 = 0) {
+  const G = new THREE.Group(); G.position.set(x, y0 + 0.016, z); G.rotation.y = -dir; p.add(G);
+  const piv = new THREE.Group(); G.add(piv);
+  const ink = new THREE.MeshBasicMaterial({ color: "#241726", side: THREE.BackSide });
+  const wood = new THREE.MeshStandardMaterial({ color: "#d0a040", roughness: 0.55 });
+  const steel = new THREE.MeshStandardMaterial({ color: "#dfe6ee", roughness: 0.25, metalness: 0.6 });
+  const red = new THREE.MeshStandardMaterial({ color: "#b8323a", roughness: 0.7 });
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, outline = 0.006) => {
+    const a = new THREE.Mesh(geo, m); a.position.y = y; a.castShadow = true; piv.add(a);
+    if (outline) { const o = new THREE.Mesh(geo, ink); o.scale.setScalar(1 + outline / 0.02); o.position.y = y; piv.add(o); } return a; };
+  add(new THREE.CylinderGeometry(0.014, 0.016, L - 0.2, 10), wood, (L - 0.2) / 2);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), red, L - 0.2, 0.004);
+  const blade = add(new THREE.ConeGeometry(0.03, 0.2, 4), steel, L - 0.08, 0.004); blade.scale.z = 0.35;
+  // integrate the topple once, 600 steps a second
+  const dt = 1 / 600, T: number[] = []; let th = th0, w = 0.25, rests = 0;
+  for (let i = 0; i < 600 * 4; i++) { if (rests < 3) { w += (3 * 9.8 / (2 * L)) * Math.sin(th) * dt; th += w * dt;
+      if (th >= Math.PI / 2) { th = Math.PI / 2; w = -w * (rests === 0 ? 0.22 : 0.15); rests++; if (Math.abs(w) < 0.05) rests = 3; } } T.push(th); }
+  return (t: number) => { const u = t - t0; G.visible = u >= 0; if (u < 0) return;
+    const i = Math.min(T.length - 1, Math.floor(u * 600)); piv.rotation.z = -T[i]; };
+}
+
 // the curve: hours from 10 pm (left) to noon (right); alertness lowest at 3:30 am
 export const SCROLL = { x: 0, y: 1.5, z: -7.2, w: 1.3, h: 2.1 };
 export const alert = (hr: number) => 0.5 - 0.45 * Math.cos((2 * Math.PI * (hr - 3.5)) / 24);
