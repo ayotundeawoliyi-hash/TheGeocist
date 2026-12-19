@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { box, mesh, rng } from "../barings/real";
 import * as P from "./paint";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 const V = (x: number, y: number) => new THREE.Vector2(x, y);
 let STONE: THREE.MeshStandardMaterial | null = null, ROPE: THREE.MeshStandardMaterial | null = null;
@@ -166,16 +167,32 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   const shaftT = P.paint("wellShaft", 64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.92)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, 25);
   const shade = mesh(new THREE.CylinderGeometry(0.495, 0.495, 0.25, 32, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, opacity: 0.6, side: THREE.BackSide, depthWrite: false }), false); shade.position.y = 0.675; shade.userData.noPaint = true; g.add(shade);
   const hole = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32), new THREE.MeshStandardMaterial({ color: "#0d1418", roughness: 0.9 })); hole.position.y = 0.77; g.add(hole);
-  // the water: high in the shaft, clear teal with sky glints, slow ripple rings, a floating leaf
-  const waterT = P.paint("wellWater", 512, 512, (c, w, h, rr) => { const gr = c.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2); gr.addColorStop(0, night ? "#1e5a7a" : "#3a8a96"); gr.addColorStop(0.75, night ? "#123a56" : "#24606e"); gr.addColorStop(1, night ? "#08202e" : "#123844"); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    c.strokeStyle = "rgba(220,245,255,0.35)"; for (let k = 1; k < 6; k++) { c.lineWidth = 3; c.beginPath(); c.arc(w * 0.42, h * 0.46, k * 34, 0, 7); c.stroke(); }
-    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,255,255,${0.15 + rr() * 0.35})`; const x = rr() * w, y = rr() * h; c.fillRect(x, y, 10 + rr() * 30, 2); }
-    const sk = c.createLinearGradient(w * 0.2, 0, w * 0.8, h); sk.addColorStop(0, "rgba(200,235,255,0.35)"); sk.addColorStop(0.5, "rgba(200,235,255,0)"); c.fillStyle = sk; c.fillRect(0, 0, w, h); }, 26);
-  const water = mesh(new THREE.CircleGeometry(0.5, 40), new THREE.MeshStandardMaterial({ map: waterT, emissive: "#ffffff", emissiveMap: waterT, emissiveIntensity: 0.35, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.95 }), false);
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.55; water.userData.noPaint = true; g.add(water);
-  const leafM = mesh(new THREE.CircleGeometry(0.05, 8), new THREE.MeshStandardMaterial({ color: "#c8902a", roughness: 0.6 })); leafM.scale.set(1, 0.5, 1); leafM.rotation.x = -Math.PI / 2; leafM.position.set(0.18, 0.556, -0.1); g.add(leafM);
-  const rip = mesh(new THREE.RingGeometry(0.08, 0.095, 32), new THREE.MeshBasicMaterial({ color: "#e8f8ff", transparent: true, opacity: 0.5, depthWrite: false }), false); rip.rotation.x = -Math.PI / 2; rip.position.set(-0.1, 0.557, 0.05); rip.userData.noPaint = true; g.add(rip);
-  g.userData.tick = (t: number) => { const k = (t * 0.6) % 1; rip.scale.setScalar(1 + k * 4); (rip.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); leafM.position.x = 0.18 + 0.03 * Math.sin(t * 0.5); leafM.rotation.z = t * 0.1; };
+  // the water: a real mirror surface (it reflects the rim, roof, rope and sky above) broken by slow ripples spreading
+  // from a drip, deep green-teal where it shows through, darker in the shadow of the shaft walls; a leaf floating on it
+  const WATER_SHADER = {
+    name: "WellWater",
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uT: { value: 0 }, uDeep: { value: new THREE.Color(night ? "#04121a" : "#0d2a2c") } },
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP;
+      void main() { vP = position.xy; vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uT; uniform vec3 uDeep; varying vec4 vUv; varying vec2 vP;
+      void main() {
+        vec2 c = vec2(-0.12, 0.08); float d = length(vP - c);
+        float w = sin(d * 70.0 - uT * 5.0) * exp(-d * 5.0) * 0.8 + sin(vP.x * 23.0 + uT * 1.3) * 0.15 + sin(vP.y * 31.0 - uT * 1.7) * 0.12;
+        vec2 dir = normalize(vP - c + 1e-4);
+        vec4 uv = vUv; uv.xy += dir * w * 0.012 * uv.w;
+        vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+        float r = length(vP) / 0.5; float edge = smoothstep(0.55, 1.0, r);
+        vec3 col = mix(uDeep, refl * color, 0.72);
+        col += vec3(0.9, 0.95, 1.0) * pow(max(w, 0.0), 6.0) * 0.18;   // tiny glints on ripple crests
+        col *= 1.0 - edge * 0.55;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` };
+  const water = new Reflector(new THREE.CircleGeometry(0.5, 48), { shader: WATER_SHADER as never, color: night ? "#7a9ab0" : "#a8c4c8", textureWidth: 512, textureHeight: 512, clipBias: 0.003, multisample: 0 });
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.55; water.userData.noPaint = true; water.userData.cutout = true; g.add(water);
+  const leafM = mesh(new THREE.CircleGeometry(0.045, 8), new THREE.MeshStandardMaterial({ color: "#b8862a", roughness: 0.6 })); leafM.scale.set(1, 0.45, 1); leafM.rotation.x = -Math.PI / 2; leafM.position.set(0.18, 0.553, -0.1); g.add(leafM);
+  g.userData.tick = (t: number) => { ((water.material as THREE.ShaderMaterial).uniforms.uT.value = t); leafM.position.x = 0.18 + 0.02 * Math.sin(t * 0.4); leafM.rotation.z = t * 0.08; };
   hole.visible = false;
   // the igeta: four slim beams crossing in a # with notched overhanging ends
   const hin = new THREE.MeshStandardMaterial({ color: "#9a7650", roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: "#3c2a20", roughness: 0.8 });
