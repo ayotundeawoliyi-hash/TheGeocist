@@ -59,7 +59,7 @@ fx = np.zeros(L)
 def put(x, t, g):
     a = int(t * SR); b = min(L, a + len(x))
     if 0 <= a < L: fx[a:b] += g * x[:b - a]
-meme = load(MEME)[: int(1.4 * SR)]; meme *= np.concatenate([np.ones(len(meme) - int(0.35 * SR)), np.linspace(1, 0, int(0.35 * SR))])   # the one "AUGHHH"; meme /= rms(meme)
+meme = load(MEME)[: int(1.2 * SR)]; meme *= np.concatenate([np.ones(len(meme) - int(0.3 * SR)), np.linspace(1, 0, int(0.3 * SR))])   # the one "AUGHHH"; meme /= rms(meme)
 for t, k in events:
     if k == "clink": put(clink(), t, 0.55)
     if k == "meme": put(meme, t, 0.4)
