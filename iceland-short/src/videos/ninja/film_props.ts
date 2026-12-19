@@ -17,6 +17,20 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
       const gr = g.createLinearGradient(0, h * 0.8, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(150,110,70,0.9)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 4) });
   const pts = [[0.0, 0], [0.026, 0], [0.027, 0.006], [0.024, 0.008], [0.03, 0.012], [0.036, 0.05], [0.038, 0.078], [0.036, 0.08], [0.033, 0.078], [0.031, 0.05], [0.026, 0.014], [0, 0.012]].map(([a, b]) => new THREE.Vector2(a, b));
   const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), glaze); body.castShadow = true; body.receiveShadow = true; cup.add(body);
+  // breakage (only for a cup dropped from a hand): five curved wall shards and the foot ring, which burst outward on impact,
+  // hop once on the stone, skid and come to rest lying on their sides. Each shard is a slice of the same lathe profile.
+  const shards: { m: THREE.Mesh; a: number; sp: number; vy: number; spin: number; rest: number }[] = [];
+  if (hy > 0) {
+    const wallPts = pts.slice(0, 9);
+    const cuts = [[0.1, 1.25, 1.0], [1.35, 1.05, 0.8], [2.4, 1.45, 1.1], [3.85, 1.15, 0.9], [5.0, 1.2, 1.0]];
+    cuts.forEach(([ps, pl, k], i) => {
+      const g = new THREE.LatheGeometry(wallPts.map((v) => new THREE.Vector2(v.x, Math.min(v.y, 0.03 + 0.05 * k))), 10, ps, pl);
+      const m = new THREE.Mesh(g, glaze); (m.material as THREE.Material).side = THREE.DoubleSide; m.castShadow = true; m.visible = false; G.add(m);
+      shards.push({ m, a: ps + pl / 2, sp: 0.32 + 0.12 * ((i * 7) % 5) / 4, vy: 0.7 + 0.25 * ((i * 3) % 4) / 3, spin: (i % 2 ? 1 : -1) * (9 + i * 2), rest: (i % 2 ? 1 : -1) * Math.PI / 2 });
+    });
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.026, 0.014, 20), glaze); foot.castShadow = true; foot.visible = false; G.add(foot);
+    shards.push({ m: foot, a: 0.7, sp: 0.06, vy: 0.25, spin: 3, rest: 0 });
+  }
   const tea = new THREE.Mesh(new THREE.CircleGeometry(0.031, 32), new THREE.MeshStandardMaterial({ color: "#6a8a2a", roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.064; cup.add(tea);
   // the spill: an uneven puddle that runs out of the cup's mouth (a blob with a tongue along the tip direction and a
   // thin rivulet that finds the joint in the paving), glossy, with a darker rim where the tea is deeper
@@ -46,7 +60,20 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
       cup.rotation.z = u < 0 ? -dir * 0.45 * Math.sin(Math.PI * q) : 0;   // it wobbles as it falls
       for (const d of drops) { const w = u; d.m.visible = w > 0 && w < 0.42;
         if (d.m.visible) d.m.position.set(dir * 0.04 + d.v.x * w, 0.07 + d.v.y * w - 4.9 * w * w, d.v.z * w); }
-      if (u < 0) return; }
+      if (u < 0) return;
+      if (shards.length) { cup.visible = false;
+        for (const sh of shards) { sh.m.visible = true; const t1 = (2 * sh.vy) / 9.8, vy2 = sh.vy * 0.28, t2 = (2 * vy2) / 9.8;
+          let y = 0, d = 0;
+          if (u < t1) { y = sh.vy * u - 4.9 * u * u; d = sh.sp * u; }
+          else if (u < t1 + t2) { const w = u - t1; y = vy2 * w - 4.9 * w * w; d = sh.sp * t1 + sh.sp * 0.45 * w; }
+          else { const w = Math.min(0.25, u - t1 - t2); d = sh.sp * t1 + sh.sp * 0.45 * t2 + sh.sp * 0.3 * (w - w * w / 0.5); }
+          sh.m.position.set(Math.sin(sh.a) * d, 0.004 + Math.max(0, y), Math.cos(sh.a) * d);
+          const st = Math.min(u, t1 + t2), settle = Math.min(1, Math.max(0, (u - t1) / (t2 + 0.12)));
+          sh.m.rotation.set(sh.rest * settle + sh.spin * st * 0.15 * (1 - settle), sh.spin * st * 0.35, sh.spin * st * 0.2 * (1 - settle)); }
+        tea.visible = false; const k = Math.min(1, u / 0.8), s = 0.001 + Math.pow(k, 0.5); pool.scale.set(s * 0.8, 0.5 + 0.5 * s, 1); pool.position.set(-0.08, 0.004, 0);
+        wisps.forEach((m, i) => { const w = ((u - 0.25 - i * 0.18) % 0.9 + 0.9) % 0.9; const on = u > 0.25 + i * 0.18;
+          m.material.opacity = on ? 0.5 * Math.sin(Math.PI * w / 0.9) : 0; m.position.set(0.04 + i * 0.035, 0.02 + w * 0.22, (i % 2 ? 0.02 : -0.02) + 0.03 * Math.sin(u * 3 + i)); m.scale.set(0.05 + w * 0.08, 0.08 + w * 0.1, 1); });
+        return; } }
     let a = 0;
     if (u > 0) { const q = Math.min(1, u / 0.22); a = q * q * (Math.PI / 2 - 0.12); if (u > 0.22) a = Math.PI / 2 - 0.12 + 0.05 * Math.sin(Math.min(1, (u - 0.22) / 0.3) * Math.PI) * Math.exp(-(u - 0.22) * 4); }
     piv.rotation.z = -dir * a; tea.visible = u < 0.15;
@@ -90,6 +117,40 @@ export function moth(p: THREE.Object3D, x: number, y: number, z: number, t0: num
     const wob = u > 0.6 && u < 0.7 ? 0 : 1;
     G.position.set(x + a[1] + (b[1] - a[1]) * e + wob * 0.02 * Math.sin(u * 23), y + a[2] + (b[2] - a[2]) * e + wob * 0.025 * Math.sin(u * 17 + 1), z + a[3] + (b[3] - a[3]) * e);
     const fl = wob ? 0.9 * Math.sin(u * 88) : 0.25; pl.rotation.y = fl; pr.rotation.y = -fl; G.rotation.z = 0.3 * Math.sin(u * 5); };
+}
+
+/** a house fly, cartoon-sized so it reads on a phone: a glossy black body with red eyes and two blurred wings. It buzzes
+ *  round (cx, cy, cz) in jerky loops (fast sines plus sudden darts), lands on (lx, ly, lz) between l0 and l1 (wings folded,
+ *  rubbing its front legs), then takes off again. A faint dark spot under it on the floor keeps it in the room. */
+export function houseFly(p: THREE.Object3D, cx: number, cy: number, cz: number, lx: number, ly: number, lz: number, l0: number, l1: number) {
+  const G = new THREE.Group(); p.add(G);
+  const black = new THREE.MeshStandardMaterial({ color: "#14141a", roughness: 0.25, metalness: 0.2 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.016, 4, 10), black); body.rotation.z = Math.PI / 2; G.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 10), black); head.position.x = 0.015; G.add(head);
+  const eyeM = new THREE.MeshStandardMaterial({ color: "#a8231c", roughness: 0.3, emissive: "#300806" });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 8), eyeM); e.position.set(0.018, 0.003, s * 0.005); G.add(e); }
+  const wingM = new THREE.MeshBasicMaterial({ color: "#e8eef4", transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const wing = new THREE.Shape(); wing.moveTo(0, 0); wing.quadraticCurveTo(-0.012, 0.016, -0.026, 0.012); wing.quadraticCurveTo(-0.02, 0.0, 0, 0);
+  const wl = new THREE.Group(), wr = new THREE.Group(); for (const [g, s] of [[wl, 1], [wr, -1]] as [THREE.Group, number][]) {
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(wing), wingM); m.rotation.x = -s * Math.PI / 2; g.add(m); g.position.set(0.004, 0.006, 0); G.add(g); }
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.22, depthWrite: false }));
+  spot.rotation.x = -Math.PI / 2; p.add(spot);
+  G.scale.setScalar(1.6);
+  const fpos = (t: number) => new THREE.Vector3(
+    cx + 0.2 * Math.sin(1.7 * t) + 0.07 * Math.sin(5.3 * t + 1) + 0.04 * Math.sign(Math.sin(2.1 * t)) * Math.abs(Math.sin(9 * t)),
+    cy + 0.06 * Math.sin(2.3 * t) + 0.03 * Math.sin(7.1 * t + 2),
+    cz + 0.16 * Math.cos(1.3 * t) + 0.06 * Math.sin(4.7 * t + 2));
+  return (t: number) => {
+    const L = new THREE.Vector3(lx, ly, lz); let pos = fpos(t), k = 0;
+    if (t > l0 - 0.35 && t < l1 + 0.35) k = t < l0 ? (t - (l0 - 0.35)) / 0.35 : t > l1 ? 1 - (t - l1) / 0.35 : 1;
+    k = k * k * (3 - 2 * k); pos = pos.lerp(L, k);
+    const ahead = fpos(t + 1 / 30).lerp(L, k); G.position.copy(pos);
+    const d = ahead.sub(pos); if (k < 0.98 && d.lengthSq() > 1e-8) G.rotation.set(0, Math.atan2(-d.z, d.x), 0.2 * Math.sin(t * 11));
+    else G.rotation.set(0, 0.6, 0);
+    const landed = k > 0.98, flap = landed ? 0 : Math.sin(t * 30 * Math.PI * 0.93);   // aliasing on purpose: a shimmering blur
+    wl.rotation.x = landed ? 0.15 : 0.9 * flap; wr.rotation.x = landed ? -0.15 : -0.9 * flap; wingM.opacity = landed ? 0.55 : 0.32;
+    head.rotation.z = landed ? 0.08 * Math.sin(t * 20) : 0;
+    spot.position.set(pos.x, 0.07, pos.z); spot.scale.setScalar(Math.max(0.4, 1.2 - pos.y * 1.5)); (spot.material as THREE.MeshBasicMaterial).opacity = 0.18 * Math.max(0.2, 1 - pos.y * 1.4); };
 }
 
 // the curve: hours from 10 pm (left) to noon (right); alertness lowest at 3:30 am

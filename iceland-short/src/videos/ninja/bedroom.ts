@@ -152,7 +152,7 @@ export function bedroom(o: { night?: boolean } = {}) {
   swordStand(G, FUTON[0] - 0.95, FUTON[2] - 0.8, Math.PI / 2 - 0.25).position.y = FL;
 
   // ---------------------------------------------------------------- the treasure chest by the gold screens (what the ninjas came for)
-  treasureChest(G, -2.05, 0.55, Math.PI / 2 - 0.15, night).position.y = FL;
+  treasureChest(G, -2.2, -1.5, Math.PI / 2 - 0.15, night).position.y = FL;
 
   // ---------------------------------------------------------------- gold cloud panels on the walls above the lintel
   { const kk = (w: number, h: number, seed: number) => new THREE.MeshStandardMaterial({ map: P.paint("bedkokabe|" + seed, Math.round(w * 240), Math.round(h * 240), P.kokabe, seed), roughness: 0.45, metalness: 0.15 });

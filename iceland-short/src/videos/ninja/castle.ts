@@ -145,5 +145,5 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
     const [mx, my] = o.moon ?? [-40, 150]; moon.position.set(mx * 0.88, my * 0.88, -300); G.add(moon); }
   castleBuild(G, night, { GW, WALL_H, wood, plaster: plasterMat(3, 2, 6) });
   const props = castleProps(G, night), more = castleMore(G, night, { GW, WALL_H, tile, wood });
-  return { G, lamps, moon, skyReady, animate: (t: number) => { photo.rotation.y = 2.2 + t * 0.006; grassTime(t); props(t); more(t); trees.forEach((f) => f(t)); lamps.forEach((L, i) => (L.intensity = 3.5 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
+  return { G, lamps, moon, skyReady, animate: (t: number) => { photo.rotation.y = 2.2 + t * 0.03; grassTime(t); props(t); more(t); trees.forEach((f) => f(t)); lamps.forEach((L, i) => (L.intensity = 3.5 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
 }

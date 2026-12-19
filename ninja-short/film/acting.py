@@ -19,7 +19,7 @@ def chain(*ks):
     return keys(*ks)
 
 SNEAK = dict(a0="sneak", a1="sneak", bob=14, lean=-4)
-ASLEEP_LYING = lambda c, s=0: keys((0, P(c, a0="out", a1=((70, 30), (130, 80)), head=(-10, 0, 6), feet=((-24, 0), (30, 14)),
+ASLEEP_LYING = lambda c, s=0: keys((0, P(c, a0="belly", a1="belly", head=(-10, 0, 6), feet=((-24, 0), (30, 14)),
                                       **({"spear": -40} if c.startswith("guard") else {}))))
 FAR_EYE = ((60, -8), (-50, -112))   # the far hand pulling the far eyelid open
 

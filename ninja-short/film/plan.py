@@ -255,10 +255,10 @@ n = N(12); shot(12, f"castle|night=1|{MOON}", [
     [3.6, 8.9, 5.0, 0, 9.0, -0.6, 38], [2.6, 8.9, 4.2, 0, 9.05, -0.6, 36])
 
 # 13 · 28.6-29.94 "Two o'clock. Nothing."  From the ridge down: the guards below stand wide awake; the ninjas peer over.
-n = N(13); G5 = [("guard", -1.6, 3.0), ("guard2", -0.5, 3.4), ("guard3", 0.6, 3.1), ("guard", 1.7, 3.5)]
+n = N(13); G5 = [("guard", -1.25, 3.0), ("guard2", -0.42, 3.4), ("guard3", 0.42, 3.1), ("guard", 1.25, 3.5)]
 shot(13, f"castle|night=1|{MOON}", [card(c, n, (x, 0, z), step((0, "m_angry")), step((0, 0), (0.4 + j * 0.2, 1 if j % 2 else -1)), seed=130 + j, res=0.5, act=spear_stamp(c, 0.3 + j * 0.25) if j % 2 else (lambda t, c=c: P(c, a0="hip"))) for j, (c, x, z) in enumerate(G5)] + [
-    card("ninja", n, (-0.45, 6.58, 1.4), step((0, "m_worried")), step((0, 0), (0.6, -1)), seed=136, res=0.6, act=lambda t: P("ninja", a0="grab", a1="grab", bob=50, lean=-4, head=(-6, 0, 10 + 3 * math.sin(t * 3)))),
-    card("ninja2", n, (0.45, 6.58, 1.4), step((0, "m_worried"), (0.9, "blink"), (1.05, "m_worried")), step((0, 1)), seed=137, res=0.6, act=lambda t: P("ninja2", a0="grab", a1="grab", bob=54, lean=4, head=(6, 0, 12 + 3 * math.sin(t * 2.6))))],
+    card("ninja", n, (-0.45, 6.55, 1.75), step((0, "m_worried")), step((0, 0), (0.6, -1)), seed=136, res=0.6, act=lambda t: P("ninja", a0="grab", a1="grab", bob=50, lean=-4, head=(-6, 0, 10 + 3 * math.sin(t * 3)))),
+    card("ninja2", n, (0.45, 6.55, 1.75), step((0, "m_worried"), (0.9, "blink"), (1.05, "m_worried")), step((0, 1)), seed=137, res=0.6, act=lambda t: P("ninja2", a0="grab", a1="grab", bob=54, lean=4, head=(6, 0, 12 + 3 * math.sin(t * 2.6))))],
     [0.6, 1.5, 10.2, 0, 3.6, 2.0, 50], [0.4, 1.6, 9.4, 0, 3.8, 2.0, 50])
 
 # 14 · 29.94-32.36 "Then, at three... a guard's head started to droop."  Close on one guard: lids sag, he nods, the spear tilts.
@@ -277,12 +277,12 @@ n = N(15); shot(15, f"castle|night=1|{MOON}", [
 # 16 · 33.08-34.5 "A teacup tipped over."  A guard dozes on his feet, cup in hand; his fingers go slack, the cup drops,
 #      lands with a splash (clink 33.66) and tips, the tea running out in a steaming puddle. The camera tilts down after it.
 G16 = (0.9, 0, 3.7); HAND = (0.0, 0.86); LAND = 33.66; REL = LAND - CUTS[16] - (2 * HAND[1] / 9.8) ** 0.5
-CUP = (G16[0] + HAND[0], 0.02, G16[2] + 0.12); n = N(16)
-shot(16, f"castle|night=1|{MOON}|cup={CUP[0]:.3f}:{CUP[1]}:{CUP[2]:.3f}:{LAND:.2f}:{HAND[1]}:0", [
+CUP = (G16[0] + HAND[0] + 0.11, 0.02, G16[2] + 0.12); n = N(16)   # lands a hand-width right of where it fell from, clear of the spear butt
+shot(16, f"castle|night=1|{MOON}|cup={CUP[0]:.3f}:{CUP[1]}:{CUP[2]:.3f}:{LAND:.2f}:{HAND[1]}:-0.11", [
     card("guard2", n, G16, step((0, "blink")), seed=161, droop=1, res=0.9,
          act=lambda t: dict(nod("guard2", t, 3, P("guard2", a0="cupdown", cup=0, a1="spear", spear=-18)), cup=0) if t < REL else
              keys((REL, P("guard2", a0="cupdown", a1="spear", spear=-18, head=(-10, 0, 12))), (REL + 0.16, P("guard2", a0="hang", a1="spear", spear=-22, head=(-12, 0, 14), lean=3)))(t))],
-    [G16[0] + 0.35, 0.95, G16[2] + 1.7, G16[0] + 0.05, 0.85, G16[2], 34], [G16[0] + 0.3, 0.5, G16[2] + 1.25, G16[0] + 0.02, 0.1, G16[2] + 0.1, 32])
+    [G16[0] + 0.35, 0.95, G16[2] + 1.7, G16[0] + 0.05, 0.85, G16[2], 34], [G16[0] + 0.38, 0.5, G16[2] + 1.25, G16[0] + 0.1, 0.1, G16[2] + 0.1, 32])
 
 # the sleepers: each ninja is laid flat on the mats, face up, seen from above (dev/shots.ts -> sleepers.ts `lie`), so from
 # the high camera he reads as a man asleep on his back on the floor: limbs flopped, chest rising and falling, the mask
@@ -361,7 +361,7 @@ def drooping(c, j, base):
         return dict(base, head=(-5 * kk, 0, 4.5 * kk), lean=1.6 * kk, spear=base.get("spear", 0) - 6 * kk)
     return f
 def droop_face(j): return step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.1 + 0.03 * j, "blink"))
-RG = (-0.42, 4.8); ROCK = (RG[0] + 0.02, RG[1] - 0.3)   # the rock sits just behind him; he perches on its front edge, feet dangling
+RG = (-0.42, 4.8); ROCK = (RG[0] + 0.1, RG[1] - 0.52)   # the rock sits fully behind him; he leans back on it, both feet planted in front
 n = N(19); row = [("guard2", 0.0, 4.2), ("guard3", 0.42, 3.6), ("guard", 0.84, 3.0)]   # a line receding to the right
 def watch(t):
     clap = 2 if any(k <= t < k + 0.1 for k in KN) else 1
@@ -370,17 +370,17 @@ def watch(t):
                              (4.2, P("servant", tray="off", a0="shrug", a1="shrug", clap=1, head=(-6, 0, 0)), "back"))(t)
     a = ((44, 46), (-30, 34)) if hit else ((60, 30), (40, 8)) if up else ((50, 44), (8, 40))
     return P("servant", tray="off", a0=a, a1=a, clap=clap, cycle="walk" if (t < 3.4 or 3.95 <= t < 4.5) else None)
-shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.34:0.5", [
+shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.36:0.46", [
     card(c, n, (x, 0, z), droop_face(j), seed=190 + j, droop=1, res=0.6, act=drooping(c, j, P(c, a0="hang", spear=0))) for j, (c, x, z) in enumerate(row)] + [
     card("guard", n, (RG[0], 0, RG[1]), step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.12, "blink"), (3.62, "m_shock"), (4.05, "blink")), seed=194, res=0.7,
-         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.15, RG[1] + 0.95)], ykeys=[(0, 0.17), (3.6, 0.17, "hold"), (3.9, 0.0, "fall")],
+         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.15, RG[1] + 0.95)], ykeys=[(0, 0.0), (3.6, 0.0, "hold"), (3.7, 0.1), (3.9, 0.0, "fall")],
          rkeys=[(0, 0), (3.62, 0), (3.95, -1.5, "fall")], snore=4.1,
-         act=lambda t: dict(drooping("guard", 3, P("guard", a0=((44, 70), (34, 150)), a1="spear", spear=-28, feet=((-14, -6), (16, -2))))(t)) if t < 3.6 else
+         act=lambda t: dict(drooping("guard", 3, P("guard", a0=((44, 70), (34, 150)), a1="spear", spear=-28, bob=12, feet=((-22, 0), (24, 0))))(t)) if t < 3.6 else
              keys((3.6, P("guard", a0="flailA", a1="flailB", spear="off", bob=20, feet=((-30, 10), (30, 30)), head=(6, 0, -6)), "snap"),
                   (3.95, P("guard", a0="out", a1=((70, 30), (130, 80)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "snap"))(t)),
     card("servant", n, (0, 0, 0), step((0, "m_happy"), (3.95, "m_shock"), (4.3, "m_happy")), step((0, 0), (3.95, 1)), seed=195, res=0.7, walk=True,
          path=[(0, 1.0, 3.6), (3.4, 0.95, 4.6), (3.95, 0.95, 4.6), (4.5, 1.05, 4.15)], act=watch)],
-    [1.9, 1.45, 9.2, -0.05, 0.8, 4.1, 46], [1.8, 1.38, 8.6, 0.45, 0.75, 4.3, 46])
+    [1.9, 1.45, 9.2, 0.15, 0.8, 4.1, 46], [1.8, 1.38, 8.6, 0.45, 0.75, 4.3, 46])
 
 # 20 · 44.96-47.62 "Your body cools down, your brain slows down"  Close on one guard: he shivers and hugs himself cold,
 #      then blinks slower and slower.
@@ -391,19 +391,19 @@ n = N(20); shot(20, "hall|night=1", [
 # 21 · 47.62-51.26 "and even the toughest guard can barely keep his eyes open."  Push in on the biggest guard: he fights
 #      his lids (scowl, shut, jolt, shut...), loses, and topples asleep on "open".
 n = N(21); shot(21, f"hall|night=1|moth=0.02:1.08:-7.85:{CUTS[21] + 0.68:.2f}", [
-    card("guard", n, (0.0, 0, -8.0), step((0, "m_angry"), (0.9, "blink"), (1.3, "m_shock"), (1.55, "m_angry"), (2.1, "blink"), (2.45, "m_shock"), (2.65, "blink")), seed=211, droop=1, res=1.0, act=keys((0, P("guard", a0="hang")), (0.85, P("guard", a0="hang")), (1.0, P("guard", a0=FAR_EYE, head=(-6, 0, 6))), (1.3, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.05, P("guard", a0=FAR_EYE, head=(-8, 0, 8))), (2.45, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.65, P("guard", a0="hang", spear=-10, head=(-14, 0, 14))), (3.2, P("guard", a0="out", a1=((70, 30), (130, 80)), spear=-60, head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "in")),
+    card("guard", n, (0.0, 0, -8.0), step((0, "m_angry"), (0.9, "blink"), (1.3, "m_shock"), (1.55, "m_angry"), (2.1, "blink"), (2.45, "m_shock"), (2.65, "blink")), seed=211, droop=1, res=1.0, act=keys((0, P("guard", a0="hang")), (0.85, P("guard", a0="hang")), (1.0, P("guard", a0="hip", head=(-6, 0, 6))), (1.3, P("guard", a0="hip", head=(4, 0, -4)), "snap"), (2.05, P("guard", a0="hip", head=(-8, 0, 8))), (2.45, P("guard", a0="hip", head=(4, 0, -4)), "snap"), (2.65, P("guard", a0="hang", spear=-10, head=(-14, 0, 14))), (3.2, P("guard", a0=((34, 60), (44, 124)), a1=((40, 52), (66, 112)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "in")),
          rkeys=[(0, 0), (2.75, 0), (3.2, 1.5, "fall")], ykeys=[(0, 0), (2.75, 0), (3.2, 0.2, "fall")], snore=3.25, hops=[(1.3, 0.1)])],
-    [0.0, 1.6, -4.4, 0, 1.45, -8.0, 40], [-0.45, 1.45, -4.7, -0.5, 0.45, -8.0, 46])
+    [0.0, 1.6, -4.4, 0, 1.45, -8.0, 40], [-0.6, 1.5, -4.3, -0.62, 0.45, -8.0, 46])
 
 # 22 · 51.26-54.74 "They crept down the hallway... slid open the shogun's door... and yawned."  Follow them down the night
 #      corridor to the gold door; both stop and yawn huge.
 n = N(22); OPEN22 = 1.45; shot(22, f"corridor|night=1|open={CUTS[22] + OPEN22:.2f}", [
     card("ninja", n, (0, 0, 0), step((0, "m_smirk"), (1.5, "m_shock"), (2.1, "m_smirk"), (3.0, "talk_blink")), step((0, 0), (0.6, 1), (1.1, 0)), seed=221, walk=True, res=0.7,
          act=lambda t: P("ninja", **SNEAK, cycle="tiptoe") if t < 1.25 else keys((1.25, P("ninja", **SNEAK)), (1.45, P("ninja", a0="out", a1=((40, 40), (80, 60)), lean=-4), "snap"), (2.0, P("ninja", a0="out", a1="hang", lean=-2)), (2.95, P("ninja", a0="hang", a1="hang")), (3.35, P("ninja", a0="stretch", a1="stretch", lean=-6, head=(-8, 0, -4)), "back"))(t),
-         path=[(0, -0.3, -13.6), (1.25, -0.3, -16.2)], rkeys=[(0, 0), (3.1, 0), (3.4, -0.06)]),
+         path=[(0, -0.44, -13.6), (1.25, -0.44, -16.1)], rkeys=[(0, 0), (3.1, 0), (3.4, -0.06)]),
     card("ninja2", n, (0, 0, 0), step((0, "m_worried"), (1.5, "m_shock"), (2.2, "m_worried"), (3.1, "talk_blink")), step((0, 0), (0.7, -1), (1.3, 0)), seed=222, walk=True, res=0.7,
          act=lambda t: P("ninja2", **SNEAK, cycle="tiptoe") if t < 1.3 else keys((1.3, P("ninja2", **SNEAK)), (1.5, P("ninja2", a0="out", a1=((40, 40), (80, 60)), lean=4), "snap"), (2.05, P("ninja2", a0="out", a1="hang", lean=2)), (3.0, P("ninja2", a0="hang", a1="hang")), (3.4, P("ninja2", a0="stretch", a1="stretch", lean=6, head=(8, 0, -4)), "back"))(t),
-         path=[(0, 0.32, -13.1), (1.3, 0.32, -15.9)], rkeys=[(0, 0), (3.15, 0), (3.45, 0.06)])],
+         path=[(0, 0.44, -13.3), (1.3, 0.44, -16.0)], rkeys=[(0, 0), (3.15, 0), (3.45, 0.06)])],
     [0.2, 1.45, -9.4, 0, 1.2, -17.0, 46], [0.15, 1.35, -12.2, 0, 1.15, -17.0, 44])
 
 # 23 · 54.74-56.8 "In the morning, the shogun woke up"  The bedroom, morning sun through the shoji: he sits up in the futon
