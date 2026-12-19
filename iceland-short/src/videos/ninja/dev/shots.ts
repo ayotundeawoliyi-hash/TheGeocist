@@ -13,6 +13,7 @@ import { castle } from "../castle";
 import { objectsReady } from "../castle_objects";
 import { hallProps } from "../hall_props";
 import { corridor, END } from "../corridor";
+import { bedroom } from "../bedroom";
 import { mountPost } from "../post";
 import { paintify, dust } from "../finish";
 import { beam, box } from "../../barings/real";
@@ -60,6 +61,13 @@ async function build(name: string, ctx: Ctx) {
     L.sky.color.set(night ? "#4a96e2" : "#c8d8f0"); L.sky.groundColor.set(night ? "#1a3456" : "#6a4a3a"); L.sky.intensity = night ? 0.8 : 1.0;
     tint = "#0c3050"; bg = "#0e2440"; env = 0.12; ctx.cardTint("#d8e8f4"); post.lift = 0.6; if (night) { post.wash = "#7cc6ff"; post.washK = 0.45; }
     fog = ["#1e4a78", 6, 30]; motes = dust(ctx.R, [0, 1.4, -6], [1.2, 1.3, 9], 300, "#ffd8a8");
+  } else if (base === "bedroom") {
+    const Bd = bedroom({ night }); ctx.R.add(Bd.G); paintify(Bd.G); anim = Bd.animate;
+    if (night) { L.move(new THREE.Vector3(0.85, 0.42, 0.15).normalize()); L.sun.intensity = 1.6; L.sun.color.set("#a0d2ff"); L.sky.color.set("#4a96e2"); L.sky.groundColor.set("#1a3456"); L.sky.intensity = 0.75;
+      tint = "#0c3050"; bg = "#0e2440"; env = 0.08; ctx.cardTint("#d8e8f4"); post.lift = 0.6; post.wash = "#7cc6ff"; post.washK = 0.42; fog = ["#1e4a78", 7, 26]; }
+    else { L.move(new THREE.Vector3(0.85, 0.3, 0.3).normalize()); L.sun.intensity = 7; L.sun.color.set("#ffe0b0"); L.sky.color.set("#c8d8f0"); L.sky.groundColor.set("#6a4a3a"); L.sky.intensity = 0.8;
+      bg = "#2a1a14"; env = 0.2; ctx.cardTint("#f6efe6"); post.lift = 0.3; fog = ["#d8c8b0", 10, 40]; }
+    motes = dust(ctx.R, [0, 1.3, -0.9], [2.4, 1.2, 2.6], 260, night ? "#ffd8a8" : "#fff0d0");
   } else throw new Error("no scene " + base);
   if (o.sun) L.sun.intensity = +o.sun; if (o.sky) L.sky.intensity = +o.sky;
   L.sun.shadow.radius = 3.5; ctx.gl.shadowMap.type = THREE.PCFSoftShadowMap;
