@@ -15,6 +15,7 @@ import { paintedWood } from "../steamboat/kit/painted_wood";
 import * as P from "./paint";
 import { plasterMat } from "./castle_more";
 import { futonSet, zabuton } from "./softgoods";
+import { treasureChest, swordStand, andon } from "./bedroom_props";
 
 export const BW = 2.73, BF = 1.82, BB = -3.64, BH = 2.75, KAM = 1.82;
 export const FUTON: [number, number, number] = [0.35, 0.16, -1.25];   // the quilt's centre, for placing the sleeper
@@ -141,65 +142,23 @@ export function bedroom(o: { night?: boolean } = {}) {
       box(p, pw, 0.03, 0.03, LAC, pw / 2, 0.02, 0); box(p, pw, 0.03, 0.03, LAC, pw / 2, ph + 0.02, 0); box(p, 0.025, ph + 0.04, 0.03, LAC, 0.0125, 0.02, 0); box(p, 0.025, ph + 0.04, 0.03, LAC, pw - 0.0125, 0.02, 0);
       x += pw * Math.cos(0.38); } }
 
-  // ---------------------------------------------------------------- the paper floor lamp beside the futon: the warm pool
+  // ---------------------------------------------------------------- the paper floor lamps: one by the futon, one at the alcove
   const lamps: THREE.PointLight[] = [];
-  { const g = new THREE.Group(); g.position.set(FUTON[0] + 0.9, FL, FUTON[2] - 0.8); G.add(g);
-    const lampT = P.paint("andonB", 128, 256, (c, w, h) => { c.fillStyle = "#fff4dc"; c.fillRect(0, 0, w, h); c.strokeStyle = "#2a1a12"; c.lineWidth = 8; c.strokeRect(0, 0, w, h); c.lineWidth = 3; c.beginPath(); c.moveTo(0, h / 3); c.lineTo(w, h / 3); c.moveTo(0, (2 * h) / 3); c.lineTo(w, (2 * h) / 3); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke(); });
-    const lm = new THREE.MeshStandardMaterial({ map: lampT, emissive: "#ffc070", emissiveMap: lampT, emissiveIntensity: night ? 1.7 : 0.5, roughness: 0.85 });
-    for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box(g, 0.03, 0.82, 0.03, LAC, dx * 0.16, 0, dz * 0.16);
-    box(g, 0.36, 0.03, 0.36, LAC, 0, 0.08, 0);
-    const pb = mesh(new THREE.BoxGeometry(0.3, 0.52, 0.3), lm, false); pb.position.y = 0.48; g.add(pb); box(g, 0.36, 0.03, 0.36, LAC, 0, 0.78, 0);
-    const handle = mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 16, Math.PI), LAC); handle.position.y = 0.82; g.add(handle);
-    if (night) { const L = new THREE.PointLight("#ffc474", 4, 5, 1.2); L.position.y = 0.5; L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.002; g.add(L); lamps.push(L); } }
-  anims.push((t) => lamps.forEach((L, i) => (L.intensity = 4 * (1 + 0.06 * Math.sin(t * 9 + i * 2) + 0.03 * Math.sin(t * 23 + i)))));
+  for (const [lx, lz, lry, k] of [[FUTON[0] + 0.9, FUTON[2] - 0.8, 0.3, 1], [-0.95, BB + 1.15, -0.4, 0.6]] as number[][]) {
+    const A = andon(G, lx, lz, lry, night); A.g.position.y = FL; if (A.light) { A.light.intensity = 4 * k; A.light.userData.base = 4 * k; if (k < 1) A.light.castShadow = false; lamps.push(A.light); } }
+  anims.push((t) => lamps.forEach((L, i) => (L.intensity = L.userData.base * (1 + 0.06 * Math.sin(t * 9 + i * 2) + 0.03 * Math.sin(t * 23 + i)))));
 
   // ---------------------------------------------------------------- the sword stand at the futon's head (his reach)
-  { const g = new THREE.Group(); g.position.set(FUTON[0] - 0.95, FL, FUTON[2] - 0.8); g.rotation.y = Math.PI / 2 - 0.25; G.add(g);
-    box(g, 0.62, 0.05, 0.2, LAC, 0, 0, 0);
-    for (const x of [-0.25, 0.25]) { const side = mesh(new THREE.BoxGeometry(0.05, 0.55, 0.1), LAC); side.position.set(x, 0.3, 0); g.add(side); for (const y of [0.28, 0.46]) box(g, 0.07, 0.03, 0.12, LAC, x, y, 0.04); const cap = box(g, 0.07, 0.02, 0.12, GOLD, x, 0.575, 0); void cap; }
-    for (const [y, L] of [[0.31, 1.0], [0.49, 0.78]]) { const sc = cyl(g, 0.019, 0.017, L, LAC, 0, 0, 0, 10); sc.rotation.z = Math.PI / 2; sc.position.set(0.04, y + 0.03, 0.06);
-      const hilt = cyl(g, 0.02, 0.02, 0.22, new THREE.MeshStandardMaterial({ map: P.paint("tsuka", 64, 128, (c, w, h) => { c.fillStyle = "#e8e0cc"; c.fillRect(0, 0, w, h); c.fillStyle = "#1a1418"; for (let yy = 0; yy < h; yy += 20) { c.beginPath(); c.moveTo(0, yy); c.lineTo(w / 2, yy + 10); c.lineTo(w, yy); c.lineTo(w / 2, yy + 10); c.lineTo(0, yy + 20); c.lineTo(w / 2, yy + 10); c.fill(); } }), roughness: 0.7 }), 0, 0, 0, 10);
-      hilt.rotation.z = Math.PI / 2; hilt.position.set(0.04 - L / 2 - 0.11, y + 0.03, 0.06);
-      const tsuba = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.008, 16), GOLD); tsuba.rotation.z = Math.PI / 2; tsuba.position.set(0.04 - L / 2, y + 0.03, 0.06); g.add(tsuba);
-      const kojiri = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), GOLD); kojiri.rotation.z = Math.PI / 2; kojiri.position.set(0.04 + L / 2, y + 0.03, 0.06); g.add(kojiri); } }
+  swordStand(G, FUTON[0] - 0.95, FUTON[2] - 0.8, Math.PI / 2 - 0.25).position.y = FL;
 
-  // ---------------------------------------------------------------- the treasure chest: black lacquer, gold crests, brass corners, legs
-  { const g = new THREE.Group(); g.position.set(-2.05, FL, 0.55); g.rotation.y = Math.PI / 2 - 0.15; G.add(g);
-    const crestT = P.paint("crestgold", 256, 256, (c, w, h) => { c.fillStyle = "rgba(0,0,0,0)"; c.clearRect(0, 0, w, h); c.fillStyle = "#e8b64c"; c.strokeStyle = "#e8b64c"; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w * 0.44, 0, 7); c.stroke();
-      for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 - Math.PI / 2; c.beginPath(); c.ellipse(w / 2 + Math.cos(a) * w * 0.17, h / 2 + Math.sin(a) * h * 0.17, w * 0.16, w * 0.09, a, 0, 7); c.fill(); } c.beginPath(); c.arc(w / 2, h / 2, w * 0.05, 0, 7); c.fill(); });
-    const CW2 = 0.95, CH2 = 0.5, CD = 0.58;
-    for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const leg = mesh(new THREE.BoxGeometry(0.07, 0.14, 0.07), LAC); leg.position.set(dx * (CW2 / 2 - 0.06), 0.07, dz * (CD / 2 - 0.06)); leg.rotation.z = dx * 0.12; g.add(leg); const toe = box(g, 0.08, 0.025, 0.08, BRASS, dx * (CW2 / 2 - 0.04), 0, dz * (CD / 2 - 0.06)); void toe; }
-    // maki-e lacquer: deep black with a cloud of gold dust low down, autumn grasses and a crescent moon in gold, fine silver dew
-    const makie = P.paint("makie", 1024, 512, (c, w, h, rr) => { c.fillStyle = "#120c0e"; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 26000; i++) { const y = h * (0.55 + 0.45 * Math.sqrt(rr())), a = 0.2 + 0.6 * ((y / h - 0.55) / 0.45); c.fillStyle = `rgba(${220 + rr() * 30},${170 + rr() * 40},${70 + rr() * 30},${a * rr()})`; c.fillRect(rr() * w, y, 1.5, 1.5); }
-      c.strokeStyle = "#e0b050"; for (let k = 0; k < 70; k++) { const x = rr() * w, len = 90 + rr() * 170, bend = (rr() - 0.5) * 120; c.lineWidth = 2 + rr() * 2; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + bend * 0.3, h - len * 0.6, x + bend, h - len); c.stroke();
-        if (rr() < 0.4) { c.fillStyle = "#f0c860"; for (let j = 0; j < 5; j++) { c.beginPath(); c.arc(x + bend * (0.6 + j * 0.08), h - len * (0.75 + j * 0.05), 3 + rr() * 2, 0, 7); c.fill(); } } }
-      c.fillStyle = "#f2d27a"; c.beginPath(); c.arc(w * 0.78, h * 0.22, 46, 0, 7); c.fill(); c.fillStyle = "#120c0e"; c.beginPath(); c.arc(w * 0.78 + 20, h * 0.2, 42, 0, 7); c.fill();
-      for (let i = 0; i < 260; i++) { c.fillStyle = "rgba(220,226,235,0.8)"; c.beginPath(); c.arc(rr() * w, h * (0.35 + rr() * 0.6), 1 + rr() * 1.5, 0, 7); c.fill(); } }, 58);
-    const MK = new THREE.MeshPhysicalMaterial({ map: makie, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
-    const body = mesh(new THREE.BoxGeometry(CW2, CH2, CD), MK); body.position.y = 0.14 + CH2 / 2; g.add(body);
-    const lid = mesh(new RoundedBoxGeometry(CW2 + 0.04, 0.12, CD + 0.04, 2, 0.012), new THREE.MeshPhysicalMaterial({ color: "#140c0e", roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 })); lid.position.y = 0.14 + CH2 + 0.05; g.add(lid);
-    for (const [px, pz, ry] of [[0, CD / 2 + 0.003, 0], [0, -CD / 2 - 0.003, Math.PI], [CW2 / 2 + 0.003, 0, Math.PI / 2], [-CW2 / 2 - 0.003, 0, -Math.PI / 2]] as number[][]) {
-      const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshStandardMaterial({ map: crestT, transparent: true, roughness: 0.3, metalness: 0.6 })); cr.position.set(px, 0.14 + CH2 * 0.5, pz); cr.rotation.y = ry; g.add(cr); }
-    // brass corner fittings and edge bands, a lock plate with a hasp, side carrying rings
-    // brass corner plates wrapping each corner (engraved, with domed rivets), top and bottom
-    const ENG = new THREE.MeshStandardMaterial({ map: P.paint("brasseng", 64, 64, (c, w, h, rr) => { c.fillStyle = "#c8963c"; c.fillRect(0, 0, w, h); c.strokeStyle = "rgba(90,60,20,0.7)"; c.lineWidth = 1.5; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(w / 2, h / 2, 6 + k * 6, rr() * 2, 3 + rr() * 3); c.stroke(); } c.strokeRect(3, 3, w - 6, h - 6); }), roughness: 0.32, metalness: 0.75 });
-    for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const [y, hh] of [[0.14, 0.11], [0.14 + CH2 - 0.11, 0.11]] as number[][]) {
-      const px = dx * CW2 / 2, pz = dz * CD / 2;
-      box(g, 0.11, hh, 0.006, ENG, px - dx * 0.055, y, pz + dz * 0.003); box(g, 0.006, hh, 0.11, ENG, px + dx * 0.003, y, pz - dz * 0.055);
-      for (const [rx, rz] of [[px - dx * 0.08, pz + dz * 0.007], [px + dx * 0.007, pz - dz * 0.08]]) { const rv = mesh(new THREE.SphereGeometry(0.008, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), BRASS, false); rv.position.set(rx, y + hh / 2, rz); rv.rotation.x = Math.abs(rz - pz) < 0.01 ? dz * Math.PI / 2 : 0; rv.rotation.z = Math.abs(rx - px) < 0.01 ? -dx * Math.PI / 2 : 0; g.add(rv); } }
-    box(g, CW2 + 0.05, 0.025, CD + 0.05, BRASS, 0, 0.14 + CH2 + 0.105, 0);
-    box(g, 0.16, 0.2, 0.012, BRASS, 0, 0.14 + CH2 - 0.17, CD / 2 + 0.004); box(g, 0.05, 0.12, 0.02, BRASS, 0, 0.14 + CH2 - 0.05, CD / 2 + 0.01);
-    const lock = mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 14), BRASS); lock.position.set(0, 0.14 + CH2 - 0.1, CD / 2 + 0.03); g.add(lock);
-    for (const dx of [-1, 1]) { const ring = mesh(new THREE.TorusGeometry(0.06, 0.012, 8, 18), BRASS); ring.rotation.y = Math.PI / 2; ring.position.set(dx * (CW2 / 2 + 0.03), 0.14 + CH2 * 0.6, 0); g.add(ring); }
-    // a red cord tied round it with tassels
-    const cord = new THREE.MeshStandardMaterial({ color: "#c8202a", roughness: 0.7 });
-    box(g, 0.025, 0.012, CD + 0.06, cord, -0.25, 0.14 + CH2 + 0.115, 0); box(g, 0.025, 0.012, CD + 0.06, cord, 0.25, 0.14 + CH2 + 0.115, 0);
-    // tassels: a knotted head and a skirt of loose silk threads hanging down the front
-    for (const x of [-0.25, 0.25]) { const y0 = 0.14 + CH2 + 0.1; const kn = mesh(new THREE.SphereGeometry(0.018, 10, 8), cord); kn.position.set(x, y0 - 0.06, CD / 2 + 0.03); kn.scale.y = 1.3; g.add(kn);
-      cyl(g, 0.006, 0.006, 0.06, cord, x, y0 - 0.06, CD / 2 + 0.028, 5);
-      for (let k = 0; k < 22; k++) { const an = (k / 22) * Math.PI * 2, rr2 = 0.006 + r() * 0.01, th = cyl(g, 0.0025, 0.0025, 0.1 + r() * 0.025, cord, x + Math.cos(an) * rr2, y0 - 0.19, CD / 2 + 0.03 + Math.sin(an) * rr2 * 0.6, 3, false); th.rotation.set(Math.sin(an) * 0.12, 0, -Math.cos(an) * 0.12); }
-      const bandT = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 10), GOLD); bandT.position.set(x, y0 - 0.085, CD / 2 + 0.03); g.add(bandT); } }
+  // ---------------------------------------------------------------- the treasure chest by the gold screens (what the ninjas came for)
+  treasureChest(G, -2.05, 0.55, Math.PI / 2 - 0.15, night).position.y = FL;
+
+  // ---------------------------------------------------------------- gold cloud panels on the walls above the lintel
+  { const kk = (w: number, h: number, seed: number) => new THREE.MeshStandardMaterial({ map: P.paint("bedkokabe|" + seed, Math.round(w * 240), Math.round(h * 240), P.kokabe, seed), roughness: 0.45, metalness: 0.15 });
+    const hh = BH - KAM - 0.32, cx0 = -BW + 1.89, cw = BW - cx0;
+    const a1 = new THREE.Mesh(new THREE.PlaneGeometry(cw, hh), kk(cw, hh, 81)); a1.position.set(cx0 + cw / 2, KAM + 0.1 + hh / 2, BB - 0.03); G.add(a1);
+    const a2 = new THREE.Mesh(new THREE.PlaneGeometry(1.82, BH - KAM - 0.2), kk(1.82, BH - KAM - 0.2, 82)); a2.position.set(-BW + 0.91, KAM + 0.1 + (BH - KAM - 0.2) / 2, BB + 0.91); G.add(a2); }
 
   // ---------------------------------------------------------------- a round charcoal brazier with glowing coals and iron tongs
   { const g = new THREE.Group(); g.position.set(1.3, FL, 0.75); G.add(g);
