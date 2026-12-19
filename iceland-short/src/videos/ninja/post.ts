@@ -9,14 +9,16 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 
-export type PostOpt = { cardLayer?: number; ao?: number; aoRadius?: number; bloom?: number; bloomAt?: number; vignette?: number; tint?: string; lift?: number; sat?: number };
+export type PostOpt = { cardLayer?: number; ao?: number; aoRadius?: number; bloom?: number; bloomAt?: number; vignette?: number; tint?: string; lift?: number; sat?: number; wash?: string; washK?: number };
 
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, vig: { value: 0.5 }, tint: { value: new THREE.Color("#2d0a1a") }, lift: { value: 0.5 }, sat: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, vig: { value: 0.5 }, tint: { value: new THREE.Color("#2d0a1a") }, lift: { value: 0.5 }, sat: { value: 1 }, wash: { value: new THREE.Color("#ffffff") }, washK: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, lift, sat; uniform vec3 tint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, lift, sat, washK; uniform vec3 tint, wash; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, sat);
+      // night wash: the whole world takes the moon's blue-violet, but bright lamps and windows keep their own warm colour
+      float keep = smoothstep(0.55, 0.95, l); c.rgb = mix(c.rgb, mix(c.rgb * wash * 1.25, vec3(l) * wash * 1.25, 0.35), washK * (1.0 - keep));
       float sh = pow(1.0 - clamp(l, 0.0, 1.0), 3.0); c.rgb += tint * sh * lift;                 // shadows are never black: they carry the tint
       vec2 q = (vUv - vec2(0.5, 0.48)) * vec2(1.0, 0.82); float v = smoothstep(0.32, 0.86, length(q));
       c.rgb = mix(c.rgb, c.rgb * (1.0 - vig) + tint * vig * 0.25, v); gl_FragColor = c; }`,
@@ -48,6 +50,6 @@ export function mountPost(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THRE
       scene.background = bg; r.autoClear = ac; } })(), { needsSwap: false })); }
   const bloom = new UnrealBloomPass(sz.clone(), o.bloom ?? 0.5, 0.55, o.bloomAt ?? 0.9); comp.addPass(bloom);
   comp.addPass(new OutputPass());
-  const g = new ShaderPass(Grade); g.uniforms.vig.value = o.vignette ?? 0.5; g.uniforms.tint.value = new THREE.Color(o.tint ?? "#2d0a1a").convertLinearToSRGB(); g.uniforms.lift.value = o.lift ?? 0.5; g.uniforms.sat.value = o.sat ?? 1; comp.addPass(g);
+  const g = new ShaderPass(Grade); g.uniforms.vig.value = o.vignette ?? 0.5; g.uniforms.tint.value = new THREE.Color(o.tint ?? "#2d0a1a").convertLinearToSRGB(); g.uniforms.lift.value = o.lift ?? 0.5; g.uniforms.sat.value = o.sat ?? 1; g.uniforms.wash.value = new THREE.Color(o.wash ?? "#ffffff").convertLinearToSRGB(); g.uniforms.washK.value = o.washK ?? 0; comp.addPass(g);
   return { render: () => comp.render(), ao, bloom, grade: g };
 }

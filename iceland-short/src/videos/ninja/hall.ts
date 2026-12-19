@@ -177,7 +177,7 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     const top = mesh(new THREE.SphereGeometry(0.05, 12, 8), GOLD); top.position.y = 0.76; g.add(top);
     const ring = mesh(new THREE.TorusGeometry(0.035, 0.01, 6, 14), GOLD); ring.position.y = 0.83; g.add(ring);
     cyl(g, 0.01, 0.01, (CEIL - yb) / 1.25 - 0.86, LAC, 0, 0.86, 0, 6);
-    pointAt(g, 0.26, "#ffb35c", night ? 5.5 : 2.2, 9, 1.5, night ? 0.55 : 0.28);
+    pointAt(g, 0.26, "#ffb35c", night ? 3.0 : 2.2, 6, 1.5, night ? 0.55 : 0.28);
   };
   for (const z of [2.75, -0.89, -4.53, -8.17]) for (const x of [-1.75, 1.75]) hanging(x, z + 1.6, 3.15);
   const apT = P.paint("andon", 256, 256, (g, w, h) => { g.fillStyle = "#fff4dc"; g.fillRect(0, 0, w, h); g.strokeStyle = "#1c1113"; g.lineWidth = 12; g.strokeRect(0, 0, w, h); g.lineWidth = 4; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); });
@@ -188,7 +188,9 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box(g, 0.035, 0.86, 0.035, LAC, dx * 0.19, 0, dz * 0.19);
     box(g, 0.42, 0.03, 0.42, LAC, 0, 0.12, 0); box(g, 0.42, 0.04, 0.42, LAC, 0, 0.84, 0);
     const pb = mesh(new THREE.BoxGeometry(0.34, 0.62, 0.34), apM, false); pb.position.y = 0.5; g.add(pb);
-    pointAt(g, 0.5, "#ffbf6a", night ? 3.2 : 1.1, 5, 1.2, night ? 0.5 : 0.22);
+    pointAt(g, 0.5, "#ffbf6a", night ? 1.8 : 1.1, 4, 1.2, night ? 0.5 : 0.22);
+    if (night) {   // the paper glow throws a soft warm pool up the wall behind it (the only warm light on a blue night)
+      const sp = new THREE.SpotLight("#ffb866", 7, 4, 1.05, 1, 1.4); sp.position.set(0, 0.55, 0); sp.target.position.set(Math.sign(x) * 0.8, 1.5, 0); g.add(sp, sp.target); }
   };
   for (const z of [3.6, -2.7, -8.2]) for (const x of [-4.75, 4.75]) andon(x, z);
   const candle = (x: number, z: number) => {
@@ -196,7 +198,7 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     cyl(g, 0.16, 0.2, 0.05, LAC, 0, 0, 0, 20); cyl(g, 0.022, 0.03, 1.15, LAC, 0, 0.05, 0, 10); cyl(g, 0.1, 0.06, 0.03, GOLD, 0, 1.2, 0, 20);
     const c = cyl(g, 0.032, 0.032, 0.16, new THREE.MeshStandardMaterial({ color: "#f6efe0", emissive: "#ffd9a0", emissiveIntensity: 0.25 }), 0, 1.23, 0, 12); c.castShadow = false;
     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLAME, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })); fl.scale.set(0.07, 0.15, 1); fl.position.y = 1.46; g.add(fl);
-    pointAt(g, 1.5, "#ffa54a", night ? 3.5 : 1.3, 5, 0.9, night ? 0.6 : 0.3);
+    pointAt(g, 1.5, "#ffa54a", night ? 2.0 : 1.3, 4, 0.9, night ? 0.6 : 0.3);
   };
   for (const x of [-3.9, 3.9]) candle(x, D + 0.55);
 

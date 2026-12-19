@@ -90,7 +90,7 @@ export function castleProps(G: THREE.Group, night: boolean) {
   for (const x of [-1.5, 1.5]) { const g = new THREE.Group(); g.position.set(x, 4.1, 0.75); G.add(g);
     cyl(g, 0.008, 0.008, 0.3, iron, 0, -0.3, 0, 4); const l = mesh(new THREE.SphereGeometry(0.28, 20, 14), lpaper); l.scale.y = 1.35; l.position.y = -0.7; l.userData.noPaint = true; g.add(l);
     for (const y of [-0.33, -1.07]) cyl(g, 0.16, 0.16, 0.06, dark, 0, y, 0, 14);
-    if (night) { const L = new THREE.PointLight("#ff8a4a", 6, 7, 1.6); L.position.y = -0.7; g.add(L); }
+    if (night) { const L = new THREE.PointLight("#ff8a4a", 2.2, 3.5, 1.6); L.position.y = -0.7; g.add(L); }
     lanterns.push(g); }
   anims.push((t) => lanterns.forEach((g, i) => (g.rotation.z = 0.05 * Math.sin(t * 1.3 + i * 1.7))));
 

@@ -240,8 +240,9 @@ def shogun():
     # a folding fan held up in the near hand
     fx, fy = -wt/2 - 74, top + 54
     ribs = "".join(f'<path d="M {fx},{fy} L {fx - 84*__import__("math").cos(a):.1f},{fy - 84*__import__("math").sin(a):.1f}" stroke="{INK}" stroke-width="2.4"/>' for a in [0.25 + k*0.21 for k in range(7)])
+    d.add(f'<g transform="rotate({ {0: 0, 1: 22, 2: 40}.get(FACE.get("fan"), 0) } {fx} {fy})">')   # FACE["fan"]: the wrist flicks the fan
     d.add(f'<path d="M {fx},{fy} L {fx-82},{fy-20} A 84 84 0 0 1 {fx-22},{fy-81} Z" fill="#F4EFE2" {ink(5)}/>' + ribs)
-    d.add(f'<circle cx="{fx-48}" cy="{fy-44}" r="15" fill="#C8352B"/>')
+    d.add(f'<circle cx="{fx-48}" cy="{fy-44}" r="15" fill="#C8352B"/></g>')
     hand(d, fx, fy)
     head(d); head_line(d)
     d.clean = True; court_cap(d); d.clean = False
@@ -294,11 +295,12 @@ def _guard(cid, seed, lace, wt, wb, bot, eyes, bulge=0, plates="#3A3742", chin=F
     a1 = [(-wt/2 + 4, top + 50), (-wt/2 - 44, top + 96), (-wt/2 - 62, top + 70)]
     arm(d, a1)
     sx = -wt/2 - 64
+    d.add(f'<g transform="rotate({FACE.get("spear") or 0} {sx} {top+68})">')   # FACE["spear"]: tilt the spear about the hand (-30 bars a door, -88 thrusts)
     pole(d, sx + 10, bot + 190, sx - 14, -250)
     d.add(f'<path d="M {sx-14},-250 L {sx-30},-262 L {sx-20},-322 L {sx-2},-264 Z" fill="#D9DEE6" {ink(5)}/>')
     d.add(f'<path d="M {sx-20},-318 L {sx-15},-256" stroke="#ffffff" stroke-width="3" opacity="0.8"/>')
     d.add(f'<rect x="{sx-27}" y="-256" width="26" height="14" rx="4" fill="{GOLD}" {ink(4)}/>')
-    d.add(f'<path d="M {sx-10},-236 q -18,10 -12,34 q 10,-8 14,-30 Z" fill="{lace}" {ink(3.4)}/>')
+    d.add(f'<path d="M {sx-10},-236 q -18,10 -12,34 q 10,-8 14,-30 Z" fill="{lace}" {ink(3.4)}/></g>')
     hand(d, sx, top + 68)
     head(d); head_line(d)
     d.clean = True; war_hat(d); d.clean = False
@@ -464,7 +466,7 @@ def render(names, outdir, scale=1.5, variants=False):
         wk = [None] + ([0, 1, 2, 3] if variants and n in WALKERS else [])
         for w, v0 in [(None, v) for v in (VARS if variants else ("",))] + [(w, v) for w in wk[1:] for v in ("", "blink", "m_happy", "m_shock")]:
             for tn in (("", "l", "r") if variants else ("",)):
-                FACE["walk"] = w
+                FACE.update(fan=None, spear=None); FACE["walk"] = w
                 FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
                 FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in v0, (2 if "talk2" in v0 else "talk" in v0), False
                 FACE["mood"] = v0[2:] if v0.startswith("m_") else None
@@ -474,6 +476,32 @@ def render(names, outdir, scale=1.5, variants=False):
                 args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
     FACE["blink"] = FACE["talk"] = False; FACE["mood"] = None; FACE["turn"] = 0; FACE["walk"] = None
     subprocess.run(["node", os.path.join(HERE, "../../dipper-short/chars2d/render_svg.js"), str(scale)] + args, check=True)
+
+
+POSESETS = {   # pose -> (FACE overrides, faces)
+    "shogun": {f"fan{k}": ({"fan": k}, ("", "blink", "talk", "talk2", "talk_blink", "m_happy", "m_smirk")) for k in (0, 1, 2)},
+    "guard": {"th": ({"spear": -86}, ("", "blink", "m_angry", "m_smirk", "m_happy"))},
+}
+POSESETS["guard2"] = POSESETS["guard3"] = POSESETS["guard"]
+
+
+def render_poses(names, outdir, scale=1.5):
+    os.makedirs(outdir, exist_ok=True); args = []
+    for n in names:
+        for pose, (ov, faces) in POSESETS.get(n, {}).items():
+            for v0 in faces:
+                for tn in ("", "l", "r"):
+                    FACE.update({"walk": None, "fan": None, "spear": None, **ov})
+                    FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
+                    FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in v0, (2 if "talk2" in v0 else "talk" in v0), False
+                    FACE["mood"] = v0[2:] if v0.startswith("m_") else None
+                    name = f"{n}_{pose}" + "".join("_" + x for x in (v0, tn) if x)
+                    with open(f"{outdir}/{name}.svg", "w") as f:
+                        f.write(CHARS[n]().svg())
+                    args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
+    FACE.update(blink=False, talk=False, mood=None, turn=0, walk=None, fan=None, spear=None)
+    if args:
+        subprocess.run(["node", os.path.join(HERE, "../../dipper-short/chars2d/render_svg.js"), str(scale)] + args, check=True)
 
 
 def lineup(names, outdir):
@@ -489,8 +517,10 @@ def lineup(names, outdir):
 
 
 if __name__ == "__main__":
-    var = "--variants" in sys.argv; argv = [a for a in sys.argv[1:] if a != "--variants"]
+    var = "--variants" in sys.argv; pz = "--poses" in sys.argv; argv = [a for a in sys.argv[1:] if a not in ("--variants", "--poses")]
     names = argv[1:] or list(CHARS)
+    if pz:
+        render_poses(names, argv[0]); print("done"); sys.exit()
     render(names, argv[0], variants=var)
     if not var: lineup(names, argv[0])
     print("done")

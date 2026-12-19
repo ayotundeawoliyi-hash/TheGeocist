@@ -6,6 +6,7 @@ import { box, cyl, mesh, rng, T, pbrTex } from "../barings/real";
 import { paintedWood } from "../steamboat/kit/painted_wood";
 import * as P from "./paint";
 import { castleProps } from "./castle_props";
+import { castleMore, plasterMat } from "./castle_more";
 
 export const WALL_H = 4.4, CAP_Y = WALL_H + 0.55, ROOF: [number, number, number] = [0, 7.75, -0.6];   // ROOF: the gatehouse ridge (where the ninjas sit)
 
@@ -26,7 +27,7 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
   const GW = 2.3;   // half width of the gate opening
   for (const s of [-1, 1]) { const x0 = s * GW, x1 = s * 46, len = Math.abs(x1 - x0), mx = (x0 + x1) / 2;
     const base = mesh(new THREE.CylinderGeometry(0.75, 1.35, 1.5, 4, 1), stone); base.rotation.y = Math.PI / 4; base.scale.set(len / (1.35 * Math.SQRT2), 1, 1); base.position.set(mx, 0.75, 0); G.add(base);
-    box(G, len, WALL_H - 1.5, 0.8, plaster, mx, 1.5, 0); box(G, len, 0.22, 0.86, wood, mx, WALL_H - 0.7, 0);
+    box(G, len, WALL_H - 1.5, 0.8, plasterMat(len, WALL_H - 1.5, s > 0 ? 2 : 3), mx, 1.5, 0); box(G, len, 0.22, 0.86, wood, mx, WALL_H - 0.7, 0);
     for (let x = Math.min(x0, x1) + 1.5; x < Math.max(x0, x1); x += 3.2) box(G, 0.5, 0.26, 0.9, "#1c1a22", x, 3.1, 0.0);   // arrow slits
     for (const k of [-1, 1]) { const cap = box(G, len, 0.12, 1.1, tile(len / 1.2, 1), mx, WALL_H + 0.18, k * 0.42); cap.rotation.x = k * 0.5; }
     cyl(G, 0.13, 0.13, len, tile(1, 1), mx, 0, 0, 10).rotation.z = Math.PI / 2; G.children[G.children.length - 1].position.set(mx, WALL_H + 0.5, 0); }
@@ -35,12 +36,10 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
     const door = new THREE.Group(); door.position.set(s * GW * 0.5, 0, 0.12); G.add(door); box(door, GW + 0.08, 4.1, 0.16, wood, 0, 0, 0); box(door, 0.12, 4.1, 0.06, IRON, -s * GW / 2, 0, 0.1);
     for (const y of [0.5, 2.0, 3.5]) { box(door, GW - 0.04, 0.16, 0.2, IRON, 0, y, 0); for (let k = 0; k < 5; k++) { const st = mesh(new THREE.SphereGeometry(0.06, 10, 8), IRON); st.position.set(-GW / 2 + 0.3 + k * 0.42, y + 0.08, 0.11); door.add(st); } }
     const ring = mesh(new THREE.TorusGeometry(0.13, 0.025, 8, 18), GOLD); ring.position.set(-s * (GW / 2 - 0.3), 1.9, 0.14); door.add(ring); }
-  box(G, 2 * GW + 1.8, 0.6, 1.0, wood, 0, 4.1, 0.1); box(G, 2 * GW + 2.6, 1.7, 2.6, plaster, 0, 4.7, -0.6);
+  box(G, 2 * GW + 1.8, 0.6, 1.0, wood, 0, 4.1, 0.1); box(G, 2 * GW + 2.6, 1.7, 2.6, plasterMat(6, 1.7, 5), 0, 4.7, -0.6);
   for (const x of [-1.2, 0, 1.2]) { box(G, 0.86, 0.66, 0.08, wood, x, 5.22, 0.7); box(G, 0.7, 0.5, 0.1, "#1c1a22", x, 5.3, 0.72); for (let k = -2; k <= 2; k++) box(G, 0.05, 0.5, 0.12, wood, x + k * 0.13, 5.3, 0.74); }
   box(G, 2 * GW + 2.7, 0.2, 2.7, wood, 0, 6.4, -0.6);
-  const roofG = new THREE.CylinderGeometry(0.6, 4.6, 1.3, 4, 1); const roof = mesh(roofG, tile(6, 2)); roof.rotation.y = Math.PI / 4; roof.scale.set(1.25, 1, 0.62); roof.position.set(0, 7.2, -0.6); G.add(roof);
-  cyl(G, 0.12, 0.12, 1.3, tile(1, 1), 0, 0, 0, 10).rotation.z = Math.PI / 2; G.children[G.children.length - 1].position.set(0, 7.88, -0.6);
-  for (const s of [-1, 1]) { const fish = mesh(new THREE.ConeGeometry(0.12, 0.42, 8), GOLD); fish.position.set(s * 0.62, 8.08, -0.6); fish.rotation.z = -s * 0.5; G.add(fish); }
+
   // the keep behind the wall: three white storeys, each with a flared tile roof, lit windows at night
   { const K = new THREE.Group(); K.position.set(8, 0, -26); G.add(K); const base = mesh(new THREE.CylinderGeometry(7.6, 9.6, 5, 4, 1), stone); base.rotation.y = Math.PI / 4; base.position.y = 2.5; K.add(base);
     const win = new THREE.MeshStandardMaterial({ color: night ? "#ffcf80" : "#2a2630", emissive: night ? "#ffb050" : "#000000", emissiveIntensity: night ? 1.6 : 0 });
@@ -59,7 +58,7 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
     cyl(g, 0.3, 0.36, 0.2, stone, 0, 0, 0, 6); cyl(g, 0.12, 0.14, 1.0, stone, 0, 0.2, 0, 8); cyl(g, 0.3, 0.2, 0.12, stone, 0, 1.2, 0, 6);
     const fire = cyl(g, 0.2, 0.2, 0.34, new THREE.MeshStandardMaterial({ color: "#ffe2a8", emissive: "#ffa040", emissiveIntensity: night ? 2.4 : 0.3 }), 0, 1.32, 0, 6, false); fire.userData.noPaint = true;
     const top = mesh(new THREE.ConeGeometry(0.42, 0.3, 6), stone); top.position.y = 1.81; g.add(top);
-    if (night) { const L = new THREE.PointLight("#ffa856", 9, 9, 1.6); L.position.y = 1.5; g.add(L); lamps.push(L); } }
+    if (night) { const L = new THREE.PointLight("#ffa856", 3.5, 6, 1.6); L.position.y = 1.5; g.add(L); lamps.push(L); } }
   // the sky: a painted dome; at night stars and a big moon with a halo
   const sky = P.paint(night ? "skyN" : "skyD", 1024, 512, (g, w, h, rr) => { const gr = g.createLinearGradient(0, 0, 0, h);
     if (night) { gr.addColorStop(0, "#0d1140"); gr.addColorStop(0.55, "#2a3a94"); gr.addColorStop(1, "#6a6ac8"); } else { gr.addColorStop(0, "#2f7fe0"); gr.addColorStop(0.6, "#8cc4f6"); gr.addColorStop(1, "#e6f0fa"); }
@@ -69,7 +68,7 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, fog: false, toneMapped: false })); dome.userData.noPaint = true; G.add(dome);
   let moon: THREE.Group | null = null;
   if (night) { moon = new THREE.Group(); const mt = P.paint("moon", 256, 256, (g, w, h) => { const mg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); mg.addColorStop(0, "rgba(255,252,228,1)"); mg.addColorStop(0.36, "rgba(255,248,210,1)"); mg.addColorStop(0.42, "rgba(190,205,255,0.5)"); mg.addColorStop(1, "rgba(150,170,255,0)"); g.fillStyle = mg; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(190,190,170,0.35)"; for (const [x, y, q] of [[110, 110, 12], [140, 128, 8], [122, 146, 6]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } });
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, fog: false, toneMapped: false, depthWrite: false })); sp.scale.setScalar(120); moon.add(sp); const [mx, my] = o.moon ?? [-40, 150]; moon.position.set(mx, my, -340); G.add(moon); }
-  const props = castleProps(G, night);
-  return { G, lamps, moon, animate: (t: number) => { props(t); lamps.forEach((L, i) => (L.intensity = 9 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, fog: false, toneMapped: false, depthWrite: false })); sp.scale.setScalar(80); moon.add(sp); const [mx, my] = o.moon ?? [-40, 150]; moon.position.set(mx, my, -340); G.add(moon); }
+  const props = castleProps(G, night), more = castleMore(G, night, { GW, WALL_H, tile, wood });
+  return { G, lamps, moon, animate: (t: number) => { props(t); more(t); lamps.forEach((L, i) => (L.intensity = 3.5 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
 }
