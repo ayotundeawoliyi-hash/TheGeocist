@@ -30,9 +30,7 @@ def caption(im, t):
 # the join INTO shot j: whip pans (L/R/D: the old shot flies out, the new one flies in behind it, smeared with motion
 # blur at the fastest point), zoom punches (the camera rams through into the next shot), a white flash into the morning,
 # and plain dissolves only where the clock jumps or next to the locked opening shot.
-TRANS = {1: "dis", 2: "dis", 3: "zoom", 4: "L", 5: "R", 6: "fly", 7: "fly", 8: "zoom", 9: "R", 10: "fly", 11: "R", 12: "dis",
-         13: "zoom", 14: "fly", 15: "R", 16: "D", 17: "R", 18: "fly", 19: "fly", 20: "fly", 21: "zoom", 22: "fly", 23: "fly",
-         24: "D", 25: "R"}
+TRANS = {j: "dis" for j in range(1, 26)}   # the user prefers plain 8-frame dissolves at every join (fly/zoom/whip kept below, unused)
 # fly-throughs between places: over ~1 s the camera glides (accelerating) into a point of the old shot (P, fractions of
 # the frame: a door, a window, a face), passes through, and glides out (decelerating) of a point of the new shot (Q).
 FLY = {6: ((0.5, 0.42), (0.5, 0.55)), 7: ((0.62, 0.5), (0.36, 0.36)), 10: ((0.5, 0.33), (0.5, 0.62)), 14: ((0.5, 0.88), (0.5, 0.45)),
