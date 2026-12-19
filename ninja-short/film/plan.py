@@ -204,9 +204,16 @@ n = N(5); shot(5, f"castle|night=1|{MOON}", [
     [-8.75, 0.6, 6.3, -8.72, 0.8, 2.55, 44], [-8.78, 0.7, 5.9, -8.72, 0.85, 2.55, 42])
 
 # 6 · 14.62-15.6  The jail: the green ninja sulks behind the bars, the guard grins in front of the door.
+def jail_ninja(t):
+    grip = dict(a0=((62, -20), (92, -96)), a1=((62, -20), (92, -96)))
+    if t < 0.5:
+        p = P("ninja2", **grip, lean=-4, bob=5 * abs(math.sin(t * 38)), head=(0, 0, -4)); p["shift"] = 9 * math.sin(t * 38); return p   # rattles the bars
+    return keys((0.5, P("ninja2", **grip, lean=-4, head=(0, 0, -4))), (0.75, P("ninja2", a0="hug", a1="hug", head=(-6, 0, 7), bob=8), "back"))(t)   # gives up: arms crossed, sulking
+def jail_guard(t):
+    return P("guard2", a0=((66, -6), (98 + 14 * math.sin(t * 17), -64)), spear=-6, lean=4 - 3 * abs(math.sin(t * 9)), head=(-10, 0, -5 + 4 * abs(math.sin(t * 18))))   # laughs and wags a finger at him
 n = N(6); shot(6, "prison", [
-    card("ninja2", n, (0.25, 0, -2.4), step((0, "m_angry")), step((0, 0), (0.5, 1)), seed=61, res=0.8, act=keys((0, P("ninja2", a0="hug", a1="hug", head=(-4, 0, 2))), (0.5, P("ninja2", a0="hug", a1="hug", head=(5, 0, 0)), "snap"), (1.2, P("ninja2", a0="hug", a1="hug", head=(-5, 0, 0))))),
-    card("guard2", n, (-0.5, 0, -0.5), step((0, "m_smirk")), step((0, 1)), seed=62, res=0.8, act=keys((0, P("guard2", a0="hip", spear=-8, lean=5)), (1.2, P("guard2", a0="hip", spear=-4, lean=7, head=(5, 0, 0)))))],
+    card("ninja2", n, (0.25, 0, -2.4), step((0, "talk2"), (0.5, "m_angry")), step((0, 0), (0.55, 1)), seed=61, res=0.8, act=jail_ninja),
+    card("guard2", n, (-0.5, 0, -0.5), step((0, "m_smirk"), (0.25, "m_happy")), step((0, 1)), seed=62, res=0.8, act=jail_guard)],
     [0.1, 1.35, 2.6, 0, 1.25, -2.0, 44], [0.0, 1.35, 2.1, 0, 1.25, -2.0, 42])
 
 # 7 · 15.6-18.12 "The shogun laughed. 'Nobody gets past my men.'"  He throws his head back laughing, then says his line,
@@ -236,22 +243,44 @@ n = N(9); shot(9, "hall", [
 
 # 10 · 22.26-24.56 "They even tried together, in broad daylight."  Sunny gate, wide: both ninjas in black tiptoe across
 #      the open grass in plain view.
+def beckon(t): return {**SNEAK, "a1": ((80, -20), (128 + 22 * math.sin(t * 16), -92 + 14 * math.sin(t * 16)))}   # turns back: come on, hurry
 n = N(10); shot(10, "castle", [
-    card("ninja", n, (0, 0, 0), step((0, "m_smirk")), step((0, 1)), walk=True, path=[(0, -3.4, 12.9), (2.4, -1.2, 12.0)], seed=101, res=0.6, act=lambda t: P("ninja", **SNEAK, cycle="tiptoe")),
-    card("ninja2", n, (0, 0, 0), step((0, "m_worried")), step((0, 1), (1.4, 0)), walk=True, path=[(0, -4.0, 13.4), (2.4, -1.9, 12.5)], seed=102, res=0.6, act=lambda t: P("ninja2", **SNEAK, cycle="tiptoe"))],
+    card("ninja", n, (0, 0, 0), step((0, "m_smirk"), (0.85, "m_angry"), (1.6, "m_smirk")), step((0, 1), (0.8, -1), (1.6, 1)), walk=True, path=[(0, -3.4, 12.9), (2.4, -1.2, 12.0)], seed=101, res=0.6,
+         act=lambda t, k=keys((0, P("ninja", **SNEAK, cycle="tiptoe")), (0.75, P("ninja", **SNEAK, cycle="tiptoe")), (0.9, P("ninja", **beckon(0.9), cycle="tiptoe"), "snap"), (1.5, P("ninja", **beckon(1.5), cycle="tiptoe")), (1.7, P("ninja", **SNEAK, cycle="tiptoe"), "back")):
+             k(t) | ({"a1": beckon(t)["a1"]} if 0.9 <= t < 1.5 else {})),
+    card("ninja2", n, (0, 0, 0), step((0, "m_worried")), step((0, 1), (1.4, 0)), walk=True, path=[(0, -4.0, 13.4), (2.4, -1.9, 12.5)], seed=102, res=0.6,
+         act=lambda t: P("ninja2", **SNEAK, cycle="tiptoe", head=(0, 0, 10 * max(0.0, math.sin((t - 1.0) * 14)) if 1.0 < t < 1.45 else 0)))],   # nods fast: yes, yes
     [0.6, 1.6, 18.2, -3.0, 1.2, 10.5, 42], [0.2, 1.55, 17.4, -2.4, 1.2, 10.0, 42])
 
 # 11 · 24.56-25.96 "They didn't reach the gate."  Six guards with spears block the gate and stare; the ninjas freeze.
 n = N(11); G6d = [("guard", -2.1, 2.4), ("guard3", -1.25, 2.1), ("guard2", -0.4, 2.3), ("guard", 0.45, 2.1), ("guard3", 1.3, 2.3), ("guard2", 2.15, 2.1)]
-shot(11, "castle", [card(c, n, (x, 0, z), step((0, "m_angry" if j % 2 else "m_smirk")), step((0, 0)), seed=110 + j, res=0.5, act=keys((0, P(c, spear=0)), (0.15 + 0.05 * j, P(c, spear=0)), (0.24 + 0.05 * j, P(c, spear=(-28 if j % 2 else 28), a1=((50, 30), (70, 0)), lean=(-3 if j % 2 else 3)), "snap"), (0.8, P(c, spear=(-24 if j % 2 else 24), a1=((50, 30), (70, 0))), "back"))) for j, (c, x, z) in enumerate(G6d)] + [
-    card("ninja", n, (-0.62, 0, 5.6), step((0, "m_shock"), (0.5, "m_worried")), pose=step((0, "wk1")), seed=118, res=0.6, act=keys((0, P("ninja", **SNEAK, feet=((-20, 44), (20, 0)))), (0.08, P("ninja", a0="up", a1="up", feet=((-20, 44), (20, 0)), lean=-6, head=(-6, 0, -6)), "snap"), (0.9, P("ninja", a0="wave", a1="wave", feet=((-20, 8), (20, 0)), lean=-3)), (1.4, P("ninja", a0="wave", a1="wave", feet=((-20, 0), (20, 0)))))),
-    card("ninja2", n, (0.62, 0, 5.7), step((0, "m_shock"), (0.6, "m_worried")), pose=step((0, "wk2")), seed=119, hops=[(0.05, 0.1)], res=0.6, act=keys((0, P("ninja2", **SNEAK, feet=((20, 0), (30, 50)))), (0.1, P("ninja2", a0="up", a1="flailA", feet=((20, 0), (30, 50)), lean=-8, head=(-8, 0, -6)), "snap"), (1.0, P("ninja2", a0="wave", a1="wave", feet=((20, 0), (30, 10)), lean=-4)), (1.4, P("ninja2", a0="wave", a1="wave"))))],
+def gate_guard(c, j):
+    sp = -28 if j % 2 else 28; arm = ((50, 30), (70, 0)); lt = -3 if j % 2 else 3; cd = dict(a0="cupdown", cup=0)
+    return keys((0, P(c, spear=0, **cd)), (0.15 + 0.05 * j, P(c, spear=0, **cd)), (0.24 + 0.05 * j, P(c, spear=sp, a1=arm, lean=lt, **cd), "snap"),
+                (0.7, P(c, spear=sp * 0.86, a1=arm, **cd), "back"), (0.98, P(c, spear=sp * 0.86, a1=arm, a0="sip", cup=0, head=(0, 0, -3))), (1.4, P(c, spear=sp * 0.86, a1=arm, a0="sip", cup=0, head=(0, 0, -3))))
+shot(11, "castle", [card(c, n, (x, 0, z), step((0, "m_angry" if j % 2 else "m_smirk"), (0.95, "blink")), step((0, 0)), seed=110 + j, res=0.5, act=gate_guard(c, j)) for j, (c, x, z) in enumerate(G6d)] + [
+    card("ninja", n, (0, 0, 0), step((0, "m_shock"), (0.5, "m_worried")), seed=118, res=0.6, walk=True, path=[(0, -0.62, 5.6), (0.85, -0.62, 5.6), (1.4, -0.7, 6.05)],
+         act=keys((0, P("ninja", **SNEAK, feet=((-20, 44), (20, 0)), cycle=None)), (0.08, P("ninja", a0="up", a1="up", feet=((-20, 44), (20, 0)), lean=-6, head=(-6, 0, -6), cycle=None), "snap"),
+                  (0.8, P("ninja", a0="wave", a1="wave", feet=((-20, 8), (20, 0)), lean=-3, cycle=None)), (0.86, P("ninja", a0="sneak", a1="sneak", bob=10, lean=4, cycle="tiptoe")), (1.4, P("ninja", a0="sneak", a1="sneak", bob=10, lean=4, cycle="tiptoe")))),
+    card("ninja2", n, (0, 0, 0), step((0, "m_shock"), (0.6, "m_worried")), seed=119, hops=[(0.05, 0.1)], res=0.6, walk=True, path=[(0, 0.62, 5.7), (0.9, 0.62, 5.7), (1.4, 0.7, 6.1)],
+         act=keys((0, P("ninja2", **SNEAK, feet=((20, 0), (30, 50)), cycle=None)), (0.1, P("ninja2", a0="up", a1="flailA", feet=((20, 0), (30, 50)), lean=-8, head=(-8, 0, -6), cycle=None), "snap"),
+                  (0.85, P("ninja2", a0="wave", a1="wave", feet=((20, 0), (30, 10)), lean=-4, cycle=None)), (0.91, P("ninja2", a0="sneak", a1="sneak", bob=10, lean=4, cycle="tiptoe")), (1.4, P("ninja2", a0="sneak", a1="sneak", bob=10, lean=4, cycle="tiptoe"))))],
     [0.25, 1.55, 10.8, 0, 1.25, 2.5, 42], [0.12, 1.55, 10.0, 0, 1.25, 2.5, 40])
 
 # 12 · 25.96-28.6 "So the two of them just sat on the roof... and waited."  Night ridge, slow push; bored, blinking, clouds go by.
+CHIN = ((50, 30), (-30, -64)); FISTS = dict(a0=((46, 38), (-28, -62)), a1=((46, 38), (-28, -62)))
+def roof_red(t):
+    tap = (-20, 10 * max(0.0, math.sin(t * 15))) if t < 1.25 else (-20, 0)
+    return keys((0, P("ninja", a0="hip", a1=CHIN, bob=40, lean=-6, head=(8, 0, 4), feet=(tap, (20, 0)))), (1.25, P("ninja", a0="hip", a1=CHIN, bob=40, lean=-6, head=(8, 0, 4), feet=(tap, (20, 0)))),
+                (1.5, P("ninja", a0=((80, -90), (120, -210)), a1=((80, -90), (120, -210)), bob=24, lean=4, head=(-10, 0, -8)), "back"), (2.05, P("ninja", a0=((80, -90), (122, -206)), a1=((80, -90), (122, -206)), bob=26, lean=4, head=(-10, 0, -8))),
+                (2.35, P("ninja", a0="hip", a1=CHIN, bob=40, lean=-6, head=(8, 0, 4)), "back"))(t)
+def roof_green(t):
+    sink = 16 * smooth(min(1.0, t / 1.55)) if t < 1.6 else 0
+    return keys((0, P("ninja2", **FISTS, bob=44, head=(-6, 0, 6))), (1.6, P("ninja2", **FISTS, bob=44, head=(-6, 0, 6))), (1.68, P("ninja2", a0="up", a1="flailA", bob=36, head=(0, 0, -8), lean=-6), "snap"),
+                (2.1, P("ninja2", a0="hug", a1="hug", bob=44, head=(-6, 0, 4)), "back"))(t) | ({"head": (-6, 0, 6 + sink), "lean": 4 * sink / 16} if t < 1.6 else {})
 n = N(12); shot(12, f"castle|night=1|{MOON}", [
-    card("ninja", n, (-0.5, RIDGE, -0.6), step((0, "m_worried"), (1.6, "blink"), (1.75, "m_worried")), step((0, 0), (1.9, 1), (2.4, 0)), seed=121, rkeys=[(0, 0.04)], res=0.7, act=keys((0, P("ninja", a0="hip", a1=((50, 30), (-30, -64)), bob=40, lean=-6, head=(8, 0, 4))), (1.5, P("ninja", a0="hip", a1=((50, 30), (-30, -64)), bob=40, lean=-6, head=(8, 0, 4))), (1.7, P("ninja", a0="hip", a1=((50, 30), (-30, -64)), bob=30, lean=-6, head=(8, 0, -2))), (2.0, P("ninja", a0="hip", a1=((50, 30), (-30, -64)), bob=46, lean=-6, head=(8, 0, 8))))),
-    card("ninja2", n, (0.5, RIDGE, -0.6), step((0, "blink"), (0.2, "m_worried")), step((0, 0), (2.1, -1)), seed=122, rkeys=[(0, -0.05)], droop=-1, res=0.7, act=keys((0, P("ninja2", a0="hug", a1="hug", bob=44, head=(-6, 0, 6))), (0.9, P("ninja2", a0="hug", a1="hug", bob=44, head=(-6, 0, 6))), (1.1, P("ninja2", a0="shrug", a1="hug", bob=44, head=(-8, 0, 4)), "back"), (1.8, P("ninja2", a0="shrug", a1="hug", bob=44, head=(-8, 0, 4))), (2.1, P("ninja2", a0="hug", a1="hug", bob=46, head=(-6, 0, 8)))))],
+    card("ninja", n, (-0.5, RIDGE, -0.6), step((0, "m_worried"), (1.3, "talk_blink"), (2.1, "m_worried")), step((0, 0), (2.3, 1)), seed=121, rkeys=[(0, 0.04)], res=0.7, act=roof_red),
+    card("ninja2", n, (0.5, RIDGE, -0.6), step((0, "m_worried"), (0.6, "blink"), (1.62, "m_shock"), (2.0, "m_worried")), step((0, 0), (1.9, -1), (2.3, 1)), seed=122, rkeys=[(0, -0.05)], hops=[(1.6, 0.08)], res=0.7, act=roof_green)],
     [3.6, 8.9, 5.0, 0, 9.0, -0.6, 38], [2.6, 8.9, 4.2, 0, 9.05, -0.6, 36])
 
 # 13 · 28.6-29.94 "Two o'clock. Nothing."  From the ridge down: the guards below stand wide awake; the ninjas peer over.
@@ -384,8 +413,15 @@ shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]:.2f}:{ROCK[1]:.2f}:0.36:0.46|spea
 
 # 20 · 44.96-47.62 "Your body cools down, your brain slows down"  Close on one guard: he shivers and hugs himself cold,
 #      then blinks slower and slower.
+def cold_guard(t):
+    if t < 1.4:
+        d = 14 * math.sin(t * 15)
+        p = P("guard2", a0=((46, 62 + d), (-74, 40 + d)), a1=((46, 62 - d), (-74, 40 - d)), spear="off", head=(-4, 0, 4), bob=6)   # rubs his arms
+        return __import__("rig").shiver(p, round(t * 30))
+    return keys((1.4, P("guard2", a0="hug", a1="hug", spear="off", head=(-4, 0, 4), bob=6)), (1.95, P("guard2", a0="hang", a1="hang", spear="off", head=(-12, 0, 13), lean=4)),
+                (2.02, P("guard2", a0="hang", a1="hang", spear="off", head=(2, 0, -4), lean=-1), "snap"), (2.66, P("guard2", a0="hang", a1="hang", spear="off", head=(-14, 0, 17), lean=5)))(t)
 n = N(20); shot(20, "hall|night=1", [
-    card("guard2", n, (0.0, 0, -8.2), step((0, "m_worried"), (1.4, "blink"), (1.75, "m_happy"), (2.1, "blink"), (2.6, "m_happy")), seed=201, shiver=(0, 1.4), droop=1, res=1.0, act=lambda t: (__import__("rig").shiver(P("guard2", a0="hug", a1="hug", spear="off", head=(-4, 0, 4)), round(t * 30)) if t < 1.4 else keys((1.4, P("guard2", a0="hug", a1="hug", spear="off")), (2.6, P("guard2", a0="hang", a1="hang", spear="off", head=(-12, 0, 12), lean=4)))(t)))],
+    card("guard2", n, (0.0, 0, -8.2), step((0, "m_worried"), (1.45, "blink"), (2.0, "m_shock"), (2.2, "m_happy"), (2.38, "blink")), seed=201, shiver=(0, 1.4), droop=1, hops=[(2.0, 0.04)], res=1.0, act=cold_guard)],
     [0.3, 1.5, -5.2, 0, 1.42, -8.2, 36], [0.25, 1.48, -5.7, 0, 1.4, -8.2, 34])
 
 # 21 · 47.62-51.26 "and even the toughest guard can barely keep his eyes open."  Push in on the biggest guard: he fights
