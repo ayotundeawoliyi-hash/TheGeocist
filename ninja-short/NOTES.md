@@ -11,3 +11,5 @@
 - Snore sound: the user's uploaded "AUGHHH" clip, first 4 s only, quiet under the voice, on the fall.
 - A valuable thing (the shogun's treasure) is the point the ninjas sneak toward; add more period things to the hall.
 - Deliver 1080p + 4K. Be careful with credits: judge agents only if worth it.
+- Sound (user, final): NO sound effects except the cup clink and the meme sound (the "AUGHHH" clip). Voice + those two only.
+- Before building the film, the user wants the second-by-second plan (SHOTS.md) to approve.
