@@ -7,7 +7,6 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 SP = "/tmp/claude-0/-home-user-thegeocist/14c48f94-a140-56ed-b6ca-442231532eb8/scratchpad/"
 V = sys.argv[1] if len(sys.argv) > 1 else SP + "njfilm/full/"
-OUT = V + "final/"; os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 shots = json.load(open(SP + "njfilm/shots.json")); events = json.load(open(SP + "njfilm/events.json")); N = shots[-1]["f1"]
 caps = [(c["s"], c["e"], c["t"]) for c in json.load(open(os.path.join(HERE, "../voice/captions.json")))["caps"]]
@@ -38,10 +37,6 @@ def frame(n):
 
 missing = [n for n in range(N) if not os.path.exists(V + f"main/f{n:05d}.jpg")]
 if missing: sys.exit(f"missing {len(missing)} frames, first {missing[:5]}")
-for n in range(N):
-    fn = OUT + f"f{n:05d}.jpg"
-    if not os.path.exists(fn): caption(frame(n), n / 30).save(fn, quality=94)
-print("frames", N)
 
 # ---- sound: voice, two cup clinks, the meme clip on the roof fall
 SR = 48000; L = int(SR * (N / 30 + 0.2))
@@ -76,8 +71,13 @@ mi = subprocess.run(["ffmpeg", "-hide_banner", "-i", V + "mix_c.wav", "-af", "lo
 gain = -14 - float(json.loads(mi[mi.rindex("{"):])["input_i"])
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", V + "mix_c.wav", "-af", f"volume={gain:.2f}dB,alimiter=limit=0.85:level=disabled", V + "mix.wav"], check=True)
 O1, O4 = SP + "Ninja_TheGeocist_1080p.mp4", SP + "Ninja_TheGeocist_4K.mp4"
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", OUT + "f%05d.jpg", "-i", V + "mix.wav",
-  "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", O1], check=True)
+# the frames stream straight into the encoder (no finished frames on disk)
+enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-framerate", "30", "-i", "-", "-i", V + "mix.wav",
+  "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", O1], stdin=subprocess.PIPE)
+for n in range(N): enc.stdin.write(caption(frame(n), n / 30).tobytes())
+enc.stdin.close()
+if enc.wait() != 0: sys.exit("encode failed")
+print("frames", N)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", O1, "-vf", "scale=2160:3840:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
   "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", O4], check=True)
 print("done", O1, O4)

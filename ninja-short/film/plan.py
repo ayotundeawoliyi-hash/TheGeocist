@@ -182,7 +182,7 @@ n = N(3); shot(3, f"castle|night=1|{MOON}", [
                   (1.25, P("ninja", a0="up", a1="up", lean=-5, head=(-4, 0, 0)), "back"),
                   (1.9, P("ninja", a0="wave", a1="wave", lean=-4, head=(3, 0, 0))),                                                 # hands up: easy, easy
                   (2.6, P("ninja", a0="shrug", a1="wave", lean=-3, head=(-3, 0, 2))))),
-    card("guard", n, (-3.9, 0, 1.15), step((0, "m_angry")), path=[(0, -7.97, 1.97), (0.3, -8.07, 1.97), (0.42, -8.39, 1.97), (2.6, -8.39, 1.97)], seed=32, res=1.2,
+    card("guard", n, (-3.9, 0, 1.15), step((0, "m_angry")), path=[(0, -7.97, 1.97), (0.3, -8.07, 1.97), (0.42, -8.3, 1.97), (2.6, -8.3, 1.97)], seed=32, res=1.2,
          act=spear_smear("guard", keys(
              (0, P("guard", a1=((40, -60), (40, -150)), spear=-76, grip=260, bob=10, lean=6, feet=((10, 0), (-10, 0)))),
              (0.3, P("guard", a1=((30, -70), (10, -170)), spear=-76, grip=260, bob=18, lean=10, feet=((16, 0), (-14, 0)))),              # wind up
