@@ -41,7 +41,7 @@ async function build(name: string, ctx: Ctx) {
     motes = dust(ctx.R, [0, 1.7, -1], [3, 1.6, 4], 300, "#c8e8ff");
   } else if (base === "castle") {
     const [mx, my] = (o.moon ?? "-40:150").split(":").map(Number), C = castle({ night, moon: [mx, my] }); ctx.R.add(C.G); paintify(C.G, 0.8); anim = C.animate; ctx.wait(C.skyReady); ctx.wait(objectsReady());
-    if (night) { L.move(new THREE.Vector3(mx, my, -340).normalize()); L.sun.intensity = 3.0; L.sun.color.set("#a4d6ff"); L.sky.color.set("#4fa2ea"); L.sky.groundColor.set("#1c3c5c"); L.sky.intensity = 1.7; tint = "#0c3050"; fog = ["#2c6aa8", 16, 150]; env = 0.08; ctx.cardTint("#e4f0fa"); post.bloom = 0.7; post.bloomAt = 0.8; post.lift = 0.6; post.wash = "#7cc6ff"; post.washK = 0.55; bg = "#1c4a80"; post.gam = 0.82; }
+    if (night) { L.move(new THREE.Vector3(mx, my, -340).normalize()); L.sun.intensity = 3.0; L.sun.color.set("#a4d6ff"); L.sky.color.set("#4fa2ea"); L.sky.groundColor.set("#1c3c5c"); L.sky.intensity = 1.7; tint = "#0c3050"; fog = ["#2c6aa8", 16, 150]; env = 0.08; ctx.cardTint("#e4f0fa"); post.bloom = 0.42; post.bloomAt = 0.86; post.lift = 0.6; post.wash = "#7cc6ff"; post.washK = 0.55; bg = "#1c4a80"; post.gam = 0.84; }
     else { L.move(new THREE.Vector3(-0.5, 0.7, 0.6).normalize()); L.sun.intensity = 5; L.sun.color.set("#fff0d0"); L.sky.color.set("#bcd6ff"); L.sky.groundColor.set("#8a7a70"); L.sky.intensity = 1.0; fog = ["#cfe0f4", 60, 400]; env = 0.25; post.lift = 0.25; post.vignette = 0.35; ctx.cardTint("#f4efe6"); bg = "#8cc4f6"; }
   } else if (base === "hall") {
     const H = shogunHall({ night }); ctx.R.add(H.G);

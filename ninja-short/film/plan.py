@@ -274,10 +274,15 @@ n = N(15); shot(15, f"castle|night=1|{MOON}", [
     card("guard2", n, (1.45, 0, 3.0), step((0, "blink"), (0.12, "m_shock")), seed=152, rkeys=[(0, 0), (0.15, 0), (0.45, -1.5, "fall")], res=0.8, act=keys((0, P("guard2", a0="hang", head=(-10, 0, 12))), (0.13, P("guard2", a0="hang", head=(-10, 0, 12))), (0.2, P("guard2", a0="flailA", a1="flailB", spear=30, head=(6, 0, -6), feet=((-10, 0), (20, 30))), "snap"), (0.45, P("guard2", a0="up", a1="flailA", spear=40, feet=((-20, 10), (30, 40)))), (0.6, P("guard2", a0="out", a1=((70, 30), (130, 80)), spear=40, head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "snap")), snore=0.55)],
     [0.8, 1.5, 6.6, 0.9, 1.2, 2.8, 36], [0.9, 1.6, 7.3, 0.9, 1.1, 2.8, 40])
 
-# 16 · 33.08-34.5 "A teacup tipped over."  Close on a guard's teacup on the paving: it tips and the tea runs (clink 33.66).
-CUP = (0.9, 0.02, 3.9); n = N(16); shot(16, f"castle|night=1|{MOON}|cup={CUP[0]}:{CUP[1]}:{CUP[2]}:{CUTS[16] + 0.5:.2f}", [
-    card("guard2", n, (1.45, 0, 3.0), step((0, "blink")), seed=161, rkeys=[(0, -1.5)], res=0.8, act=ASLEEP_LYING("guard2"), snore=0.0)],
-    [CUP[0] + 0.3, 0.2, CUP[2] + 0.55, CUP[0] + 0.02, 0.06, CUP[2] - 0.05, 30], [CUP[0] + 0.24, 0.17, CUP[2] + 0.44, CUP[0] + 0.04, 0.05, CUP[2] - 0.05, 28])
+# 16 · 33.08-34.5 "A teacup tipped over."  A guard dozes on his feet, cup in hand; his fingers go slack, the cup drops,
+#      lands with a splash (clink 33.66) and tips, the tea running out in a steaming puddle. The camera tilts down after it.
+G16 = (0.9, 0, 3.7); HAND = (0.0, 0.86); LAND = 33.66; REL = LAND - CUTS[16] - (2 * HAND[1] / 9.8) ** 0.5
+CUP = (G16[0] + HAND[0], 0.02, G16[2] + 0.12); n = N(16)
+shot(16, f"castle|night=1|{MOON}|cup={CUP[0]:.3f}:{CUP[1]}:{CUP[2]:.3f}:{LAND:.2f}:{HAND[1]}:0", [
+    card("guard2", n, G16, step((0, "blink")), seed=161, droop=1, res=0.9,
+         act=lambda t: dict(nod("guard2", t, 3, P("guard2", a0="cupdown", cup=0, a1="spear", spear=-18)), cup=0) if t < REL else
+             keys((REL, P("guard2", a0="cupdown", a1="spear", spear=-18, head=(-10, 0, 12))), (REL + 0.16, P("guard2", a0="hang", a1="spear", spear=-22, head=(-12, 0, 14), lean=3)))(t))],
+    [G16[0] + 0.35, 0.95, G16[2] + 1.7, G16[0] + 0.05, 0.85, G16[2], 34], [G16[0] + 0.3, 0.5, G16[2] + 1.25, G16[0] + 0.02, 0.1, G16[2] + 0.1, 32])
 
 # 17 · 34.5-36.46 "And the ninjas walked right past them."  The gate, wide: the green ninja creeps along the gate roof eave,
 #      slips, and falls flat on the grass (the meme sound); nobody wakes. The red one hops down neatly, helps... no, just
@@ -319,21 +324,44 @@ shot(17, f"castle|night=1|{MOON}", [card(c, n, (x, 0, z), step((0, "blink")), se
 #      officials slumped, servants asleep on the mats, a guard asleep standing.
 n = N(18); hs = [("official", -1.3, -5.2, 1.5), ("servant", 1.3, -5.6, -1.5), ("guard", -1.35, -7.4, 0), ("official2", 1.35, -7.8, 0),
                  ("servant2", -1.3, -9.6, -1.5), ("official3", 1.3, -9.8, 1.5), ("guard3", 0.9, -11.0, 0)]
-shot(18, "hall|night=1|mess=1", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
+shot(18, "hall|night=1|mess=1|warm=1", [card(c, n, (x, 0, z), drowsy(180 + j, 5) if r == 0 else step((0, "blink")), seed=180 + j, rkeys=[(0, r)] if r else None,
                                      snore=0.0 if r else None, droop=1 if x < 0 else -1, res=0.6, act=ASLEEP_LYING(c) if r else (lambda t, c=c, j=j: nod(c, t, j))) for j, (c, x, z, r) in enumerate(hs)],
      [0.0, 2.2, -2.6, 0, 0.6, -8.0, 50], [0.0, 1.9, -5.0, 0, 0.5, -10.0, 50])
 
-# 19 · 40.1-44.96 "Your body runs on a clock. Between two and five in the morning, it hits rock bottom."  The painted
-#      body-clock scroll: a little guard rides the red curve down and lands at the bottom between 2 and 5 (43.98).
-def curvept(hr):
-    al = 0.5 - 0.45 * math.cos(2 * math.pi * (hr - 3.5) / 24); u = (hr + 2) / 14
-    return 0 - 0.48 + 0.96 * u, 1.5 - 0.62 + 1.12 * al
-n = N(19); path, yk = [], []
-for k in range(41):
-    tt = 0.4 + 3.4 * k / 40; hr = -2 + 5.5 * smooth(k / 40); px, py = curvept(hr); path.append((tt, px, -7.2 + 0.03)); yk.append((tt, py - 0.01, "lin"))
-shot(19, "hall|night=1|scroll=1", [card("guard", n, (path[0][1], yk[0][1], -7.17), step((0, "m_happy"), (1.6, "m_shock"), (3.9, "blink")), seed=190, scale=0.16, flat=True, res=0.35, act=keys((0, P("guard", a0="up", a1="up", spear="off")), (1.5, P("guard", a0="up", a1="up", spear="off")), (1.65, P("guard", a0="flailA", a1="flailB", spear="off"), "snap"), (3.6, P("guard", a0="flailB", a1="flailA", spear="off")), (3.9, P("guard", a0="out", a1=((70, 30), (130, 80)), spear="off", head=(-10, 0, 6)), "snap")),
-                                        path=path, ykeys=yk, rkeys=[(0, 0), (0.4, 0.5), (3.6, 0.5), (3.85, 0)], snore=4.1)],
-     [0, 1.5, -4.9, 0, 1.5, -7.2, 46], [-0.1, 1.2, -5.9, -0.08, 1.05, -7.2, 40])
+# 19 · 40.1-44.96 "Your body runs on a clock. Between two and five in the morning, it hits rock bottom."  The courtyard at
+#      night: a watchman walks the line of guards knocking his wooden clappers for the hours; at every knock all their
+#      heads sink one notch lower; on "rock bottom" the guard sitting on a garden rock slides off it flat onto the ground.
+KN = [1.14, 1.88, 2.32, 2.76]                         # clock / two / five / morning (shot-local)
+def notch(t, j): return sum(1 for k in KN if t >= k + 0.06 + 0.03 * j) + max(0.0, min(1.0, (t - 0.0) / 1.1)) * 0.3   # 0..4.3
+def drooping(c, j, base):
+    def f(t):
+        k = notch(t, j); kk = k
+        for kt in KN:   # each notch sags in over ~0.25 s instead of jumping
+            d = t - (kt + 0.06 + 0.03 * j)
+            if 0 <= d < 0.25: kk = k - 1 + (1 - (1 - d / 0.25) ** 2.4)
+        return dict(base, head=(-5 * kk, 0, 4.5 * kk), lean=1.6 * kk, spear=base.get("spear", 0) - 6 * kk)
+    return f
+def droop_face(j): return step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.1 + 0.03 * j, "blink"))
+ROCK = (-0.42, 4.72); RG = (-0.42, 4.8)
+n = N(19); row = [("guard2", 0.0, 4.2), ("guard3", 0.42, 3.6), ("guard", 0.84, 3.0)]   # a line receding to the right
+def watch(t):
+    clap = 2 if any(k <= t < k + 0.1 for k in KN) else 1
+    hit = any(k - 0.02 <= t < k + 0.1 for k in KN); up = any(k - 0.16 <= t < k - 0.02 for k in KN)
+    if t > 3.95: return keys((3.95, P("servant", tray="off", a0=((50, 30), (10, 30)), a1=((50, 30), (10, 30)), clap=1)),
+                             (4.2, P("servant", tray="off", a0="shrug", a1="shrug", clap=1, head=(-6, 0, 0)), "back"))(t)
+    a = ((40, 40), (-52, 40)) if hit else ((54, 16), (22, 0)) if up else ((50, 30), (12, 30))
+    return P("servant", tray="off", a0=a, a1=a, clap=clap, cycle="walk" if t < 3.4 else None)
+shot(19, f"castle|night=1|{MOON}|rock={ROCK[0]}:{ROCK[1]}:0.3:0.4", [
+    card(c, n, (x, 0, z), droop_face(j), seed=190 + j, droop=1, res=0.6, act=drooping(c, j, P(c, a0="hang", spear=0))) for j, (c, x, z) in enumerate(row)] + [
+    card("guard", n, (RG[0], 0, RG[1]), step((0, ""), (KN[0] + 0.1, "m_happy"), (KN[2] + 0.12, "blink"), (3.62, "m_shock"), (4.05, "blink")), seed=194, res=0.7,
+         path=[(0, RG[0], RG[1]), (3.6, RG[0], RG[1]), (3.9, RG[0] + 0.25, RG[1] + 0.3)], ykeys=[(0, 0.4), (3.6, 0.4, "hold"), (3.9, 0.0, "fall")],
+         rkeys=[(0, 0), (3.62, 0), (3.95, 1.5, "fall")], snore=4.1,
+         act=lambda t: dict(drooping("guard", 3, P("guard", a0="hang", a1="spear", spear=-20, bob=56, feet=((-40, 0), (40, 0))))(t)) if t < 3.6 else
+             keys((3.6, P("guard", a0="flailA", a1="flailB", spear="off", bob=20, feet=((-30, 10), (30, 30)), head=(6, 0, -6)), "snap"),
+                  (3.95, P("guard", a0="out", a1=((70, 30), (130, 80)), spear="off", head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "snap"))(t)),
+    card("servant", n, (0, 0, 0), step((0, "m_happy"), (3.95, "m_shock"), (4.3, "m_happy")), step((0, 0), (3.95, 1)), seed=195, res=0.7, walk=True,
+         path=[(0, 1.45, 3.0), (3.4, 0.5, 4.85)], act=watch)],
+    [2.6, 1.5, 8.6, 0.2, 0.9, 3.9, 46], [2.25, 1.42, 7.9, 0.15, 0.85, 4.0, 46])
 
 # 20 · 44.96-47.62 "Your body cools down, your brain slows down"  Close on one guard: he shivers and hugs himself cold,
 #      then blinks slower and slower.
@@ -343,7 +371,7 @@ n = N(20); shot(20, "hall|night=1", [
 
 # 21 · 47.62-51.26 "and even the toughest guard can barely keep his eyes open."  Push in on the biggest guard: he fights
 #      his lids (scowl, shut, jolt, shut...), loses, and topples asleep on "open".
-n = N(21); shot(21, "hall|night=1", [
+n = N(21); shot(21, f"hall|night=1|moth=0.0:1.55:-7.9:{CUTS[21] + 0.68:.2f}", [
     card("guard", n, (0.0, 0, -8.0), step((0, "m_angry"), (0.9, "blink"), (1.3, "m_shock"), (1.55, "m_angry"), (2.1, "blink"), (2.45, "m_shock"), (2.65, "blink")), seed=211, droop=1, res=1.0, act=keys((0, P("guard", a0="hang")), (0.85, P("guard", a0="hang")), (1.0, P("guard", a0=FAR_EYE, head=(-6, 0, 6))), (1.3, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.05, P("guard", a0=FAR_EYE, head=(-8, 0, 8))), (2.45, P("guard", a0=FAR_EYE, head=(4, 0, -4)), "snap"), (2.65, P("guard", a0="hang", spear=-10, head=(-14, 0, 14))), (3.2, P("guard", a0="out", a1=((70, 30), (130, 80)), spear=-60, head=(-10, 0, 6), feet=((-24, 0), (30, 14))), "in")),
          rkeys=[(0, 0), (2.75, 0), (3.2, 1.5, "fall")], snore=3.25, hops=[(1.3, 0.1)])],
     [0.0, 1.6, -4.4, 0, 1.45, -8.0, 40], [0.0, 1.45, -5.0, 0, 0.75, -8.0, 42])

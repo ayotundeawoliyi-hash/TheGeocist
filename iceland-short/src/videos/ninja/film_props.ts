@@ -28,7 +28,7 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
     g.strokeStyle = "rgba(255,255,255,1)"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(cx + 140, cy + 6); g.bezierCurveTo(cx + 170, cy + 10, cx + 185, cy + 40, cx + 215, cy + 44); g.stroke();   // rivulet
   }, 7);
   const tint = P.paint("teacol", 256, 256, (g, w, h) => { g.fillStyle = "#8a9a34"; g.fillRect(0, 0, w, h); const gr = g.createRadialGradient(w * 0.22, h * 0.5, 0, w * 0.22, h * 0.5, w * 0.8); gr.addColorStop(0, "rgba(70,90,20,0.9)"); gr.addColorStop(1, "rgba(150,170,70,0.2)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 8);
-  const poolGeo = new THREE.PlaneGeometry(0.5, 0.5); poolGeo.translate(0.25 - 0.5 * 0.22, 0, 0);   // grows out from the cup's mouth
+  const poolGeo = new THREE.PlaneGeometry(0.75, 0.75); poolGeo.translate(0.375 - 0.75 * 0.22, 0, 0);   // grows out from the cup's mouth
   const pool = new THREE.Mesh(poolGeo, new THREE.MeshPhysicalMaterial({ map: tint, alphaMap: blob, transparent: true, opacity: 0.9, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }));
   pool.rotation.x = -Math.PI / 2; pool.rotation.z = dir > 0 ? 0 : Math.PI; pool.position.set(dir * 0.07, 0.004, 0.0); pool.scale.set(0.001, 0.001, 1); G.add(pool);
   // steam: a few soft wisps rising off the hot tea and fading
