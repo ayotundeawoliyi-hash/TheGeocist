@@ -18,8 +18,22 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
   const pts = [[0.0, 0], [0.026, 0], [0.027, 0.006], [0.024, 0.008], [0.03, 0.012], [0.036, 0.05], [0.038, 0.078], [0.036, 0.08], [0.033, 0.078], [0.031, 0.05], [0.026, 0.014], [0, 0.012]].map(([a, b]) => new THREE.Vector2(a, b));
   const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), glaze); body.castShadow = true; body.receiveShadow = true; cup.add(body);
   const tea = new THREE.Mesh(new THREE.CircleGeometry(0.031, 32), new THREE.MeshStandardMaterial({ color: "#6a8a2a", roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.064; cup.add(tea);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshPhysicalMaterial({ color: "#7a8a30", roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 }));
-  pool.rotation.x = -Math.PI / 2; pool.position.set(dir * 0.12, 0.006, 0.02); pool.scale.set(0.001, 0.001, 1); G.add(pool);
+  // the spill: an uneven puddle that runs out of the cup's mouth (a blob with a tongue along the tip direction and a
+  // thin rivulet that finds the joint in the paving), glossy, with a darker rim where the tea is deeper
+  const blob = P.paint("teapool", 256, 256, (g, w, h, rr) => {
+    g.clearRect(0, 0, w, h); const cx = w * 0.22, cy = h * 0.5;
+    const lobe = (x: number, y: number, r: number) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.82, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    lobe(cx, cy, 34); for (let i = 0; i < 9; i++) lobe(cx + 18 + i * 13, cy + Math.sin(i * 1.7) * 14, 30 - i * 1.6);   // the main tongue
+    lobe(cx + 40, cy - 34, 18); lobe(cx + 70, cy + 32, 16);
+    g.strokeStyle = "rgba(255,255,255,1)"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(cx + 140, cy + 6); g.bezierCurveTo(cx + 170, cy + 10, cx + 185, cy + 40, cx + 215, cy + 44); g.stroke();   // rivulet
+  }, 7);
+  const tint = P.paint("teacol", 256, 256, (g, w, h) => { g.fillStyle = "#8a9a34"; g.fillRect(0, 0, w, h); const gr = g.createRadialGradient(w * 0.22, h * 0.5, 0, w * 0.22, h * 0.5, w * 0.8); gr.addColorStop(0, "rgba(70,90,20,0.9)"); gr.addColorStop(1, "rgba(150,170,70,0.2)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 8);
+  const poolGeo = new THREE.PlaneGeometry(0.5, 0.5); poolGeo.translate(0.25 - 0.5 * 0.22, 0, 0);   // grows out from the cup's mouth
+  const pool = new THREE.Mesh(poolGeo, new THREE.MeshPhysicalMaterial({ map: tint, alphaMap: blob, transparent: true, opacity: 0.9, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }));
+  pool.rotation.x = -Math.PI / 2; pool.rotation.z = dir > 0 ? 0 : Math.PI; pool.position.set(dir * 0.07, 0.004, 0.0); pool.scale.set(0.001, 0.001, 1); G.add(pool);
+  // steam: a few soft wisps rising off the hot tea and fading
+  const wispT = P.paint("wisp", 64, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 9);
+  const wisps = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: wispT, transparent: true, depthWrite: false, opacity: 0 })); m.scale.set(0.06, 0.09, 1); G.add(m); return m; });
   const fallT = hy > 0 ? Math.sqrt((2 * hy) / 9.8) : 0;
   const drops: { m: THREE.Mesh; v: THREE.Vector3 }[] = [];
   const dm = new THREE.MeshPhysicalMaterial({ color: "#8aa83a", roughness: 0.05, clearcoat: 1 });
@@ -37,7 +51,9 @@ export function teacup(p: THREE.Object3D, x: number, y: number, z: number, t0: n
     if (u > 0) { const q = Math.min(1, u / 0.22); a = q * q * (Math.PI / 2 - 0.12); if (u > 0.22) a = Math.PI / 2 - 0.12 + 0.05 * Math.sin(Math.min(1, (u - 0.22) / 0.3) * Math.PI) * Math.exp(-(u - 0.22) * 4); }
     piv.rotation.z = -dir * a; tea.visible = u < 0.15;
     const roll = u > 0.3 ? Math.min(0.06, (u - 0.3) * 0.12) : 0; G.position.x = x + dir * roll;
-    const k = u > 0.15 ? Math.min(1, (u - 0.15) / 1.1) : 0; const s = 0.001 + 0.2 * Math.sqrt(k); pool.scale.set(s * 1.4, s, 1); };
+    const k = u > 0.1 ? Math.min(1, (u - 0.1) / 0.9) : 0; const s = 0.001 + Math.pow(k, 0.55); pool.scale.set(s, 0.35 + 0.65 * s, 1);   // gushes out fast, then creeps
+    wisps.forEach((m, i) => { const w = ((u - 0.25 - i * 0.18) % 0.9 + 0.9) % 0.9; const on = u > 0.25 + i * 0.18;
+      m.material.opacity = on ? 0.5 * Math.sin(Math.PI * w / 0.9) : 0; m.position.set(dir * (0.08 + i * 0.035), 0.02 + w * 0.22, (i % 2 ? 0.02 : -0.02) + 0.03 * Math.sin(u * 3 + i)); m.scale.set(0.05 + w * 0.08, 0.08 + w * 0.1, 1); }); };
 }
 
 /** a garden rock: a lumpy grey stone, flattish top at about h, castShadow (a guard sits on it) */
@@ -123,4 +139,23 @@ export function clockScroll(p: THREE.Object3D) {
   }
   const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x - w / 2 + 0.1, y + h / 2 + 0.03, z + 0.01), new THREE.Vector3(x, y + h / 2 + 0.35, z), new THREE.Vector3(x + w / 2 - 0.1, y + h / 2 + 0.03, z + 0.01)]), 20, 0.006, 6), new THREE.MeshStandardMaterial({ color: "#6a3a2a" })); G.add(cord);
   return G;
+}
+
+/** paper floor lanterns (andon) at [x, z] points: a black lacquer frame, glowing washi sides, a warm point light that
+ *  breathes a little like a candle flame. Returns the flicker animation. */
+export function hallLanterns(p: THREE.Object3D, pts: number[][]) {
+  const lights: THREE.PointLight[] = [];
+  const paper = new THREE.MeshStandardMaterial({ color: "#fff1d0", emissive: "#ffb45a", emissiveIntensity: 1.6, roughness: 0.9,
+    map: P.paint("washi", 128, 256, (g, w, h, rr) => { g.fillStyle = "#fff4dc"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(60,40,20,0.5)"; g.lineWidth = 3;
+      for (let y = 0; y <= h; y += h / 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+      for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(160,120,60,${rr() * 0.08})`; g.fillRect(rr() * w, rr() * h, 3, 1); } }, 5) });
+  const frame = new THREE.MeshStandardMaterial({ color: "#1c1210", roughness: 0.4 });
+  for (const [x, z] of pts) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); p.add(g);
+    for (const [dx, dz] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.78, 0.025), frame); leg.position.set(dx, 0.39, dz); leg.castShadow = true; g.add(leg); }
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.24), paper); box.position.y = 0.5; g.add(box);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.03, 0.29), frame); top.position.y = 0.73; g.add(top);
+    const L = new THREE.PointLight("#ffb060", 2.6, 4.5, 1.6); L.position.set(0, 0.55, 0); g.add(L); lights.push(L);
+  }
+  return (t: number) => lights.forEach((L, i) => { L.intensity = 2.6 * (1 + 0.06 * Math.sin(t * 9.1 + i * 2) + 0.04 * Math.sin(t * 23.7 + i)); });
 }
