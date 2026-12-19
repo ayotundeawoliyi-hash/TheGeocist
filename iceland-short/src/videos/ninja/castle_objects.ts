@@ -175,7 +175,7 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   // the lid: round, planks with two battens, slid half off and tilted onto the frame
   const lidT = P.paint("wellLid", 256, 256, (c, w, h, rr) => { c.fillStyle = "#a88458"; c.fillRect(0, 0, w, h); for (let x2 = 0; x2 < w; x2 += 36) { c.fillStyle = "rgba(50,30,14,0.7)"; c.fillRect(x2, 0, 3, h); c.fillStyle = "rgba(255,230,180,0.1)"; c.fillRect(x2 + 4, 0, 8, h); }
     for (let i = 0; i < 300; i++) { c.strokeStyle = `rgba(90,60,30,${rr() * 0.3})`; const xx = rr() * w; c.beginPath(); c.moveTo(xx, 0); c.lineTo(xx + 3, h); c.stroke(); } }, 23);
-  const lid = new THREE.Group(); lid.position.set(0.42, 0.95, 0.18); lid.rotation.set(0.05, 0.4, -0.1); g.add(lid);
+  const lid = new THREE.Group(); lid.visible = false;   // (no lid: it hid the opening)
   lid.add(mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.035, 32), new THREE.MeshStandardMaterial({ map: lidT, roughness: 0.8 })));
   for (const bz of [-0.22, 0.22]) box(lid, 0.9, 0.04, 0.07, dark, 0, 0.017, bz);
   const knob = mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), ropeMat()); knob.position.y = 0.04; lid.add(knob);
