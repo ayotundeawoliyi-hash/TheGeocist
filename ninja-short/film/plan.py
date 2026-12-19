@@ -217,11 +217,11 @@ V0 = CUTS[7]; n = N(7); shot(7, "hall", [
     [0, 1.5, -8.6, 0, 1.55, -12.4, 34], [0, 1.52, -9.6, 0, 1.6, -12.4, 32])
 
 # 8 · 18.12-20.22 "He doubled the guards"  Pull back: the three guards become six, popping in two by two.
-n = N(8); G6 = [("guard", -0.8, -8.0, 0), ("guard2", 0.8, -8.2, 0), ("guard3", 0.85, -10.2, 0), ("guard", -0.85, -10.0, 0.55), ("guard3", -0.8, -6.2, 0.95), ("guard2", 0.8, -6.3, 0.95)]
+n = N(8); G6 = [("guard", -0.45, -8.0, 0), ("guard2", 0.45, -8.2, 0), ("guard3", 1.05, -10.2, 0), ("guard", -1.05, -10.0, 0.55), ("guard3", -0.85, -6.3, 0.95), ("guard2", 0.85, -6.4, 0.95)]
 shot(8, "hall", [card(c, n, (x, 0, z), step((0, "m_angry")), step((0, 0), (0.9 + j * 0.15, 1 if x < 0 else -1), (1.5, 0)), seed=80 + j,
                       hide=[(0, t0)] if t0 else (), hops=[(t0, 0.25)] if t0 else (), res=0.7, act=spear_stamp(c, (t0 or 0.2) + 0.25)) for j, (c, x, z, t0) in enumerate(G6)]
      + [card("shogun", n, (0, 0.36, -12.0), step((0, "m_smirk")), pose=step((0, "nf")), seed=89, act=keys((0, P("shogun", fan="off", a0="hip", a1="hip")), (1.0, P("shogun", fan="off", a0="hip", a1="hip", head=(0, 0, 6))), (1.2, P("shogun", fan="off", a0="hip", a1="hip")), (1.4, P("shogun", fan="off", a0="hip", a1="hip", head=(0, 0, 6))), (1.6, P("shogun", fan="off", a0="hip", a1="hip"))))],
-    [0, 1.55, -7.0, 0, 1.4, -10.5, 44], [0, 1.75, -2.9, 0, 1.35, -9.5, 48])
+    [0, 1.6, -5.3, 0, 1.4, -10.5, 40], [0, 1.75, -2.4, 0, 1.35, -9.5, 48])
 
 # 9 · 20.22-22.26 "and gave every one of them a cup of strong green tea."  Track down the line: servants walk with trays,
 #     each guard's eyes pop wide awake (cup clink at 20.5).
