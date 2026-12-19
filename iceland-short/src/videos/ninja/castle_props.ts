@@ -4,7 +4,6 @@
 // paper lanterns hanging from the gate, and real 3D clouds drifting left across the sky.
 import * as THREE from "three";
 import { box, cyl, mesh, rng } from "../barings/real";
-import { cloud } from "../dipper/sets";
 import * as P from "./paint";
 
 export function castleProps(G: THREE.Group, night: boolean) {
@@ -94,11 +93,24 @@ export function castleProps(G: THREE.Group, night: boolean) {
     lanterns.push(g); }
   anims.push((t) => lanterns.forEach((g, i) => (g.rotation.z = 0.05 * Math.sin(t * 1.3 + i * 1.7))));
 
-  // real 3D clouds drifting left across the sky (dimmer, moonlit bellies at night)
-  const clouds: THREE.Mesh[] = [], cr = rng(5);
-  for (let i = 0; i < 14; i++) { const c = cloud(G, -260 + cr() * 520, 70 + cr() * 55, -230 - cr() * 120, 16 + cr() * 14, 300 + i); c.userData.noPaint = true; c.castShadow = c.receiveShadow = false;
-    if (night) c.material = new THREE.MeshStandardMaterial({ vertexColors: true, color: "#5a63a8", roughness: 1, emissive: new THREE.Color("#262c6a"), emissiveIntensity: 0.8, fog: false, transparent: true, opacity: 0.92 });
-    clouds.push(c); }
+  // painted clouds drifting left across the sky: soft cumulus with sunlit tops and lilac-grey bellies (by day), or
+  // thin moonlit bands with bright silver edges (by night). Each is a flat card always facing the camera.
+  const ctex = (k: number) => P.paint("cumulus" + k + (night ? "n" : "d"), 512, 256, (g, w, h, rr) => {
+    const puffs: [number, number, number][] = []; const n = 22 + Math.floor(rr() * 10);
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), x = w * (0.12 + 0.76 * u), rad = h * (0.06 + 0.17 * Math.sin(Math.PI * u) * (0.4 + rr() * 0.8)); puffs.push([x + (rr() - 0.5) * 40, h * 0.72 - rad * (0.3 + rr() * 0.9), rad]); }
+    for (let i = 0; i < 4; i++) { const u = 0.3 + rr() * 0.4; puffs.push([w * u, h * 0.5 - rr() * h * 0.12, h * (0.1 + rr() * 0.09)]); }
+    g.filter = night ? "blur(6px)" : "blur(4px)";
+    for (const [x, y, rad] of puffs) { const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.4, rad * 0.1, x, y, rad);
+      if (night) { gr.addColorStop(0, "rgba(224,242,255,0.95)"); gr.addColorStop(0.6, "rgba(120,172,224,0.9)"); gr.addColorStop(1, "rgba(66,116,178,0.85)"); }
+      else { gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.55, "rgba(246,248,255,1)"); gr.addColorStop(1, "rgba(196,204,230,1)"); }
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); }
+    g.filter = "blur(6px)"; g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,1)"; g.fillRect(0, h * 0.74, w, h);   // a flat bottom
+    g.globalCompositeOperation = "source-atop"; const sh = g.createLinearGradient(0, h * 0.35, 0, h * 0.74);
+    sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, night ? "rgba(16,56,104,0.5)" : "rgba(140,150,190,0.4)"); g.fillStyle = sh; g.fillRect(0, 0, w, h);   // shaded belly
+  }, 60 + k);
+  const clouds: THREE.Sprite[] = [], cr = rng(5);
+  for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(i % 4), fog: false, toneMapped: false, depthWrite: false, transparent: true, opacity: night ? 0.75 : 1 }));
+    const wd = 70 + cr() * 90; sp.scale.set(wd, wd / 2, 1); sp.position.set(-260 + cr() * 520, 45 + cr() * 70, -250 - cr() * 110); sp.userData.x0 = sp.position.x; sp.renderOrder = -1; G.add(sp); clouds.push(sp); }
   anims.push((t) => clouds.forEach((c) => { const x = c.userData.x0 - t * 2.2; c.position.x = ((x + 300) % 600 + 600) % 600 - 300; }));
 
   return (t: number) => anims.forEach((f) => f(t));

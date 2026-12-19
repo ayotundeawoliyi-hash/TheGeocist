@@ -35,7 +35,7 @@ export function mountPost(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THRE
   // sprites, glows, light shafts and character cards must not shade the room: hide everything transparent in the AO passes
   const hid: THREE.Object3D[] = [];
   ao.overrideVisibility = function () { scene.traverse((ob) => { const m = (ob as THREE.Mesh).material as THREE.Material | undefined;
-    if (!ob.visible) return; if ((ob as THREE.Points).isPoints || (ob as THREE.Line).isLine || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && (m.transparent || ((m as THREE.ShaderMaterial).isShaderMaterial && m.side === THREE.BackSide)))) { ob.visible = false; hid.push(ob); } }); };
+    if (!ob.visible) return; if (ob.userData.cutout || (ob as THREE.Points).isPoints || (ob as THREE.Line).isLine || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && (m.transparent || ((m as THREE.ShaderMaterial).isShaderMaterial && m.side === THREE.BackSide)))) { ob.visible = false; hid.push(ob); } }); };
   ao.restoreVisibility = function () { for (const ob of hid) ob.visible = true; hid.length = 0; };
   comp.addPass(ao);
   // character cards live on their own layer: drawn after the AO so the room's contact shade never lands on a face.
@@ -44,7 +44,7 @@ export function mountPost(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THRE
     comp.addPass(Object.assign(new (class extends Pass { render(r: THREE.WebGLRenderer, _w: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
       const ac = r.autoClear, bg = scene.background, hidden: THREE.Object3D[] = [];
       r.autoClear = false; r.setRenderTarget(read); r.clearDepth(); scene.background = null;
-      scene.traverse((ob) => { const m = (ob as THREE.Mesh).material as THREE.Material | undefined; if (ob.visible && ((ob as THREE.Points).isPoints || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && m.transparent))) { ob.visible = false; hidden.push(ob); } });
+      scene.traverse((ob) => { const m = (ob as THREE.Mesh).material as THREE.Material | undefined; if (ob.visible && (ob.userData.cutout || (ob as THREE.Points).isPoints || (ob as THREE.Sprite).isSprite || (m && !Array.isArray(m) && m.transparent))) { ob.visible = false; hidden.push(ob); } });
       scene.overrideMaterial = depthOnly; r.render(scene, cam); scene.overrideMaterial = null; for (const ob of hidden) ob.visible = true;
       cam.layers.set(L); r.render(scene, cam); cam.layers.set(0);
       scene.background = bg; r.autoClear = ac; } })(), { needsSwap: false })); }

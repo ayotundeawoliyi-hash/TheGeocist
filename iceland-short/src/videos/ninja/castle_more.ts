@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { box, cyl, mesh, rng } from "../barings/real";
 import * as P from "./paint";
+import { pineTree, bush } from "./foliage";
 
 /** weathered white plaster: vertical rain streaks from the cap, a grey-brown grime band at the foot, hair cracks, patches */
 export function plasterMat(len: number, h: number, seed = 1) {
@@ -51,7 +52,7 @@ function softTex(key: string, col: string) {
 
 export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL_H: number; tile: (sx: number, sy: number) => THREE.Material; wood: THREE.Material }) {
   const { GW, WALL_H, wood } = o, r = rng(303), anims: ((t: number) => void)[] = [];
-  const tileMat = new THREE.MeshStandardMaterial({ color: night ? "#4a5068" : "#555c6c", roughness: 0.45, metalness: 0.2 });
+  const tileMat = new THREE.MeshStandardMaterial({ color: night ? "#46586a" : "#555c6c", roughness: 0.45, metalness: 0.2 });
   const darkWood = new THREE.MeshStandardMaterial({ color: "#3a281e", roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: "#26262c", roughness: 0.5, metalness: 0.6 });
   const GOLD = new THREE.MeshStandardMaterial({ color: "#e8b64c", roughness: 0.3, metalness: 0.6, emissive: night ? "#3a2400" : "#000", emissiveIntensity: 0.6 });
 
@@ -95,9 +96,7 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
     inst(G, new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10), new THREE.MeshStandardMaterial({ color: night ? "#5a6078" : "#6a7080", roughness: 0.4, metalness: 0.3 }), ends, false);
     const tg = new THREE.ConeGeometry(0.05, 0.36, 4); tg.translate(0, 0.18, 0);
     inst(G, tg, new THREE.MeshStandardMaterial({ color: night ? "#355a3a" : "#4f8a3c", roughness: 1 }), tufts, false);
-    const bush = new THREE.MeshStandardMaterial({ color: night ? "#2c5236" : "#3d7a3a", roughness: 1 }), dark = new THREE.MeshStandardMaterial({ color: night ? "#1f3e2a" : "#2e5e2e", roughness: 1 });
-    for (const x of [-4.2, 4.0, -7.8, 7.4, -12.5, 12.2, -17, 16.6]) { const g = new THREE.Group(); g.position.set(x, 0, 1.4); G.add(g);   // clipped round shrubs
-      for (let k = 0; k < 5; k++) { const b = mesh(new THREE.SphereGeometry(0.42 + r() * 0.2, 14, 10), k % 2 ? bush : dark); b.position.set((r() - 0.5) * 0.9, 0.3 + r() * 0.25, (r() - 0.5) * 0.4); b.scale.y = 0.75; g.add(b); } }
+    let bs = 1; for (const x of [-4.2, 4.0, -7.8, 7.4, -12.5, 12.2, -17, 16.6]) for (const dx of [-0.5, 0.45]) bush(G, x + dx, 1.4 + (bs % 2) * 0.15, 0.5 + ((bs * 7) % 5) * 0.06, 900 + bs++, { night });
     // stepping stones and gravel edge along the foot of the wall
     const pebbles: THREE.Matrix4[] = [];
     for (let i = 0; i < 900; i++) { const x = (r() - 0.5) * 60; if (Math.abs(x) < GW + 0.6) continue; pebbles.push(M4(x, 0.01, 0.75 + r() * 0.7, 0, r() * 6, 0, 0.6 + r() * 0.9)); }
@@ -105,15 +104,8 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
   }
 
   // ---- pines behind the wall whose branches lean out over the cap
-  { const bark = new THREE.MeshStandardMaterial({ color: "#4e3426", roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: night ? "#2a5444" : "#3b7444", roughness: 1 }), leaf2 = new THREE.MeshStandardMaterial({ color: night ? "#1f4236" : "#2d5e36", roughness: 1 });
-    for (const [x, h, lean] of [[-5.2, 6.6, 0.25], [5.6, 6.2, -0.3], [-11, 7, 0.2], [10.6, 6.8, -0.2], [-16, 6.4, 0.3]] as number[][]) {
-      const g = new THREE.Group(); g.position.set(x, 0, -1.6); G.add(g);
-      const tr = cyl(g, 0.12, 0.28, h, bark, 0, 0, 0, 8); tr.rotation.x = 0.18; tr.rotation.z = lean * 0.5;
-      for (let k = 0; k < 6; k++) { const pad = mesh(new THREE.SphereGeometry(1, 14, 10), k % 2 ? leaf : leaf2); const fwd = k < 3 ? 1.4 + r() * 0.8 : r() * 0.6;
-        pad.scale.set(1.1 + r() * 0.7, 0.3, 0.9 + r() * 0.5); pad.position.set((r() - 0.5) * 1.6 - lean * k * 0.4, h * (0.6 + 0.08 * k), fwd); g.add(pad); }
-      const sw = r() * 6; anims.push((t) => (g.rotation.z = 0.012 * Math.sin(t * 0.9 + sw)));   // the wind moves them
-    }
-  }
+  for (const [x, h, lean] of [[-5.2, 6.6, 0.25], [5.6, 6.2, -0.3], [-11, 7, 0.2], [10.6, 6.8, -0.2], [-16, 6.4, 0.3]] as number[][])
+    anims.push(pineTree(G, x, -1.8, h, Math.round(x * 31 + 500), { night, lean, reach: 1.5 }));
 
   // ---- fire baskets either side of the gate: iron tripods, a basket of split wood, a live flame, embers rising
   const fT = flameTex(), emberT = softTex("ember", "rgba(255,190,90,1)");
@@ -125,7 +117,7 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
     if (!night) continue;
     const flames: THREE.Sprite[] = [];
     for (let k = 0; k < 4; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fT, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: 0.9 })); sp.position.set((k - 1.5) * 0.09, 1.95, 0); g.add(sp); flames.push(sp); }
-    const L = new THREE.PointLight("#ff9a40", 6, 6, 1.5); L.position.set(0, 2.1, 0.2); L.castShadow = false; g.add(L);
+    const L = new THREE.PointLight("#ffb050", 6, 6, 1.5); L.position.set(0, 2.1, 0.2); L.castShadow = false; g.add(L);
     const N = 26, eg = new THREE.BufferGeometry(), ep = new Float32Array(N * 3); eg.setAttribute("position", new THREE.BufferAttribute(ep, 3));
     const em = new THREE.Points(eg, new THREE.PointsMaterial({ map: emberT, size: 0.06, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: "#ffb060" })); g.add(em);
     const seeds = Array.from({ length: N }, () => [r(), r(), r()]);
@@ -142,7 +134,7 @@ export function castleMore(G: THREE.Group, night: boolean, o: { GW: number; WALL
   { const mT = P.paint("mist", 512, 128, (g, w, h, rr) => { for (let i = 0; i < 60; i++) { const x = rr() * w, y = h * (0.4 + rr() * 0.3), rad = 20 + rr() * 50;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, "rgba(255,255,255,0.16)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
       if (x < rad) { g.fillStyle = gr; } } }, 9);
-    for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 0.9), new THREE.MeshBasicMaterial({ map: mT, transparent: true, depthWrite: false, opacity: night ? 0.28 : 0.14, color: night ? "#a8b4ff" : "#ffffff", fog: false }));
+    for (let k = 0; k < (night ? 4 : 0); k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 0.9), new THREE.MeshBasicMaterial({ map: mT, transparent: true, depthWrite: false, opacity: night ? 0.28 : 0.14, color: night ? "#a8d8ff" : "#ffffff", fog: false }));
       m.position.set(0, 0.32, 3.5 + k * 3.4); m.userData.noPaint = true; G.add(m); const sp = 0.25 + k * 0.08, x0 = r() * 10;
       anims.push((t) => { m.position.x = ((x0 - t * sp) % 10) + (k % 2 ? 2 : -2); }); }
     if (night) { const N = 40, fg = new THREE.BufferGeometry(), fp = new Float32Array(N * 3); fg.setAttribute("position", new THREE.BufferAttribute(fp, 3));

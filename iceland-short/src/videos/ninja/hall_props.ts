@@ -61,7 +61,7 @@ export function hallProps(G: THREE.Group, o: { loot?: boolean; mess?: boolean; n
   if (o.breach) {
     const { z: bz, t: bt } = o.breach, pw = 0.91, y0 = 0.39, ph = KAMOI - 0.06 - 0.36, x = HW - 0.015;
     const paperT = P.paint("paper", 256, 512, P.paper);
-    const paper = new THREE.MeshStandardMaterial({ map: paperT, emissive: o.night ? "#6f7cf0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: o.night ? 0.55 : 1.0, roughness: 0.9, side: THREE.DoubleSide });
+    const paper = new THREE.MeshStandardMaterial({ map: paperT, emissive: o.night ? "#5aa8f0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: o.night ? 0.55 : 1.0, roughness: 0.9, side: THREE.DoubleSide });
     const hinoki = new THREE.MeshStandardMaterial({ color: "#c9a77a", roughness: 0.7 });
     const intact = new THREE.Group(); G.add(intact);
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.06, ph), paper); pl.position.set(x, y0 + ph / 2, bz); pl.rotation.y = -Math.PI / 2; intact.add(pl);
@@ -86,7 +86,7 @@ export function hallProps(G: THREE.Group, o: { loot?: boolean; mess?: boolean; n
     const far = new THREE.Mesh(new THREE.PlaneGeometry(26, 13), new THREE.MeshBasicMaterial({ map: gT, fog: false, toneMapped: false })); far.position.set(HW + 6, 4.5, bz); far.rotation.y = -Math.PI / 2; far.userData.noPaint = true; G.add(far);
     // the burst: paper shreds and lattice bits fly inward and tumble to the mats
     const shreds: { m: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; p0: THREE.Vector3; rest: number }[] = [];
-    const sm = new THREE.MeshStandardMaterial({ map: paperT, color: "#f4eedc", emissive: "#6f7cf0", emissiveIntensity: o.night ? 0.25 : 0, roughness: 0.9, side: THREE.DoubleSide });
+    const sm = new THREE.MeshStandardMaterial({ map: paperT, color: "#f4eedc", emissive: "#5aa8f0", emissiveIntensity: o.night ? 0.25 : 0, roughness: 0.9, side: THREE.DoubleSide });
     for (let i = 0; i < 70; i++) { const stick = i >= 58, m = stick ? mesh(new THREE.BoxGeometry(0.02, 0.02, 0.15 + r() * 0.25), hinoki) : mesh(new THREE.PlaneGeometry(0.06 + r() * 0.12, 0.05 + r() * 0.1), sm, false);
       const p0 = new THREE.Vector3(x - 0.02, y0 + 0.2 + r() * (ph - 0.3), bz + (r() - 0.5) * (pw - 0.1)); m.position.copy(p0); m.visible = false; G.add(m);
       shreds.push({ m, p0, v: new THREE.Vector3(-(1.5 + r() * 3.2), 0.6 + r() * 1.8, (r() - 0.5) * 2.2), w: new THREE.Vector3(r() * 9, r() * 9, r() * 9), rest: 0.004 + r() * 0.01 }); }

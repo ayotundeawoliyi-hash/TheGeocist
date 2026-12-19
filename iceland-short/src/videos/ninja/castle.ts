@@ -7,6 +7,7 @@ import { paintedWood } from "../steamboat/kit/painted_wood";
 import * as P from "./paint";
 import { castleProps } from "./castle_props";
 import { castleMore, plasterMat } from "./castle_more";
+import { pineTree, leafTree, grass } from "./foliage";
 
 export const WALL_H = 4.4, CAP_Y = WALL_H + 0.55, ROOF: [number, number, number] = [0, 7.75, -0.6];   // ROOF: the gatehouse ridge (where the ninjas sit)
 
@@ -49,19 +50,20 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
     for (const s of [-1, 1]) { const fish = mesh(new THREE.ConeGeometry(0.3, 1.0, 8), GOLD); fish.position.set(s * 1.4, y + 0.7, 0); fish.rotation.z = -s * 0.5; K.add(fish); } }
   // pines: a leaning trunk and flat layered clouds of needles
   const bark = new THREE.MeshStandardMaterial({ color: "#5a3a2a", roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: night ? "#2f5a4a" : "#3f7a44", roughness: 1 });
-  const pine = (x: number, z: number, h: number) => { const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g); const tr = cyl(g, 0.12, 0.26, h, bark, 0, 0, 0, 8); tr.rotation.z = (r() - 0.5) * 0.3;
-    for (let k = 0; k < 5; k++) { const c = mesh(new THREE.SphereGeometry(1, 14, 10), leaf); const a = r() * 6.3, rad = k < 4 ? 0.7 + r() * 0.9 : 0; c.scale.set(1.3 + r() * 0.8, 0.34, 1.0 + r() * 0.6); c.position.set(Math.cos(a) * rad, h * (0.62 + 0.1 * k) + r() * 0.3, Math.sin(a) * rad); g.add(c); } };
-  for (const [x, z, h] of [[-7.5, 4, 6.4], [9, 6, 7], [-15, -6, 8], [17, -5, 7.5], [-24, 3, 7], [27, 4, 6.6], [-4.6, -7, 7.6], [3.5, -9, 6.8]] as number[][]) pine(x, z, h);
+  const trees: ((t: number) => void)[] = [];
+  for (const [x, z, h] of [[-7.5, 4, 6.4], [9, 6, 7], [-15, -6, 8], [17, -5, 7.5], [-24, 3, 7], [27, 4, 6.6], [-4.6, -7, 7.6], [3.5, -9, 6.8]] as number[][]) trees.push(pineTree(G, x, z, h, Math.round(x * 13 + z * 7 + 100), { night }));
+  for (const [x, z, h, sd] of [[-11, 13, 5.5, 5], [12.5, 15, 6, 6], [-19, 9, 6.5, 7], [20, 10, 5.8, 8]] as number[][]) trees.push(leafTree(G, x, z, h, sd, { night }));
+  grass(G, -32, 32, 1.2, 34, 16000, 9, { night, avoid: [[-2.6, 2.6, -1, 40], [-6.4, -5.6, 4, 23], [5.6, 6.4, 4, 23]] });
   // stone lanterns down the path, each a real warm light at night
   const lamps: THREE.PointLight[] = [];
   for (const [x, z] of [[-3.2, 3.2], [3.2, 3.2], [-3.2, 10], [3.2, 10]]) { const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g);
     cyl(g, 0.3, 0.36, 0.2, stone, 0, 0, 0, 6); cyl(g, 0.12, 0.14, 1.0, stone, 0, 0.2, 0, 8); cyl(g, 0.3, 0.2, 0.12, stone, 0, 1.2, 0, 6);
     const fire = cyl(g, 0.2, 0.2, 0.34, new THREE.MeshStandardMaterial({ color: "#ffe2a8", emissive: "#ffa040", emissiveIntensity: night ? 2.4 : 0.3 }), 0, 1.32, 0, 6, false); fire.userData.noPaint = true;
     const top = mesh(new THREE.ConeGeometry(0.42, 0.3, 6), stone); top.position.y = 1.81; g.add(top);
-    if (night) { const L = new THREE.PointLight("#ffa856", 3.5, 6, 1.6); L.position.y = 1.5; g.add(L); lamps.push(L); } }
+    if (night) { const L = new THREE.PointLight("#ffc070", 3.5, 6, 1.6); L.position.y = 1.5; g.add(L); lamps.push(L); } }
   // the sky: a painted dome; at night stars and a big moon with a halo
   const sky = P.paint(night ? "skyN" : "skyD", 1024, 512, (g, w, h, rr) => { const gr = g.createLinearGradient(0, 0, 0, h);
-    if (night) { gr.addColorStop(0, "#0d1140"); gr.addColorStop(0.55, "#2a3a94"); gr.addColorStop(1, "#6a6ac8"); } else { gr.addColorStop(0, "#2f7fe0"); gr.addColorStop(0.6, "#8cc4f6"); gr.addColorStop(1, "#e6f0fa"); }
+    if (night) { gr.addColorStop(0, "#0a2a5c"); gr.addColorStop(0.55, "#1f5fae"); gr.addColorStop(1, "#5aa6dc"); } else { gr.addColorStop(0, "#1c5fd6"); gr.addColorStop(0.45, "#4a94ec"); gr.addColorStop(0.75, "#9ccbf6"); gr.addColorStop(1, "#f2ecdc"); }
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     if (night) { g.fillStyle = "#fff"; for (let i = 0; i < 500; i++) { g.globalAlpha = 0.3 + rr() * 0.7; const s = rr() < 0.08 ? 3 : 1.5; g.fillRect(rr() * w, rr() * h * 0.8, s, s); } g.globalAlpha = 1; }
   }, 3);
@@ -70,5 +72,5 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
   if (night) { moon = new THREE.Group(); const mt = P.paint("moon", 256, 256, (g, w, h) => { const mg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); mg.addColorStop(0, "rgba(255,252,228,1)"); mg.addColorStop(0.36, "rgba(255,248,210,1)"); mg.addColorStop(0.42, "rgba(190,205,255,0.5)"); mg.addColorStop(1, "rgba(150,170,255,0)"); g.fillStyle = mg; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(190,190,170,0.35)"; for (const [x, y, q] of [[110, 110, 12], [140, 128, 8], [122, 146, 6]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, fog: false, toneMapped: false, depthWrite: false })); sp.scale.setScalar(80); moon.add(sp); const [mx, my] = o.moon ?? [-40, 150]; moon.position.set(mx, my, -340); G.add(moon); }
   const props = castleProps(G, night), more = castleMore(G, night, { GW, WALL_H, tile, wood });
-  return { G, lamps, moon, animate: (t: number) => { props(t); more(t); lamps.forEach((L, i) => (L.intensity = 3.5 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
+  return { G, lamps, moon, animate: (t: number) => { props(t); more(t); trees.forEach((f) => f(t)); lamps.forEach((L, i) => (L.intensity = 3.5 * (1 + 0.1 * Math.sin(t * 9 + i * 2) + 0.05 * Math.sin(t * 23 + i)))); } };
 }

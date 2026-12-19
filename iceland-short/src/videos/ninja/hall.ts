@@ -76,7 +76,7 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     return new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.normal, roughness: 0.55 }); };
   const kokabeMat = (seed: number, len: number, hgt: number) => new THREE.MeshStandardMaterial({ map: P.paint(`kokabe|${seed}`, Math.round(len * 260), Math.round(hgt * 260), P.kokabe, seed), roughness: 0.45, metalness: 0.12 });
   const paperT = P.paint("paper", 256, 512, P.paper);
-  const paperMat = new THREE.MeshStandardMaterial({ map: paperT, emissive: night ? "#6f7cf0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: night ? 0.55 : 1.0, roughness: 0.9 });
+  const paperMat = new THREE.MeshStandardMaterial({ map: paperT, emissive: night ? "#5aa8f0" : "#fff1d8", emissiveMap: paperT, emissiveIntensity: night ? 0.55 : 1.0, roughness: 0.9 });
   /** a run of wall along one side between z0 and z1 (z0 > z1) on the floor at y0: posts, screens or paper doors, rails, transom */
   const wallRun = (side: -1 | 1, posts: number[], y0: number, kinds: (keyof typeof P.SCREENS)[], seed: number) => {
     const xw = side * HW, ry = side < 0 ? Math.PI / 2 : -Math.PI / 2, inward = -side;
@@ -190,7 +190,7 @@ export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
     const pb = mesh(new THREE.BoxGeometry(0.34, 0.62, 0.34), apM, false); pb.position.y = 0.5; g.add(pb);
     pointAt(g, 0.5, "#ffbf6a", night ? 1.8 : 1.1, 4, 1.2, night ? 0.5 : 0.22);
     if (night) {   // the paper glow throws a soft warm pool up the wall behind it (the only warm light on a blue night)
-      const sp = new THREE.SpotLight("#ffb866", 7, 4, 1.05, 1, 1.4); sp.position.set(0, 0.55, 0); sp.target.position.set(Math.sign(x) * 0.8, 1.5, 0); g.add(sp, sp.target); }
+      const sp = new THREE.SpotLight("#ffc474", 7, 4, 1.05, 1, 1.4); sp.position.set(0, 0.55, 0); sp.target.position.set(Math.sign(x) * 0.8, 1.5, 0); g.add(sp, sp.target); }
   };
   for (const z of [3.6, -2.7, -8.2]) for (const x of [-4.75, 4.75]) andon(x, z);
   const candle = (x: number, z: number) => {
