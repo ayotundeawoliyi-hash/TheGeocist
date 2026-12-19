@@ -85,10 +85,10 @@ async function build(name: string, ctx: Ctx) {
   if (o.fly) { const v = o.fly.split(":").map(Number), hf = houseFly(ctx.R, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]); const prev = anim; anim = (t) => { prev(t); hf(t); }; }
   if (o.moth) { const [mx, my, mz, mt] = o.moth.split(":").map(Number), fly = moth(ctx.R, mx, my, mz, mt); const prev = anim; anim = (t) => { prev(t); fly(t); }; }
   if (o.warm === "1") {   // warm paper-lantern light down the hall (the 3 AM glide): orange pools instead of the blue wash
-    post.washK = 0.18; post.wash = "#ffb070"; tint = "#2a1808"; ctx.cardTint("#ffe6c8"); fog = ["#3a2a30", 8, 40];
+    post.washK = 0.4;   // keep the moonlit blue night; the floor lamps only make small warm pools
     const lm = new THREE.MeshStandardMaterial({ color: "#fff0d0", emissive: "#ffb050", emissiveIntensity: 2.2, roughness: 0.6 });
     for (const [lx, lz] of [[-2.0, -4.6], [2.0, -6.4], [-2.0, -8.6], [2.0, -10.4]]) {
-      const pt = new THREE.PointLight("#ffaa55", 7, 6, 1.4); pt.position.set(lx, 1.1, lz); ctx.R.add(pt);
+      const pt = new THREE.PointLight("#ffaa55", 3.2, 3.2, 1.6); pt.position.set(lx, 1.1, lz); ctx.R.add(pt);
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.42, 16), lm); lamp.position.set(lx, 0.36, lz); ctx.R.add(lamp);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.32), new THREE.MeshStandardMaterial({ color: "#2a1a10" })); cap.position.set(lx, 0.6, lz); ctx.R.add(cap); } }
   if (o.gam) post.gam = +o.gam;
