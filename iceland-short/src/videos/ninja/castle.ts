@@ -55,7 +55,7 @@ export function castle(o: { night?: boolean; moon?: [number, number] } = {}) {
   const trees: ((t: number) => void)[] = [];
   for (const [x, z, h] of [[-7.5, 4, 6.4], [9, 6, 7], [-15, -6, 8], [17, -5, 7.5], [-24, 3, 7], [27, 4, 6.6], [-4.6, -7, 7.6], [3.5, -9, 6.8]] as number[][]) trees.push(pineTree(G, x, z, h, Math.round(x * 13 + z * 7 + 100), { night }));
   for (const [x, z, h, sd] of [[-11, 13, 5.5, 5], [12.5, 15, 6, 6], [-19, 9, 6.5, 7], [20, 10, 5.8, 8]] as number[][]) trees.push(leafTree(G, x, z, h, sd, { night }));
-  grass(G, -32, 32, 1.2, 34, 42000, 9, { night, avoid: [[-2.6, 2.6, -1, 40], [-6.4, -5.6, 4, 23], [5.6, 6.4, 4, 23]] });
+  grass(G, -32, 32, 1.2, 34, 42000, 9, { night, avoid: [[-2.6, 2.6, -1, 40], [-6.4, -5.6, 4, 23], [5.6, 6.4, 4, 23], [9.7, 11.3, 8.2, 9.8]] });
   // stone lanterns down the path, each a real warm light at night
   const lamps: THREE.PointLight[] = [];
   for (const [x, z] of [[-3.2, 3.2], [3.2, 3.2], [-3.2, 10], [3.2, 10]]) { const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g);

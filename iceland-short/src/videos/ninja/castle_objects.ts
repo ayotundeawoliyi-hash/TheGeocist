@@ -160,9 +160,13 @@ export function well(G: THREE.Object3D, x: number, z: number, night: boolean) {
   const inner = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.72, 40, 1, true), new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95, side: THREE.BackSide, color: "#6a6a66" })); inner.position.y = 0.36; g.add(inner);
   // the rim: flat cut stones round the top
   const S = stoneMat();
-  for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, seg = mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 6, 1, false, a0 + 0.02, Math.PI * 2 / 10 - 0.04), S); seg.position.y = 0.76; g.add(seg); }
+  const prof = [V(0.5, 0), V(0.74, 0), V(0.75, 0.05), V(0.73, 0.09), V(0.51, 0.09), V(0.49, 0.05), V(0.5, 0)];   // a ring of cut stones: open in the middle
+  for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, seg = mesh(new THREE.LatheGeometry(prof, 6, a0 + 0.015, Math.PI * 2 / 10 - 0.03), S); seg.position.y = 0.72; g.add(seg); }
+  // looking in: the shaft darkens with depth down to black water with a sky glint
+  const shaftT = P.paint("wellShaft", 64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.92)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, 25);
+  const shade = mesh(new THREE.CylinderGeometry(0.495, 0.495, 0.7, 32, 1, true), new THREE.MeshBasicMaterial({ map: shaftT, transparent: true, side: THREE.BackSide, depthWrite: false }), false); shade.position.y = 0.42; shade.userData.noPaint = true; g.add(shade);
   const hole = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32), new THREE.MeshStandardMaterial({ color: "#0d1418", roughness: 0.9 })); hole.position.y = 0.77; g.add(hole);
-  const water = mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({ color: night ? "#0a1a2a" : "#20343a", roughness: 0.04, metalness: 0.4 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.5; g.add(water);
+  const water = mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshStandardMaterial({ color: night ? "#06101a" : "#0e1c22", roughness: 0.03, metalness: 0.5 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.12; g.add(water);
   hole.visible = false;
   // the igeta: four slim beams crossing in a # with notched overhanging ends
   const hin = new THREE.MeshStandardMaterial({ color: "#9a7650", roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: "#3c2a20", roughness: 0.8 });
