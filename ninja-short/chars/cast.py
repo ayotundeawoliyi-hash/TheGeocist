@@ -25,7 +25,28 @@ WALK = {0: ((34, -14), (0, 6)), 1: ((0, -16), (0, 14)), 2: ((0, -6), (34, 14)), 
 
 def legs(d, bot, boots, strap=None, sep=42):
     """legs and tall soft boots (tabi); strap = a sandal thong colour drawn across each foot. FACE['walk'] picks a
-    walk-cycle pose: the lifted foot comes up, the knee pushes out and the shin tucks under"""
+    walk-cycle pose: the lifted foot comes up, the knee pushes out and the shin tucks under. With the rig, RIG['feet']
+    places each foot and the knees bend outward as much as the hips (RIG['bob'], RIG['shift']) come down toward them"""
+    d.post = []
+    if "feet" in RIG or "bob" in RIG or "shift" in RIG:
+        import math
+        (f0x, f0l), (f1x, f1l) = RIG.get("feet", ((0, 0), (0, 0))); bob, sh = RIG.get("bob", 0), RIG.get("shift", 0)
+        for side, (fx, fl), dy in ((-1, (f0x, f0l), 112), (1, (f1x, f1l), 124)):
+            hx, hy = side * sep + sh - (2 if side > 0 else 0), bot - 10 + bob
+            px, py = side * sep - (2 if side > 0 else 0) + fx, bot + dy - fl
+            L = dy + 10 + 6; D = math.hypot(px - hx, py - hy)
+            bend = math.sqrt(max(0, L * L - D * D)) / 2
+            nx, ny = (py - hy) / max(D, 1), -(px - hx) / max(D, 1)   # the leg's normal; knees go outward
+            if nx * side < 0: nx, ny = -nx, -ny
+            mx, my = (hx + px) / 2 + nx * bend * 1.6, (hy + py) / 2 + ny * bend * 1.6
+            leg(d, [(hx, hy), (mx, my), (px, py)])
+            t = py - 6
+            boot(d, px, t, color=boots)
+            if strap:
+                for yy in (t + 22, t + 40):
+                    d.add(f'<path d="M {px-23},{yy} Q {px},{yy+7} {px+23},{yy}" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>')
+                    d.add(f'<path d="M {px-22},{yy} Q {px},{yy+7} {px+22},{yy}" fill="none" stroke="{strap}" stroke-width="3.6" stroke-linecap="round"/>')
+        rig_mark(d, "U"); return
     (l0, s0), (l1, s1) = WALK.get(FACE.get("walk"), ((0, 0), (0, 0)))
     lx, rx = -sep + s0, sep - 2 + s1
     leg(d, [(-sep, bot - 10), (-sep - 8 - l0 * 0.9, bot + 60 - l0 * 0.6), (lx, bot + 112 - l0)])
@@ -36,6 +57,7 @@ def legs(d, bot, boots, strap=None, sep=42):
             for yy in (t + 22, t + 40):
                 d.add(f'<path d="M {x-23},{yy} Q {x},{yy+7} {x+23},{yy}" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>')
                 d.add(f'<path d="M {x-22},{yy} Q {x},{yy+7} {x+22},{yy}" fill="none" stroke="{strap}" stroke-width="3.6" stroke-linecap="round"/>')
+    rig_mark(d, "U")
 
 
 def wrap(d, top, wt, col, under="#F1ECE0", sash=None, sash_y=150, wb=200, knot=-1):
@@ -123,6 +145,77 @@ def pole(d, x0, y0, x1, y1, wood="#9A6634", w=8):
     d.add(f'<path d="M {x0-2},{y0} L {x1-2},{y1}" stroke="#D49A5C" stroke-width="2" stroke-linecap="round" opacity="0.7"/>')
 
 
+# ------------------------------------------------------------------ the rig: per-frame joints (rig.py fills RIG; empty = rest pose)
+# RIG["a0"] / RIG["a1"]: far / near arm as ((elbow out, down), (hand out, down)) from the shoulder, "out" = away from the body;
+# RIG["feet"]: ((dx, lift), (dx, lift)) near / far foot; "bob" drops the body (knees bend), "shift" slides it, "lean" (deg)
+# tips the upper body about the hips, "head" = (tilt deg, dx, dy); "front" = arms drawn over the face (hands to the eyes);
+# props: "spear" angle (+ "spear_ghost" smear copies), "fan" angle, "cup" = the hand holding a tea cup; "ghost" = arm smears
+RIG = {}
+RIG_M, RIG_MT = 150, 130   # rig frames have a wider view box (arms fling out past the rest silhouette); the feet stay put
+
+
+def rig_arm(d, k, shoulder, default, hand_default, r=19):
+    """an arm from the rig (or its rest pose); returns the hand centre. Arms in RIG['front'] go over the face"""
+    s = 1 if k == 0 else -1
+    q = RIG.get(f"a{k}")
+    if default: rest_rec(d, k, shoulder, default, hand_default)
+    if q:
+        (eo, ed), (ho, hd) = q
+        sx, sy = shoulder
+        pts = [(sx, sy), (sx + s * eo, sy + ed), (sx + s * ho, sy + hd)]
+        hp = (sx + s * ho, sy + hd + 3)
+    else:
+        pts, hp = default, hand_default
+    for g in RIG.get("ghost", ()):   # smear copies of a fast arm, fading behind it
+        if g[0] == k:
+            (eo, ed), (ho, hd) = g[1]; sx, sy = shoulder
+            d.add(f'<g opacity="{g[2]}">'); arm(d, [(sx, sy), (sx + s * eo, sy + ed), (sx + s * ho, sy + hd)]); hand(d, sx + s * ho, sy + hd + 3, r); d.add('</g>')
+    front = k in RIG.get("front", ()) or RIG.get("cup") == k or (q and q[1][0] < -10) or (q and (hp[0] ** 2 + hp[1] ** 2) ** 0.5 < 128) or (q and q[1][1] < -30)   # a hand crossing the body or touching the head goes in front
+    if front: was, d.body = d.body, d.post
+    arm(d, pts); hand(d, hp[0], hp[1], r)
+    if RIG.get("cup") == k: tea_cup(d, hp[0], hp[1])
+    if front: d.body = was
+    return hp
+
+
+def rest_rec(d, k, shoulder, pts, hp):
+    """remember the rest arm as rig numbers ((elbow out, down), (hand out, down)) so rig.py can blend from it"""
+    s = 1 if k == 0 else -1
+    if not hasattr(d, "rest"): d.rest = {}
+    d.rest[k] = ((round(s * (pts[1][0] - shoulder[0])), round(pts[1][1] - shoulder[1])), (round(s * (hp[0] - shoulder[0])), round(hp[1] - 3 - shoulder[1])))
+
+
+def tea_cup(d, x, y):
+    """a small celadon tea cup held in the fingers (the ball hand), rim up, a wisp of steam"""
+    g = d.lin([(0, "#D6E8D2"), (1, "#8FB29A")])
+    d.add(f'<path d="M {x-24},{y-40} L {x+24},{y-40} L {x+16},{y-6} L {x-16},{y-6} Z" fill="{g}" {ink(4.5)}/>'
+          f'<ellipse cx="{x}" cy="{y-40}" rx="24" ry="6" fill="#A8C878" {ink(3)}/>'
+          f'<path d="M {x-6},{y-52} q -8,-10 0,-20 q 8,-10 0,-18" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.6" stroke-linecap="round"/>')
+
+
+def rig_mark(d, what):
+    if what == "U": d.iU = len(d.body)
+    else: d.iH = len(d.body)
+
+
+def rig_svg(d, bot, scale=1.0):
+    """the figure with the rig applied: legs stay planted, the upper body bobs / leans about the hips, the head tilts on
+    the neck, hats (d.over) follow the head, front arms (d.post) are drawn last"""
+    x, y, w, h = d.vb; vb = (x - RIG_M, y - RIG_MT, w + 2 * RIG_M, h + RIG_MT)
+    U = f'translate({RIG.get("shift", 0)},{RIG.get("bob", 0)}) rotate({RIG.get("lean", 0)} 0 {bot})'
+    ht, hx, hy = RIG.get("head", (0, 0, 0))
+    H = f'translate({hx},{hy}) rotate({ht} 0 80)'
+    b, iU, iH, fa = d.body, d.iU, d.iH, d.face_at
+    j = lambda i, k: "".join(b[i:k])
+    t = FACE.get("turn", 0)
+    hd = (j(iH, fa) + f'<g transform="translate({t * 26},2) translate(-8,20) scale(0.9,1) translate(8,-20)">' + j(fa, len(b)) + "</g>") if (t and fa is not None) else j(iH, len(b))
+    body = j(0, iU) + f'<g transform="{U}">' + j(iU, iH) + f'<g transform="{H}">' + hd + '</g></g>'
+    over = f'<g transform="{U}"><g transform="{H}">' + "".join(d.over) + '</g></g>'
+    post = f'<g transform="{U}"><g filter="url(#{d.cid}_wob)">' + "".join(d.post) + '</g></g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vb[2]*scale:.0f}" height="{vb[3]*scale:.0f}" viewBox="{vb[0]} {vb[1]} {vb[2]} {vb[3]}">'
+            f'<defs>{"".join(d.defs)}</defs><g filter="url(#{d.cid}_wob)">{body}</g>{over}{post}</svg>')
+
+
 # ------------------------------------------------------------------ the cast
 
 def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
@@ -141,7 +234,7 @@ def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
               + "".join(f'<path d="M -10,{top-246+k*15} L 10,{top-236+k*15} M 10,{top-246+k*15} L -10,{top-236+k*15}" stroke="#1A1820" stroke-width="5"/>' for k in range(6))
               + f'<rect x="-12" y="{top-262}" width="24" height="14" rx="5" fill="#2A2630" {ink(4)}/></g>')     # pommel
     a0 = [(wt/2 - 6, top + 46), (wt/2 + 34, top + 128), (wt/2 + 20, top + 206)]
-    arm(d, a0); hand(d, wt/2 + 20, top + 210)
+    rig_arm(d, 0, a0[0], a0, (wt/2 + 20, top + 210))
     def inner(d):
         wrap(d, top, wt, suit, under="#3A3644", sash=band, sash_y=140, wb=wb)
         d.add(f'<path d="M -30,{top+10} L 4,{top+70} L 26,{top+10}" fill="none" stroke="#6E6A78" stroke-width="2.5" stroke-dasharray="5 5"/>')   # mesh shirt edge
@@ -152,13 +245,14 @@ def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
         d.add(f'<path d="M 34,{top+192} L 68,{top+192}" stroke="{INK}" stroke-width="3"/><circle cx="51" cy="{top+200}" r="4" fill="{GOLD}"/>')
     painted(d, bell(top, bot, wt, wb), suit, rim="#AEB6E8", rim_op=0.5, folds=[(-52, top + 190, bot), (58, top + 186, bot)], inner=inner)
     a1 = [(-wt/2 + 6, top + 48), (-wt/2 - 34, top + 128), (-wt/2 - 22, top + 204)]
-    arm(d, a1); hand(d, -wt/2 - 22, top + 208)
-    head(d); head_line(d)
+    rig_arm(d, 1, a1[0], a1, (-wt/2 - 22, top + 208))
+    rig_mark(d, "H"); head(d); head_line(d)
     d.clean = True; hood(d, suit, band); d.clean = False
     face_mark(d)
     if not mood_face(d, brow=INK, ey=18, my=62, bt=9):
         eyes(d)
     mask(d, suit)
+    d.rbot = bot
     return d
 
 
@@ -212,7 +306,7 @@ def shogun():
     robe, wing = "#1F1D26", "#C9962C"
     legs(d, bot, "#EDE8DC", strap="#C8352B", sep=48)
     a0 = [(wt/2 - 4, top + 50), (wt/2 + 54, top + 110), (wt/2 + 34, top + 170)]
-    arm(d, a0); hand(d, wt/2 + 36, top + 172)
+    rig_arm(d, 0, a0[0], a0, (wt/2 + 36, top + 172))
     def inner(d):
         wrap(d, top, wt, wing, under="#F4EFE2", sash="#8E1F2C", sash_y=152, wb=wb, knot=0)
         # the gold over-robe panels with a woven pattern, crests on the chest
@@ -235,21 +329,30 @@ def shogun():
         p = f"M {s*30},{top-12} L {s*(wt/2+62)},{top-30} L {s*(wt/2+40)},{top+30} L {s*(wt/2-6)},{top+44} Z"
         painted(d, p, wing, rim="#FFF1C0", rim_op=0.5, dark_side=-1)
         d.add(f'<path d="M {s*52},{top-10} L {s*(wt/2+8)},{top+34}" stroke="{mix(wing, INK, 0.4)}" stroke-width="3"/>')
-    if FACE.get("fan") == "off":   # no fan: the near arm hangs relaxed at his side
+    fx, fy = -wt/2 - 74, top + 54
+    if FACE.get("fan") == "off" or RIG.get("fan") == "off":   # no fan: the near arm hangs relaxed at his side
         a1 = [(-wt/2 + 4, top + 52), (-wt/2 - 52, top + 112), (-wt/2 - 40, top + 176)]
-        arm(d, a1); hand(d, -wt/2 - 40, top + 178)
+        rig_arm(d, 1, a1[0], a1, (-wt/2 - 40, top + 178)); fx = None
     else:
         a1 = [(-wt/2 + 4, top + 52), (-wt/2 - 50, top + 104), (-wt/2 - 70, top + 60)]
-        arm(d, a1)
-    # a folding fan held up in the near hand
-    fx, fy = -wt/2 - 74, top + 54
-    if FACE.get("fan") == "off": fx = None
-    if fx is not None:
-        ribs = "".join(f'<path d="M {fx},{fy} L {fx - 84*__import__("math").cos(a):.1f},{fy - 84*__import__("math").sin(a):.1f}" stroke="{INK}" stroke-width="2.4"/>' for a in [0.25 + k*0.21 for k in range(7)])
-        d.add(f'<g transform="rotate({ {0: 0, 1: 22, 2: 40}.get(FACE.get("fan"), 0) } {fx} {fy})">')   # FACE["fan"]: the wrist flicks the fan
+        rest_rec(d, 1, a1[0], a1, (fx, fy))
+        if RIG.get("a1"):
+            (eo, ed), (ho, hd) = RIG["a1"]; hx, hy = a1[0][0] - ho, a1[0][1] + hd + 3
+        else:
+            hx, hy = fx, fy
+        front = 1 in RIG.get("front", ())
+        if front: was, d.body = d.body, d.post
+        arm(d, [a1[0], (a1[0][0] - RIG["a1"][0][0], a1[0][1] + RIG["a1"][0][1]), (hx, hy - 3)] if RIG.get("a1") else a1)
+        # a folding fan held up in the near hand; FACE["fan"] / RIG["fan"]: the wrist flicks it
+        import math
+        ribs = "".join(f'<path d="M {fx},{fy} L {fx - 84*math.cos(a):.1f},{fy - 84*math.sin(a):.1f}" stroke="{INK}" stroke-width="2.4"/>' for a in [0.25 + k*0.21 for k in range(7)])
+        fa = RIG.get("fan", {0: 0, 1: 22, 2: 40}.get(FACE.get("fan"), 0))
+        d.add(f'<g transform="translate({hx - fx},{hy - fy}) rotate({fa} {fx} {fy})">')
         d.add(f'<path d="M {fx},{fy} L {fx-82},{fy-20} A 84 84 0 0 1 {fx-22},{fy-81} Z" fill="#F4EFE2" {ink(5)}/>' + ribs)
         d.add(f'<circle cx="{fx-48}" cy="{fy-44}" r="15" fill="#C8352B"/></g>')
-        hand(d, fx, fy)
+        hand(d, hx, hy)
+        if front: d.body = was
+    rig_mark(d, "H")
     head(d); head_line(d)
     d.clean = True; court_cap(d); d.clean = False
     face_mark(d)
@@ -260,6 +363,7 @@ def shogun():
         drop_eye(d, -42, 6, w=22, h=16, lid=36, tilt=6); drop_eye(d, 24, 6, w=22, h=16, lid=36, tilt=-6)
         thin_stache(d, -8, 50)
         line_mouth(d, "smirk", -8, 66, w=28)
+    d.rbot = bot
     return d
 
 
@@ -269,7 +373,7 @@ def _guard(cid, seed, lace, wt, wb, bot, eyes, bulge=0, plates="#3A3742", chin=F
     top = 90
     legs(d, bot, "#2A2630", strap=lace)
     a0 = [(wt/2 - 4, top + 48), (wt/2 + 40, top + 124), (wt/2 + 24, top + 200)]
-    arm(d, a0); hand(d, wt/2 + 24, top + 204)
+    rig_arm(d, 0, a0[0], a0, (wt/2 + 24, top + 204))
     under = "#5A4A3C"
     def inner(d):
         wrap(d, top, wt, under, under="#EDE6D4")
@@ -299,15 +403,29 @@ def _guard(cid, seed, lace, wt, wb, bot, eyes, bulge=0, plates="#3A3742", chin=F
         for k in range(3):
             d.add(f'<path d="M {s*(wt/2-28)},{top+18+k*20} L {s*(wt/2+36)},{top+24+k*20}" stroke="{lace}" stroke-width="4.5"/>')
     a1 = [(-wt/2 + 4, top + 50), (-wt/2 - 44, top + 96), (-wt/2 - 62, top + 70)]
-    arm(d, a1)
     sx = -wt/2 - 64
-    d.add(f'<g transform="rotate({FACE.get("spear") or 0} {sx} {top+68})">')   # FACE["spear"]: tilt the spear about the hand (-30 bars a door, -88 thrusts)
-    pole(d, sx + 10, bot + 190, sx - 14, -250)
-    d.add(f'<path d="M {sx-14},-250 L {sx-30},-262 L {sx-20},-322 L {sx-2},-264 Z" fill="#D9DEE6" {ink(5)}/>')
-    d.add(f'<path d="M {sx-20},-318 L {sx-15},-256" stroke="#ffffff" stroke-width="3" opacity="0.8"/>')
-    d.add(f'<rect x="{sx-27}" y="-256" width="26" height="14" rx="4" fill="{GOLD}" {ink(4)}/>')
-    d.add(f'<path d="M {sx-10},-236 q -18,10 -12,34 q 10,-8 14,-30 Z" fill="{lace}" {ink(3.4)}/></g>')
-    hand(d, sx, top + 68)
+    def spear(hx, hy, ang, op=1.0):   # the spear sits in the near hand: it moves and turns with the hand
+        g_ = RIG.get("grip", 0)   # the hand slides up the shaft: the tip comes closer to the hand
+        d.add(f'<g opacity="{op}" transform="translate({hx - sx},{hy - top - 68}) rotate({ang} {sx} {top+68}) translate({-g_ * 0.05},{g_})">')
+        pole(d, sx + 10, bot + 190, sx - 14, -250)
+        d.add(f'<path d="M {sx-14},-250 L {sx-30},-262 L {sx-20},-322 L {sx-2},-264 Z" fill="#D9DEE6" {ink(5)}/>')
+        d.add(f'<path d="M {sx-20},-318 L {sx-15},-256" stroke="#ffffff" stroke-width="3" opacity="0.8"/>')
+        d.add(f'<rect x="{sx-27}" y="-256" width="26" height="14" rx="4" fill="{GOLD}" {ink(4)}/>')
+        d.add(f'<path d="M {sx-10},-236 q -18,10 -12,34 q 10,-8 14,-30 Z" fill="{lace}" {ink(3.4)}/></g>')
+    if RIG.get("a1"):
+        (eo, ed), (ho, hd) = RIG["a1"]; sh0 = a1[0]; hp = (sh0[0] - ho, sh0[1] + hd + 3)
+    else:
+        hp = (sx, top + 68)
+    ang = RIG.get("spear", FACE.get("spear") or 0)
+    if RIG.get("spear") != "off":
+        for g in RIG.get("spear_ghost", ()):
+            spear(g[0], g[1], g[2], g[3])
+        if "spear_hand" not in RIG: spear(hp[0], hp[1], ang)
+        else: spear(*RIG["spear_hand"], ang)   # the spear left the hand (it falls on its own)
+    rest_rec(d, 1, a1[0], a1, (sx, top + 68))
+    if RIG.get("a1"): rig_arm(d, 1, a1[0], a1, (sx, top + 68))
+    else: arm(d, a1); hand(d, sx, top + 68)
+    rig_mark(d, "H")
     head(d); head_line(d)
     d.clean = True; war_hat(d); d.clean = False
     face_mark(d)
@@ -315,6 +433,7 @@ def _guard(cid, seed, lace, wt, wb, bot, eyes, bulge=0, plates="#3A3742", chin=F
         eyes(d)
     if chin:
         d.add(f'<path d="M -24,84 Q -8,96 10,84" fill="none" stroke="{INK}" stroke-width="5" stroke-dasharray="2 6" stroke-linecap="round"/>')
+    d.rbot = bot
     return d
 
 
@@ -356,24 +475,33 @@ def _servant(cid, seed, robe, sash, wt, wb, bot, eyes, hair, shaved):
         d.add(f'<rect x="-140" y="{top+176}" width="280" height="70" fill="{mix(robe, "#ffffff", 0.75)}" opacity="0.9"/>')    # a white apron
         d.add(f'<path d="M -140,{top+246} L 140,{top+246}" stroke="{INK}" stroke-width="3.4"/>')
     painted(d, bell(top, bot, wt, wb), robe, rim="#E4ECF8", rim_op=0.55, folds=[(-50, top + 250, bot), (54, top + 250, bot)], inner=inner)
-    # both hands hold a red lacquer tray with a tea cup in front of the chest
+    # both hands hold a red lacquer tray with a tea cup in front of the chest (RIG["tray"]: (dx, dy, tilt) or "off")
     ty = top + 108
-    for s in (-1, 1):
-        arm(d, [(s * (wt/2 - 6), top + 48), (s * (wt/2 + 40), top + 104), (s * 62, ty + 12)])
-    g = d.lin([(0, "#E0484A"), (1, "#8E1F2C")], 0, 0, 0, 1)
-    d.add(f'<path d="M -96,{ty-6} L 76,{ty-6} L 66,{ty+14} L -86,{ty+14} Z" fill="{g}" {ink(5)}/>')
-    d.add(f'<path d="M -90,{ty-2} L 70,{ty-2}" stroke="#ffffff" stroke-width="2.5" opacity="0.5"/>')
-    cg = d.lin([(0, "#FFFFFF"), (1, "#C9CCD6")])
-    d.add(f'<path d="M -32,{ty-44} L 12,{ty-44} L 6,{ty-8} L -26,{ty-8} Z" fill="{cg}" {ink(5)}/>')
-    d.add(f'<ellipse cx="-10" cy="{ty-44}" rx="22" ry="6" fill="#8DB85A" {ink(3.4)}/>')
-    d.add(f'<path d="M -14,{ty-58} q -8,-10 0,-20 q 8,-10 0,-20" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.7" stroke-linecap="round"/>')
-    for s in (-1, 1):
-        hand(d, s * 62 - 10, ty + 10, r=17)
+    tr = RIG.get("tray", (0, 0, 0))
+    for k, s_ in ((0, 1), (1, -1)):
+        rest_rec(d, k, (s_ * (wt/2 - 6), top + 48), [None, (s_ * (wt/2 + 40), top + 104)], (s_ * 62 - 10, ty + 13))
+        if RIG.get(f"a{k}"): rig_arm(d, k, (s_ * (wt/2 - 6), top + 48), None, None, r=17)
+        else:
+            arm(d, [(s_ * (wt/2 - 6), top + 48), (s_ * (wt/2 + 40) + tr[0] * 0.5, top + 104 + tr[1] * 0.5), (s_ * 62 + tr[0], ty + 12 + tr[1])])
+    if tr != "off":
+        d.add(f'<g transform="translate({tr[0]},{tr[1]}) rotate({tr[2]} -10 {ty})">')
+        g = d.lin([(0, "#E0484A"), (1, "#8E1F2C")], 0, 0, 0, 1)
+        d.add(f'<path d="M -96,{ty-6} L 76,{ty-6} L 66,{ty+14} L -86,{ty+14} Z" fill="{g}" {ink(5)}/>')
+        d.add(f'<path d="M -90,{ty-2} L 70,{ty-2}" stroke="#ffffff" stroke-width="2.5" opacity="0.5"/>')
+        cg = d.lin([(0, "#FFFFFF"), (1, "#C9CCD6")])
+        d.add(f'<path d="M -32,{ty-44} L 12,{ty-44} L 6,{ty-8} L -26,{ty-8} Z" fill="{cg}" {ink(5)}/>')
+        d.add(f'<ellipse cx="-10" cy="{ty-44}" rx="22" ry="6" fill="#8DB85A" {ink(3.4)}/>')
+        d.add(f'<path d="M -14,{ty-58} q -8,-10 0,-20 q 8,-10 0,-20" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.7" stroke-linecap="round"/>')
+        d.add('</g>')
+        for s_ in (-1, 1):
+            if not RIG.get(f"a{0 if s_ > 0 else 1}"): hand(d, s_ * 62 - 10 + tr[0], ty + 10 + tr[1], r=17)
+    rig_mark(d, "H")
     head(d); head_line(d)
     d.clean = True; topknot(d, hair, shaved); d.clean = False
     face_mark(d)
     if not mood_face(d, brow=hair, ey=14, my=60, bt=9):
         eyes(d)
+    d.rbot = bot
     return d
 
 
@@ -421,14 +549,18 @@ def _official(cid, seed, robe, wing, wt, wb, bot, eyes, brow="#2E2622"):
         p = f"M {s*30},{top-12} L {s*(wt/2+44)},{top-24} L {s*(wt/2+30)},{top+26} L {s*(wt/2-8)},{top+40} Z"
         painted(d, p, wing, rim="#ffffff", rim_op=0.35, dark_side=-1)
         crest(d, s * (wt/2 + 6), top + 8, 11, "#F4EFE2")
-    for s in (-1, 1):   # hands folded together in front of the sash
-        arm(d, [(s * (wt/2 - 6), top + 46), (s * (wt/2 + 22), top + 110), (s * 14, top + 150)])
-    hand(d, -12, top + 150, r=17); hand(d, 14, top + 152, r=17)
-    head(d); head_line(d)
+    for k, s in ((0, 1), (1, -1)):   # hands folded together in front of the sash
+        rest_rec(d, k, (s * (wt/2 - 6), top + 46), [None, (s * (wt/2 + 22), top + 110)], (s * 14, top + 153))
+        if RIG.get(f"a{k}"): rig_arm(d, k, (s * (wt/2 - 6), top + 46), None, None, r=17)
+        else:
+            arm(d, [(s * (wt/2 - 6), top + 46), (s * (wt/2 + 22), top + 110), (s * 14, top + 150)])
+            hand(d, -12 if s < 0 else 14, top + 150 + (2 if s > 0 else 0), r=17)
+    rig_mark(d, "H"); head(d); head_line(d)
     d.clean = True; eboshi(d); d.clean = False
     face_mark(d)
     if not mood_face(d, brow=brow, ey=14, my=60, bt=9):
         eyes(d)
+    d.rbot = bot
     return d
 
 

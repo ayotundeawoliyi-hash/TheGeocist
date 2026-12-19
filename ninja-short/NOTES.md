@@ -16,3 +16,7 @@
 - The shogun holds his fan only where he uses it (fanning on his seat, pointing on his line); no fan otherwise, never in bed.
 - Meme "AUGHHH" sound only on the roof fall (34.9 s, the green ninja slips off the gate eave); not on the ninjas' snoring.
 - "No errors": check every shot's stills before the full render.
+
+## Acting rig (posable characters)
+- Every figure is redrawn on every frame from a pose: chars/cast.py RIG (arms as elbow/hand offsets from the shoulder, feet, bob, lean, head tilt, spear/fan/cup/tray props, smear ghosts), chars/rig.py (pose library ARM, keys() with snap/back/out easing, walk/tiptoe/run/flail/shiver/breathe cycles, content-hashed PNG frames rendered by 4 Chromium workers), film/acting.py + plan.py card(act=...) per shot.
+- Rules learned: hands crossing the body, touching the head or raised above the shoulder draw in front (else the hood/wings hide them); black hands vanish on the ninjas' black hood and mask, so ninja gestures stay away from the face; the shogun's fan exists only in shots 1 and 7.
