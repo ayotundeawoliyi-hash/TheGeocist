@@ -95,7 +95,7 @@ export function bedroom(o: { night?: boolean } = {}) {
     const st = P.paint("bedscroll", 200, 640, (g, w, h, rr) => { g.fillStyle = "#2e4a6e"; g.fillRect(0, 0, w, h); g.fillStyle = "#efe8d4"; g.fillRect(18, 70, w - 36, h - 150);
       for (let k = 0; k < 4; k++) { const y = 170 + k * 85, a = 0.85 - k * 0.18; g.fillStyle = `rgba(30,34,44,${a})`; g.beginPath(); g.moveTo(22, y + 90);
         for (let x = 22; x <= w - 22; x += 8) g.lineTo(x, y + 40 - Math.abs(Math.sin(x * 0.03 + k * 2)) * (40 + rr() * 26)); g.lineTo(w - 22, y + 90); g.fill(); }
-      g.fillStyle = "#c8352b"; g.fillRect(w - 48, h - 120, 18, 18); g.fillStyle = "rgba(30,30,40,0.8)"; for (let k = 0; k < 6; k++) g.fillRect(26, 84 + k * 12, 6, 8);
+      g.fillStyle = "#c8352b"; g.fillRect(w - 48, h - 120, 18, 18); g.save(); g.translate(w - 33, h - 128); g.rotate(-Math.PI / 2); g.font = "bold 15px Georgia, serif"; g.fillStyle = "rgba(30,30,40,0.55)"; g.fillText("@TheGeocist", 0, 0); g.restore();   // the painter's signature by the seal: the channel mark g.fillStyle = "rgba(30,30,40,0.8)"; for (let k = 0; k < 6; k++) g.fillRect(26, 84 + k * 12, 6, 8);
       g.fillStyle = "#1a1418"; g.fillRect(0, h - 34, w, 34); g.fillRect(0, 0, w, 16); }, 47);
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.6), new THREE.MeshStandardMaterial({ map: st, roughness: 0.85 })); sc.position.set((x0 + x1) / 2, 1.18, z - 0.03); G.add(sc);
     cyl(G, 0.012, 0.012, 0.6, "#2a1a12", (x0 + x1) / 2, 0.38, z - 0.01, 8).rotation.z = Math.PI / 2;
