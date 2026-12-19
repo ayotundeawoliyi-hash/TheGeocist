@@ -19,7 +19,7 @@ const POSTS_HALL = [F, F - 3.64, F - 7.28, F - 10.92, F - 14.56, D], POSTS_DAIS 
 
 type Lamp = { light: THREE.PointLight; base: number; phase: number; glow?: THREE.Sprite; gbase?: number; paper?: THREE.MeshStandardMaterial };
 
-export function shogunHall(o: { night?: boolean } = {}) {
+export function shogunHall(o: { night?: boolean; breach?: number } = {}) {
   const night = !!o.night, G = new THREE.Group(), ink = new THREE.Group(); G.add(ink);
   const r = rng(11), lamps: Lamp[] = [];
   const hinoki = paintedWood({ base: "#c99a5e", width: 0.24, metres: 1.92, vertical: true, grain: 1.3, variation: 0.05, edge: 0.08, seed: 3, rough: 0.6 });
@@ -92,6 +92,9 @@ export function shogunHall(o: { night?: boolean } = {}) {
           const hi = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 20), LAC); hi.rotation.z = Math.PI / 2; hi.position.copy(hk.position); hi.position.x += inward * 0.002; G.add(hi); }
       } else {          // paper doors: paper glows (no shadow), the wooden frame and lattice cast the sun's lattice on the mats
         for (let k = 0; k < n; k++) { const zc = za - (k + 0.5) * pw, ph = hgt - 0.06 - 0.36;
+          const hole = o.breach !== undefined && y0 === 0 && Math.abs(zc - o.breach) < pw / 2;   // hall_props puts a breakable panel here
+          if (hole) { const add = (w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); shojiGeo.push(g); };
+            for (const s of [-1, 1]) add(0.04, hgt, 0.045, xw - 0.02, y0, zc + s * (pw / 2 - 0.0225)); add(0.04, 0.045, pw, xw - 0.02, KAMOI - 0.045, zc); continue; }
           const pl = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.06, ph), paperMat); pl.position.set(xw - 0.015, y0 + 0.36 + ph / 2 + 0.03, zc); pl.rotation.y = ry; pl.castShadow = false; pl.receiveShadow = false; G.add(pl);
           const add = (w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); shojiGeo.push(g); };
           for (const s of [-1, 1]) add(0.04, hgt, 0.045, xw - 0.02, y0, zc + s * (pw / 2 - 0.0225));

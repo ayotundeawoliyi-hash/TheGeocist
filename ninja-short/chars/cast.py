@@ -1,5 +1,5 @@
 """Cast of the ninja short, drawn with the Dipper kit (dipper-short/chars2d/mstyle.py): bell bodies, round white heads,
-thick ink, black ball hands, soft painted shading, round 3D boots. Men only, brows on every face, nothing over the face.
+thick ink, black ball hands, soft painted shading, round 3D boots. Men only, brows on every face; only the ninjas wear a cloth mask over nose and mouth (eyes and brows free).
 
   ninja    the hero: indigo suit, hood pushed open round the face, red headband and sash, calm half-lidded eyes
   ninja2   his partner: shorter and rounder, moss-green suit, yellow headband, round eager eyes
@@ -18,11 +18,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GOLD = "#E2B53A"
 
 
+# a walk cycle for FACE["walk"] = 0..3: (lift, swing) of the left and right foot. 0 left foot up and forward,
+# 1 both down, feet apart, 2 right foot up, 3 both down; the swing pushes the moving foot out and the knee bends
+WALK = {0: ((34, -14), (0, 6)), 1: ((0, -16), (0, 14)), 2: ((0, -6), (34, 14)), 3: ((0, 10), (0, -12))}
+
+
 def legs(d, bot, boots, strap=None, sep=42):
-    """legs and tall soft boots (tabi); strap = a sandal thong colour drawn across each foot"""
-    leg(d, [(-sep, bot - 10), (-sep - 8, bot + 60), (-sep, bot + 112)])
-    leg(d, [(sep - 2, bot - 10), (sep + 4, bot + 66), (sep - 2, bot + 124)])
-    for x, t in ((-sep, bot + 106), (sep - 2, bot + 118)):
+    """legs and tall soft boots (tabi); strap = a sandal thong colour drawn across each foot. FACE['walk'] picks a
+    walk-cycle pose: the lifted foot comes up, the knee pushes out and the shin tucks under"""
+    (l0, s0), (l1, s1) = WALK.get(FACE.get("walk"), ((0, 0), (0, 0)))
+    lx, rx = -sep + s0, sep - 2 + s1
+    leg(d, [(-sep, bot - 10), (-sep - 8 - l0 * 0.9, bot + 60 - l0 * 0.6), (lx, bot + 112 - l0)])
+    leg(d, [(sep - 2, bot - 10), (sep + 4 + l1 * 0.9, bot + 66 - l1 * 0.6), (rx, bot + 124 - l1)])
+    for x, t in ((lx, bot + 106 - l0), (rx, bot + 118 - l1)):
         boot(d, x, t, color=boots)
         if strap:
             for yy in (t + 22, t + 40):
@@ -121,10 +129,17 @@ def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
     d = Doc(cid, seed=seed)
     top = 90
     legs(d, bot, mix(suit, INK, 0.35), strap="#CDBB8A")
-    if sword:   # a short straight sword on the back: the grip shows over the far shoulder
-        d.add(f'<g transform="rotate(32 60 {top})"><rect x="52" y="{top-104}" width="16" height="92" rx="5" fill="#2A2630" {ink(5)}/>'
-              + "".join(f'<path d="M 53,{top-96+k*16} L 67,{top-86+k*16}" stroke="{band}" stroke-width="4"/>' for k in range(5))
-              + f'<rect x="44" y="{top-16}" width="32" height="11" rx="4" fill="{GOLD}" {ink(4)}/></g>')
+    if sword:   # a katana slung across the back: black lacquer scabbard from the far shoulder down past the near hip,
+        # the wrapped hilt with its gold guard rising over the shoulder, the scabbard tip showing below the other side
+        d.add(f'<g transform="rotate(36 0 {top+120})">'
+              f'<rect x="-11" y="{top-150}" width="22" height="330" rx="10" fill="#141218" {ink(5)}/>'          # scabbard
+              f'<path d="M -5,{top-140} L -5,{top+170}" stroke="#4A4458" stroke-width="3" opacity="0.8"/>'
+              f'<rect x="-14" y="{top+150}" width="28" height="22" rx="6" fill="{GOLD}" {ink(4)}/>'             # chape
+              f'<rect x="-14" y="{top-60}" width="28" height="14" rx="4" fill="{band}" {ink(3)}/>'              # cord knot
+              f'<ellipse cx="0" cy="{top-158}" rx="30" ry="9" fill="{GOLD}" {ink(4.5)}/>'                        # tsuba
+              f'<rect x="-10" y="{top-250}" width="20" height="92" rx="7" fill="#F0EAE0" {ink(5)}/>'            # hilt
+              + "".join(f'<path d="M -10,{top-246+k*15} L 10,{top-236+k*15} M 10,{top-246+k*15} L -10,{top-236+k*15}" stroke="#1A1820" stroke-width="5"/>' for k in range(6))
+              + f'<rect x="-12" y="{top-262}" width="24" height="14" rx="5" fill="#2A2630" {ink(4)}/></g>')     # pommel
     a0 = [(wt/2 - 6, top + 46), (wt/2 + 34, top + 128), (wt/2 + 20, top + 206)]
     arm(d, a0); hand(d, wt/2 + 20, top + 210)
     def inner(d):
@@ -135,7 +150,7 @@ def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
                 d.add(f'<path d="M {s*(wb/2-34)},{bot-58+k*18} L {s*(wb/2+6)},{bot-62+k*18}" stroke="{mix(suit, INK, 0.5)}" stroke-width="5"/>')
         d.add(f'<rect x="34" y="{top+178}" width="34" height="40" rx="6" fill="{mix(suit, INK, 0.3)}" {ink(3.4)}/>')    # a tool pouch
         d.add(f'<path d="M 34,{top+192} L 68,{top+192}" stroke="{INK}" stroke-width="3"/><circle cx="51" cy="{top+200}" r="4" fill="{GOLD}"/>')
-    painted(d, bell(top, bot, wt, wb), suit, rim="#C9D0F4", rim_op=0.55, folds=[(-52, top + 190, bot), (58, top + 186, bot)], inner=inner)
+    painted(d, bell(top, bot, wt, wb), suit, rim="#AEB6E8", rim_op=0.5, folds=[(-52, top + 190, bot), (58, top + 186, bot)], inner=inner)
     a1 = [(-wt/2 + 6, top + 48), (-wt/2 - 34, top + 128), (-wt/2 - 22, top + 204)]
     arm(d, a1); hand(d, -wt/2 - 22, top + 208)
     head(d); head_line(d)
@@ -143,7 +158,35 @@ def _ninja(cid, seed, suit, band, wt, wb, bot, eyes, sword=True):
     face_mark(d)
     if not mood_face(d, brow=INK, ey=18, my=62, bt=9):
         eyes(d)
+    mask(d, suit)
     return d
+
+
+def mask(d, col):
+    """the ninja's cloth mask over nose and mouth, drawn with the face so it slides when the head turns, clipped to
+    the round head (in the face group's own space). The mouth under it still acts: a crease that opens when he
+    talks, rounds in shock and curves up when he grins"""
+    t = FACE.get("turn", 0)
+    cx = (-t * 26 + 8) / 0.9 - 8
+    cid = d.clip(f'<ellipse cx="{cx}" cy="-2" rx="{103/0.9}" ry="103"/>')
+    top = "M -150,46 C -100,40 -50,44 -24,38 Q -8,30 8,38 C 40,44 100,40 160,46 L 160,200 L -150,200 Z"
+    d.add(f'<g clip-path="url(#{cid})"><path d="{top}" fill="{col}"/>'
+          f'<path d="M -150,46 C -100,40 -50,44 -24,38 Q -8,30 8,38 C 40,44 100,40 160,46" fill="none" stroke="{mix(col, "#ffffff", 0.28)}" stroke-width="5" transform="translate(0,6)" {d.blur(2)}/>'
+          f'<ellipse cx="{cx+60}" cy="110" rx="90" ry="60" fill="#000" opacity="0.35" {d.blur(16)}/>'
+          f'<path d="M -10,40 Q -4,70 -14,98" fill="none" stroke="#000" stroke-width="5" opacity="0.35" {d.blur(2)}/>')  # the nose ridge under cloth
+    m, k = FACE.get("mood"), FACE.get("talk")
+    fold = mix(col, "#000000", 0.55)
+    if k:
+        r = 9 if k == 2 else 6
+        d.add(f'<ellipse cx="-8" cy="74" rx="{r*2.2}" ry="{r}" fill="{fold}" opacity="0.8" {d.blur(2)}/>')
+    elif m == "shock":
+        d.add(f'<ellipse cx="-8" cy="74" rx="11" ry="12" fill="{fold}" opacity="0.8" {d.blur(2)}/>')
+    elif m in ("happy", "smirk"):
+        d.add(f'<path d="M -30,70 Q -8,86 16,{66 if m == "smirk" else 70}" fill="none" stroke="{fold}" stroke-width="5" opacity="0.9" {d.blur(1)}/>')
+    else:
+        d.add(f'<path d="M -26,74 Q -8,78 10,74" fill="none" stroke="{fold}" stroke-width="4" opacity="0.7" {d.blur(1)}/>')
+    d.add('</g>')
+    d.add(f'<g clip-path="url(#{cid})"><path d="M -150,46 C -100,40 -50,44 -24,38 Q -8,30 8,38 C 40,44 100,40 160,46" fill="none" {ink(5)}/></g>')
 
 
 def ninja():
@@ -151,7 +194,7 @@ def ninja():
         soft_brow(d, -44, -14, 0.1, w=18, t=9, color=INK); soft_brow(d, 26, -14, -0.1, w=18, t=9, color=INK)
         lid_eye(d, -42, 20, w=17, h=22, lid=28, cover=0.44); lid_eye(d, 24, 20, w=17, h=22, lid=28, cover=0.44)
         line_mouth(d, "smirk", -8, 64, w=30)
-    return _ninja("ninja", 21, "#2C3564", "#C8352B", 148, 186, 354, eyes)
+    return _ninja("ninja", 21, "#1E1E28", "#C8352B", 148, 186, 354, eyes)
 
 
 def ninja2():
@@ -159,7 +202,7 @@ def ninja2():
         soft_brow(d, -44, -18, -0.2, w=15, t=10, color=INK); soft_brow(d, 26, -18, 0.2, w=15, t=10, color=INK)
         oval_eye(d, -42, 20, w=24, h=32); oval_eye(d, 24, 20, w=24, h=32)
         line_mouth(d, "smile", -8, 64, w=28)
-    return _ninja("ninja2", 23, "#3C5A40", "#E0A62A", 164, 222, 330, eyes, sword=False)
+    return _ninja("ninja2", 23, "#26252E", "#E0A62A", 164, 222, 330, eyes)
 
 
 def shogun():
@@ -409,6 +452,7 @@ def official3():
 CHARS = {"ninja": ninja, "ninja2": ninja2, "shogun": shogun, "guard": guard, "guard2": guard2, "guard3": guard3, "servant": servant, "servant2": servant2, "official": official, "official2": official2, "official3": official3}
 
 
+WALKERS = ("ninja", "ninja2", "servant", "guard")
 VARS = ("", "blink", "talk", "talk2", "talk_blink", "m_smirk", "m_shock", "m_happy", "m_angry", "m_worried")
 
 
@@ -417,16 +461,18 @@ def render(names, outdir, scale=1.5, variants=False):
     face = blink / talk (mouth open) / talk_blink / m_<mood>; l, r = the head turned left or right"""
     os.makedirs(outdir, exist_ok=True); args = []
     for n in names:
-        for v0 in (VARS if variants else ("",)):
+        wk = [None] + ([0, 1, 2, 3] if variants and n in WALKERS else [])
+        for w, v0 in [(None, v) for v in (VARS if variants else ("",))] + [(w, v) for w in wk[1:] for v in ("", "blink", "m_happy", "m_shock")]:
             for tn in (("", "l", "r") if variants else ("",)):
+                FACE["walk"] = w
                 FACE["turn"] = {"": 0, "l": -1, "r": 1}[tn]
                 FACE["blink"], FACE["talk"], FACE["happy"] = "blink" in v0, (2 if "talk2" in v0 else "talk" in v0), False
                 FACE["mood"] = v0[2:] if v0.startswith("m_") else None
-                name = n + "".join("_" + x for x in (v0, tn) if x)
+                name = n + (f"_wk{w}" if w is not None else "") + "".join("_" + x for x in (v0, tn) if x)
                 with open(f"{outdir}/{name}.svg", "w") as f:
                     f.write(CHARS[n]().svg())
                 args += [f"{outdir}/{name}.svg", f"{outdir}/{name}.png"]
-    FACE["blink"] = FACE["talk"] = False; FACE["mood"] = None; FACE["turn"] = 0
+    FACE["blink"] = FACE["talk"] = False; FACE["mood"] = None; FACE["turn"] = 0; FACE["walk"] = None
     subprocess.run(["node", os.path.join(HERE, "../../dipper-short/chars2d/render_svg.js"), str(scale)] + args, check=True)
 
 
